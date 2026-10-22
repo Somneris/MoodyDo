@@ -26,12 +26,14 @@ class SharedPreferencesTaskStorage implements TaskStorage {
 }
 
 class TaskRepository {
-  TaskRepository({TaskStorage? storage})
-    : _storage = storage ?? SharedPreferencesTaskStorage();
+  TaskRepository({TaskStorage? storage, DateTime Function()? clock})
+    : _storage = storage ?? SharedPreferencesTaskStorage(),
+      _clock = clock ?? DateTime.now;
 
   static const String storageKey = 'moodydo.tasks.v1';
 
   final TaskStorage _storage;
+  final DateTime Function() _clock;
   List<Task>? _cache;
 
   Future<List<Task>> loadTasks() async {
@@ -50,7 +52,7 @@ class TaskRepository {
 
   Future<Task> addTask(Task draft) async {
     final tasks = List<Task>.of(await loadTasks());
-    final task = draft.copyWith(id: _generateId());
+    final task = draft.copyWith(id: _generateId(), updatedAt: _clock());
     tasks.add(task);
     await saveTasks(tasks);
     return task;
@@ -62,7 +64,7 @@ class TaskRepository {
     final tasks = List<Task>.of(await loadTasks());
     final index = tasks.indexWhere((task) => task.id == id);
     if (index == -1) return;
-    tasks[index] = updatedTask;
+    tasks[index] = updatedTask.copyWith(updatedAt: _clock());
     await saveTasks(tasks);
   }
 

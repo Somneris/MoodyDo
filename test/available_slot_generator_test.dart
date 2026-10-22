@@ -294,7 +294,7 @@ void main() {
     expect(slots, isEmpty);
   });
 
-  test('reprogrammable tasks do not block slot generation', () {
+  test('reprogrammable tasks also block slot generation', () {
     final agenda = [
       _task(
         id: 'reprogrammable',
@@ -309,10 +309,17 @@ void main() {
       now: DateTime(2026, 10, 19, 8),
     );
 
-    // Should find slots even though there's a reprogrammable task at 10:00
-    // (e.g., 9:00-10:00, 11:00-12:00, etc.)
-    expect(slots, isNotEmpty);
+    // Una recomendación nunca se solapa con otra tarea agendada: moverla
+    // requiere una replanificación confirmada.
     expect(slots.any((s) => s.start.hour == 9), isTrue);
+    expect(
+      slots.any(
+        (s) =>
+            s.start.isBefore(DateTime(2026, 10, 19, 11)) &&
+            s.end.isAfter(DateTime(2026, 10, 19, 10)),
+      ),
+      isFalse,
+    );
   });
 
   test('fixed tasks still block slot generation', () {

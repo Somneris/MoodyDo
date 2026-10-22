@@ -8,6 +8,19 @@ class EnergyState {
 
   final double currentEnergy;
   final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'currentEnergy': currentEnergy,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  static EnergyState? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final energy = json['currentEnergy'];
+    final updatedAt = DateTime.tryParse(json['updatedAt'] as String? ?? '');
+    if (energy is! num || updatedAt == null) return null;
+    return EnergyState(currentEnergy: energy, updatedAt: updatedAt);
+  }
 }
 
 class EnergyUpdate {

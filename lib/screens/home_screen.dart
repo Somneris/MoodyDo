@@ -288,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actualDurationMinutes: actualDurationMinutes,
         actualSatisfaction: actualSatisfaction,
         outcome: outcome,
+        now: DateTime.now(),
       );
       if (learningResult.hasChanges) {
         await _userProfileRepository.saveProfile(learningResult.profile);
@@ -318,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _triggerReplanning(Task postponedTask) async {
     final proposal = _agendaReplanner.replan(
       triggerTask: postponedTask,
-      triggerChange: 'tarea pospuesta por el usuario',
+      trigger: ReplanningTrigger.postponed,
       agenda: _tasks,
       profile: _userProfile,
       now: DateTime.now(),

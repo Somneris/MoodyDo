@@ -83,6 +83,10 @@ class Task {
   final TaskAttemptOutcome? lastAttemptOutcome;
   final String? feedbackEventId;
 
+  /// Última modificación local; la sincronización resuelve conflictos con
+  /// "la escritura más reciente gana" comparando este valor.
+  final DateTime? updatedAt;
+
   Task({
     required this.id,
     required this.title,
@@ -112,6 +116,7 @@ class Task {
     this.observedEnergyCost,
     this.lastAttemptOutcome,
     this.feedbackEventId,
+    this.updatedAt,
   });
 
   Task copyWith({
@@ -143,6 +148,7 @@ class Task {
     double? observedEnergyCost,
     TaskAttemptOutcome? lastAttemptOutcome,
     String? feedbackEventId,
+    DateTime? updatedAt,
     bool clearScheduledDate = false,
     bool clearScheduledHour = false,
     bool clearScheduledMinute = false,
@@ -155,17 +161,23 @@ class Task {
     bool clearFeedbackEventId = false,
     bool clearCompletedAt = false,
     bool clearEnergyFeedback = false,
+    bool clearDeadline = false,
+    bool clearAiReason = false,
+    bool clearDescription = false,
+    bool clearCategory = false,
+    bool clearDurationMinutes = false,
+    bool clearObservedEnergyCost = false,
   }) {
     return Task(
       id: id ?? this.id,
       title: title ?? this.title,
-      description: description ?? this.description,
+      description: clearDescription ? null : description ?? this.description,
       type: type ?? this.type,
         scheduledDate: clearScheduledDate ? null : scheduledDate ?? this.scheduledDate,
         scheduledHour: clearScheduledHour ? null : scheduledHour ?? this.scheduledHour,
         scheduledMinute:
           clearScheduledMinute ? null : scheduledMinute ?? this.scheduledMinute,
-      deadline: deadline ?? this.deadline,
+      deadline: clearDeadline ? null : deadline ?? this.deadline,
         preferredStartAt: clearPreferredStartAt
           ? null
           : preferredStartAt ?? this.preferredStartAt,
@@ -175,10 +187,12 @@ class Task {
       complexity: complexity ?? this.complexity,
       satisfaction: satisfaction ?? this.satisfaction,
       mood: mood ?? this.mood,
-      durationMinutes: durationMinutes ?? this.durationMinutes,
-      category: category ?? this.category,
+      durationMinutes: clearDurationMinutes
+          ? null
+          : durationMinutes ?? this.durationMinutes,
+      category: clearCategory ? null : category ?? this.category,
       generatedByAlgorithm: generatedByAlgorithm ?? this.generatedByAlgorithm,
-      aiReason: aiReason ?? this.aiReason,
+      aiReason: clearAiReason ? null : aiReason ?? this.aiReason,
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt: clearCompletedAt ? null : completedAt ?? this.completedAt,
       energyFeedback: clearEnergyFeedback
@@ -196,15 +210,50 @@ class Task {
         energyAfterTask: clearEnergyAfterTask
           ? null
           : energyAfterTask ?? this.energyAfterTask,
-          observedEnergyCost: observedEnergyCost ?? this.observedEnergyCost,
+        observedEnergyCost: clearObservedEnergyCost
+          ? null
+          : observedEnergyCost ?? this.observedEnergyCost,
         lastAttemptOutcome: clearLastAttemptOutcome
           ? null
           : lastAttemptOutcome ?? this.lastAttemptOutcome,
         feedbackEventId: clearFeedbackEventId
           ? null
           : feedbackEventId ?? this.feedbackEventId,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// Inicio asignado si hay fecha y hora; `null` si la tarea no tiene horario.
+  DateTime? get scheduledStart {
+    final date = scheduledDate;
+    final hour = scheduledHour;
+    if (date == null || hour == null) return null;
+    return DateTime(date.year, date.month, date.day, hour, scheduledMinute ?? 0);
+  }
+
+  /// Fin asignado; sin duración estimada se asume una hora, como en la vista.
+  DateTime? get scheduledEnd =>
+      scheduledStart?.add(Duration(minutes: durationMinutes ?? 60));
+
+  bool get hasSchedule =>
+      scheduledDate != null || scheduledHour != null || scheduledMinute != null;
+
+  bool get isFixed => schedulingFlexibility == TaskSchedulingFlexibility.fixed;
+
+  /// Copia sin horario asignado, usada para buscar un horario nuevo.
+  Task withoutSchedule() => copyWith(
+    clearScheduledDate: true,
+    clearScheduledHour: true,
+    clearScheduledMinute: true,
+    clearPreferredStartAt: true,
+  );
+
+  /// Copia programada en [start].
+  Task scheduledAt(DateTime start) => copyWith(
+    scheduledDate: DateTime(start.year, start.month, start.day),
+    scheduledHour: start.hour,
+    scheduledMinute: start.minute,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -235,6 +284,7 @@ class Task {
     'observedEnergyCost': observedEnergyCost,
     'lastAttemptOutcome': lastAttemptOutcome?.name,
     'feedbackEventId': feedbackEventId,
+    'updatedAt': updatedAt?.toUtc().toIso8601String(),
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -277,6 +327,7 @@ class Task {
       json['lastAttemptOutcome'],
     ),
     feedbackEventId: json['feedbackEventId'] as String?,
+    updatedAt: _dateTimeValue(json['updatedAt']),
   );
 
   static DateTime? _dateTimeValue(Object? value) =>

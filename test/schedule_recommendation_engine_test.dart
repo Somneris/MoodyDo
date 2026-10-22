@@ -252,6 +252,108 @@ void main() {
     expect(userProposal.slot.start, preferredStart);
     expect(userProposal.explanation, contains('conflicto'));
   });
+  test('impossible proposal keeps its place and is not selectable', () {
+    final engine = ScheduleRecommendationEngine();
+    final profile = UserProfile(
+      usualAvailability: [_range(Weekday.monday, 9 * 60, 18 * 60)],
+    );
+    final recommendations = engine.recommend(
+      task: Task(
+        id: 'draft',
+        title: 'Preparar entrega',
+        durationMinutes: 60,
+        preferredStartAt: DateTime(2026, 10, 19, 21),
+      ),
+      profile: profile,
+      agenda: const [],
+      now: now,
+    );
+
+    expect(recommendations, hasLength(3));
+    final proposal = recommendations.last;
+    expect(proposal.role, RecommendationRole.userProposal);
+    expect(proposal.isSelectable, isFalse);
+    expect(
+      recommendations.where((r) => r.role != RecommendationRole.userProposal),
+      everyElement(predicate<ScheduleRecommendation>((r) => r.isSelectable)),
+    );
+  });
+
+  test('proposal in the past or after the deadline is not valid', () {
+    final engine = ScheduleRecommendationEngine();
+    final profile = UserProfile(
+      usualAvailability: [_range(Weekday.monday, 6 * 60, 18 * 60)],
+    );
+    final past = engine.recommend(
+      task: Task(
+        id: 'draft',
+        title: 'Pasado',
+        durationMinutes: 60,
+        preferredStartAt: DateTime(2026, 10, 19, 7),
+      ),
+      profile: profile,
+      agenda: const [],
+      now: now,
+    );
+    expect(past.firstWhere((r) => r.isUserProposal).isSelectable, isFalse);
+
+    final late = engine.recommend(
+      task: Task(
+        id: 'draft',
+        title: 'Con deadline',
+        durationMinutes: 60,
+        deadline: DateTime(2026, 10, 19, 12),
+        preferredStartAt: DateTime(2026, 10, 19, 15),
+      ),
+      profile: profile,
+      agenda: const [],
+      now: now,
+    );
+    // Ninguna opción elegible termina después del deadline; la propuesta
+    // ajustada puede coincidir con la mejor y fusionarse en ella.
+    for (final option in late.where((r) => r.isSelectable)) {
+      expect(option.slot.end.isAfter(DateTime(2026, 10, 19, 12)), isFalse);
+    }
+    expect(
+      late.any(
+        (r) =>
+            r.originalUserProposal?.start == DateTime(2026, 10, 19, 15) &&
+            r.slot.start != DateTime(2026, 10, 19, 15),
+      ),
+      isTrue,
+    );
+  });
+
+  test('adjusted proposal never overlaps reprogrammable tasks', () {
+    final engine = ScheduleRecommendationEngine();
+    final profile = UserProfile(
+      usualAvailability: [_range(Weekday.monday, 9 * 60, 13 * 60)],
+    );
+    final busy = Task(
+      id: 'busy',
+      title: 'Reprogramable',
+      durationMinutes: 60,
+      scheduledDate: DateTime(2026, 10, 19),
+      scheduledHour: 10,
+      schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
+    );
+    final recommendations = engine.recommend(
+      task: Task(
+        id: 'draft',
+        title: 'Nueva',
+        durationMinutes: 60,
+        preferredStartAt: DateTime(2026, 10, 19, 10),
+      ),
+      profile: profile,
+      agenda: [busy],
+      now: now,
+    );
+    for (final option in recommendations.where((r) => r.isSelectable)) {
+      final overlaps = option.slot.start.isBefore(DateTime(2026, 10, 19, 11)) &&
+          option.slot.end.isAfter(DateTime(2026, 10, 19, 10));
+      expect(overlaps, isFalse);
+    }
+  });
 }
 
 WeeklyTimeRange _range(Weekday weekday, int start, int end) => WeeklyTimeRange(

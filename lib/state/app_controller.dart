@@ -1,0 +1,508 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
+
+import '../algorithm/agenda_replanner.dart';
+import '../algorithm/energy_calculator.dart';
+import '../algorithm/greeting_engine.dart';
+import '../algorithm/profile_learning.dart';
+import '../algorithm/schedule_recommendation_engine.dart';
+import '../algorithm/streak_calculator.dart';
+import '../models/energy_state.dart';
+import '../models/task.dart';
+import '../models/user_profile.dart';
+import '../services/app_settings_repository.dart';
+import '../services/task_repository.dart';
+import '../services/user_profile_repository.dart';
+
+/// Resultado de una operación que la interfaz comunica al usuario.
+class ActionResult {
+  const ActionResult(this.message, {this.ok = true});
+
+  const ActionResult.error(this.message) : ok = false;
+
+  final String message;
+  final bool ok;
+}
+
+/// Resultado de registrar un intento de tarea. Si hay [replanning], la
+/// interfaz debe mostrarla y pedir confirmación antes de aplicarla.
+class AttemptResult extends ActionResult {
+  const AttemptResult(super.message, {super.ok, this.replanning});
+
+  const AttemptResult.error(super.message)
+    : replanning = null,
+      super(ok: false);
+
+  final ReplanningProposal? replanning;
+}
+
+/// Estado de la aplicación y casos de uso de MoodyDo.
+///
+/// Las pantallas leen el estado derivado y llaman a estos métodos; la lógica
+/// de negocio (algoritmo, persistencia y aprendizaje) no vive en los widgets.
+class AppController extends ChangeNotifier {
+  AppController({
+    TaskRepository? taskRepository,
+    UserProfileRepository? profileRepository,
+    AppSettingsRepository? settingsRepository,
+    ScheduleRecommendationEngine? recommendationEngine,
+    AgendaReplanner? replanner,
+    this.energyCalculator = const EnergyCalculator(),
+    this.profileLearning = const ProfileLearning(),
+    this.streakCalculator = const StreakCalculator(),
+    DateTime Function()? clock,
+  }) : taskRepository = taskRepository ?? TaskRepository(),
+       profileRepository = profileRepository ?? UserProfileRepository(),
+       settingsRepository = settingsRepository ?? AppSettingsRepository(),
+       recommendationEngine =
+           recommendationEngine ?? ScheduleRecommendationEngine(),
+       replanner = replanner ?? AgendaReplanner(),
+       clock = clock ?? DateTime.now;
+
+  final TaskRepository taskRepository;
+  final UserProfileRepository profileRepository;
+  final AppSettingsRepository settingsRepository;
+  final ScheduleRecommendationEngine recommendationEngine;
+  final AgendaReplanner replanner;
+  final EnergyCalculator energyCalculator;
+  final ProfileLearning profileLearning;
+  final StreakCalculator streakCalculator;
+  final DateTime Function() clock;
+
+  List<Task> _tasks = const [];
+  UserProfile _profile = UserProfile();
+  AppSettings _settings = const AppSettings();
+  bool _tasksLoaded = false;
+  bool _profileLoaded = false;
+  String? _loadError;
+  int _celebration = 0;
+
+  List<Task> get tasks => _tasks;
+  UserProfile get profile => _profile;
+  AppSettings get settings => _settings;
+  EnergyState? get energyState => _settings.energyState;
+  ThemeMode get themeMode => _settings.themeMode;
+  bool get hapticsEnabled => _settings.hapticsEnabled;
+  bool get isLoaded => _tasksLoaded && _profileLoaded;
+  bool get profileLoaded => _profileLoaded;
+  String? get loadError => _loadError;
+
+  /// Se incrementa al completar una tarea o aplicar una replanificación para
+  /// que las animaciones (esfera) reaccionen.
+  int get celebration => _celebration;
+
+  Future<void> load() async {
+    final errors = <String>[];
+    try {
+      _settings = await settingsRepository.load();
+    } catch (_) {
+      errors.add('preferencias');
+    }
+    try {
+      _tasks = await taskRepository.loadTasks();
+    } catch (_) {
+      errors.add('tareas');
+    }
+    _tasksLoaded = true;
+    try {
+      _profile = await profileRepository.loadProfile() ?? UserProfile();
+    } catch (_) {
+      errors.add('perfil');
+    }
+    _profileLoaded = true;
+    _loadError = errors.isEmpty
+        ? null
+        : 'No se pudieron cargar: ${errors.join(', ')}.';
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Estado derivado
+  // ---------------------------------------------------------------------------
+
+  DateTime get now => clock();
+
+  bool _isSameDay(DateTime? a, DateTime b) =>
+      a != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Tareas de hoy: agendadas hoy o sin fecha (pendientes generales).
+  List<Task> get todayTasks {
+    final today = now;
+    return _sorted(
+      _tasks.where(
+        (task) =>
+            _isSameDay(task.scheduledDate, today) ||
+            (task.scheduledDate == null &&
+                (!task.isCompleted || _isSameDay(task.completedAt, today))),
+      ),
+    );
+  }
+
+  List<Task> get pendingToday =>
+      todayTasks.where((task) => !task.isCompleted).toList();
+
+  List<Task> get completedToday =>
+      todayTasks.where((task) => task.isCompleted).toList();
+
+  /// Tarea actual o próxima del día para la tarjeta "En este momento".
+  Task? get currentTask {
+    final pending = pendingToday;
+    return NowSelector.currentOrNext(pending, now: now) ??
+        (pending.isEmpty ? null : pending.first);
+  }
+
+  double get todayProgress {
+    final total = todayTasks.length;
+    return total == 0 ? 0 : completedToday.length / total;
+  }
+
+  StreakSummary get streak => streakCalculator.summarize(_tasks, now);
+
+  List<Achievement> get achievements =>
+      streakCalculator.achievements(_tasks, now);
+
+  DayContext get dayContext => DayContext(
+    pendingToday: pendingToday.length,
+    streakDays: streak.currentStreak,
+  );
+
+  List<Task> tasksOn(DateTime day) =>
+      _sorted(_tasks.where((task) => _isSameDay(task.scheduledDate, day)));
+
+  List<Task> get unscheduledTasks => _sorted(
+    _tasks.where((task) => task.scheduledDate == null && !task.isCompleted),
+  );
+
+  Task? taskById(String? id) {
+    for (final task in _tasks) {
+      if (task.id == id) return task;
+    }
+    return null;
+  }
+
+  static List<Task> _sorted(Iterable<Task> tasks) {
+    final list = tasks.toList();
+    list.sort((a, b) {
+      final aStart = a.scheduledStart;
+      final bStart = b.scheduledStart;
+      if (aStart == null && bStart == null) {
+        return (b.importance ?? 0).compareTo(a.importance ?? 0);
+      }
+      if (aStart == null) return 1;
+      if (bStart == null) return -1;
+      return aStart.compareTo(bStart);
+    });
+    return list;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tareas
+  // ---------------------------------------------------------------------------
+
+  Future<ActionResult> addTask(Task draft) async {
+    try {
+      final task = await taskRepository.addTask(draft);
+      _tasks = [..._tasks, task];
+      notifyListeners();
+      return ActionResult(
+        task.type == TaskType.event ? 'Evento guardado.' : 'Tarea guardada.',
+      );
+    } catch (_) {
+      return const ActionResult.error('No se pudo guardar la tarea.');
+    }
+  }
+
+  Future<ActionResult> updateTask(
+    Task task, {
+    String message = 'Cambios guardados.',
+  }) async {
+    try {
+      await taskRepository.updateTask(task);
+      final saved = (await taskRepository.loadTasks()).firstWhere(
+        (candidate) => candidate.id == task.id,
+        orElse: () => task,
+      );
+      _tasks = [
+        for (final existing in _tasks)
+          existing.id == task.id ? saved : existing,
+      ];
+      notifyListeners();
+      return ActionResult(message);
+    } catch (_) {
+      return const ActionResult.error('No se pudo actualizar la tarea.');
+    }
+  }
+
+  Future<ActionResult> deleteTask(Task task) async {
+    final id = task.id;
+    if (id == null) return const ActionResult.error('Tarea sin identificador.');
+    try {
+      await taskRepository.deleteTask(id);
+      _tasks = _tasks.where((existing) => existing.id != id).toList();
+      notifyListeners();
+      return const ActionResult('Tarea eliminada.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo eliminar la tarea.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recomendaciones (pieza 6)
+  // ---------------------------------------------------------------------------
+
+  bool get needsAvailability => _profile.usualAvailability.isEmpty;
+
+  /// Calcula hasta tres alternativas. La programación manual del borrador se
+  /// convierte en "hora deseada" para evaluarla como propuesta del usuario.
+  List<ScheduleRecommendation> recommendationsFor(Task draft) {
+    final proposal = draft.preferredStartAt ?? draft.scheduledStart;
+    final candidate = draft.withoutSchedule().copyWith(
+      preferredStartAt: proposal,
+      durationMinutes: draft.durationMinutes ?? 60,
+    );
+    return recommendationEngine.recommend(
+      task: candidate,
+      profile: _profile,
+      agenda: _tasks.where((task) => task.id != draft.id),
+      now: now,
+      energyState: energyState,
+    );
+  }
+
+  Future<ActionResult> scheduleWithRecommendation(
+    Task draft,
+    ScheduleRecommendation selected,
+  ) async {
+    if (!selected.isSelectable) {
+      return const ActionResult.error('Esa opción no es viable.');
+    }
+    final scheduled = draft
+        .withoutSchedule()
+        .scheduledAt(selected.slot.start)
+        .copyWith(
+          durationMinutes: draft.durationMinutes ?? 60,
+          preferredStartAt: selected.originalUserProposal?.start,
+          generatedByAlgorithm: !selected.isUserProposal ||
+              selected.userProposalAdjusted,
+          aiReason: selected.explanation,
+        );
+    if (draft.id != null && taskById(draft.id) != null) {
+      return updateTask(scheduled, message: 'Horario actualizado.');
+    }
+    final result = await addTask(scheduled);
+    return result.ok
+        ? const ActionResult('Horario seleccionado y tarea guardada.')
+        : result;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Retroalimentación y replanificación (pieza 7)
+  // ---------------------------------------------------------------------------
+
+  Future<AttemptResult> recordAttempt(
+    Task task, {
+    required TaskEnergyFeedback feedback,
+    int? actualDurationMinutes,
+    int? actualSatisfaction,
+    TaskAttemptOutcome outcome = TaskAttemptOutcome.completed,
+  }) async {
+    final at = now;
+    final energyBefore = energyState;
+    final energyUpdate = energyBefore == null || at.isBefore(energyBefore.updatedAt)
+        ? null
+        : energyCalculator.update(
+            state: energyBefore,
+            at: at,
+            completedTask: outcome == TaskAttemptOutcome.postponed ? null : task,
+          );
+    final completed = outcome == TaskAttemptOutcome.completed;
+    final updated = task.copyWith(
+      isCompleted: completed,
+      completedAt: completed ? at : null,
+      energyFeedback: feedback,
+      actualDurationMinutes: actualDurationMinutes,
+      actualSatisfaction: actualSatisfaction,
+      lastAttemptOutcome: outcome,
+      feedbackEventId: ProfileLearning.feedbackKey(task, at),
+      energyBeforeTask: energyUpdate?.energyBefore,
+      energyAfterTask: energyUpdate?.energyAfter,
+      clearActualDurationMinutes: actualDurationMinutes == null,
+      clearActualSatisfaction: actualSatisfaction == null,
+    );
+
+    final message = switch (outcome) {
+      TaskAttemptOutcome.completed =>
+        'Tarea completada. Gracias por compartir cómo te sentiste.',
+      TaskAttemptOutcome.postponed => 'Tarea pospuesta.',
+      TaskAttemptOutcome.interrupted => 'Tarea marcada como interrumpida.',
+    };
+    final saved = await updateTask(updated, message: message);
+    if (!saved.ok) return AttemptResult.error(saved.message);
+
+    if (energyUpdate != null) {
+      _settings = _settings.copyWith(energyState: energyUpdate.state);
+      await _saveSettingsQuietly();
+    }
+
+    final learning = profileLearning.processFeedback(
+      task: updated,
+      profile: _profile,
+      energyFeedback: feedback,
+      actualDurationMinutes: actualDurationMinutes,
+      actualSatisfaction: actualSatisfaction,
+      outcome: outcome,
+      now: at,
+    );
+    if (learning.hasChanges) {
+      try {
+        await profileRepository.saveProfile(learning.profile);
+        _profile = learning.profile;
+      } catch (error) {
+        // La tarea ya quedó guardada; solo este aporte al historial se pierde.
+        debugPrint('No se pudo guardar el aprendizaje del perfil: $error');
+      }
+    }
+
+    if (completed) _celebration++;
+    notifyListeners();
+
+    ReplanningProposal? replanning;
+    if (!completed && updated.scheduledStart != null) {
+      replanning = replanner.replan(
+        triggerTask: updated,
+        trigger: outcome == TaskAttemptOutcome.postponed
+            ? ReplanningTrigger.postponed
+            : ReplanningTrigger.interrupted,
+        agenda: _tasks,
+        profile: _profile,
+        now: at,
+        energyState: energyState,
+      );
+    }
+    return AttemptResult(message, replanning: replanning);
+  }
+
+  /// Propuesta para liberar la franja de [task] si colisiona con otras.
+  ReplanningProposal conflictsFor(Task task) => replanner.replan(
+    triggerTask: task,
+    trigger: ReplanningTrigger.conflict,
+    agenda: _tasks,
+    profile: _profile,
+    now: now,
+    energyState: energyState,
+  );
+
+  Future<ActionResult> reopenTask(Task task) => updateTask(
+    task.copyWith(
+      isCompleted: false,
+      clearCompletedAt: true,
+      clearEnergyFeedback: true,
+      clearActualDurationMinutes: true,
+      clearActualSatisfaction: true,
+      clearLastAttemptOutcome: true,
+      clearFeedbackEventId: true,
+      clearEnergyBeforeTask: true,
+      clearEnergyAfterTask: true,
+    ),
+    message: 'La tarea volvió a pendientes.',
+  );
+
+  /// Aplica una propuesta confirmada por el usuario. Si una escritura falla se
+  /// informa cuántos cambios quedaron aplicados; no se pierde ninguna tarea.
+  Future<ActionResult> applyReplanning(ReplanningProposal proposal) async {
+    if (!proposal.isValid || !proposal.hasChanges) {
+      return const ActionResult.error('La propuesta no se puede aplicar.');
+    }
+    var applied = 0;
+    for (final change in proposal.changes) {
+      final task = taskById(change.taskId);
+      if (task == null) continue;
+      final result = await updateTask(
+        task
+            .withoutSchedule()
+            .scheduledAt(change.newSlot.start)
+            .copyWith(
+              generatedByAlgorithm: true,
+              aiReason: change.reason,
+              clearLastAttemptOutcome: true,
+            ),
+      );
+      if (!result.ok) {
+        return ActionResult.error(
+          'Se aplicaron $applied de ${proposal.changes.length} cambios; revisa tu conexión e inténtalo de nuevo.',
+        );
+      }
+      applied++;
+    }
+    _celebration++;
+    notifyListeners();
+    return ActionResult(
+      'Agenda replanificada: $applied tarea${applied == 1 ? '' : 's'} movida${applied == 1 ? '' : 's'}.',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Perfil, energía y preferencias
+  // ---------------------------------------------------------------------------
+
+  Future<ActionResult> saveProfile(
+    UserProfile profile, {
+    String message = 'Perfil guardado.',
+  }) async {
+    try {
+      await profileRepository.saveProfile(profile);
+      _profile = profile;
+      notifyListeners();
+      return ActionResult(message);
+    } catch (_) {
+      return const ActionResult.error('No se pudo guardar el perfil.');
+    }
+  }
+
+  Future<void> reportEnergy(double level) async {
+    _settings = _settings.copyWith(
+      energyState: EnergyState(currentEnergy: level, updatedAt: now),
+    );
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  /// Energía mostrada: la informada, con el desgaste del tiempo transcurrido.
+  double? get displayedEnergy {
+    final state = energyState;
+    if (state == null) return null;
+    final at = now;
+    if (at.isBefore(state.updatedAt)) return state.currentEnergy;
+    return energyCalculator.update(state: state, at: at).energyAfter;
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _settings = _settings.copyWith(themeMode: mode);
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    _settings = _settings.copyWith(hapticsEnabled: enabled);
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  Future<void> setDisplayName(String? name) async {
+    final trimmed = name?.trim();
+    _settings = _settings.copyWith(
+      displayName: trimmed,
+      clearDisplayName: trimmed == null || trimmed.isEmpty,
+    );
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  Future<void> _saveSettingsQuietly() async {
+    try {
+      await settingsRepository.save(_settings);
+    } catch (error) {
+      debugPrint('No se pudieron guardar las preferencias: $error');
+    }
+  }
+}

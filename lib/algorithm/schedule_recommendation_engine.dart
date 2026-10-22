@@ -33,6 +33,11 @@ class ScheduleRecommendation {
   bool get isBest => role == RecommendationRole.best;
   bool get isAlternative => role == RecommendationRole.alternative;
 
+  /// Una propuesta del usuario imposible se muestra por transparencia, pero
+  /// no puede elegirse porque violaría disponibilidad, agenda o deadline.
+  bool get isSelectable =>
+      !(isUserProposal && userProposalConflict && !userProposalAdjusted);
+
   String get roleLabel {
     switch (role) {
       case RecommendationRole.best:
@@ -216,8 +221,15 @@ class ScheduleRecommendationEngine {
       // If userProposalResult.adjustedSlot == null (impossible), we'll handle it after alternatives
     }
 
-    // Step 5: Select reasonable alternatives (Role B) - separated from ALL selected so far
-    final maxAlternatives = maximumRecommendations - selected.length;
+    // Step 5: Select reasonable alternatives (Role B) - separated from ALL selected so far.
+    // Si la propuesta del usuario es imposible se le reserva un lugar para que
+    // el recorte final nunca la oculte.
+    final pendingImpossibleProposal =
+        userProposalResult != null && !userProposalAdded;
+    final maxAlternatives = (maximumRecommendations -
+            selected.length -
+            (pendingImpossibleProposal ? 1 : 0))
+        .clamp(0, maximumRecommendations);
     for (final candidate in candidates.skip(1)) {
       if (selected.where((r) => r.role == RecommendationRole.alternative).length >= maxAlternatives) {
         break;
@@ -293,72 +305,34 @@ class ScheduleRecommendationEngine {
     final preferredEnd = preferredStart.add(Duration(minutes: durationMinutes));
     final originalSlot = AvailableSlot(start: preferredStart, end: preferredEnd);
 
-    // Check if the original proposal fits in the user's USUAL AVAILABILITY (raw, before subtracting tasks)
-    // This determines if the preferred time is "within availability" vs "impossible"
-    bool fitsInUsualAvailability = false;
-    for (final range in profile.usualAvailability) {
-      final weekday = _weekdayFromDateTime(preferredStart);
-      if (!range.weekdays.contains(weekday)) continue;
-      final startMinutes = preferredStart.hour * 60 + preferredStart.minute;
-      final endMinutes = startMinutes + durationMinutes;
-      if (startMinutes >= range.startMinuteOfDay && endMinutes <= range.endMinuteOfDay) {
-        fitsInUsualAvailability = true;
-        break;
-      }
-    }
-
-    // Also check if it conflicts with any scheduled task
-    bool hasConflict = false;
-    for (final scheduledTask in agendaTasks) {
-      if (scheduledTask.isCompleted) continue;
-      final taskStart = scheduledTask.scheduledDate != null && scheduledTask.scheduledHour != null
-          ? DateTime(
-              scheduledTask.scheduledDate!.year,
-              scheduledTask.scheduledDate!.month,
-              scheduledTask.scheduledDate!.day,
-              scheduledTask.scheduledHour!,
-              scheduledTask.scheduledMinute ?? 0,
-            )
-          : null;
-      if (taskStart == null) continue;
-      final taskEnd = scheduledTask.durationMinutes != null && scheduledTask.durationMinutes! > 0
-          ? taskStart.add(Duration(minutes: scheduledTask.durationMinutes!))
-          : taskStart.add(const Duration(hours: 1));
-      if (preferredStart.isBefore(taskEnd) && preferredEnd.isAfter(taskStart)) {
-        hasConflict = true;
-        break;
-      }
-    }
-
-    if (fitsInUsualAvailability) {
-      if (!hasConflict) {
-        // Within availability and no conflict -> valid
-        return _UserProposalResult(
-          originalSlot: originalSlot,
-          adjustedSlot: originalSlot,
-          hasConflict: false,
-          wasAdjusted: false,
-        );
-      }
-
-      // Within availability but conflicts with a task -> try to find nearby adjustment
-      final adjustedSlot = _findNearestValidSlot(
-        preferredStart: preferredStart,
-        durationMinutes: durationMinutes,
-        freeWindows: freeWindows,
-        agendaTasks: agendaTasks,
+    // Las ventanas libres ya descuentan el pasado, el deadline, las rutinas
+    // fijas y la agenda; una propuesta contenida en una de ellas es válida.
+    final fitsFreeWindow = freeWindows.any(
+      (window) =>
+          !preferredStart.isBefore(window.start) &&
+          !preferredEnd.isAfter(window.end),
+    );
+    if (fitsFreeWindow) {
+      return _UserProposalResult(
+        originalSlot: originalSlot,
+        adjustedSlot: originalSlot,
+        hasConflict: false,
+        wasAdjusted: false,
       );
+    }
 
-      if (adjustedSlot != null) {
-        return _UserProposalResult(
-          originalSlot: originalSlot,
-          adjustedSlot: adjustedSlot,
-          hasConflict: true,
-          wasAdjusted: true,
-        );
-      }
-
-      // Conflict but no adjustment possible
+    // Fuera de la disponibilidad habitual (o en el pasado) no se ajusta: se
+    // muestra como imposible para que el usuario decida.
+    final weekday = _weekdayFromDateTime(preferredStart);
+    final startMinutes = preferredStart.hour * 60 + preferredStart.minute;
+    final endMinutes = startMinutes + durationMinutes;
+    final fitsInUsualAvailability = profile.usualAvailability.any(
+      (range) =>
+          range.weekdays.contains(weekday) &&
+          startMinutes >= range.startMinuteOfDay &&
+          endMinutes <= range.endMinuteOfDay,
+    );
+    if (!fitsInUsualAvailability || preferredStart.isBefore(now)) {
       return _UserProposalResult(
         originalSlot: originalSlot,
         adjustedSlot: null,
@@ -367,12 +341,17 @@ class ScheduleRecommendationEngine {
       );
     }
 
-    // Preferred time is OUTSIDE usual availability -> no adjustment, show as impossible
+    // Dentro de la disponibilidad pero ocupada: buscar el inicio libre más cercano.
+    final adjustedSlot = _findNearestValidSlot(
+      preferredStart: preferredStart,
+      durationMinutes: durationMinutes,
+      freeWindows: freeWindows,
+    );
     return _UserProposalResult(
       originalSlot: originalSlot,
-      adjustedSlot: null,
+      adjustedSlot: adjustedSlot,
       hasConflict: true,
-      wasAdjusted: false,
+      wasAdjusted: adjustedSlot != null,
     );
   }
 
@@ -384,51 +363,34 @@ class ScheduleRecommendationEngine {
     required DateTime preferredStart,
     required int durationMinutes,
     required List<AvailableSlot> freeWindows,
-    required List<Task> agendaTasks,
   }) {
     AvailableSlot? bestSlot;
-    int bestDiffMinutes = 999999;
+    int? bestDiffMinutes;
+    final requiredDuration = Duration(minutes: durationMinutes);
 
     for (final window in freeWindows) {
-      // Search forward and backward from preferred start within this window
-      final windowStart = window.start;
-      final windowEnd = window.end;
-      final requiredDuration = Duration(minutes: durationMinutes);
-
-      // Try start times at candidateStep intervals within the window
-      for (var start = windowStart;
-          !start.add(requiredDuration).isAfter(windowEnd);
+      // Además de la rejilla de 30 min se evalúan los extremos de la ventana,
+      // que suelen ser el inicio factible más próximo a la hora deseada.
+      final starts = <DateTime>{
+        window.start,
+        window.end.subtract(requiredDuration),
+      };
+      for (var start = window.start;
+          !start.add(requiredDuration).isAfter(window.end);
           start = start.add(const Duration(minutes: 30))) {
-        final end = start.add(requiredDuration);
-
-        // Check conflict with agenda
-        bool hasConflict = false;
-        for (final scheduledTask in agendaTasks) {
-          if (scheduledTask.isCompleted) continue;
-          final taskStart = scheduledTask.scheduledDate != null && scheduledTask.scheduledHour != null
-              ? DateTime(
-                  scheduledTask.scheduledDate!.year,
-                  scheduledTask.scheduledDate!.month,
-                  scheduledTask.scheduledDate!.day,
-                  scheduledTask.scheduledHour!,
-                  scheduledTask.scheduledMinute ?? 0,
-                )
-              : null;
-          if (taskStart == null) continue;
-          final taskEnd = scheduledTask.durationMinutes != null && scheduledTask.durationMinutes! > 0
-              ? taskStart.add(Duration(minutes: scheduledTask.durationMinutes!))
-              : taskStart.add(const Duration(hours: 1));
-          if (start.isBefore(taskEnd) && end.isAfter(taskStart)) {
-            hasConflict = true;
-            break;
-          }
+        starts.add(start);
+      }
+      for (final start in starts) {
+        if (start.isBefore(window.start) ||
+            start.add(requiredDuration).isAfter(window.end)) {
+          continue;
         }
-        if (hasConflict) continue;
-
         final diffMinutes = start.difference(preferredStart).inMinutes.abs();
-        if (diffMinutes < bestDiffMinutes) {
+        if (bestDiffMinutes == null ||
+            diffMinutes < bestDiffMinutes ||
+            (diffMinutes == bestDiffMinutes && start.isBefore(bestSlot!.start))) {
           bestDiffMinutes = diffMinutes;
-          bestSlot = AvailableSlot(start: start, end: end);
+          bestSlot = AvailableSlot(start: start, end: start.add(requiredDuration));
         }
       }
     }
@@ -466,12 +428,20 @@ class ScheduleRecommendationEngine {
         reasons.add('demanda energética moderada para ese momento');
       }
       if (score.urgency >= 70) reasons.add('deadline cercano');
+      final learned = score.learnedFit;
+      if (learned != null && learned >= 70) {
+        reasons.add('en esta franja te ha ido bien antes');
+      }
+      final perceived = score.perceivedEnergyFit;
+      if (perceived != null && perceived >= 75) {
+        reasons.add('coincide con tus horas de más energía');
+      }
       if (score.preferences >= 75) reasons.add('coincide con tus preferencias');
       if (score.temporalIntent >= 75) reasons.add('cerca de tu hora preferida');
     }
 
     if (reasons.isEmpty) return 'Horario factible según tu disponibilidad.';
-    return 'Conveniente por ${reasons.take(2).join(' y ')}.';
+    return 'Conveniente por ${reasons.take(3).join(', ').replaceFirst(RegExp(r', (?=[^,]*\$)'), ' y ')}.';
   }
 }
 

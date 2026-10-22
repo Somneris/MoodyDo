@@ -187,6 +187,56 @@ En modo debug, al final del dashboard aparece el botón “Scoring temporal · d
 - No se agregó Firebase, una base de datos adicional ni migración externa.
 - El repositorio del perfil está preparado, pero no se conecta aún al ciclo de vida de `HomeScreen` ni a una interfaz de edición de perfil.
 
+## Paso 8 — Registro de avance
+
+Esta sección registra el paso 8 a medida que avanza. Al cerrar el paso se consolida en las secciones anteriores.
+
+### Fase A · Auditoría (22-oct-2026)
+
+- Línea base: `flutter analyze` sin incidencias; `flutter test` con 80 pruebas aprobadas y 3 fallidas en `test/widget_test.dart`. Las fallidas esperaban textos o pasos de la interfaz anterior.
+- **El README estaba desactualizado.** Las piezas 6 y 7 sí existían en el código y estaban conectadas a la interfaz:
+  - La pieza 6 funcionaba de punta a punta.
+  - La pieza 7 estaba conectada, pero no producía efectos.
+- Fallos encontrados en la pieza 7:
+  - `AgendaReplanner` usaba `copyWith(x: null)`, que no borra el horario. Por eso nunca encontraba espacios.
+  - Además, movía las tareas que se solapaban en lugar de la tarea pospuesta.
+  - `ProfileLearning` exigía 3 muestras previas para guardar la primera, así que nunca aprendía. Tenía también un error de precedencia en `?? 0 +` y límites sin implementar.
+  - El historial aprendido no se usaba en ninguna puntuación.
+- Fallos encontrados en la interfaz:
+  - Toda la lógica de negocio vivía en `HomeScreen`.
+  - El header parpadeaba al saltar entre las páginas 0 y 2: `onPageChanged` recibía la página intermedia.
+  - La racha estaba fija en 7 y el nombre de usuario estaba escrito en el código.
+  - Los paquetes `glassmorphism`, `flutter_animate` y `provider` estaban declarados pero no se usaban.
+  - No había háptica y el fondo era estático.
+- No había Firebase ni archivos de configuración remota.
+
+### Fase B · Estabilización funcional
+
+- **Generador:** toda tarea agendada bloquea su franja, sea fija o reprogramable. Una recomendación nunca crea un solapamiento. Mover una tarea reprogramable requiere una replanificación confirmada.
+- **Motor de recomendaciones:**
+  - La propuesta del usuario se valida contra las ventanas libres, que ya descuentan el pasado, el deadline, las rutinas y la agenda.
+  - La propuesta imposible conserva su lugar y queda marcada con `isSelectable == false`.
+  - El ajuste busca el inicio libre más cercano.
+- **Replanificador** (reescrito):
+  - `ReplanningTrigger.postponed` e `interrupted` mueven la tarea afectada a un horario posterior.
+  - `conflict` mueve solo las tareas reprogramables que colisionan.
+  - Una tarea fija solo aparece en una propuesta si es la tarea pospuesta. En ese caso se marca `isFixed` para pedir autorización explícita.
+  - La agenda resultante se valida con el generador.
+- **Aprendizaje:**
+  - Se registran muestras desde la primera observación y el umbral de 3 decide cuándo una franja cuenta como "aprendida".
+  - Cada actualización está limitada a ±0,05 y el desvío acumulado a ±0,20.
+  - Se guarda un ajuste acumulado por objetivo y el feedback es idempotente (`feedbackKey`).
+  - Posponer o interrumpir cuenta como intento no completado.
+- **Scorer:** el componente de preferencias (10 %) ahora incluye la compatibilidad aprendida (categoría-hora y energía por franja) y los periodos de energía alta o baja declarados. Las explicaciones lo mencionan.
+- **Modelo y repositorios:**
+  - `Task` recibe `updatedAt` (lo asigna el repositorio y se necesita para sincronizar), getters de horario y nuevos flags de limpieza.
+  - `EnergyState` ahora es serializable.
+- **Nuevos componentes:**
+  - `AppController` (estado y casos de uso fuera de los widgets).
+  - `AppSettingsRepository` (tema, háptica, nombre y energía persistidos).
+  - `StreakCalculator` (racha real y logros derivados).
+- **Pruebas nuevas:** `agenda_replanner_test`, `profile_learning_test` y `app_controller_test`, además de casos nuevos en el motor y el generador. Resultado: 106 aprobadas. Siguen fallando las 3 pruebas de widgets previas, ligadas a la interfaz que se rediseña en la fase C.
+
 ## Historial del desarrollo del MVP
 
 ### Antes de las piezas 1 y 2

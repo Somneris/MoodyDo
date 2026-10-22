@@ -70,18 +70,16 @@ class AvailableSlotGenerator {
       return const [];
     }
 
-    // Only FIXED tasks are blockers; reprogrammable tasks can be moved by replanner
-    final fixedTasks = scheduledAgenda
-        .where((t) => t.schedulingFlexibility == TaskSchedulingFlexibility.fixed)
-        .toList();
-
+    // Toda tarea agendada (fija o reprogramable) ocupa su franja: una
+    // recomendación nunca crea un solapamiento. Mover una reprogramable solo
+    // es posible mediante una replanificación confirmada por el usuario.
     final blockers = <_TimeRange>[
       ..._weeklyRanges(
         profile.fixedRoutines.map((routine) => routine.timeRange),
         firstDay: firstDay,
         lastDay: lastDay,
       ),
-      ...fixedTasks.map(_taskBlock).whereType<_TimeRange>(),
+      ...scheduledAgenda.map(_taskBlock).whereType<_TimeRange>(),
     ];
 
     final freeWindows = _subtract(mergedAvailability, _merge(blockers));

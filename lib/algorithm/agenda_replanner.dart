@@ -1,11 +1,24 @@
 import 'available_slot_generator.dart';
 import 'schedule_recommendation_engine.dart';
-import 'slot_scorer.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../models/energy_state.dart';
 
-/// Resultado de una propuesta de replanificación
+/// Motivo que origina una replanificación.
+enum ReplanningTrigger {
+  /// El usuario pospuso la tarea: se busca un horario posterior.
+  postponed,
+
+  /// La tarea se interrumpió: se busca un horario a partir de ahora.
+  interrupted,
+
+  /// La tarea quedó en una franja ocupada: se mueven las reprogramables que
+  /// colisionan con ella.
+  conflict,
+}
+
+/// Resultado de una propuesta de replanificación. Nunca se aplica sola: la
+/// interfaz debe mostrarla y pedir confirmación.
 class ReplanningProposal {
   const ReplanningProposal({
     required this.changes,
@@ -27,6 +40,9 @@ class ReplanningProposal {
   final String? validationError;
 
   bool get hasChanges => changes.isNotEmpty;
+
+  /// Alguna tarea fija se movería; requiere autorización explícita.
+  bool get movesFixedTask => changes.any((change) => change.isFixed);
 }
 
 /// Un cambio individual en la replanificación
@@ -47,286 +63,277 @@ class ReplanningChange {
   final String reason;
   final bool isFixed;
 
-  String get formattedOld =>
-      '${_formatTime(oldSlot.start)}–${_formatTime(oldSlot.end)}';
-  String get formattedNew =>
-      '${_formatTime(newSlot.start)}–${_formatTime(newSlot.end)}';
+  String get formattedOld => _formatSlot(oldSlot);
+  String get formattedNew => _formatSlot(newSlot);
+
+  static String _formatSlot(AvailableSlot slot) {
+    const days = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    final day = '${days[slot.start.weekday - 1]} ${slot.start.day}';
+    return '$day · ${_formatTime(slot.start)}–${_formatTime(slot.end)}';
+  }
 
   static String _formatTime(DateTime dt) =>
       '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 }
 
-/// Motor de replanificación inteligente de agenda
+/// Replanificador heurístico de la agenda.
+///
+/// Reutiliza [ScheduleRecommendationEngine] para elegir horarios y
+/// [AvailableSlotGenerator] para validar que la agenda resultante no tenga
+/// solapamientos ni quede fuera de la disponibilidad. Las tareas fijas solo
+/// se proponen para mover cuando son la tarea que el usuario pospuso o
+/// interrumpió, y quedan marcadas para que la confirmación sea explícita.
 class AgendaReplanner {
   AgendaReplanner({
     AvailableSlotGenerator? slotGenerator,
     ScheduleRecommendationEngine? recommendationEngine,
-    SlotScorer? slotScorer,
-  }) : slotGenerator = slotGenerator ?? AvailableSlotGenerator(),
-       recommendationEngine = recommendationEngine ?? ScheduleRecommendationEngine(),
-       slotScorer = slotScorer ?? SlotScorer();
+  }) : slotGenerator = slotGenerator ?? const AvailableSlotGenerator(),
+       recommendationEngine =
+           recommendationEngine ?? ScheduleRecommendationEngine();
 
   final AvailableSlotGenerator slotGenerator;
   final ScheduleRecommendationEngine recommendationEngine;
-  final SlotScorer slotScorer;
 
-  /// Analiza y propone una replanificación para acomodar un cambio
-  ///
-  /// [triggerTask] - La tarea que provocó el cambio (pospuesta, duración cambiada, etc.)
-  /// [triggerChange] - Descripción del cambio que originó la replanificación
-  /// [agenda] - Todas las tareas actuales
-  /// [profile] - Perfil del usuario
-  /// [now] - Momento actual
-  /// [energyState] - Estado energético actual
-  ///
-  /// Retorna una propuesta de replanificación (válida o con error)
   ReplanningProposal replan({
     required Task triggerTask,
-    required String triggerChange,
+    required ReplanningTrigger trigger,
     required List<Task> agenda,
     required UserProfile profile,
     required DateTime now,
     EnergyState? energyState,
   }) {
-    final allTasks = agenda.toList(growable: false);
+    if (triggerTask.id == null) {
+      return const ReplanningProposal(
+        changes: [],
+        explanation: 'La tarea aún no está guardada.',
+        isValid: false,
+        validationError: 'Tarea sin identificador.',
+      );
+    }
+    return switch (trigger) {
+      ReplanningTrigger.postponed || ReplanningTrigger.interrupted =>
+        _rescheduleTrigger(
+          triggerTask: triggerTask,
+          trigger: trigger,
+          agenda: agenda,
+          profile: profile,
+          now: now,
+          energyState: energyState,
+        ),
+      ReplanningTrigger.conflict => _resolveConflicts(
+        triggerTask: triggerTask,
+        agenda: agenda,
+        profile: profile,
+        now: now,
+        energyState: energyState,
+      ),
+    };
+  }
 
-    // 1. Identificar tareas afectadas (conflictos directos con el trigger)
-    final affectedTasks = _findAffectedTasks(
-      triggerTask: triggerTask,
-      triggerChange: triggerChange,
-      agenda: allTasks,
-      now: now,
+  ReplanningProposal _rescheduleTrigger({
+    required Task triggerTask,
+    required ReplanningTrigger trigger,
+    required List<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final oldSlot = _taskToSlot(triggerTask);
+    // Posponer implica "más tarde": no se vuelve a proponer la misma franja.
+    var searchFrom = now;
+    if (trigger == ReplanningTrigger.postponed && oldSlot != null) {
+      if (oldSlot.end.isAfter(searchFrom)) searchFrom = oldSlot.end;
+    }
+
+    final recommendations = recommendationEngine.recommend(
+      task: triggerTask.withoutSchedule(),
+      profile: profile,
+      agenda: agenda.where((task) => task.id != triggerTask.id),
+      now: searchFrom,
+      energyState: energyState,
     );
-
-    if (affectedTasks.isEmpty) {
+    final best = recommendations.where((r) => r.isSelectable).firstOrNull;
+    if (best == null) {
       return ReplanningProposal(
         changes: const [],
+        explanation:
+            'No hay horarios viables para "${triggerTask.title}" en los próximos '
+            '${slotGenerator.horizonDays} días.',
+        isValid: false,
+        validationError:
+            'Sin espacios libres dentro de tu disponibilidad. Puedes elegir un horario manualmente.',
+      );
+    }
+
+    final label = trigger == ReplanningTrigger.postponed
+        ? 'pospuesta'
+        : 'interrumpida';
+    final change = ReplanningChange(
+      taskId: triggerTask.id!,
+      taskTitle: triggerTask.title,
+      oldSlot: oldSlot ?? best.slot,
+      newSlot: best.slot,
+      reason: 'Tarea $label. ${best.explanation}',
+      isFixed: triggerTask.isFixed,
+    );
+    return _validated(
+      changes: [change],
+      agenda: agenda,
+      profile: profile,
+      now: now,
+      explanation: triggerTask.isFixed
+          ? '"${triggerTask.title}" es fija: solo se moverá si lo autorizas.'
+          : 'Se propone mover "${triggerTask.title}" al siguiente horario conveniente.',
+    );
+  }
+
+  ReplanningProposal _resolveConflicts({
+    required Task triggerTask,
+    required List<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final triggerSlot = _taskToSlot(triggerTask);
+    if (triggerSlot == null) {
+      return const ReplanningProposal(
+        changes: [],
+        explanation: 'La tarea no tiene horario asignado.',
+        isValid: true,
+      );
+    }
+
+    final affected = agenda.where((task) {
+      if (task.id == triggerTask.id || task.isCompleted) return false;
+      final slot = _taskToSlot(task);
+      return slot != null && _overlaps(slot, triggerSlot);
+    }).toList()..sort(_byStart);
+
+    if (affected.isEmpty) {
+      return const ReplanningProposal(
+        changes: [],
         explanation: 'No se detectaron conflictos que requieran replanificación.',
         isValid: true,
       );
     }
 
-    // 2. Clasificar: fijas vs reprogramables
-    affectedTasks
-        .where((t) => t.schedulingFlexibility == TaskSchedulingFlexibility.fixed)
-        .toList(); // Fixed tasks identified but not moved
-    final reprogrammableTasks = affectedTasks
-        .where((t) => t.schedulingFlexibility == TaskSchedulingFlexibility.reprogrammable)
-        .toList();
-
-    if (reprogrammableTasks.isEmpty) {
+    final fixed = affected.where((task) => task.isFixed).toList();
+    if (fixed.isNotEmpty) {
+      final names = fixed.map((task) => '"${task.title}"').join(', ');
       return ReplanningProposal(
         changes: const [],
-        explanation:
-            'Las tareas afectadas son fijas y no pueden moverse automáticamente.',
+        explanation: 'Coincide con $names, que es fija y no se moverá.',
         isValid: false,
-        validationError: 'Solo tareas fijas afectadas; se requiere intervención manual.',
+        validationError:
+            'Conflicto con una actividad fija; elige otro horario manualmente.',
       );
     }
 
-    // 3. Calcular nuevos slots para tareas reprogramables
     final changes = <ReplanningChange>[];
-    var currentAgenda = allTasks;
-
-    for (final task in reprogrammableTasks) {
-      // Generar recomendaciones para esta tarea
+    var simulated = List<Task>.of(agenda);
+    for (final task in affected) {
       final recommendations = recommendationEngine.recommend(
-        task: task.copyWith(
-          // Quitar horario actual para buscar nuevo
-          scheduledDate: null,
-          scheduledHour: null,
-          scheduledMinute: null,
-        ),
+        task: task.withoutSchedule(),
         profile: profile,
-        agenda: currentAgenda.where((t) => t.id != task.id).toList(),
+        agenda: simulated.where((other) => other.id != task.id),
         now: now,
         energyState: energyState,
       );
-
-      if (recommendations.isEmpty) {
+      final best = recommendations.where((r) => r.isSelectable).firstOrNull;
+      if (best == null) {
         return ReplanningProposal(
           changes: const [],
-          explanation:
-              'No se encontraron horarios viables para "${task.title}".',
+          explanation: 'No se encontraron horarios viables para "${task.title}".',
           isValid: false,
-          validationError: 'Sin slots disponibles para tarea reprogramable.',
+          validationError: 'Sin espacios libres para una tarea reprogramable.',
         );
       }
-
-      // Usar la mejor recomendación
-      final bestRec = recommendations.first;
-      final oldSlot = _taskToSlot(task);
-      final newSlot = bestRec.slot;
-
-      if (oldSlot == null) continue; // Skip if no current slot
-
-      changes.add(ReplanningChange(
-        taskId: task.id!,
-        taskTitle: task.title,
-        oldSlot: oldSlot,
-        newSlot: newSlot,
-        reason: 'Reubicada por: $triggerChange',
-      ));
-
-      // Actualizar agenda simulada para siguiente iteración
-      currentAgenda = currentAgenda.map((t) {
-        if (t.id == task.id) {
-          return t.copyWith(
-            scheduledDate: DateTime(newSlot.start.year, newSlot.start.month, newSlot.start.day),
-            scheduledHour: newSlot.start.hour,
-            scheduledMinute: newSlot.start.minute,
-          );
-        }
-        return t;
-      }).toList();
+      changes.add(
+        ReplanningChange(
+          taskId: task.id!,
+          taskTitle: task.title,
+          oldSlot: _taskToSlot(task)!,
+          newSlot: best.slot,
+          reason: 'Coincidía con "${triggerTask.title}". ${best.explanation}',
+        ),
+      );
+      simulated = [
+        for (final other in simulated)
+          other.id == task.id ? other.scheduledAt(best.slot.start) : other,
+      ];
     }
 
-    // 4. Verificar viabilidad global (sin nuevos conflictos en cadena)
-    final validation = _validateGlobalViability(
+    final count = changes.length;
+    return _validated(
       changes: changes,
-      currentAgenda: currentAgenda,
+      agenda: agenda,
       profile: profile,
       now: now,
+      explanation:
+          'Se moverán $count tarea${count > 1 ? 's' : ''} reprogramable${count > 1 ? 's' : ''} '
+          'para liberar el horario de "${triggerTask.title}".',
     );
+  }
 
-    if (!validation.isValid) {
-      return ReplanningProposal(
-        changes: changes,
-        explanation: validation.error!,
-        isValid: false,
-        validationError: validation.error,
+  /// Aplica los cambios sobre una copia de la agenda y comprueba que cada
+  /// tarea movida quede en un espacio libre real (disponibilidad, rutinas y
+  /// sin solapamientos con el resto de la agenda resultante).
+  ReplanningProposal _validated({
+    required List<ReplanningChange> changes,
+    required List<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    required String explanation,
+  }) {
+    final byId = {for (final change in changes) change.taskId: change};
+    final result = [
+      for (final task in agenda)
+        byId.containsKey(task.id)
+            ? task.scheduledAt(byId[task.id]!.newSlot.start)
+            : task,
+    ];
+
+    for (final change in changes) {
+      final moved = result.firstWhere((task) => task.id == change.taskId);
+      final windows = slotGenerator.generate(
+        task: moved.withoutSchedule(),
+        profile: profile,
+        agenda: result.where((task) => task.id != change.taskId),
+        now: now,
       );
+      final fits = windows.any(
+        (window) =>
+            !change.newSlot.start.isBefore(window.start) &&
+            !change.newSlot.end.isAfter(window.end),
+      );
+      if (!fits) {
+        final error =
+            'El nuevo horario de "${change.taskTitle}" generaría un conflicto.';
+        return ReplanningProposal(
+          changes: changes,
+          explanation: error,
+          isValid: false,
+          validationError: error,
+        );
+      }
     }
 
-    // 5. Generar explicación
-    final explanation = _generateExplanation(changes, triggerChange);
-
     return ReplanningProposal(
-      changes: changes,
+      changes: List.unmodifiable(changes),
       explanation: explanation,
       isValid: true,
     );
   }
 
-  /// Encuentra tareas que colisionan con el cambio del trigger
-  List<Task> _findAffectedTasks({
-    required Task triggerTask,
-    required String triggerChange,
-    required List<Task> agenda,
-    required DateTime now,
-  }) {
-    final affected = <Task>[];
-    final triggerSlot = _taskToSlot(triggerTask);
-    if (triggerSlot == null) return affected;
+  static int _byStart(Task a, Task b) =>
+      a.scheduledStart!.compareTo(b.scheduledStart!);
 
-    for (final task in agenda) {
-      if (task.id == triggerTask.id || task.isCompleted) continue;
-      final taskSlot = _taskToSlot(task);
-      if (taskSlot == null) continue;
+  static bool _overlaps(AvailableSlot a, AvailableSlot b) =>
+      a.start.isBefore(b.end) && a.end.isAfter(b.start);
 
-      // Verificar solapamiento
-      if (triggerSlot.start.isBefore(taskSlot.end) &&
-          triggerSlot.end.isAfter(taskSlot.start)) {
-        affected.add(task);
-      }
-    }
-
-    return affected;
+  static AvailableSlot? _taskToSlot(Task task) {
+    final start = task.scheduledStart;
+    if (start == null) return null;
+    return AvailableSlot(start: start, end: task.scheduledEnd!);
   }
-
-  /// Convierte una tarea programada a AvailableSlot
-  AvailableSlot? _taskToSlot(Task task) {
-    if (task.scheduledDate == null || task.scheduledHour == null) return null;
-    final start = DateTime(
-      task.scheduledDate!.year,
-      task.scheduledDate!.month,
-      task.scheduledDate!.day,
-      task.scheduledHour!,
-      task.scheduledMinute ?? 0,
-    );
-    final duration = task.durationMinutes ?? 60;
-    final end = start.add(Duration(minutes: duration));
-    return AvailableSlot(start: start, end: end);
-  }
-
-  /// Valida que la replanificación no cree nuevos conflictos
-  _ValidationResult _validateGlobalViability({
-    required List<ReplanningChange> changes,
-    required List<Task> currentAgenda,
-    required UserProfile profile,
-    required DateTime now,
-  }) {
-    // Verificar que no hay solapamientos entre tareas movidas
-    final movedSlots = <AvailableSlot>[];
-    for (final change in changes) {
-      for (final existing in movedSlots) {
-        if (change.newSlot.start.isBefore(existing.end) &&
-            change.newSlot.end.isAfter(existing.start)) {
-          return _ValidationResult(
-            isValid: false,
-            error: 'Conflicto en cadena: "${change.taskTitle}" se solapa con otra tarea movida.',
-          );
-        }
-      }
-      movedSlots.add(change.newSlot);
-    }
-
-    // Verificar contra tareas fijas no movidas
-    for (final change in changes) {
-      for (final task in currentAgenda) {
-        if (task.id == change.taskId) continue;
-        if (task.schedulingFlexibility == TaskSchedulingFlexibility.fixed) {
-          final taskSlot = _taskToSlot(task);
-          if (taskSlot != null &&
-              change.newSlot.start.isBefore(taskSlot.end) &&
-              change.newSlot.end.isAfter(taskSlot.start)) {
-            return _ValidationResult(
-              isValid: false,
-              error: 'Conflicto con tarea fija "${task.title}".',
-            );
-          }
-        }
-      }
-    }
-
-    // Verificar que los nuevos slots caben en disponibilidad
-    for (final change in changes) {
-      final freeWindows = slotGenerator.generate(
-        task: currentAgenda.firstWhere((t) => t.id == change.taskId),
-        profile: profile,
-        agenda: currentAgenda.where((t) => t.id != change.taskId).toList(),
-        now: now,
-      );
-      bool fits = false;
-      for (final window in freeWindows) {
-        if (!change.newSlot.start.isBefore(window.start) &&
-            !change.newSlot.end.isAfter(window.end)) {
-          fits = true;
-          break;
-        }
-      }
-      if (!fits) {
-        return _ValidationResult(
-          isValid: false,
-          error: 'Nuevo horario para "${change.taskTitle}" fuera de disponibilidad.',
-        );
-      }
-    }
-
-    return _ValidationResult(isValid: true);
-  }
-
-  String _generateExplanation(List<ReplanningChange> changes, String triggerChange) {
-    if (changes.isEmpty) return 'Sin cambios necesarios.';
-
-    final taskNames = changes.map((c) => c.taskTitle).join(', ');
-    final count = changes.length;
-    return 'Se moverán $count tarea${count > 1 ? 's' : ''} ($taskNames) debido a: $triggerChange.';
-  }
-}
-
-class _ValidationResult {
-  const _ValidationResult({required this.isValid, this.error});
-  final bool isValid;
-  final String? error;
 }

@@ -44,6 +44,7 @@ class SlotScoringConfig {
     this.satisfactionMinimum = 1,
     this.satisfactionMaximum = 5,
     this.urgencyHorizon = const Duration(days: 7),
+    this.learnedMinimumSamples = 3,
   }) : weights = weights ?? SlotScoringWeights() {
     if (satisfactionMinimum >= satisfactionMaximum) {
       throw ArgumentError('Satisfaction minimum must be less than maximum.');
@@ -57,6 +58,9 @@ class SlotScoringConfig {
   final int satisfactionMinimum;
   final int satisfactionMaximum;
   final Duration urgencyHorizon;
+
+  /// Observaciones mínimas para que el historial aprendido influya.
+  final int learnedMinimumSamples;
 }
 
 class SlotScoreBreakdown {
@@ -79,6 +83,8 @@ class SlotScoreBreakdown {
     required this.projectedEnergy,
     required this.estimatedTaskEnergyCost,
     required List<String> neutralizedInputs,
+    this.learnedFit,
+    this.perceivedEnergyFit,
   }) : neutralizedInputs = List.unmodifiable(neutralizedInputs);
 
   final double score;
@@ -99,6 +105,13 @@ class SlotScoreBreakdown {
   final double? projectedEnergy;
   final double? estimatedTaskEnergyCost;
   final List<String> neutralizedInputs;
+
+  /// Compatibilidad aprendida (0-100) de la franja según el historial, o
+  /// `null` si todavía no hay suficientes observaciones.
+  final double? learnedFit;
+
+  /// Coincidencia (0-100) con los periodos de energía alta/baja declarados.
+  final double? perceivedEnergyFit;
 }
 
 class SlotScorer {
@@ -136,12 +149,15 @@ class SlotScorer {
       energyState: energyState,
       neutralizedInputs: neutralizedInputs,
     );
+    final learnedFit = _learnedFit(task, slot, profile);
+    final perceivedEnergyFit = _perceivedEnergyFit(task, slot, profile);
     final preferences = _preferenceScore(
       task: task,
       slot: slot,
       profile: profile,
       agenda: agendaTasks,
       neutralizedInputs: neutralizedInputs,
+      extraValues: [?learnedFit, ?perceivedEnergyFit],
     );
     final temporalIntent = _temporalIntentScore(
       task: task,
@@ -184,7 +200,62 @@ class SlotScorer {
       projectedEnergy: energy.projectedEnergy,
       estimatedTaskEnergyCost: energy.taskCost,
       neutralizedInputs: neutralizedInputs,
+      learnedFit: learnedFit,
+      perceivedEnergyFit: perceivedEnergyFit,
     );
+  }
+
+  /// Historial aprendido por [ProfileLearning]: compatibilidad de la categoría
+  /// a esa hora y energía media reportada en la franja. Solo cuenta cuando hay
+  /// [SlotScoringConfig.learnedMinimumSamples] observaciones.
+  double? _learnedFit(Task task, AvailableSlot slot, UserProfile profile) {
+    final history = profile.history;
+    final hour = slot.start.hour;
+    final weekday = Weekday.values[slot.start.weekday - 1];
+    final minimum = config.learnedMinimumSamples;
+    final values = <double>[];
+
+    final category = task.category?.trim().toLowerCase();
+    if (category != null && category.isNotEmpty) {
+      for (final entry in history.taskTimeCompatibility) {
+        if (entry.hourOfDay == hour &&
+            entry.sampleCount >= minimum &&
+            entry.taskCategory.trim().toLowerCase() == category) {
+          values.add(entry.compatibility.clamp(0, 1) * 100);
+          break;
+        }
+      }
+    }
+
+    HourlyEnergyPattern? pattern;
+    for (final entry in history.hourlyEnergyPatterns) {
+      if (entry.hourOfDay != hour || entry.sampleCount < minimum) continue;
+      if (entry.weekday == weekday) {
+        pattern = entry;
+        break;
+      }
+      if (entry.weekday == null) pattern ??= entry;
+    }
+    if (pattern != null) values.add(pattern.averageEnergy.clamp(0, 1) * 100);
+
+    if (values.isEmpty) return null;
+    return values.reduce((a, b) => a + b) / values.length;
+  }
+
+  double? _perceivedEnergyFit(
+    Task task,
+    AvailableSlot slot,
+    UserProfile profile,
+  ) {
+    final duration = task.durationMinutes;
+    if (duration == null || duration <= 0) return null;
+    final high = profile.perceivedHighEnergyPeriods;
+    final low = profile.perceivedLowEnergyPeriods;
+    if (high.isEmpty && low.isEmpty) return null;
+    final end = slot.start.add(Duration(minutes: duration));
+    final highOverlap = high.isEmpty ? 0 : _rangeOverlapScore(slot.start, end, high);
+    final lowOverlap = low.isEmpty ? 0 : _rangeOverlapScore(slot.start, end, low);
+    return (50 + (highOverlap - lowOverlap) / 2).clamp(0, 100).toDouble();
   }
 
   double _priorityScore(int? importance, List<String> neutralizedInputs) {
@@ -255,8 +326,9 @@ class SlotScorer {
     required UserProfile profile,
     required List<Task> agenda,
     required List<String> neutralizedInputs,
+    List<double> extraValues = const [],
   }) {
-    final values = <double>[];
+    final values = <double>[...extraValues];
     final durationMinutes = task.durationMinutes;
     if (durationMinutes == null || durationMinutes <= 0) {
       neutralizedInputs.add('task.durationMinutes');
