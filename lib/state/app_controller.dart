@@ -125,17 +125,11 @@ class AppController extends ChangeNotifier {
   bool _isSameDay(DateTime? a, DateTime b) =>
       a != null && a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// Tareas de hoy: agendadas hoy o sin fecha (pendientes generales).
+  /// Tareas agendadas hoy. Las tareas sin fecha se listan aparte
+  /// ([unscheduledTasks]) y no cuentan en el progreso del día.
   List<Task> get todayTasks {
     final today = now;
-    return _sorted(
-      _tasks.where(
-        (task) =>
-            _isSameDay(task.scheduledDate, today) ||
-            (task.scheduledDate == null &&
-                (!task.isCompleted || _isSameDay(task.completedAt, today))),
-      ),
-    );
+    return _sorted(_tasks.where((task) => _isSameDay(task.scheduledDate, today)));
   }
 
   List<Task> get pendingToday =>
@@ -144,12 +138,10 @@ class AppController extends ChangeNotifier {
   List<Task> get completedToday =>
       todayTasks.where((task) => task.isCompleted).toList();
 
-  /// Tarea actual o próxima del día para la tarjeta "En este momento".
-  Task? get currentTask {
-    final pending = pendingToday;
-    return NowSelector.currentOrNext(pending, now: now) ??
-        (pending.isEmpty ? null : pending.first);
-  }
+  /// Tarea actual o próxima del día para la tarjeta "En este momento":
+  /// la que está ocurriendo, la siguiente que empieza o, si todas las de hoy
+  /// ya pasaron, la pendiente más importante.
+  Task? get currentTask => NowSelector.currentOrNext(pendingToday, now: now);
 
   double get todayProgress {
     final total = todayTasks.length;

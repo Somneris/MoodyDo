@@ -44,7 +44,7 @@ class InputPreview extends StatelessWidget {
       chips.add(
         _PreviewChip(
           label: _formatDate(date),
-          color: AppColors.blue,
+          color: AppColors.cyan,
           removeTooltip: 'Quitar fecha',
           onRemove: onRemoveDate,
         ),
@@ -54,7 +54,7 @@ class InputPreview extends StatelessWidget {
       chips.add(
         _PreviewChip(
           label: _formatTime(task.scheduledHour!, task.scheduledMinute ?? 0),
-          color: AppColors.blue,
+          color: AppColors.cyan,
           removeTooltip: 'Quitar hora',
           onRemove: onRemoveTime,
         ),
@@ -64,7 +64,7 @@ class InputPreview extends StatelessWidget {
       chips.add(
         _PreviewChip(
           label: task.category!,
-          color: AppColors.blue,
+          color: AppColors.cyan,
           removeTooltip: 'Quitar categoría',
           onRemove: onRemoveCategory,
         ),
@@ -124,7 +124,7 @@ class InputPreview extends StatelessWidget {
     );
 
     return Container(
-      decoration: AppSurfaces.raised(context, radius: 16, depth: 2),
+      decoration: AppSurfaces.raised(context, radius: 18, depth: 3, outlined: true),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,14 +136,14 @@ class InputPreview extends StatelessWidget {
                 task.type == TaskType.task
                     ? Icons.check_box_rounded
                     : Icons.calendar_month_rounded,
-                color: AppColors.blue,
+                color: AppColors.cyan,
                 size: 20,
               ),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   task.title,
-                  style: AppText.cardTitle,
+                  style: AppText.cardTitle.copyWith(color: context.moody.textPrimary),
                   textAlign: TextAlign.left,
                 ),
               ),
@@ -285,7 +285,7 @@ class _ScheduleChip extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: AppColors.blue,
+              color: AppColors.cyan,
             ),
           ),
           _removeButton('Quitar fecha', onRemoveDate),
@@ -302,7 +302,7 @@ class _ScheduleChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: const Padding(
         padding: EdgeInsets.all(3),
-        child: Icon(Icons.close_rounded, size: 13, color: AppColors.blue),
+        child: Icon(Icons.close_rounded, size: 13, color: AppColors.cyan),
       ),
     ),
   );

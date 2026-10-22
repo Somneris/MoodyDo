@@ -125,7 +125,7 @@ class _InputDetailsState extends State<InputDetails> {
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: Container(
-        decoration: AppSurfaces.raised(context, radius: 16, depth: 2),
+        decoration: AppSurfaces.sunken(context, radius: 18),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: _activeField == _ManualField.none
             ? _buildIconRow()
@@ -678,13 +678,13 @@ class _DetailButton extends StatelessWidget {
       onPressed: onTap,
       style: IconButton.styleFrom(
         backgroundColor: selected
-            ? const Color(0xFFD7F0E3)
-            : const Color(0xFFECF7F0),
+            ? AppColors.leaf.withValues(alpha: 0.22)
+            : context.moody.surfaceSunken,
       ),
       icon: Icon(
         icon,
         size: 19,
-        color: selected ? AppColors.greenDeep : AppColors.textSecondary,
+        color: selected ? AppColors.leaf : context.moody.textSecondary,
       ),
     );
   }
@@ -712,11 +712,11 @@ class _ChoiceChip extends StatelessWidget {
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: selected ? AppColors.greenDeep : AppColors.blueDeep,
+        color: selected ? AppColors.leaf : context.moody.textPrimary,
       ),
       backgroundColor: selected
-          ? const Color(0xFFD7F0E3)
-          : const Color(0xFFEAF4F8),
+          ? AppColors.leaf.withValues(alpha: 0.2)
+          : context.moody.surfaceSunken,
       side: BorderSide.none,
       visualDensity: VisualDensity.compact,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),

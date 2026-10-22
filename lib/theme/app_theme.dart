@@ -1,109 +1,217 @@
 import 'package:flutter/material.dart';
 
 /// -----------------------------------------------------------------------
-/// PALETA
-/// Azul = confianza / organización / estabilidad
-/// Verde = progreso / bienestar / equilibrio
-/// Un toque amarillento en el fondo para que el degradado se sienta cálido
-/// y "vivo" en vez de frío.
+/// SISTEMA VISUAL DE MOODYDO
+///
+/// Dirección: azul profundo atmosférico, luz azul/cian, hoja verde como
+/// marca y acentos cálidos solo cuando aportan significado (racha,
+/// prioridad). Las superficies usan una sombra plana de un único color con
+/// un pequeño desplazamiento vertical, sin desenfoques ni bordes gruesos.
 /// -----------------------------------------------------------------------
+
+/// Acentos de marca. Funcionan sobre fondo oscuro y claro.
 class AppColors {
   AppColors._();
 
-  // Texto
-  static const Color textPrimary = Color(0xFF19343A);
-  static const Color textSecondary = Color(0xFF4F686E);
-  static const Color textMuted = Color(0xFF74878C);
+  static const Color electricBlue = Color(0xFF3D8BFF);
+  static const Color blue = Color(0xFF4FA3FF);
+  static const Color cyan = Color(0xFF4FD1E8);
+  static const Color leaf = Color(0xFF3FD68F);
+  static const Color leafDeep = Color(0xFF1FAE73);
+  static const Color flame = Color(0xFFFF8A3D);
+  static const Color amber = Color(0xFFFFC24D);
+  static const Color red = Color(0xFFFF5A6A);
 
-  // Marca
-  static const Color blue = Color(0xFF55C5D8);
-  static const Color blueDeep = Color(0xFF218EA5);
-  static const Color green = Color(0xFF78D99B);
-  static const Color greenDeep = Color(0xFF329B61);
-  static const Color amber = Color(0xFFB78126);
-  static const Color flame = Color(0xFFE97843);
-  static const Color priorityOrange = Color(0xFFE17D39);
-  static const Color priorityRed = Color(0xFFD95768);
-  static const Color warmGlow = Color(0xFFE5B84D);
-
-  // Fondo (degradado principal de toda la app)
-  static const Color bgTop = Color(0xFFFCFEFD);
-  static const Color bgMid = Color(0xFFF5FBF8);
-  static const Color bgBottom = Color(0xFFF2FAFC);
-
-  // Glass
-  static const Color glassFill = Color(0xE8FFFFFF);
-  static const Color glassFillStrong = Color(0xF5FFFFFF);
-  static const Color glassBorder = Color(0x263A5D63);
-  static const Color glassShadow = Color(0x170D3940);
-
-  // Estados / chips
-  static const Color priorityHigh = priorityRed;
+  // Alias semánticos usados por los componentes.
+  static const Color blueDeep = electricBlue;
+  static const Color green = leaf;
+  static const Color greenDeep = leafDeep;
+  static const Color priorityRed = red;
+  static const Color priorityOrange = Color(0xFFFFA24D);
+  static const Color priorityHigh = red;
   static const Color priorityMedium = priorityOrange;
-  static const Color priorityLow = green;
-  static const Color moodHappy = Color(0xFF329B61);
-  static const Color moodNeutral = Color(0xFF74878C);
-  static const Color moodFun = Color(0xFF218EA5);
+  static const Color priorityLow = leaf;
+  static const Color moodHappy = leaf;
+  static const Color moodNeutral = Color(0xFF8FA6C2);
+  static const Color moodFun = cyan;
+  static const Color aiBadge = cyan;
 
-  static const Color aiBadge = Color(0xFF218EA5);
+  static Color priority(int? importance) => switch (importance) {
+    3 => priorityHigh,
+    2 => priorityMedium,
+    1 => priorityLow,
+    _ => moodNeutral,
+  };
+}
 
-  static Color shadow(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const Color(0x55000000)
-      : const Color(0x26329B61);
+/// Colores dependientes del tema (superficies, texto y luz ambiental).
+@immutable
+class MoodyColors extends ThemeExtension<MoodyColors> {
+  const MoodyColors({
+    required this.background,
+    required this.backgroundDeep,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.surfaceSunken,
+    required this.stroke,
+    required this.shadow,
+    required this.highlight,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.glowBlue,
+    required this.glowCyan,
+    required this.isDark,
+  });
+
+  final Color background;
+  final Color backgroundDeep;
+  final Color surface;
+  final Color surfaceRaised;
+  final Color surfaceSunken;
+  final Color stroke;
+  final Color shadow;
+  final Color highlight;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color glowBlue;
+  final Color glowCyan;
+  final bool isDark;
+
+  static const dark = MoodyColors(
+    background: Color(0xFF07152A),
+    backgroundDeep: Color(0xFF040B18),
+    surface: Color(0xFF0E223B),
+    surfaceRaised: Color(0xFF142C4A),
+    surfaceSunken: Color(0xFF0A1A2E),
+    stroke: Color(0x2E7FB2E5),
+    shadow: Color(0xFF030A16),
+    highlight: Color(0x14FFFFFF),
+    textPrimary: Color(0xFFEAF2FF),
+    textSecondary: Color(0xFFADC0D9),
+    textMuted: Color(0xFF7189A8),
+    glowBlue: Color(0xFF1C4FB8),
+    glowCyan: Color(0xFF138FB0),
+    isDark: true,
+  );
+
+  static const light = MoodyColors(
+    background: Color(0xFFEAF2FB),
+    backgroundDeep: Color(0xFFDCE8F6),
+    surface: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFF6FAFF),
+    surfaceSunken: Color(0xFFE6EEF8),
+    stroke: Color(0xFFD3E0EF),
+    shadow: Color(0xFFC7D7EA),
+    highlight: Color(0x00FFFFFF),
+    textPrimary: Color(0xFF0E2340),
+    textSecondary: Color(0xFF46607F),
+    textMuted: Color(0xFF7A8FA9),
+    glowBlue: Color(0xFF9CC2FF),
+    glowCyan: Color(0xFF9FE6F2),
+    isDark: false,
+  );
+
+  @override
+  MoodyColors copyWith() => this;
+
+  @override
+  MoodyColors lerp(MoodyColors? other, double t) {
+    if (other == null) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return MoodyColors(
+      background: c(background, other.background),
+      backgroundDeep: c(backgroundDeep, other.backgroundDeep),
+      surface: c(surface, other.surface),
+      surfaceRaised: c(surfaceRaised, other.surfaceRaised),
+      surfaceSunken: c(surfaceSunken, other.surfaceSunken),
+      stroke: c(stroke, other.stroke),
+      shadow: c(shadow, other.shadow),
+      highlight: c(highlight, other.highlight),
+      textPrimary: c(textPrimary, other.textPrimary),
+      textSecondary: c(textSecondary, other.textSecondary),
+      textMuted: c(textMuted, other.textMuted),
+      glowBlue: c(glowBlue, other.glowBlue),
+      glowCyan: c(glowCyan, other.glowCyan),
+      isDark: t < 0.5 ? isDark : other.isDark,
+    );
+  }
+}
+
+extension MoodyThemeContext on BuildContext {
+  MoodyColors get moody =>
+      Theme.of(this).extension<MoodyColors>() ?? MoodyColors.dark;
 }
 
 class AppSurfaces {
   AppSurfaces._();
 
+  /// Superficie elevada: color sólido con un brillo superior muy tenue y
+  /// una sombra plana desplazada [depth] píxeles.
   static BoxDecoration raised(
     BuildContext context, {
-    double radius = 14,
+    double radius = 20,
     Color? color,
-    double depth = 3,
-  }) => BoxDecoration(
-    color: color ?? Theme.of(context).colorScheme.surface,
-    borderRadius: BorderRadius.circular(radius),
-    boxShadow: [
-      BoxShadow(
-        color: AppColors.shadow(context),
-        blurRadius: 0,
-        offset: Offset(0, depth),
+    double depth = 4,
+    Color? shadowColor,
+    bool outlined = false,
+  }) {
+    final moody = context.moody;
+    final base = color ?? moody.surface;
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color.alphaBlend(moody.highlight, base), base],
+        stops: const [0, 0.45],
       ),
-    ],
-  );
+      borderRadius: BorderRadius.circular(radius),
+      border: outlined ? Border.all(color: moody.stroke) : null,
+      boxShadow: depth <= 0
+          ? null
+          : [
+              BoxShadow(
+                color: shadowColor ?? moody.shadow,
+                blurRadius: 0,
+                offset: Offset(0, depth),
+              ),
+            ],
+    );
+  }
+
+  /// Superficie hundida para pistas, campos y contenedores secundarios.
+  static BoxDecoration sunken(BuildContext context, {double radius = 14}) =>
+      BoxDecoration(
+        color: context.moody.surfaceSunken,
+        borderRadius: BorderRadius.circular(radius),
+      );
+
+  /// Chip tonal: fondo del color del acento con baja opacidad.
+  static BoxDecoration tonal(Color accent, {double radius = 999, double alpha = 0.16}) =>
+      BoxDecoration(
+        color: accent.withValues(alpha: alpha),
+        borderRadius: BorderRadius.circular(radius),
+      );
 }
 
 class AppGradients {
   AppGradients._();
 
-  /// Fondo blanco con matices frescos de verde y turquesa.
-  static const LinearGradient background = LinearGradient(
+  static const LinearGradient leaf = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [AppColors.bgTop, AppColors.bgMid, AppColors.bgBottom],
-    stops: [0.0, 0.55, 1.0],
+    colors: [Color(0xFF5BE6A3), AppColors.leafDeep],
   );
 
-  static const LinearGradient blueGreen = LinearGradient(
+  static const LinearGradient progress = LinearGradient(
+    colors: [AppColors.leafDeep, AppColors.leaf, Color(0xFF7CF0C0)],
+  );
+
+  static const LinearGradient electric = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [AppColors.blue, AppColors.green],
-  );
-
-  static const LinearGradient sendButton = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppColors.blueDeep, AppColors.green],
-  );
-
-  static LinearGradient leaf = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      AppColors.green.withValues(alpha: 0.9),
-      AppColors.blue.withValues(alpha: 0.55),
-    ],
+    colors: [Color(0xFF5AA2FF), Color(0xFF2E6FE0)],
   );
 }
 
@@ -111,56 +219,174 @@ class AppTheme {
   AppTheme._();
 
   static ThemeData light({String? fontFamily}) =>
-      _theme(brightness: Brightness.light, fontFamily: fontFamily);
+      _theme(MoodyColors.light, Brightness.light, fontFamily);
 
   static ThemeData dark({String? fontFamily}) =>
-      _theme(brightness: Brightness.dark, fontFamily: fontFamily);
+      _theme(MoodyColors.dark, Brightness.dark, fontFamily);
 
-  static ThemeData _theme({
-    required Brightness brightness,
+  static ThemeData _theme(
+    MoodyColors moody,
+    Brightness brightness,
     String? fontFamily,
-  }) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.greenDeep,
-      brightness: brightness,
-      surface: brightness == Brightness.light
-          ? const Color(0xFFFAFCFB)
-          : const Color(0xFF172327),
-    );
-    return ThemeData(
+  ) {
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.electricBlue,
+          brightness: brightness,
+        ).copyWith(
+          primary: moody.isDark ? AppColors.blue : AppColors.electricBlue,
+          onPrimary: Colors.white,
+          secondary: AppColors.leaf,
+          onSecondary: const Color(0xFF04261A),
+          tertiary: AppColors.cyan,
+          error: AppColors.red,
+          surface: moody.surface,
+          onSurface: moody.textPrimary,
+          onSurfaceVariant: moody.textSecondary,
+          surfaceContainerLowest: moody.surfaceSunken,
+          surfaceContainerLow: moody.surfaceSunken,
+          surfaceContainer: moody.surface,
+          surfaceContainerHigh: moody.surfaceRaised,
+          surfaceContainerHighest: moody.surfaceRaised,
+          outline: moody.stroke,
+          outlineVariant: moody.stroke,
+          inverseSurface: moody.isDark
+              ? const Color(0xFFE5EEFB)
+              : const Color(0xFF0E2340),
+          onInverseSurface: moody.isDark
+              ? const Color(0xFF0E2340)
+              : const Color(0xFFEAF2FF),
+        );
+    final family = fontFamily ?? AppText.fontFamily;
+    final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       brightness: brightness,
-      fontFamily: fontFamily ?? AppText.fontFamily,
-      scaffoldBackgroundColor: scheme.surface,
+      fontFamily: family,
+      scaffoldBackgroundColor: moody.background,
+      extensions: [moody],
+    );
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(22));
+    return base.copyWith(
+      textTheme: base.textTheme.apply(
+        bodyColor: moody.textPrimary,
+        displayColor: moody.textPrimary,
+        fontFamily: family,
+      ),
+      iconTheme: IconThemeData(color: moody.textSecondary),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: moody.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: shape,
+        titleTextStyle: AppText.cardTitle.copyWith(
+          color: moody.textPrimary,
+          fontFamily: family,
+        ),
+        contentTextStyle: AppText.body.copyWith(
+          color: moody.textSecondary,
+          fontFamily: family,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: moody.surface,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: moody.backgroundDeep.withValues(alpha: 0.6),
+        showDragHandle: true,
+        dragHandleColor: moody.textMuted,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
+      ),
+      cardTheme: CardThemeData(
+        color: moody.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: moody.surfaceSunken,
+        selectedColor: AppColors.electricBlue.withValues(alpha: 0.24),
+        side: BorderSide(color: moody.stroke),
+        labelStyle: AppText.caption.copyWith(color: moody.textPrimary),
+        shape: const StadiumBorder(),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest,
+        fillColor: moody.surfaceSunken,
+        hintStyle: AppText.body.copyWith(color: moody.textMuted),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: moody.stroke),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: moody.stroke),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.electricBlue,
+          foregroundColor: Colors.white,
+          textStyle: AppText.pill.copyWith(fontFamily: family),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: const StadiumBorder(),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: AppText.pill.copyWith(fontFamily: family),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: moody.textPrimary,
+          side: BorderSide(color: moody.stroke),
+          shape: const StadiumBorder(),
+          textStyle: AppText.pill.copyWith(fontFamily: family),
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: AppColors.leaf,
+        thumbColor: AppColors.leaf,
+        inactiveTrackColor: moody.surfaceSunken,
+        overlayColor: AppColors.leaf.withValues(alpha: 0.16),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : moody.textMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.leafDeep
+              : moody.surfaceSunken,
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: moody.stroke, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle: TextStyle(color: scheme.onInverseSurface),
+        contentTextStyle: AppText.body.copyWith(
+          color: scheme.onInverseSurface,
+          fontFamily: family,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: moody.surface,
+        shape: shape,
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: moody.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
       ),
     );
   }
@@ -178,6 +404,13 @@ class AppText {
 
   static const String fontFamily = 'Outfit';
 
+  static const TextStyle brand = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 27,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.2,
+  );
+
   static const TextStyle greetingSmall = TextStyle(
     fontFamily: fontFamily,
     fontSize: 15,
@@ -186,67 +419,47 @@ class AppText {
 
   static const TextStyle headline = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 30,
-    fontWeight: FontWeight.w800,
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
     height: 1.15,
     letterSpacing: 0,
   );
 
+  static const TextStyle metric = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 28,
+    fontWeight: FontWeight.w600,
+    height: 1,
+  );
+
+  static const TextStyle sectionTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 19,
+    fontWeight: FontWeight.w600,
+  );
+
   static const TextStyle cardTitle = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
+    fontSize: 16.5,
+    fontWeight: FontWeight.w600,
   );
 
   static const TextStyle body = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: FontWeight.w500,
-    height: 1.3,
+    height: 1.35,
   );
 
   static const TextStyle caption = TextStyle(
     fontFamily: fontFamily,
     fontSize: 12.5,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
   );
 
   static const TextStyle pill = TextStyle(
     fontFamily: fontFamily,
     fontSize: 13,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
   );
-}
-
-/// Superficie sólida elevada con una sombra geométrica breve.
-class GlassCard extends StatelessWidget {
-  const GlassCard({
-    super.key,
-    required this.child,
-    this.borderRadius = 26,
-    this.padding = const EdgeInsets.all(18),
-    this.strong = false,
-    this.margin,
-  });
-
-  final Widget child;
-  final double borderRadius;
-  final EdgeInsets padding;
-  final bool strong;
-  final EdgeInsets? margin;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: margin,
-      padding: padding,
-      decoration: AppSurfaces.raised(
-        context,
-        radius: borderRadius,
-        color: Theme.of(context).colorScheme.surface,
-        depth: 4,
-      ),
-      child: child,
-    );
-  }
 }

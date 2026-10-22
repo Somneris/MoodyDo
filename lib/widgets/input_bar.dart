@@ -10,7 +10,7 @@ import 'input_preview.dart';
 class InputBar extends StatefulWidget {
   const InputBar({super.key, required this.onSave, this.onRecommend});
 
-  final ValueChanged<Task> onSave;
+  final Future<bool> Function(Task task) onSave;
   final Future<bool> Function(Task task)? onRecommend;
 
   @override
@@ -78,6 +78,8 @@ class _InputBarState extends State<InputBar> {
       _manualPriority = null;
       _manualMood = null;
       _manualDuration = null;
+      _manualFlexibility = null;
+      _type = TaskType.task;
     });
   }
 
@@ -85,11 +87,12 @@ class _InputBarState extends State<InputBar> {
     if (!_hasContent || _saving) return;
     _focusNode.unfocus();
     setState(() => _saving = true);
-    await Future.delayed(const Duration(milliseconds: 300));
-    widget.onSave(_draft);
-    if (!mounted) return;
-    _clearAll();
-    setState(() => _saving = false);
+    try {
+      final saved = await widget.onSave(_draft);
+      if (saved && mounted) _clearAll();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _requestRecommendation() async {
@@ -312,109 +315,86 @@ class _InputBarState extends State<InputBar> {
   }
 
   Widget _buildBottomBar() {
+    final moody = context.moody;
+    final isTask = _type == TaskType.task;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
     return AnimatedScale(
-      scale: _saving ? 0.96 : 1,
-      duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+      scale: _saving ? 0.97 : 1,
+      duration: duration,
       curve: Curves.easeOutCubic,
       child: Container(
         key: const ValueKey('task-input-bar'),
-        decoration: AppSurfaces.raised(context, radius: 20, depth: 4),
-        padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+        decoration: AppSurfaces.raised(context, radius: 30, depth: 4, outlined: true),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
         child: Row(
           children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => setState(() {
-                  _type = _type == TaskType.task
-                      ? TaskType.event
-                      : TaskType.task;
-                }),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _type == TaskType.task
-                        ? const Color(0xFFE5F4EF)
-                        : const Color(0xFFE8F2F8),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(
-                              scale: Tween<double>(begin: 0.75, end: 1).animate(
-                                CurvedAnimation(
-                                  parent: animation,
-                                  curve: Curves.easeOutBack,
-                                ),
-                              ),
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
+            Tooltip(
+              message: isTask ? 'Cambiar a evento' : 'Cambiar a tarea',
+              child: Material(
+                color: AppColors.electricBlue.withValues(alpha: moody.isDark ? 0.22 : 0.12),
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => setState(() => _type = isTask ? TaskType.event : TaskType.task),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(5, 5, 14, 5),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.blue.withValues(alpha: 0.6)),
+                          ),
+                          child: AnimatedSwitcher(
+                            duration: duration,
+                            transitionBuilder: (child, animation) => RotationTransition(
+                              turns: Tween(begin: 0.75, end: 1.0).animate(animation),
+                              child: FadeTransition(opacity: animation, child: child),
                             ),
-                        child: Icon(
-                          _type == TaskType.task
-                              ? Icons.check_box_rounded
-                              : Icons.calendar_month_rounded,
-                          key: ValueKey(_type),
-                          size: 17,
-                          color: AppColors.blueDeep,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.15),
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: child,
+                            child: Icon(
+                              isTask ? Icons.add_rounded : Icons.calendar_month_rounded,
+                              key: ValueKey(_type),
+                              size: 20,
+                              color: moody.textPrimary,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          _type == TaskType.task ? 'Tarea' : 'Evento',
-                          key: ValueKey('label-$_type'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.blueDeep,
+                        const SizedBox(width: 8),
+                        AnimatedSwitcher(
+                          duration: duration,
+                          child: Text(
+                            isTask ? 'Tarea' : 'Evento',
+                            key: ValueKey('label-$_type'),
+                            style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 15),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
                 textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.sentences,
                 onTapOutside: (_) => _focusNode.unfocus(),
                 onSubmitted: (_) => _confirmSave(),
                 onChanged: (_) => setState(() {}),
-                style: AppText.body.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                decoration: const InputDecoration(
-                  hintText: 'Escribe una tarea...',
-                  hintStyle: AppText.body,
+                style: AppText.body.copyWith(color: moody.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Escribe una tarea o evento...',
+                  hintStyle: AppText.body.copyWith(color: moody.textMuted),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                   isDense: true,
                 ),
               ),
@@ -424,28 +404,36 @@ class _InputBarState extends State<InputBar> {
                 tooltip: 'Detalles de tarea',
                 onPressed: _saving ? null : _showTaskDetails,
                 icon: const Icon(Icons.tune_rounded),
-                color: AppColors.blueDeep,
+                color: moody.textSecondary,
               ),
             if (_hasContent && widget.onRecommend != null)
               IconButton(
                 tooltip: 'Buscar horarios recomendados',
                 onPressed: _saving ? null : _requestRecommendation,
                 icon: const Icon(Icons.auto_awesome_rounded),
-                color: AppColors.blueDeep,
+                color: AppColors.cyan,
               ),
-            GestureDetector(
-              onTap: _confirmSave,
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF52BFA4),
-                ),
-                child: Icon(
-                  _hasContent ? Icons.eco_rounded : Icons.send_rounded,
-                  color: Colors.white,
-                  size: 20,
+            Tooltip(
+              message: 'Guardar',
+              child: GestureDetector(
+                onTap: _confirmSave,
+                child: AnimatedContainer(
+                  duration: duration,
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: _hasContent
+                        ? AppGradients.leaf
+                        : LinearGradient(colors: [
+                            AppColors.leafDeep.withValues(alpha: 0.75),
+                            AppColors.leafDeep.withValues(alpha: 0.6),
+                          ]),
+                    boxShadow: [
+                      BoxShadow(color: Color.lerp(AppColors.leafDeep, Colors.black, 0.5)!, offset: const Offset(0, 2)),
+                    ],
+                  ),
+                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 21),
                 ),
               ),
             ),

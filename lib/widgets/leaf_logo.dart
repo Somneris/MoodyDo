@@ -1,21 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
-/// Logo de la app: dos hojitas desvanecidas en degradado verde -> azul.
-/// No es un emoji: se dibuja a mano con CustomPainter para poder controlar
-/// el desvanecido y reutilizarlo como marca de "Moody" (el asistente/IA)
-/// en cualquier tamaño.
+/// Hoja de MoodyDo: una forma vectorial con degradado verde y nervadura.
+/// Se dibuja con [CustomPainter] para escalarla sin pérdida y reutilizarla
+/// como marca en el header, la navegación y los botones de ánimo.
 class LeafLogo extends StatelessWidget {
   const LeafLogo({
     super.key,
     this.size = 34,
     this.mirrored = false,
     this.opacity = 1.0,
+    this.color,
   });
 
   final double size;
   final bool mirrored;
   final double opacity;
+
+  /// Color sólido opcional (por ejemplo, blanco sobre un botón verde).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -23,10 +29,9 @@ class LeafLogo extends StatelessWidget {
       opacity: opacity,
       child: Transform.flip(
         flipX: mirrored,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: CustomPaint(painter: _LeafPainter()),
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(painter: _LeafPainter(color)),
         ),
       ),
     );
@@ -34,76 +39,53 @@ class LeafLogo extends StatelessWidget {
 }
 
 class _LeafPainter extends CustomPainter {
+  const _LeafPainter(this.color);
+
+  final Color? color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    canvas.save();
+    canvas.translate(w / 2, h / 2);
+    canvas.rotate(math.pi / 5);
+    canvas.translate(-w / 2, -h / 2);
 
-    void drawLeaf({
-      required Offset origin,
-      required double rotation,
-      required double scale,
-      required List<Color> colors,
-      required double fade,
-    }) {
-      final path = Path();
-      path.moveTo(0, 0);
-      path.quadraticBezierTo(w * 0.62, -h * 0.10, w * 0.66, h * 0.36);
-      path.quadraticBezierTo(w * 0.60, h * 0.74, 0, h * 0.02);
-      path.close();
-
-      final rect = Rect.fromLTWH(0, -h * 0.2, w * 0.7, h * 0.9);
-      final paint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ).createShader(rect)
-        ..style = PaintingStyle.fill;
-
-      canvas.save();
-      canvas.translate(origin.dx, origin.dy);
-      canvas.rotate(rotation);
-      canvas.scale(scale);
-      canvas.drawPath(path, paint);
-
-      // vena central, muy sutil, para dar textura de hoja
-      final veinPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.35 * fade)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1;
-      final vein = Path()
-        ..moveTo(w * 0.04, h * 0.02)
-        ..quadraticBezierTo(w * 0.30, h * 0.20, w * 0.42, h * 0.42);
-      canvas.drawPath(vein, veinPaint);
-      canvas.restore();
+    final leaf = Path()
+      ..moveTo(w * 0.5, h * 0.04)
+      ..cubicTo(w * 0.86, h * 0.22, w * 0.88, h * 0.66, w * 0.5, h * 0.90)
+      ..cubicTo(w * 0.12, h * 0.66, w * 0.14, h * 0.22, w * 0.5, h * 0.04)
+      ..close();
+    final bounds = Offset.zero & size;
+    final fill = Paint();
+    if (color != null) {
+      fill.color = color!;
+    } else {
+      fill.shader = AppGradients.leaf.createShader(bounds);
     }
+    canvas.drawPath(leaf, fill);
 
-    // Hoja trasera, más pequeña y más desvanecida -> sensación de "vida".
-    drawLeaf(
-      origin: Offset(w * 0.30, h * 0.10),
-      rotation: -0.35,
-      scale: 0.66,
-      colors: [
-        AppColors.blue.withValues(alpha: 0.55),
-        AppColors.green.withValues(alpha: 0.15),
-      ],
-      fade: 0.5,
+    final vein = Paint()
+      ..color = (color == null ? Colors.white : Colors.black).withValues(alpha: 0.32)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1, w * 0.045);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.5, h * 0.16)
+        ..lineTo(w * 0.5, h * 0.98),
+      vein,
     );
-
-    // Hoja delantera, definida.
-    drawLeaf(
-      origin: Offset(w * 0.08, h * 0.20),
-      rotation: -0.08,
-      scale: 0.92,
-      colors: [
-        AppColors.green,
-        AppColors.blue.withValues(alpha: 0.85),
-      ],
-      fade: 1,
-    );
+    final side = vein..strokeWidth = math.max(0.8, w * 0.03);
+    for (final y in [0.36, 0.52, 0.68]) {
+      canvas.drawLine(Offset(w * 0.5, h * (y + 0.08)), Offset(w * 0.68, h * y), side);
+      canvas.drawLine(Offset(w * 0.5, h * (y + 0.08)), Offset(w * 0.32, h * y), side);
+    }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _LeafPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LeafPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

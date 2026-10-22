@@ -1,11 +1,9 @@
-import 'dart:math';
 import '../models/task.dart';
 
-/// GreetingEngine decide qué frase de encabezado mostrar ("¿Listo para
-/// trabajar?"). Hoy elige al azar; cuando exista el algoritmo de
-/// planificación, `pick` se reemplaza por una decisión condicionada al
-/// estado real del día (energía, cantidad de tareas, hora, racha, etc.)
-/// sin tocar la UI que lo consume — por eso ya recibe `DayContext`.
+/// GreetingEngine decide qué frase de ánimo mostrar bajo la esfera. Es
+/// determinista: el mismo contexto y la misma [seed] producen la misma frase,
+/// de modo que no cambia al reconstruir la pantalla; tocar la esfera
+/// incrementa la semilla para pedir otra.
 class DayContext {
   const DayContext({
     required this.pendingToday,
@@ -22,15 +20,15 @@ class DayContext {
 
 class GreetingEngine {
   static const List<String> _phrasesGeneric = [
-    '¿Listo para trabajar?',
-    '¿Empezamos el día?',
     'Vamos con todo hoy',
     'Tu día, a tu ritmo',
     '¿Qué tal si avanzamos?',
+    'Un paso a la vez',
+    '¿Empezamos el día?',
   ];
 
   static const List<String> _phrasesStreak = [
-    'Sigues en racha 🔥',
+    'Sigues en racha',
     'No rompas la racha hoy',
   ];
 
@@ -39,19 +37,18 @@ class GreetingEngine {
     'Día liviano por delante',
   ];
 
-  /// Selección aleatoria por ahora (Sprint 1). Ya queda cableada para que,
-  /// cuando exista el algoritmo real, este método simplemente pese las
-  /// listas según `context` en lugar de un Random uniforme.
-  static String pick(DayContext context) {
-    final rnd = Random();
-
-    if (context.streakDays >= 2 && rnd.nextBool()) {
-      return _phrasesStreak[rnd.nextInt(_phrasesStreak.length)];
+  static String pick(DayContext context, {int seed = 0, String? name}) {
+    final options = <String>[
+      ..._phrasesGeneric,
+      if (context.streakDays >= 2) ..._phrasesStreak,
+      if (context.pendingToday <= 1) ..._phrasesLight,
+    ];
+    final phrase = options[seed % options.length];
+    final trimmed = name?.trim();
+    if (trimmed == null || trimmed.isEmpty || seed % options.length != 0) {
+      return phrase;
     }
-    if (context.pendingToday <= 1 && rnd.nextBool()) {
-      return _phrasesLight[rnd.nextInt(_phrasesLight.length)];
-    }
-    return _phrasesGeneric[rnd.nextInt(_phrasesGeneric.length)];
+    return '$trimmed, ${phrase[0].toLowerCase()}${phrase.substring(1)}';
   }
 }
 
