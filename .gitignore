@@ -45,3 +45,6 @@ app.*.map.json
 
 # No subir la carpeta de web
 /web/
+# Artefactos de compilación de Android
+/android/build/
+/android/.gradle/

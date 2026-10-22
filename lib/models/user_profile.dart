@@ -1,0 +1,497 @@
+enum UserContext { student, worker, studentAndWorker, other }
+
+enum Weekday { monday, tuesday, wednesday, thursday, friday, saturday, sunday }
+
+enum ProfileAdjustmentType {
+  energyPattern,
+  preferredTime,
+  taskDuration,
+  taskCompletion,
+  taskDistribution,
+}
+
+class WeeklyTimeRange {
+  WeeklyTimeRange({
+    required Set<Weekday> weekdays,
+    required this.startMinuteOfDay,
+    required this.endMinuteOfDay,
+  }) : weekdays = Set.unmodifiable(weekdays) {
+    if (weekdays.isEmpty ||
+        startMinuteOfDay < 0 ||
+        startMinuteOfDay >= 1440 ||
+        endMinuteOfDay <= startMinuteOfDay ||
+        endMinuteOfDay > 1440) {
+      throw ArgumentError('Invalid weekly time range.');
+    }
+  }
+
+  final Set<Weekday> weekdays;
+  final int startMinuteOfDay;
+  final int endMinuteOfDay;
+
+  Map<String, Object?> toJson() => {
+    'weekdays': weekdays.map((day) => day.name).toList(),
+    'startMinuteOfDay': startMinuteOfDay,
+    'endMinuteOfDay': endMinuteOfDay,
+  };
+
+  factory WeeklyTimeRange.fromJson(Map<String, dynamic> json) {
+    final weekdays = _enumValues(Weekday.values, json['weekdays']);
+    return WeeklyTimeRange(
+      weekdays: weekdays,
+      startMinuteOfDay: (json['startMinuteOfDay'] as num).toInt(),
+      endMinuteOfDay: (json['endMinuteOfDay'] as num).toInt(),
+    );
+  }
+}
+
+class FixedRoutine {
+  FixedRoutine({required this.name, required this.timeRange});
+
+  final String name;
+  final WeeklyTimeRange timeRange;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'timeRange': timeRange.toJson(),
+  };
+
+  factory FixedRoutine.fromJson(Map<String, dynamic> json) => FixedRoutine(
+    name: json['name'] as String? ?? '',
+    timeRange: WeeklyTimeRange.fromJson(
+      json['timeRange'] as Map<String, dynamic>,
+    ),
+  );
+}
+
+class TaskDistributionPreferences {
+  const TaskDistributionPreferences({
+    this.spreadTasksAcrossDay,
+    this.groupSimilarTasks,
+    this.alternateHighAndLowEffort,
+    this.preferredBreakMinutes,
+    this.maximumConsecutiveHighEffortTasks,
+  }) : assert(preferredBreakMinutes == null || preferredBreakMinutes >= 0),
+       assert(
+         maximumConsecutiveHighEffortTasks == null ||
+             maximumConsecutiveHighEffortTasks > 0,
+       );
+
+  final bool? spreadTasksAcrossDay;
+  final bool? groupSimilarTasks;
+  final bool? alternateHighAndLowEffort;
+  final int? preferredBreakMinutes;
+  final int? maximumConsecutiveHighEffortTasks;
+
+  Map<String, Object?> toJson() => {
+    'spreadTasksAcrossDay': spreadTasksAcrossDay,
+    'groupSimilarTasks': groupSimilarTasks,
+    'alternateHighAndLowEffort': alternateHighAndLowEffort,
+    'preferredBreakMinutes': preferredBreakMinutes,
+    'maximumConsecutiveHighEffortTasks': maximumConsecutiveHighEffortTasks,
+  };
+
+  factory TaskDistributionPreferences.fromJson(Map<String, dynamic> json) =>
+      TaskDistributionPreferences(
+        spreadTasksAcrossDay: json['spreadTasksAcrossDay'] as bool?,
+        groupSimilarTasks: json['groupSimilarTasks'] as bool?,
+        alternateHighAndLowEffort: json['alternateHighAndLowEffort'] as bool?,
+        preferredBreakMinutes: (json['preferredBreakMinutes'] as num?)?.toInt(),
+        maximumConsecutiveHighEffortTasks:
+            (json['maximumConsecutiveHighEffortTasks'] as num?)?.toInt(),
+      );
+}
+
+class HourlyEnergyPattern {
+  const HourlyEnergyPattern({
+    this.weekday,
+    required this.hourOfDay,
+    required this.averageEnergy,
+    required this.sampleCount,
+    required this.updatedAt,
+  }) : assert(hourOfDay >= 0 && hourOfDay < 24),
+       assert(averageEnergy >= 0 && averageEnergy <= 1),
+       assert(sampleCount >= 0);
+
+  final Weekday? weekday;
+  final int hourOfDay;
+  final double averageEnergy;
+  final int sampleCount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'weekday': weekday?.name,
+    'hourOfDay': hourOfDay,
+    'averageEnergy': averageEnergy,
+    'sampleCount': sampleCount,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory HourlyEnergyPattern.fromJson(Map<String, dynamic> json) =>
+      HourlyEnergyPattern(
+        weekday: _enumValue(Weekday.values, json['weekday']),
+        hourOfDay: (json['hourOfDay'] as num).toInt(),
+        averageEnergy: (json['averageEnergy'] as num).toDouble(),
+        sampleCount: (json['sampleCount'] as num).toInt(),
+        updatedAt: _dateTime(json['updatedAt']),
+      );
+}
+
+class TaskTimeCompatibility {
+  const TaskTimeCompatibility({
+    required this.taskCategory,
+    required this.hourOfDay,
+    required this.compatibility,
+    required this.sampleCount,
+    required this.updatedAt,
+  }) : assert(hourOfDay >= 0 && hourOfDay < 24),
+       assert(compatibility >= 0 && compatibility <= 1),
+       assert(sampleCount >= 0);
+
+  final String taskCategory;
+  final int hourOfDay;
+  final double compatibility;
+  final int sampleCount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'taskCategory': taskCategory,
+    'hourOfDay': hourOfDay,
+    'compatibility': compatibility,
+    'sampleCount': sampleCount,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory TaskTimeCompatibility.fromJson(Map<String, dynamic> json) =>
+      TaskTimeCompatibility(
+        taskCategory: json['taskCategory'] as String? ?? '',
+        hourOfDay: (json['hourOfDay'] as num).toInt(),
+        compatibility: (json['compatibility'] as num).toDouble(),
+        sampleCount: (json['sampleCount'] as num).toInt(),
+        updatedAt: _dateTime(json['updatedAt']),
+      );
+}
+
+class TaskDurationHistory {
+  const TaskDurationHistory({
+    required this.taskCategory,
+    required this.averageEstimatedMinutes,
+    required this.averageActualMinutes,
+    required this.sampleCount,
+    required this.updatedAt,
+  }) : assert(averageEstimatedMinutes >= 0),
+       assert(averageActualMinutes >= 0),
+       assert(sampleCount >= 0);
+
+  final String taskCategory;
+  final double averageEstimatedMinutes;
+  final double averageActualMinutes;
+  final int sampleCount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'taskCategory': taskCategory,
+    'averageEstimatedMinutes': averageEstimatedMinutes,
+    'averageActualMinutes': averageActualMinutes,
+    'sampleCount': sampleCount,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory TaskDurationHistory.fromJson(Map<String, dynamic> json) =>
+      TaskDurationHistory(
+        taskCategory: json['taskCategory'] as String? ?? '',
+        averageEstimatedMinutes: (json['averageEstimatedMinutes'] as num)
+            .toDouble(),
+        averageActualMinutes: (json['averageActualMinutes'] as num).toDouble(),
+        sampleCount: (json['sampleCount'] as num).toInt(),
+        updatedAt: _dateTime(json['updatedAt']),
+      );
+}
+
+class CompletionBehaviorHistory {
+  const CompletionBehaviorHistory({
+    required this.completedTaskCount,
+    required this.incompleteTaskCount,
+    required this.updatedAt,
+  }) : assert(completedTaskCount >= 0),
+       assert(incompleteTaskCount >= 0);
+
+  final int completedTaskCount;
+  final int incompleteTaskCount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'completedTaskCount': completedTaskCount,
+    'incompleteTaskCount': incompleteTaskCount,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory CompletionBehaviorHistory.fromJson(Map<String, dynamic> json) =>
+      CompletionBehaviorHistory(
+        completedTaskCount: (json['completedTaskCount'] as num).toInt(),
+        incompleteTaskCount: (json['incompleteTaskCount'] as num).toInt(),
+        updatedAt: _dateTime(json['updatedAt']),
+      );
+}
+
+class ProfileFeedbackAdjustment {
+  const ProfileFeedbackAdjustment({
+    required this.type,
+    required this.target,
+    required this.adjustment,
+    required this.sampleCount,
+    required this.updatedAt,
+  }) : assert(sampleCount >= 0);
+
+  final ProfileAdjustmentType type;
+  final String target;
+  final double adjustment;
+  final int sampleCount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'type': type.name,
+    'target': target,
+    'adjustment': adjustment,
+    'sampleCount': sampleCount,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory ProfileFeedbackAdjustment.fromJson(Map<String, dynamic> json) =>
+      ProfileFeedbackAdjustment(
+        type:
+            _enumValue(ProfileAdjustmentType.values, json['type']) ??
+            ProfileAdjustmentType.taskDistribution,
+        target: json['target'] as String? ?? '',
+        adjustment: (json['adjustment'] as num).toDouble(),
+        sampleCount: (json['sampleCount'] as num).toInt(),
+        updatedAt: _dateTime(json['updatedAt']),
+      );
+}
+
+class UserProfileHistory {
+  UserProfileHistory({
+    List<HourlyEnergyPattern> hourlyEnergyPatterns = const [],
+    List<TaskTimeCompatibility> taskTimeCompatibility = const [],
+    List<TaskDurationHistory> durationHistory = const [],
+    this.completionBehavior,
+    List<ProfileFeedbackAdjustment> feedbackAdjustments = const [],
+    List<String> processedFeedbackIds = const [],
+  }) : hourlyEnergyPatterns = List.unmodifiable(hourlyEnergyPatterns),
+       taskTimeCompatibility = List.unmodifiable(taskTimeCompatibility),
+       durationHistory = List.unmodifiable(durationHistory),
+       feedbackAdjustments = List.unmodifiable(feedbackAdjustments),
+       processedFeedbackIds = List.unmodifiable(processedFeedbackIds);
+
+  final List<HourlyEnergyPattern> hourlyEnergyPatterns;
+  final List<TaskTimeCompatibility> taskTimeCompatibility;
+  final List<TaskDurationHistory> durationHistory;
+  final CompletionBehaviorHistory? completionBehavior;
+  final List<ProfileFeedbackAdjustment> feedbackAdjustments;
+    final List<String> processedFeedbackIds;
+
+    UserProfileHistory copyWith({
+    List<HourlyEnergyPattern>? hourlyEnergyPatterns,
+    List<TaskTimeCompatibility>? taskTimeCompatibility,
+    List<TaskDurationHistory>? durationHistory,
+    CompletionBehaviorHistory? completionBehavior,
+    List<ProfileFeedbackAdjustment>? feedbackAdjustments,
+    List<String>? processedFeedbackIds,
+    }) =>
+      UserProfileHistory(
+      hourlyEnergyPatterns:
+        hourlyEnergyPatterns ?? this.hourlyEnergyPatterns,
+      taskTimeCompatibility:
+        taskTimeCompatibility ?? this.taskTimeCompatibility,
+      durationHistory: durationHistory ?? this.durationHistory,
+      completionBehavior: completionBehavior ?? this.completionBehavior,
+      feedbackAdjustments:
+        feedbackAdjustments ?? this.feedbackAdjustments,
+      processedFeedbackIds:
+        processedFeedbackIds ?? this.processedFeedbackIds,
+      );
+
+  Map<String, Object?> toJson() => {
+    'hourlyEnergyPatterns': hourlyEnergyPatterns
+        .map((pattern) => pattern.toJson())
+        .toList(),
+    'taskTimeCompatibility': taskTimeCompatibility
+        .map((entry) => entry.toJson())
+        .toList(),
+    'durationHistory': durationHistory.map((entry) => entry.toJson()).toList(),
+    'completionBehavior': completionBehavior?.toJson(),
+    'feedbackAdjustments': feedbackAdjustments
+        .map((entry) => entry.toJson())
+        .toList(),
+    'processedFeedbackIds': processedFeedbackIds,
+  };
+
+  factory UserProfileHistory.fromJson(Map<String, dynamic> json) =>
+      UserProfileHistory(
+        hourlyEnergyPatterns: _objectList(
+          json['hourlyEnergyPatterns'],
+        ).map(HourlyEnergyPattern.fromJson).toList(),
+        taskTimeCompatibility: _objectList(
+          json['taskTimeCompatibility'],
+        ).map(TaskTimeCompatibility.fromJson).toList(),
+        durationHistory: _objectList(
+          json['durationHistory'],
+        ).map(TaskDurationHistory.fromJson).toList(),
+        completionBehavior: json['completionBehavior'] is Map<String, dynamic>
+            ? CompletionBehaviorHistory.fromJson(
+                json['completionBehavior'] as Map<String, dynamic>,
+              )
+            : null,
+        feedbackAdjustments: _objectList(
+          json['feedbackAdjustments'],
+        ).map(ProfileFeedbackAdjustment.fromJson).toList(),
+        processedFeedbackIds: json['processedFeedbackIds'] is List
+            ? (json['processedFeedbackIds'] as List).whereType<String>().toList()
+            : const [],
+      );
+}
+
+class UserProfile {
+  UserProfile({
+    this.context,
+    this.otherContextDescription,
+    List<WeeklyTimeRange> usualAvailability = const [],
+    List<WeeklyTimeRange> preferredTimeRanges = const [],
+    List<WeeklyTimeRange> avoidedTimeRanges = const [],
+    List<WeeklyTimeRange> perceivedHighEnergyPeriods = const [],
+    List<WeeklyTimeRange> perceivedLowEnergyPeriods = const [],
+    List<FixedRoutine> fixedRoutines = const [],
+    this.taskDistributionPreferences = const TaskDistributionPreferences(),
+    UserProfileHistory? history,
+  }) : usualAvailability = List.unmodifiable(usualAvailability),
+       preferredTimeRanges = List.unmodifiable(preferredTimeRanges),
+       avoidedTimeRanges = List.unmodifiable(avoidedTimeRanges),
+       perceivedHighEnergyPeriods = List.unmodifiable(
+         perceivedHighEnergyPeriods,
+       ),
+       perceivedLowEnergyPeriods = List.unmodifiable(perceivedLowEnergyPeriods),
+       fixedRoutines = List.unmodifiable(fixedRoutines),
+       history = history ?? UserProfileHistory();
+
+  final UserContext? context;
+  final String? otherContextDescription;
+  final List<WeeklyTimeRange> usualAvailability;
+  final List<WeeklyTimeRange> preferredTimeRanges;
+  final List<WeeklyTimeRange> avoidedTimeRanges;
+  final List<WeeklyTimeRange> perceivedHighEnergyPeriods;
+  final List<WeeklyTimeRange> perceivedLowEnergyPeriods;
+  final List<FixedRoutine> fixedRoutines;
+  final TaskDistributionPreferences taskDistributionPreferences;
+  final UserProfileHistory history;
+
+  UserProfile copyWith({
+    UserContext? context,
+    String? otherContextDescription,
+    List<WeeklyTimeRange>? usualAvailability,
+    List<WeeklyTimeRange>? preferredTimeRanges,
+    List<WeeklyTimeRange>? avoidedTimeRanges,
+    List<WeeklyTimeRange>? perceivedHighEnergyPeriods,
+    List<WeeklyTimeRange>? perceivedLowEnergyPeriods,
+    List<FixedRoutine>? fixedRoutines,
+    TaskDistributionPreferences? taskDistributionPreferences,
+    UserProfileHistory? history,
+    bool clearContext = false,
+    bool clearOtherContextDescription = false,
+  }) => UserProfile(
+    context: clearContext ? null : context ?? this.context,
+    otherContextDescription: clearOtherContextDescription
+        ? null
+        : otherContextDescription ?? this.otherContextDescription,
+    usualAvailability: usualAvailability ?? this.usualAvailability,
+    preferredTimeRanges: preferredTimeRanges ?? this.preferredTimeRanges,
+    avoidedTimeRanges: avoidedTimeRanges ?? this.avoidedTimeRanges,
+    perceivedHighEnergyPeriods:
+        perceivedHighEnergyPeriods ?? this.perceivedHighEnergyPeriods,
+    perceivedLowEnergyPeriods:
+        perceivedLowEnergyPeriods ?? this.perceivedLowEnergyPeriods,
+    fixedRoutines: fixedRoutines ?? this.fixedRoutines,
+    taskDistributionPreferences:
+        taskDistributionPreferences ?? this.taskDistributionPreferences,
+    history: history ?? this.history,
+  );
+
+  Map<String, Object?> toJson() => {
+    'context': context?.name,
+    'otherContextDescription': otherContextDescription,
+    'usualAvailability': usualAvailability
+        .map((range) => range.toJson())
+        .toList(),
+    'preferredTimeRanges': preferredTimeRanges
+        .map((range) => range.toJson())
+        .toList(),
+    'avoidedTimeRanges': avoidedTimeRanges
+        .map((range) => range.toJson())
+        .toList(),
+    'perceivedHighEnergyPeriods': perceivedHighEnergyPeriods
+        .map((range) => range.toJson())
+        .toList(),
+    'perceivedLowEnergyPeriods': perceivedLowEnergyPeriods
+        .map((range) => range.toJson())
+        .toList(),
+    'fixedRoutines': fixedRoutines.map((routine) => routine.toJson()).toList(),
+    'taskDistributionPreferences': taskDistributionPreferences.toJson(),
+    'history': history.toJson(),
+  };
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+    context: _enumValue(UserContext.values, json['context']),
+    otherContextDescription: json['otherContextDescription'] as String?,
+    usualAvailability: _objectList(
+      json['usualAvailability'],
+    ).map(WeeklyTimeRange.fromJson).toList(),
+    preferredTimeRanges: _objectList(
+      json['preferredTimeRanges'],
+    ).map(WeeklyTimeRange.fromJson).toList(),
+    avoidedTimeRanges: _objectList(
+      json['avoidedTimeRanges'],
+    ).map(WeeklyTimeRange.fromJson).toList(),
+    perceivedHighEnergyPeriods: _objectList(
+      json['perceivedHighEnergyPeriods'],
+    ).map(WeeklyTimeRange.fromJson).toList(),
+    perceivedLowEnergyPeriods: _objectList(
+      json['perceivedLowEnergyPeriods'],
+    ).map(WeeklyTimeRange.fromJson).toList(),
+    fixedRoutines: _objectList(
+      json['fixedRoutines'],
+    ).map(FixedRoutine.fromJson).toList(),
+    taskDistributionPreferences:
+        json['taskDistributionPreferences'] is Map<String, dynamic>
+        ? TaskDistributionPreferences.fromJson(
+            json['taskDistributionPreferences'] as Map<String, dynamic>,
+          )
+        : const TaskDistributionPreferences(),
+    history: json['history'] is Map<String, dynamic>
+        ? UserProfileHistory.fromJson(json['history'] as Map<String, dynamic>)
+        : null,
+  );
+}
+
+DateTime _dateTime(Object? value) {
+  if (value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return parsed;
+  }
+  throw const FormatException('Invalid date in user profile.');
+}
+
+List<Map<String, dynamic>> _objectList(Object? value) {
+  if (value is! List) return const [];
+  return value.whereType<Map<String, dynamic>>().toList();
+}
+
+Set<T> _enumValues<T extends Enum>(Iterable<T> values, Object? names) {
+  if (names is! List) return {};
+  return names.map((name) => _enumValue(values, name)).whereType<T>().toSet();
+}
+
+T? _enumValue<T extends Enum>(Iterable<T> values, Object? name) {
+  for (final value in values) {
+    if (value.name == name) return value;
+  }
+  return null;
+}

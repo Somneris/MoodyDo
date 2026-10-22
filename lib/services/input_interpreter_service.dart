@@ -1,6 +1,11 @@
 import '../models/task.dart';
 
 class InputInterpreterService {
+  InputInterpreterService({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+
   // INTERPRETACIÓN
 
   /// Convierte el texto del usuario en una Task.
@@ -94,10 +99,11 @@ class InputInterpreterService {
 
   /// Detecta fechas como "28 de julio" o "28 de julio de 2026".
   _DateResult? _extractSpecificDate(String input) {
-    final now = DateTime.now();
+    final now = _clock();
 
     final regex = RegExp(
       r'\b(?:el\s+)?'
+      r'(?:(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+)?'
       r'(\d{1,2})\s*(?:de\s+)?'
       r'(enero|febrero|marzo|abril|mayo|junio|julio|agosto|'
       r'septiembre|setiembre|octubre|noviembre|diciembre)'
@@ -109,13 +115,39 @@ class InputInterpreterService {
 
     if (match == null) return null;
 
-    final day = int.parse(match.group(1)!);
-    final month = _monthNumber(match.group(2)!.toLowerCase());
-    final yearText = match.group(3);
+    final weekdayText = match.group(1)?.toLowerCase();
+    final day = int.parse(match.group(2)!);
+    final month = _monthNumber(match.group(3)!.toLowerCase());
+    final yearText = match.group(4);
 
     if (month == null) return null;
 
+    if (weekdayText != null) {
+      final weekday = _weekdayNumber(weekdayText);
+      final firstYear = yearText == null ? now.year : int.parse(yearText);
+      final yearCount = yearText == null ? 12 : 1;
+      final today = DateTime(now.year, now.month, now.day);
+
+      for (var offset = 0; offset < yearCount; offset++) {
+        final year = firstYear + offset;
+        final candidate = DateTime(year, month, day);
+        if (candidate.day == day &&
+            candidate.weekday == weekday &&
+            (yearText != null || !candidate.isBefore(today))) {
+          return _DateResult(candidate, match.group(0)!);
+        }
+      }
+      return _DateResult(null, match.group(0)!);
+    }
+
     var year = yearText != null ? int.parse(yearText) : now.year;
+
+    if (day < 1 || day > DateTime(year, month + 1, 0).day) {
+      if (yearText != null || month != 2 || day != 29) return null;
+      while (DateTime(year, month, day).day != day) {
+        year++;
+      }
+    }
 
     // Sin año: si ya pasó este año, usamos el siguiente.
     if (yearText == null) {
@@ -125,17 +157,14 @@ class InputInterpreterService {
       if (candidate.isBefore(today)) year++;
     }
 
-    return _DateResult(
-      DateTime(year, month, day),
-      match.group(0)!,
-    );
+    return _DateResult(DateTime(year, month, day), match.group(0)!);
   }
 
   // FECHAS RELATIVAS
 
   /// Detecta "hoy", "mañana", "pasado mañana" y días de semana.
   _DateResult _extractRelativeDate(String input) {
-    final now = DateTime.now();
+    final now = _clock();
 
     final afterTomorrow = RegExp(
       r'\bpasado\s+mañana\b',
@@ -150,7 +179,7 @@ class InputInterpreterService {
     }
 
     final tomorrow = RegExp(
-      r'\bmañana\b',
+      r'(?<!de la )\bmañana\b',
       caseSensitive: false,
     ).firstMatch(input);
 
@@ -161,10 +190,7 @@ class InputInterpreterService {
       );
     }
 
-    final today = RegExp(
-      r'\bhoy\b',
-      caseSensitive: false,
-    ).firstMatch(input);
+    final today = RegExp(r'\bhoy\b', caseSensitive: false).firstMatch(input);
 
     if (today != null) {
       return _DateResult(
@@ -195,6 +221,7 @@ class InputInterpreterService {
 
       if (match != null) {
         final day = int.parse(match.group(1)!);
+        if (day < 1 || day > 31) return _DateResult(null, null);
 
         return _DateResult(
           _findWeekdayWithDay(now, entry.value, day),
@@ -205,15 +232,20 @@ class InputInterpreterService {
 
     for (final entry in weekdays.entries) {
       final regex = RegExp(
-        '\\b(?:el\\s+)?${entry.key}\\b',
+        '\\b(?:el\\s+)?(?:(?:pr[oó]ximo|siguiente)\\s+)?${entry.key}'
+        '(?:\\s+(?:que\\s+viene|de\\s+la\\s+pr[oó]xima\\s+semana))?\\b',
         caseSensitive: false,
       );
 
       final match = regex.firstMatch(input);
 
       if (match != null) {
+        final explicitlyNextWeek = RegExp(
+          r'pr[oó]ximo|siguiente|que\s+viene|pr[oó]xima\s+semana',
+          caseSensitive: false,
+        ).hasMatch(match.group(0)!);
         return _DateResult(
-          _nextWeekday(now, entry.value),
+          _nextWeekday(now, entry.value, nextWeek: explicitlyNextWeek),
           match.group(0)!,
         );
       }
@@ -224,42 +256,58 @@ class InputInterpreterService {
 
   // HORAS
 
-  /// Detecta horas con AM/PM y formatos como "a las 8".
+  /// Detecta horas numéricas y expresiones comunes en español.
   _TimeResult _extractTime(String input) {
-    final amPm = RegExp(
-      r'\b(?:a\s+las\s+)?'
-      r'(\d{1,2})(?::(\d{1,2}))?\s*'
-      r'(a\.?\s*m\.?|p\.?\s*m\.?)\b',
+    final natural = RegExp(
+      r'\b(?:a\s+las?\s+)?(\d{1,2})(?::(\d{1,2}))?\s*'
+      r'(a\.?\s*m\.?|p\.?\s*m\.?|de\s+la\s+(?:ma[ñn]ana|tarde|noche|madrugada))\b\.?',
       caseSensitive: false,
     ).firstMatch(input);
 
-    if (amPm != null) {
-      var hour = int.parse(amPm.group(1)!);
-      final minute = amPm.group(2) != null ? int.parse(amPm.group(2)!) : 0;
+    if (natural != null) {
+      var hour = int.parse(natural.group(1)!);
+      final minute = natural.group(2) != null
+          ? int.parse(natural.group(2)!)
+          : 0;
+      final period = natural.group(3)!.toLowerCase().replaceAll('.', '').trim();
 
-      final period = amPm.group(3)!
-          .toLowerCase()
-          .replaceAll('.', '')
-          .replaceAll(' ', '');
-
-      if (period == 'pm' && hour != 12) hour += 12;
-      if (period == 'am' && hour == 12) hour = 0;
-
-      return _TimeResult(hour, minute, amPm.group(0)!);
+      if (hour > 12 || minute > 59 || hour == 0) {
+        return _TimeResult(null, null, null);
+      }
+      if (period.startsWith('p') ||
+          RegExp(r'de\s+la\s+(?:tarde|noche)').hasMatch(period)) {
+        if (hour != 12) hour += 12;
+      } else if ((period.startsWith('a') ||
+              period.contains('mañana') ||
+              period.contains('madrugada')) &&
+          hour == 12) {
+        hour = 0;
+      }
+      return _TimeResult(hour, minute, natural.group(0)!);
     }
 
     final simple = RegExp(
-      r'\ba\s+las\s+(\d{1,2})(?::(\d{1,2}))?\b',
+      r'\b(?:a\s+las?\s+)?(\d{1,2}):(\d{2})\b',
       caseSensitive: false,
     ).firstMatch(input);
 
     if (simple != null) {
-      var hour = int.parse(simple.group(1)!);
-      final minute = simple.group(2) != null ? int.parse(simple.group(2)!) : 0;
+      final hour = int.parse(simple.group(1)!);
+      final minute = int.parse(simple.group(2)!);
+      if (hour <= 23 && minute <= 59) {
+        return _TimeResult(hour, minute, simple.group(0)!);
+      }
+    }
 
-      if (hour >= 1 && hour <= 7) hour += 12;
-
-      return _TimeResult(hour, minute, simple.group(0)!);
+    final bare = RegExp(
+      r'\ba\s+las?\s+(\d{1,2})\b',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (bare != null) {
+      final hour = int.parse(bare.group(1)!);
+      if (hour >= 0 && hour <= 23) {
+        return _TimeResult(hour, 0, bare.group(0)!);
+      }
     }
 
     return _TimeResult(null, null, null);
@@ -270,10 +318,7 @@ class InputInterpreterService {
   String _cleanConnectors(String title) {
     title = title.trim();
 
-    title = title.replaceFirst(
-      RegExp(r'^el\s+', caseSensitive: false),
-      '',
-    );
+    title = title.replaceFirst(RegExp(r'^el\s+', caseSensitive: false), '');
 
     title = title.replaceFirst(
       RegExp(r'\s+a\s+las\s*$', caseSensitive: false),
@@ -286,10 +331,7 @@ class InputInterpreterService {
   String _cleanTitle(String title) {
     title = title.trim();
 
-    title = title.replaceFirst(
-      RegExp(r'^quiero\s+', caseSensitive: false),
-      '',
-    );
+    title = title.replaceFirst(RegExp(r'^quiero\s+', caseSensitive: false), '');
 
     title = title.replaceFirst(
       RegExp(r'^necesito\s+', caseSensitive: false),
@@ -320,6 +362,7 @@ class InputInterpreterService {
       final candidate = DateTime(year, month, day);
 
       if (candidate.month == month &&
+          candidate.day == day &&
           candidate.weekday == weekday &&
           !candidate.isBefore(DateTime(from.year, from.month, from.day))) {
         return candidate;
@@ -336,10 +379,11 @@ class InputInterpreterService {
     return DateTime(from.year, from.month, from.day);
   }
 
-  DateTime _nextWeekday(DateTime from, int weekday) {
+  DateTime _nextWeekday(DateTime from, int weekday, {bool nextWeek = false}) {
     var days = weekday - from.weekday;
 
-    if (days <= 0) days += 7;
+    if (days < 0) days += 7;
+    if (nextWeek) days += 7;
 
     return DateTime(from.year, from.month, from.day + days);
   }
@@ -363,6 +407,17 @@ class InputInterpreterService {
 
     return months[month];
   }
+
+  int _weekdayNumber(String weekday) => switch (weekday) {
+    'lunes' => DateTime.monday,
+    'martes' => DateTime.tuesday,
+    'miércoles' || 'miercoles' => DateTime.wednesday,
+    'jueves' => DateTime.thursday,
+    'viernes' => DateTime.friday,
+    'sábado' || 'sabado' => DateTime.saturday,
+    'domingo' => DateTime.sunday,
+    _ => DateTime.monday,
+  };
 }
 
 // RESULTADOS INTERNOS
