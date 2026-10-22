@@ -402,23 +402,23 @@ class AppMotion {
 class AppText {
   AppText._();
 
+  /// Familia por defecto si no se inyecta otra (las pruebas usan la de
+  /// Flutter). Los estilos no fijan familia: heredan la del tema, que en la
+  /// app es Outfit registrada por google_fonts.
   static const String fontFamily = 'Outfit';
 
   static const TextStyle brand = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 27,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.2,
   );
 
   static const TextStyle greetingSmall = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle headline = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 26,
     fontWeight: FontWeight.w600,
     height: 1.15,
@@ -426,39 +426,33 @@ class AppText {
   );
 
   static const TextStyle metric = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w600,
     height: 1,
   );
 
   static const TextStyle sectionTitle = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 19,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 16.5,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle body = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 14.5,
     fontWeight: FontWeight.w500,
     height: 1.35,
   );
 
   static const TextStyle caption = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 12.5,
     fontWeight: FontWeight.w500,
   );
 
   static const TextStyle pill = TextStyle(
-    fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w600,
   );
