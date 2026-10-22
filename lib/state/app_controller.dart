@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 
@@ -13,6 +15,7 @@ import '../models/user_profile.dart';
 import '../services/app_settings_repository.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
+import '../sync/sync_service.dart';
 
 /// Resultado de una operación que la interfaz comunica al usuario.
 class ActionResult {
@@ -50,6 +53,7 @@ class AppController extends ChangeNotifier {
     this.energyCalculator = const EnergyCalculator(),
     this.profileLearning = const ProfileLearning(),
     this.streakCalculator = const StreakCalculator(),
+    this.sync,
     DateTime Function()? clock,
   }) : taskRepository = taskRepository ?? TaskRepository(),
        profileRepository = profileRepository ?? UserProfileRepository(),
@@ -68,6 +72,9 @@ class AppController extends ChangeNotifier {
   final ProfileLearning profileLearning;
   final StreakCalculator streakCalculator;
   final DateTime Function() clock;
+
+  /// Sincronización remota (opcional). Sin ella la app es solo local.
+  final SyncService? sync;
 
   List<Task> _tasks = const [];
   UserProfile _profile = UserProfile();
@@ -114,6 +121,35 @@ class AppController extends ChangeNotifier {
         ? null
         : 'No se pudieron cargar: ${errors.join(', ')}.';
     notifyListeners();
+    final sync = this.sync;
+    if (sync != null && !_syncStarted) {
+      _syncStarted = true;
+      sync.onRemoteChanges = _reloadFromRepositories;
+      sync.addListener(notifyListeners);
+      unawaited(sync.start());
+    }
+  }
+
+  bool _syncStarted = false;
+
+  SyncState? get syncState => sync?.state;
+
+  /// Tras una descarga remota se releen los repositorios locales, que ya
+  /// contienen la versión fusionada.
+  Future<void> _reloadFromRepositories() async {
+    try {
+      _tasks = await taskRepository.loadTasks();
+      _profile = await profileRepository.loadProfile() ?? _profile;
+      notifyListeners();
+    } catch (error) {
+      debugPrint('No se pudieron recargar los datos sincronizados: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    sync?.removeListener(notifyListeners);
+    super.dispose();
   }
 
   // ---------------------------------------------------------------------------

@@ -25,16 +25,34 @@ class SharedPreferencesTaskStorage implements TaskStorage {
       _preferences.setString(key, value);
 }
 
+/// Observador de cambios locales (lo usa la sincronización para encolar).
+abstract interface class TaskChangeListener {
+  void onTaskSaved(Task task);
+
+  void onTaskDeleted(String id, DateTime deletedAt);
+}
+
+/// Persistencia local de tareas (fuente de verdad del dispositivo).
+///
+/// Cada escritura local asigna `updatedAt` (en milisegundos) y avisa a
+/// [listener]. Los borrados dejan una "lápida" con su fecha para que una
+/// sincronización posterior no resucite una tarea eliminada sin conexión.
 class TaskRepository {
   TaskRepository({TaskStorage? storage, DateTime Function()? clock})
     : _storage = storage ?? SharedPreferencesTaskStorage(),
       _clock = clock ?? DateTime.now;
 
   static const String storageKey = 'moodydo.tasks.v1';
+  static const String tombstonesKey = 'moodydo.tasks.tombstones.v1';
 
   final TaskStorage _storage;
   final DateTime Function() _clock;
   List<Task>? _cache;
+  Map<String, int>? _tombstones;
+  TaskChangeListener? listener;
+
+  DateTime _stamp() =>
+      DateTime.fromMillisecondsSinceEpoch(_clock().millisecondsSinceEpoch);
 
   Future<List<Task>> loadTasks() async {
     if (_cache != null) return List.unmodifiable(_cache!);
@@ -50,11 +68,23 @@ class TaskRepository {
     return List.unmodifiable(_cache!);
   }
 
+  Future<Map<String, int>> _loadTombstones() async {
+    if (_tombstones != null) return _tombstones!;
+    final encoded = await _storage.read(tombstonesKey);
+    _tombstones = encoded == null || encoded.isEmpty
+        ? {}
+        : (jsonDecode(encoded) as Map<String, dynamic>).map(
+            (key, value) => MapEntry(key, (value as num).toInt()),
+          );
+    return _tombstones!;
+  }
+
   Future<Task> addTask(Task draft) async {
     final tasks = List<Task>.of(await loadTasks());
-    final task = draft.copyWith(id: _generateId(), updatedAt: _clock());
+    final task = draft.copyWith(id: _generateId(), updatedAt: _stamp());
     tasks.add(task);
     await saveTasks(tasks);
+    listener?.onTaskSaved(task);
     return task;
   }
 
@@ -64,22 +94,77 @@ class TaskRepository {
     final tasks = List<Task>.of(await loadTasks());
     final index = tasks.indexWhere((task) => task.id == id);
     if (index == -1) return;
-    tasks[index] = updatedTask.copyWith(updatedAt: _clock());
+    final saved = updatedTask.copyWith(updatedAt: _stamp());
+    tasks[index] = saved;
     await saveTasks(tasks);
+    listener?.onTaskSaved(saved);
   }
 
   Future<void> deleteTask(String id) async {
     final tasks = List<Task>.of(await loadTasks())
       ..removeWhere((task) => task.id == id);
+    final deletedAt = _stamp();
     await saveTasks(tasks);
+    final tombstones = Map.of(await _loadTombstones())
+      ..[id] = deletedAt.millisecondsSinceEpoch;
+    await _saveTombstones(tombstones);
+    listener?.onTaskDeleted(id, deletedAt);
   }
 
+  /// Escribe primero y solo después actualiza la caché, para que un fallo de
+  /// almacenamiento no deje en memoria datos que no están en disco.
   Future<void> saveTasks(List<Task> tasks) async {
-    _cache = List.of(tasks);
+    final next = List<Task>.of(tasks);
     await _storage.write(
       storageKey,
-      jsonEncode(_cache!.map((task) => task.toJson()).toList()),
+      jsonEncode(next.map((task) => task.toJson()).toList()),
     );
+    _cache = next;
+  }
+
+  Future<void> _saveTombstones(Map<String, int> tombstones) async {
+    await _storage.write(tombstonesKey, jsonEncode(tombstones));
+    _tombstones = tombstones;
+  }
+
+  /// Fusiona cambios remotos con "la escritura más reciente gana" por tarea.
+  /// No notifica a [listener] (no deben volver a subirse). Devuelve `true` si
+  /// cambió algo localmente.
+  Future<bool> mergeRemote({
+    required List<Task> upserts,
+    required Map<String, DateTime> deletions,
+  }) async {
+    final tasks = List<Task>.of(await loadTasks());
+    final tombstones = Map.of(await _loadTombstones());
+    var changed = false;
+    int ms(DateTime? value) => value?.millisecondsSinceEpoch ?? 0;
+
+    for (final remote in upserts) {
+      final id = remote.id;
+      if (id == null) continue;
+      final deletedLocally = tombstones[id];
+      if (deletedLocally != null && deletedLocally >= ms(remote.updatedAt)) continue;
+      final index = tasks.indexWhere((task) => task.id == id);
+      if (index == -1) {
+        tasks.add(remote);
+        changed = true;
+      } else if (ms(remote.updatedAt) > ms(tasks[index].updatedAt)) {
+        tasks[index] = remote;
+        changed = true;
+      }
+    }
+    deletions.forEach((id, deletedAt) {
+      final index = tasks.indexWhere((task) => task.id == id);
+      if (index != -1 && ms(deletedAt) >= ms(tasks[index].updatedAt)) {
+        tasks.removeAt(index);
+        changed = true;
+      }
+      if ((tombstones[id] ?? 0) < ms(deletedAt)) tombstones[id] = ms(deletedAt);
+    });
+
+    if (changed) await saveTasks(tasks);
+    await _saveTombstones(tombstones);
+    return changed;
   }
 
   String _generateId() {

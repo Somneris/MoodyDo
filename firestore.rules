@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Reglas de MoodyDo: cada usuario (incluidos los anónimos) solo puede leer y
+// escribir su propio árbol `users/{uid}`. Todo lo demás está denegado.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // El sello del servidor es obligatorio: es el cursor de sincronización.
+    function stampedByServer() {
+      return request.resource.data.syncedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && stampedByServer()
+        && request.resource.data.keys().hasOnly(
+             ['profile', 'profileUpdatedAtMs', 'schemaVersion', 'syncedAt'])
+        && request.resource.data.profile is map
+        && request.resource.data.profileUpdatedAtMs is int
+        && request.resource.data.schemaVersion is int;
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && stampedByServer()
+          && request.resource.data.id == taskId
+          && request.resource.data.updatedAtMs is int
+          && (request.resource.data.deletedAtMs == null
+              || request.resource.data.deletedAtMs is int)
+          && (!('title' in request.resource.data)
+              || (request.resource.data.title is string
+                  && request.resource.data.title.size() <= 500));
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

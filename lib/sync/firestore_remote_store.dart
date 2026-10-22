@@ -1,0 +1,100 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'remote_store.dart';
+
+/// [RemoteStore] sobre Cloud Firestore.
+///
+/// Las subidas usan transacciones: se lee el documento y solo se escribe si
+/// su `updatedAtMs` no es más reciente, así nunca se sobrescribe en silencio
+/// una versión más nueva con una antigua. Cada escritura añade `syncedAt`
+/// (hora del servidor), que sirve de cursor para descargas incrementales.
+class FirestoreRemoteStore implements RemoteStore {
+  FirestoreRemoteStore(this._db);
+
+  final FirebaseFirestore _db;
+
+  static const schemaVersion = 1;
+
+  DocumentReference<Map<String, dynamic>> _user(String uid) =>
+      _db.collection('users').doc(uid);
+
+  CollectionReference<Map<String, dynamic>> _tasks(String uid) =>
+      _user(uid).collection('tasks');
+
+  Future<bool> _writeIfNewer(
+    DocumentReference<Map<String, dynamic>> ref,
+    int updatedAtMs,
+    Map<String, Object?> data, {
+    String field = 'updatedAtMs',
+  }) => _db.runTransaction((tx) async {
+    final snapshot = await tx.get(ref);
+    final current = (snapshot.data()?[field] as num?)?.toInt() ?? -1;
+    if (current > updatedAtMs) return false;
+    tx.set(ref, {...data, 'syncedAt': FieldValue.serverTimestamp()});
+    return true;
+  });
+
+  @override
+  Future<bool> upsertTaskIfNewer(String uid, Map<String, Object?> task, int updatedAtMs) {
+    final id = task['id'] as String;
+    return _writeIfNewer(_tasks(uid).doc(id), updatedAtMs, {
+      ...task,
+      'updatedAtMs': updatedAtMs,
+      'deletedAtMs': null,
+    });
+  }
+
+  @override
+  Future<bool> deleteTaskIfNewer(String uid, String taskId, int deletedAtMs) =>
+      _writeIfNewer(_tasks(uid).doc(taskId), deletedAtMs, {
+        'id': taskId,
+        'updatedAtMs': deletedAtMs,
+        'deletedAtMs': deletedAtMs,
+      });
+
+  @override
+  Future<List<RemoteTaskChange>> fetchTaskChanges(String uid, int sinceMs) async {
+    Query<Map<String, dynamic>> query = _tasks(uid);
+    if (sinceMs > 0) {
+      query = query.where(
+        'syncedAt',
+        isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(sinceMs),
+      );
+    }
+    final snapshot = await query.get();
+    return [
+      for (final doc in snapshot.docs)
+        if (doc.data()['updatedAtMs'] is num)
+          RemoteTaskChange(
+            id: doc.id,
+            updatedAtMs: (doc.data()['updatedAtMs'] as num).toInt(),
+            cursorMs: (doc.data()['syncedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0,
+            deletedAtMs: (doc.data()['deletedAtMs'] as num?)?.toInt(),
+            data: Map.of(doc.data())
+              ..remove('syncedAt')
+              ..remove('updatedAtMs')
+              ..remove('deletedAtMs'),
+          ),
+    ];
+  }
+
+  @override
+  Future<bool> upsertProfileIfNewer(String uid, Map<String, Object?> profile, int updatedAtMs) =>
+      _writeIfNewer(_user(uid), updatedAtMs, {
+        'profile': profile,
+        'profileUpdatedAtMs': updatedAtMs,
+        'schemaVersion': schemaVersion,
+      }, field: 'profileUpdatedAtMs');
+
+  @override
+  Future<RemoteProfile?> fetchProfile(String uid) async {
+    final data = (await _user(uid).get()).data();
+    final profile = data?['profile'];
+    final updatedAt = data?['profileUpdatedAtMs'];
+    if (profile is! Map || updatedAt is! num) return null;
+    return RemoteProfile(
+      data: profile.cast<String, dynamic>(),
+      updatedAtMs: updatedAt.toInt(),
+    );
+  }
+}

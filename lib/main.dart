@@ -10,10 +10,34 @@ import 'services/haptics.dart';
 import 'services/task_repository.dart';
 import 'services/user_profile_repository.dart';
 import 'state/app_controller.dart';
+import 'sync/firebase_bootstrap.dart';
+import 'sync/sync_service.dart';
 import 'theme/app_theme.dart';
 
-void main() {
-  runApp(MoodyDo(controller: kDemoMode ? createDemoController() : null));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (kDemoMode) {
+    // El modo demo nunca toca Firebase ni el almacenamiento real.
+    runApp(MoodyDo(controller: createDemoController()));
+    return;
+  }
+  final backend = await initFirebase();
+  final storage = SharedPreferencesTaskStorage();
+  final tasks = TaskRepository(storage: storage);
+  final profiles = UserProfileRepository();
+  runApp(
+    MoodyDo(
+      taskRepository: tasks,
+      userProfileRepository: profiles,
+      sync: SyncService(
+        tasks: tasks,
+        profiles: profiles,
+        storage: storage,
+        remote: backend?.remote,
+        identity: backend?.identity,
+      ),
+    ),
+  );
 }
 
 class MoodyDo extends StatelessWidget {
@@ -24,6 +48,7 @@ class MoodyDo extends StatelessWidget {
     this.settingsRepository,
     this.clock,
     this.controller,
+    this.sync,
     this.ambientMotion = true,
   });
 
@@ -34,6 +59,9 @@ class MoodyDo extends StatelessWidget {
 
   /// Controlador ya construido (modo demo o pruebas).
   final AppController? controller;
+
+  /// Servicio de sincronización (null en pruebas: solo local).
+  final SyncService? sync;
 
   /// Desactiva la esfera y el fondo animados (pruebas automatizadas).
   final bool ambientMotion;
@@ -48,6 +76,7 @@ class MoodyDo extends StatelessWidget {
             profileRepository: userProfileRepository,
             settingsRepository: settingsRepository,
             clock: clock,
+            sync: sync,
           )..load()),
       child: MotionScope(
         ambient: ambientMotion,
