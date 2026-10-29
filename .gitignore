@@ -48,3 +48,6 @@ app.*.map.json
 # Artefactos de compilación de Android
 /android/build/
 /android/.gradle/
+
+# Credenciales locales de cuentas de prueba (nunca versionar)
+test/.test_accounts.json
