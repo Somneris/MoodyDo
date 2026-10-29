@@ -27,8 +27,8 @@ const task = (id, extra = {}) => ({
   ...extra,
 });
 
-test('el dueño (anónimo) lee y escribe sus tareas', async () => {
-  const db = env.authenticatedContext('alice', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+test('el dueño lee y escribe sus tareas', async () => {
+  const db = env.authenticatedContext('alice', { firebase: { sign_in_provider: 'password' } }).firestore();
   await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t1'), task('t1')));
   await assertSucceeds(getDoc(doc(db, 'users/alice/tasks/t1')));
   await assertSucceeds(getDocs(collection(db, 'users/alice/tasks')));
@@ -67,6 +67,44 @@ test('perfil: solo el dueño y con campos permitidos', async () => {
   await assertFails(setDoc(doc(db, 'users/alice'), { ...profile, admin: true }));
   const bob = env.authenticatedContext('bob').firestore();
   await assertFails(getDoc(doc(bob, 'users/alice')));
+});
+
+test('eventos sin fecha u hora se rechazan; tareas sin fecha se aceptan', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t10'), task('t10', { type: 'task', scheduledDate: null })));
+  await assertFails(setDoc(doc(db, 'users/alice/tasks/t11'), task('t11', { type: 'event', scheduledDate: null, scheduledHour: null })));
+  await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t12'), task('t12', { type: 'event', scheduledDate: '2026-10-30T00:00:00.000', scheduledHour: 9 })));
+  // Una lápida de evento no necesita fecha.
+  await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t12'), { id: 't12', updatedAtMs: 2, deletedAtMs: 2, syncedAt: serverTimestamp() }));
+});
+
+const log = (key, extra = {}) => ({ dateKey: key, energy: 70, mood: null, skipped: false, updatedAt: '2026-10-29T12:00:00.000Z', updatedAtMs: 1, syncedAt: serverTimestamp(), ...extra });
+
+test('registros diarios: solo el dueño, id de fecha y energía 0-100', async () => {
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/dailyLogs/2026-10-29'), log('2026-10-29')));
+  await assertFails(setDoc(doc(alice, 'users/alice/dailyLogs/hoy'), log('hoy')));
+  await assertFails(setDoc(doc(alice, 'users/alice/dailyLogs/2026-10-30'), log('2026-10-31')));
+  await assertFails(setDoc(doc(alice, 'users/alice/dailyLogs/2026-10-30'), log('2026-10-30', { energy: 140 })));
+  await assertFails(setDoc(doc(alice, 'users/alice/dailyLogs/2026-10-30'), log('2026-10-30', { diagnostico: 'x' })));
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, 'users/alice/dailyLogs/2026-10-29')));
+  await assertFails(setDoc(doc(bob, 'users/alice/dailyLogs/2026-10-28'), log('2026-10-28')));
+  const guest = env.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(guest, 'users/alice/dailyLogs/2026-10-27'), log('2026-10-27')));
+});
+
+test('dos cuentas de prueba quedan aisladas en todas las colecciones', async () => {
+  const a = env.authenticatedContext('cuenta-a').firestore();
+  const b = env.authenticatedContext('cuenta-b').firestore();
+  await assertSucceeds(setDoc(doc(a, 'users/cuenta-a/tasks/x'), task('x')));
+  await assertSucceeds(setDoc(doc(b, 'users/cuenta-b/tasks/y'), task('y')));
+  for (const path of ['users/cuenta-b', 'users/cuenta-b/tasks/y']) {
+    await assertFails(getDoc(doc(a, path)));
+  }
+  await assertFails(getDocs(collection(a, 'users/cuenta-b/tasks')));
+  await assertFails(getDocs(collection(b, 'users/cuenta-a/tasks')));
+  await assertFails(getDocs(collection(a, 'users/cuenta-b/dailyLogs')));
 });
 
 test('colecciones fuera de users están cerradas', async () => {

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../algorithm/available_slot_generator.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
+import '../models/daily_log.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../state/app_controller.dart';
@@ -118,6 +119,19 @@ class MonthScenario {
         spreadTasksAcrossDay: true,
         preferredBreakMinutes: 10,
       ),
+      preferredFocusMinutes: 45,
+      onboardingCompletedAt: DateTime(2026, 1, 1),
+      questionnaire: const {
+        'contexto': 'Estudio y trabajo',
+        'dias': 'Lun, Mar, Mié, Jue, Vie, Sáb',
+        'horario': '07:00–21:00 (sábado 09:00–14:00)',
+        'energia_alta': 'Mañana',
+        'energia_baja': 'Tarde',
+        'concentracion': '45 min',
+        'organizacion': 'Repartir en el día',
+        'pausa': '10 min',
+        'rutinas': 'Almuerzo, clases y trabajo',
+      },
     );
   }
 
@@ -154,7 +168,11 @@ class MonthScenario {
       final day = DateTime(start.year, start.month, start.day + offset);
       final isToday = offset == days;
       setClock(day.add(const Duration(hours: 6, minutes: 30)));
-      await controller.reportEnergy(55 + random.nextInt(35).toDouble());
+      // Registro de inicio del día (energía y, a veces, ánimo).
+      await controller.saveDailyCheckIn(
+        energy: 55 + random.nextInt(35).toDouble(),
+        mood: random.nextBool() ? DailyMood.values[random.nextInt(DailyMood.values.length)] : null,
+      );
 
       // Día sin espacios viables: un viaje fijo ocupa toda la disponibilidad.
       final travelDay = offset % 11 == 7;

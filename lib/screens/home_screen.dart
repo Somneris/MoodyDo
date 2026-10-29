@@ -10,24 +10,72 @@ import '../widgets/greeting_header.dart';
 import '../widgets/home_components.dart';
 import '../widgets/moody_orb.dart';
 import '../widgets/sheets.dart';
+import '../widgets/daily_check_in.dart';
 import '../widgets/slot_scoring_debug_panel.dart';
+import '../widgets/sync_section.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
 /// Inicio y resumen diario.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.wide = false, this.onSeeAll});
+  const HomeScreen({
+    super.key,
+    this.wide = false,
+    this.onSeeAll,
+    this.todayListKey,
+    this.pendingListKey,
+  });
 
   final bool wide;
   final VoidCallback? onSeeAll;
+
+  /// Destinos de la animación de "tarea programada".
+  final GlobalKey? todayListKey;
+  final GlobalKey? pendingListKey;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   int _phraseSeed = 0;
   int _orbTaps = 0;
+
+  /// Entrada al inicio: las secciones aparecen escalonadas una sola vez.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      MediaQuery.disableAnimationsOf(context) ? _entrance.value = 1 : _entrance.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  Widget _enter(int index, Widget child) {
+    final start = (index * 0.12).clamp(0.0, 0.7);
+    final animation = CurvedAnimation(
+      parent: _entrance,
+      curve: Interval(start, (start + 0.45).clamp(0.0, 1.0), curve: Curves.easeOutCubic),
+    );
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(animation),
+        child: child,
+      ),
+    );
+  }
 
   void _onOrbTap() {
     Haptics.selection();
@@ -65,46 +113,65 @@ class _HomeScreenState extends State<HomeScreen> {
     final unscheduled = controller.unscheduledTasks;
 
     final summary = <Widget>[
-      Center(
-        child: MoodyOrb(
-          size: widget.wide ? 190 : 156,
-          energy: energy == null ? null : energy / 100,
-          progress: controller.todayProgress,
-          pulseToken: controller.celebration + _orbTaps,
-          onTap: _onOrbTap,
+      _enter(
+        0,
+        Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            Center(
+              child: MoodyOrb(
+                size: widget.wide ? 180 : 132,
+                energy: energy == null ? null : energy / 100,
+                progress: controller.todayProgress,
+                pulseToken: controller.celebration + _orbTaps,
+                onTap: _onOrbTap,
+              ),
+            ),
+            const Positioned(right: 0, top: 4, child: SyncBadge()),
+          ],
         ),
       ),
-      GreetingHeader(
-        context_: controller.dayContext,
-        seed: _phraseSeed,
-        name: controller.settings.displayName,
+      _enter(
+        1,
+        GreetingHeader(
+          context_: controller.dayContext,
+          seed: _phraseSeed,
+          name: controller.settings.displayName,
+        ),
       ),
-      const SizedBox(height: 18),
-      MetricStrip(
-        streakDays: controller.streak.currentStreak,
-        doneToday: controller.completedToday.length,
-        totalToday: today.length,
-        energy: energy,
-        onEnergyTap: () => AppFlows.reportEnergy(context),
+      const SizedBox(height: 12),
+      _enter(
+        2,
+        MetricStrip(
+          streakDays: controller.streak.currentStreak,
+          doneToday: controller.completedToday.length,
+          totalToday: today.length,
+          energy: energy,
+          onEnergyTap: () => showDailyCheckIn(context, editing: true),
+        ),
       ),
-      const SizedBox(height: 16),
-      NowCard(
-        task: current,
-        isCurrent: isCurrent,
-        onOpen: current == null ? null : () => AppFlows.openTask(context, current),
-        onCheer: () => _cheer(controller),
+      const SizedBox(height: 10),
+      _enter(
+        3,
+        NowCard(
+          task: current,
+          isCurrent: isCurrent,
+          onOpen: current == null ? null : () => AppFlows.openTask(context, current),
+          onCheer: () => _cheer(controller),
+        ),
       ),
-      const SizedBox(height: 14),
-      ProgressStrip(progress: controller.todayProgress),
+      const SizedBox(height: 10),
+      _enter(4, ProgressStrip(progress: controller.todayProgress)),
     ];
 
     final tasks = <Widget>[
       SectionHeader(
+        key: widget.todayListKey,
         title: 'Tareas de hoy',
         actionLabel: 'Ver todas',
         onAction: widget.onSeeAll,
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       if (controller.loadError != null)
         EmptyState(
           icon: Icons.cloud_off_rounded,
@@ -132,11 +199,12 @@ class _HomeScreenState extends State<HomeScreen> {
             onOpen: () => AppFlows.openTask(context, task),
             onToggleComplete: () => AppFlows.toggleComplete(context, task),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
         ],
       if (controller.isLoaded && unscheduled.isNotEmpty) ...[
         const SizedBox(height: 12),
         SectionHeader(
+          key: widget.pendingListKey,
           title: 'Sin fecha',
           actionLabel: unscheduled.length > 3 ? 'Ver ${unscheduled.length}' : null,
           onAction: widget.onSeeAll,
@@ -148,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onOpen: () => AppFlows.openTask(context, task),
             onToggleComplete: () => AppFlows.toggleComplete(context, task),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
         ],
       ],
       if (kDebugMode)
@@ -195,8 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return ListView(
       key: const ValueKey('home-scroll-view'),
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-      children: [...summary, const SizedBox(height: 22), ...tasks],
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      children: [...summary, const SizedBox(height: 14), ...tasks],
     );
   }
 }

@@ -1,0 +1,296 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/demo/demo_seeder.dart';
+import 'package:moodydo/models/daily_log.dart';
+import 'package:moodydo/models/task.dart';
+import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/services/input_interpreter_service.dart';
+import 'package:moodydo/services/scoped_storage.dart';
+import 'package:moodydo/services/task_repository.dart';
+import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/state/session_controller.dart';
+import 'package:moodydo/sync/guest_migration.dart';
+
+import 'support/fakes.dart';
+import 'support/memory_storage.dart';
+
+UserProfile _onboarded() => UserProfile(
+  usualAvailability: [
+    WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: 9 * 60, endMinuteOfDay: 18 * 60),
+  ],
+  onboardingCompletedAt: DateTime(2026, 10, 1),
+);
+
+void main() {
+  var clock = DateTime(2026, 10, 19, 8);
+  setUp(() => clock = DateTime(2026, 10, 19, 8));
+
+  Future<(SessionController, AppController)> start(
+    MemoryStorage device, {
+    FakeRemote? remote,
+    FakeIdentity? identity,
+  }) async {
+    final session = SessionController(
+      device: device,
+      backend: remote == null ? null : fakeBackend(remote, identity ?? FakeIdentity()),
+      clock: () => clock,
+    );
+    await session.init();
+    if (session.phase == SessionPhase.welcome) await session.continueAsGuest();
+    final controller = session.buildController();
+    await controller.load();
+    return (session, controller);
+  }
+
+  group('modo invitado', () {
+    test('persists locally across restarts and never writes to Firestore', () async {
+      final device = MemoryStorage();
+      final remote = FakeRemote();
+      final (session, controller) = await start(device, remote: remote);
+      expect(session.isGuest, isTrue);
+      expect(controller.sync, isNull);
+
+      await controller.completeOnboarding(_onboarded());
+      await controller.addTask(Task(id: null, title: 'Invitado'));
+      await controller.saveDailyCheckIn(energy: 70);
+
+      final (restarted, again) = await start(device, remote: remote);
+      expect(restarted.isGuest, isTrue, reason: 'recuerda el modo invitado');
+      expect(again.tasks.single.title, 'Invitado');
+      expect(again.profile.hasCompletedOnboarding, isTrue);
+      expect(again.todayLog!.energy, 70);
+      expect(remote.totalWrites, 0);
+      controller.dispose();
+      again.dispose();
+    });
+
+    test('first launch shows welcome until a mode is chosen', () async {
+      final session = SessionController(device: MemoryStorage(), clock: () => clock);
+      await session.init();
+      expect(session.phase, SessionPhase.welcome);
+      await session.continueAsGuest();
+      expect(session.phase, SessionPhase.active);
+    });
+
+    test('data saved before scopes existed is kept as guest data', () async {
+      final device = MemoryStorage();
+      final legacy = TaskRepository(storage: device);
+      await legacy.addTask(Task(id: null, title: 'Antigua'));
+      final (_, controller) = await start(device);
+      expect(controller.tasks.single.title, 'Antigua');
+      expect(device.values[TaskRepository.storageKey], isNotNull, reason: 'no se borran los datos previos');
+      controller.dispose();
+    });
+  });
+
+  group('cuentas', () {
+    test('register, sign out and sign in keep each account isolated', () async {
+      final device = MemoryStorage();
+      final remote = FakeRemote();
+      final identity = FakeIdentity();
+      final session = SessionController(device: device, backend: fakeBackend(remote, identity), clock: () => clock);
+      await session.init();
+
+      await session.register('a@prueba.co', 'secreto1');
+      final a = session.buildController();
+      await a.load();
+      await a.addTask(Task(id: null, title: 'De A'));
+      await a.sync!.flush();
+      a.dispose();
+
+      await session.signOut();
+      expect(session.phase, SessionPhase.welcome);
+      await session.register('b@prueba.co', 'secreto2');
+      final b = session.buildController();
+      await b.load();
+      expect(b.tasks, isEmpty, reason: 'B no ve los datos de A');
+      b.dispose();
+
+      await session.signOut();
+      await session.signIn('a@prueba.co', 'secreto1');
+      final aAgain = session.buildController();
+      await aAgain.load();
+      expect(aAgain.tasks.single.title, 'De A');
+      final uidA = session.uid!;
+      expect(remote.tasks[uidA]!.values.single['title'], 'De A');
+      expect(remote.tasks.keys.where((uid) => uid != uidA).every((uid) => remote.tasks[uid]!.isEmpty), isTrue);
+      aAgain.dispose();
+    });
+
+    test('wrong password and password reset report clear results', () async {
+      final identity = FakeIdentity();
+      final session = SessionController(
+        device: MemoryStorage(),
+        backend: fakeBackend(FakeRemote(), identity),
+        clock: () => clock,
+      );
+      await session.init();
+      await session.register('c@prueba.co', 'secreto1');
+      await session.signOut();
+      await expectLater(session.signIn('c@prueba.co', 'otra-clave'), throwsA(isA<Object>()));
+      expect(session.phase, SessionPhase.welcome);
+      await session.sendPasswordReset('c@prueba.co');
+      expect(identity.resetRequests, ['c@prueba.co']);
+    });
+  });
+
+  group('migración del invitado', () {
+    test('merges guest data into the account once, without duplicates, and keeps the guest copy', () async {
+      final device = MemoryStorage();
+      final remote = FakeRemote();
+      final identity = FakeIdentity();
+      final (session, guest) = await start(device, remote: remote, identity: identity);
+      await guest.completeOnboarding(_onboarded());
+      await guest.addTask(Task(id: null, title: 'Tarea de invitado'));
+      await guest.saveDailyCheckIn(energy: 65);
+      guest.dispose();
+
+      await session.register('d@prueba.co', 'secreto1');
+      expect(session.pendingMigration, isTrue);
+      final account = session.buildController();
+      await account.load();
+      final report = await session.migrateGuest(account);
+      expect(report.tasksAdded, 1);
+      expect(report.verifiedRemote, isTrue);
+      expect(account.tasks.single.title, 'Tarea de invitado');
+      expect(account.profile.hasCompletedOnboarding, isTrue);
+      expect(account.todayLog!.energy, 65);
+      final uid = session.uid!;
+      expect(remote.tasks[uid]!.length, 1);
+      expect(remote.logs[uid]!.length, 1);
+
+      // Repetir no duplica.
+      final again = await GuestMigration(
+        device: device,
+        targetTasks: account.taskRepository,
+        targetProfiles: account.profileRepository,
+        targetLogs: account.dailyLogRepository,
+        sync: account.sync,
+      ).run(uid: uid);
+      expect(again.tasksAdded, 0);
+      expect(account.taskRepository.loadTasks(), completion(hasLength(1)));
+      expect(remote.tasks[uid]!.length, 1);
+
+      // La copia de invitado sigue intacta hasta confirmar el borrado.
+      final guestTasks = await TaskRepository(storage: ScopedStorage(device, const DataScope.guest())).loadTasks();
+      expect(guestTasks.single.title, 'Tarea de invitado');
+      expect(await GuestMigration.hasPendingGuestData(device, uid), isFalse);
+      account.dispose();
+    });
+
+    test('an existing account profile is kept unless the user chooses the guest one', () async {
+      final device = MemoryStorage();
+      final remote = FakeRemote();
+      final identity = FakeIdentity();
+      final (session, guest) = await start(device, remote: remote, identity: identity);
+      await guest.completeOnboarding(_onboarded().copyWith(preferredFocusMinutes: 25));
+      guest.dispose();
+
+      await session.register('e@prueba.co', 'secreto1');
+      final account = session.buildController();
+      await account.load();
+      await account.completeOnboarding(_onboarded().copyWith(preferredFocusMinutes: 90));
+      await session.migrateGuest(account);
+      expect(account.profile.preferredFocusMinutes, 90);
+      account.dispose();
+    });
+  });
+
+  group('registro diario', () {
+    test('asks once per local day and never duplicates the day', () async {
+      final device = MemoryStorage();
+      final (_, controller) = await start(device);
+      await controller.completeOnboarding(_onboarded());
+      expect(controller.needsDailyCheckIn, isTrue);
+      await controller.saveDailyCheckIn(energy: 50, mood: DailyMood.neutral);
+      await controller.saveDailyCheckIn(energy: 80);
+      expect(controller.needsDailyCheckIn, isFalse);
+      expect(controller.dailyLogs, hasLength(1));
+      expect(controller.todayLog!.energy, 80);
+      expect(controller.todayLog!.mood, isNull);
+      expect(controller.energyState!.currentEnergy, 80, reason: 'la energía alimenta el día');
+
+      clock = DateTime(2026, 10, 20, 7);
+      expect(controller.needsDailyCheckIn, isTrue, reason: 'nuevo día local');
+      await controller.skipDailyCheckIn();
+      expect(controller.needsDailyCheckIn, isFalse);
+      expect(controller.dailyLogs, hasLength(2));
+      controller.dispose();
+    });
+  });
+
+  group('tareas y eventos', () {
+    test('tasks can exist without date, time or duration; events need date and time', () async {
+      final (_, controller) = await start(MemoryStorage());
+      expect((await controller.addTask(Task(id: null, title: 'Libre'))).ok, isTrue);
+      final event = await controller.addTask(Task(id: null, title: 'Reunión', type: TaskType.event));
+      expect(event.ok, isFalse);
+      expect(event.message, contains('fecha y hora'));
+      final dated = await controller.addTask(
+        Task(id: null, title: 'Reunión', type: TaskType.event, scheduledDate: DateTime(2026, 10, 20), scheduledHour: 9),
+      );
+      expect(dated.ok, isTrue);
+      expect(controller.tasks.map((t) => t.title), ['Libre', 'Reunión']);
+      expect(controller.recommendationsFor(controller.tasks.first), isEmpty,
+          reason: 'sin duración no se inventa una para planificar');
+      controller.dispose();
+    });
+
+    test('the interpreter keeps the deadline apart from the scheduled date', () {
+      final interpreter = InputInterpreterService(clock: () => DateTime(2026, 10, 19, 8));
+      final task = interpreter.interpret('Entregar informe antes del viernes');
+      expect(task.type, TaskType.task);
+      expect(task.deadline, isNotNull);
+      expect(task.deadline!.weekday, DateTime.friday);
+      expect(task.scheduledDate, isNull, reason: 'la fecha límite no es el horario programado');
+    });
+
+    test('pending groups separate unscheduled, scheduled and overdue', () async {
+      final (_, controller) = await start(MemoryStorage());
+      await controller.addTask(Task(id: null, title: 'Sin fecha'));
+      await controller.addTask(Task(id: null, title: 'Mañana', scheduledDate: DateTime(2026, 10, 20)));
+      await controller.addTask(Task(id: null, title: 'Vencida', deadline: DateTime(2026, 10, 18)));
+      final groups = controller.pendingGroups;
+      expect(groups.unscheduled.map((t) => t.title), ['Sin fecha']);
+      expect(groups.scheduled.map((t) => t.title), ['Mañana']);
+      expect(groups.overdue.map((t) => t.title), ['Vencida']);
+      controller.dispose();
+    });
+  });
+
+  group('demo', () {
+    test('only the designated account is allowed', () {
+      // Sin --dart-define=MOODYDO_DEMO_ACCOUNT ninguna cuenta está habilitada.
+      expect(DemoSeeder.isAllowed('cualquiera@prueba.co'), kDemoAccount.isNotEmpty && kDemoAccount == 'cualquiera@prueba.co');
+      expect(DemoSeeder.isAllowed(null), isFalse);
+    });
+
+    test('seeding is repeatable, limited to the account and preserves real data', () async {
+      final remote = FakeRemote();
+      await remote.upsertTaskIfNewer('demo-uid', {'id': 'real-1', 'title': 'Dato real'}, 1);
+      final seeder = DemoSeeder(
+        remote: remote,
+        clock: () => DateTime(2026, 10, 22, 9),
+        allowedAccount: 'demo@prueba.co',
+      );
+      await expectLater(seeder.seed(uid: 'otra', email: 'otra@prueba.co'), throwsStateError);
+      expect(remote.tasks['otra'], isNull);
+
+      final first = await seeder.seed(uid: 'demo-uid', email: 'demo@prueba.co');
+      final countAfterFirst = remote.tasks['demo-uid']!.length;
+      expect(first.tasksWritten, greaterThan(50));
+      expect(first.profileWritten, isTrue);
+      expect(first.logsWritten, greaterThan(20));
+
+      final second = await seeder.seed(uid: 'demo-uid', email: 'demo@prueba.co');
+      expect(remote.tasks['demo-uid']!.length, countAfterFirst, reason: 'sin duplicados');
+      expect(second.logsWritten, 0);
+      expect(second.logsSkippedExisting, first.logsWritten);
+      expect(second.profileWritten, isFalse, reason: 'no sobrescribe el perfil existente');
+      expect(remote.tasks['demo-uid']!['real-1']!['title'], 'Dato real');
+      expect(
+        remote.tasks['demo-uid']!.keys.where((id) => id != 'real-1').every((id) => id.startsWith('demo-')),
+        isTrue,
+      );
+    });
+  });
+}

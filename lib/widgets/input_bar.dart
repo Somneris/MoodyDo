@@ -51,7 +51,11 @@ class _InputBarState extends State<InputBar> {
       complexity: base.complexity,
       satisfaction: base.satisfaction,
       mood: _manualMood ?? base.mood,
-      durationMinutes: _manualDuration ?? base.durationMinutes,
+      // Los eventos muestran por defecto 60 min (visible y editable); las
+      // tareas pueden quedar sin duración.
+      durationMinutes: _manualDuration ??
+          base.durationMinutes ??
+          (_type == TaskType.event ? 60 : null),
       category: _manualCategory ?? base.category,
       generatedByAlgorithm: base.generatedByAlgorithm,
       aiReason: base.aiReason,
@@ -85,6 +89,15 @@ class _InputBarState extends State<InputBar> {
 
   Future<void> _confirmSave() async {
     if (!_hasContent || _saving) return;
+    final draft = _draft;
+    if (draft.type == TaskType.event &&
+        (draft.scheduledDate == null || draft.scheduledHour == null)) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Un evento necesita fecha y hora. Elígelas en los detalles.')));
+      await _showTaskDetails();
+      return;
+    }
     _focusNode.unfocus();
     setState(() => _saving = true);
     try {
@@ -406,7 +419,7 @@ class _InputBarState extends State<InputBar> {
                 icon: const Icon(Icons.tune_rounded),
                 color: moody.textSecondary,
               ),
-            if (_hasContent && widget.onRecommend != null)
+            if (_hasContent && widget.onRecommend != null && _type == TaskType.task)
               IconButton(
                 tooltip: 'Buscar horarios recomendados',
                 onPressed: _saving ? null : _requestRecommendation,
@@ -419,8 +432,8 @@ class _InputBarState extends State<InputBar> {
                 onTap: _confirmSave,
                 child: AnimatedContainer(
                   duration: duration,
-                  width: 46,
-                  height: 46,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: _hasContent

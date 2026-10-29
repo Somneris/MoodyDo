@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../algorithm/agenda_replanner.dart';
-import '../algorithm/schedule_recommendation_engine.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
+import '../motion/fly_to_target.dart';
 import '../widgets/availability_setup_sheet.dart';
+import '../widgets/recommendation_panel.dart';
 import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
 
@@ -31,12 +34,17 @@ class AppFlows {
   /// otras tareas, ofrece resolverlo (sin moverlas sin confirmación).
   static Future<bool> addTask(BuildContext context, Task draft) async {
     final controller = _controller(context);
+    final targets = FlyTargets.maybeOf(context);
+    final from = targets == null ? null : rectOf(targets.inputBar);
     final before = controller.tasks.map((task) => task.id).toSet();
     final result = await controller.addTask(draft);
     if (!context.mounted) return result.ok;
     showResult(context, result);
     if (!result.ok) return false;
     final saved = controller.tasks.where((task) => !before.contains(task.id)).firstOrNull;
+    if (saved != null && from != null) {
+      unawaited(_flyToDestination(context, targets, saved, from));
+    }
     if (saved?.scheduledStart != null) {
       await _offerConflictResolution(context, saved!);
     }
@@ -59,24 +67,44 @@ class AppFlows {
       return false;
     }
     if (controller.needsAvailability) {
-      final configured = await editAvailability(context, required: true);
+      final configured = await editAvailability(context);
       if (!configured || !context.mounted) return false;
     }
     if (!context.mounted) return false;
-    final selected = await showMoodySheet<ScheduleRecommendation>(
+    final targets = FlyTargets.maybeOf(context);
+    final choice = await showRecommendationPanel(
       context,
-      builder: (_) => RecommendationSheet(
-        task: draft,
-        compute: () => controller.recommendationsFor(draft),
-      ),
+      task: draft,
+      suggestedDuration: controller.suggestedDuration,
+      compute: controller.recommendationsFor,
+      onConfirm: controller.scheduleWithRecommendation,
     );
-    if (selected == null || !context.mounted) return false;
-    final result = await controller.scheduleWithRecommendation(draft, selected);
-    if (context.mounted) showResult(context, result);
-    return result.ok;
+    if (choice == null || !context.mounted) return false;
+    showResult(context, const ActionResult('Horario seleccionado y tarea guardada.'));
+    await _flyToDestination(context, targets, choice.task, choice.from);
+    return true;
   }
 
-  static Future<bool> editAvailability(BuildContext context, {bool required = false}) async {
+  /// Lleva visualmente la tarea a su destino real (calendario, hoy o
+  /// pendientes). Solo se llama tras un guardado exitoso.
+  static Future<void> _flyToDestination(
+    BuildContext context,
+    FlyTargets? targets,
+    Task task,
+    Rect from,
+  ) async {
+    if (targets == null || from == Rect.zero) return;
+    final controller = _controller(context);
+    final target = targets.targetFor(task, controller.now);
+    if (target != targets.calendarNav) {
+      targets.onNavigate(1);
+      await Future<void>.delayed(const Duration(milliseconds: 340));
+      if (!context.mounted) return;
+    }
+    await flyTaskTo(context, task: task, from: from, target: target);
+  }
+
+  static Future<bool> editAvailability(BuildContext context) async {
     final controller = _controller(context);
     final updated = await showMoodySheet<UserProfile>(
       context,

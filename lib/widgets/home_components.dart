@@ -29,11 +29,11 @@ class MetricStrip extends StatelessWidget {
     final moody = context.moody;
     Widget divider() => Container(
       width: 1,
-      height: 46,
+      height: 40,
       color: moody.stroke,
     );
     return MoodyCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       child: IntrinsicHeight(
         child: Row(
           children: [
@@ -117,7 +117,7 @@ class _Metric extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -128,7 +128,7 @@ class _Metric extends StatelessWidget {
                   value,
                   style: AppText.metric.copyWith(
                     color: moody.textPrimary,
-                    fontSize: isText ? 18 : 28,
+                    fontSize: isText ? 17 : 25,
                   ),
                 ),
                 if (unit != null) ...[
@@ -180,7 +180,7 @@ class NowCard extends StatelessWidget {
       key: const ValueKey('now-card'),
       color: cardColor,
       depth: 5,
-      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(18, 13, 14, 13),
       onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,7 +210,7 @@ class NowCard extends StatelessWidget {
                   task?.title ?? 'Estás libre por ahora',
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 24),
+                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 21),
                 ),
               ),
               if (task != null) ...[
@@ -344,10 +344,10 @@ class ProgressStrip extends StatelessWidget {
     return MoodyCard(
       radius: 20,
       depth: 3,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         children: [
-          const Icon(Icons.track_changes_rounded, size: 24, color: AppColors.leaf),
+          const Icon(Icons.track_changes_rounded, size: 22, color: AppColors.leaf),
           const SizedBox(width: 10),
           Flexible(
             flex: 3,
@@ -420,7 +420,7 @@ class TaskTile extends StatelessWidget {
       key: ValueKey('task-${task.id}'),
       radius: 20,
       depth: 3,
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
       onTap: onOpen,
       child: Row(
         children: [
@@ -439,32 +439,60 @@ class TaskTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
+                    fontSize: 15,
                     color: done ? moody.textMuted : moody.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: moody.textMuted,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Wrap(
                   spacing: 12,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.schedule_rounded, size: 17, color: moody.textSecondary),
-                        const SizedBox(width: 5),
-                        Text(
-                          start == null
-                              ? 'Sin hora'
-                              : showDay
-                              ? '${TaskLabels.day(start)} · ${TaskLabels.time(start)}'
-                              : TaskLabels.time(start),
-                          style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 13.5),
-                        ),
-                      ],
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 5),
+                              child: Icon(Icons.schedule_rounded, size: 17, color: moody.textSecondary),
+                            ),
+                          ),
+                          TextSpan(
+                            text: start == null
+                                ? (task.scheduledDate != null ? TaskLabels.day(task.scheduledDate!) : 'Sin hora')
+                                : showDay
+                                ? '${TaskLabels.day(start)} · ${TaskLabels.time(start)}'
+                                : TaskLabels.time(start),
+                          ),
+                        ],
+                      ),
+                      style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 13.5),
                     ),
+                    if (task.deadline != null && !task.isEvent)
+                      Tooltip(
+                        message: 'Fecha límite',
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              const WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: EdgeInsets.only(right: 3),
+                                  child: Icon(Icons.hourglass_bottom_rounded, size: 15, color: AppColors.amber),
+                                ),
+                              ),
+                              TextSpan(text: TaskLabels.day(task.deadline!)),
+                            ],
+                          ),
+                          style: AppText.caption.copyWith(color: AppColors.amber, fontSize: 12.5),
+                        ),
+                      ),
+                    if (!task.isEvent && !task.hasKnownDuration && !task.isCompleted)
+                      Text('Sin duración', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12)),
                     if (task.importance != null)
                       Tooltip(
                         message: 'Prioridad ${TaskLabels.priority(task.importance).toLowerCase()}',
@@ -525,8 +553,8 @@ class _CompleteControl extends StatelessWidget {
         child: AnimatedContainer(
           duration: duration,
           curve: Curves.easeOutBack,
-          width: 46,
-          height: 46,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: done || isEvent

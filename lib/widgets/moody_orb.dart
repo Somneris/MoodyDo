@@ -27,6 +27,7 @@ class MoodyOrb extends StatefulWidget {
     this.progress = 0,
     this.pulseToken = 0,
     this.onTap,
+    this.thinking = false,
     this.semanticLabel = 'Esfera de MoodyDo',
   });
 
@@ -35,6 +36,10 @@ class MoodyOrb extends StatefulWidget {
   final double progress;
   final int pulseToken;
   final VoidCallback? onTap;
+
+  /// Planificando: giro más rápido, ondas y partículas más intensas. Cambia
+  /// de forma interpolada para que entrar y salir del estado sea suave.
+  final bool thinking;
   final String semanticLabel;
 
   @override
@@ -52,7 +57,12 @@ class _MoodyOrbState extends State<MoodyOrb> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
-  late final Listenable _repaint = Listenable.merge([_clock, _pulse, _levels]);
+  late final AnimationController _thinking = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+    value: widget.thinking ? 1 : 0,
+  );
+  late final Listenable _repaint = Listenable.merge([_clock, _pulse, _levels, _thinking]);
 
   ui.FragmentShader? _shader;
   bool _loading = false;
@@ -96,6 +106,9 @@ class _MoodyOrbState extends State<MoodyOrb> with TickerProviderStateMixin {
       _levels.forward(from: 0);
     }
     if (widget.pulseToken != oldWidget.pulseToken) _triggerPulse();
+    if (widget.thinking != oldWidget.thinking) {
+      widget.thinking ? _thinking.forward() : _thinking.reverse();
+    }
   }
 
   double get _t => Curves.easeInOutCubic.transform(_levels.value);
@@ -117,6 +130,7 @@ class _MoodyOrbState extends State<MoodyOrb> with TickerProviderStateMixin {
     _clock.dispose();
     _pulse.dispose();
     _levels.dispose();
+    _thinking.dispose();
     super.dispose();
   }
 
@@ -175,7 +189,8 @@ class _ShaderOrbPainter extends CustomPainter {
       ..setFloat(3, state._currentEnergy)
       ..setFloat(4, state._currentProgress)
       ..setFloat(5, state._pulseValue)
-      ..setFloat(6, dark ? 1 : 0);
+      ..setFloat(6, dark ? 1 : 0)
+      ..setFloat(7, Curves.easeInOut.transform(state._thinking.value));
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
 
@@ -205,6 +220,26 @@ class _FallbackOrbPainter extends CustomPainter {
     final half = size.shortestSide / 2;
     final r = half * (0.56 + 0.012 * (0.5 + 0.5 * math.sin(t * 0.6)) + 0.03 * pulse);
 
+    final thinking = state._thinking.value;
+    for (var k = 0; k < 3; k++) {
+      final phase = (t * 0.55 + k / 3) % 1.0;
+      canvas.drawCircle(
+        center,
+        r * (1.02 + 0.85 * phase),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = AppColors.cyan.withValues(alpha: 0.5 * (1 - phase) * thinking),
+      );
+    }
+    for (var i = 0; i < 6; i++) {
+      final angle = t * (0.35 + 0.07 * i) * (1 + 2 * thinking) + i * 1.047;
+      canvas.drawCircle(
+        center + Offset(math.cos(angle), math.sin(angle)) * r * 1.32,
+        1.6,
+        Paint()..color = AppColors.cyan.withValues(alpha: 0.35 + 0.65 * thinking),
+      );
+    }
     final haloR = r * 1.9;
     canvas.drawCircle(
       center,

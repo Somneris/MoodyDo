@@ -124,15 +124,44 @@ void main() {
     expect(slots, isEmpty);
   });
 
-  test('date-only assignments conservatively occupy their entire day', () {
+  test('date-only events conservatively occupy their entire day', () {
     final slots = generator.generate(
       task: _task(),
       profile: _profile([_range(Weekday.monday, 9 * 60, 12 * 60)]),
-      agenda: [_task(id: 'all-day', scheduledDate: monday)],
+      agenda: [_task(id: 'all-day', scheduledDate: monday, type: TaskType.event)],
       now: DateTime(2026, 10, 19, 8),
     );
 
     expect(slots, isEmpty);
+  });
+
+  test('tasks without time or duration do not block (unknown duration)', () {
+    final profile = _profile([_range(Weekday.monday, 9 * 60, 12 * 60)]);
+    final dateOnly = generator.generate(
+      task: _task(),
+      profile: profile,
+      agenda: [_task(id: 'friday-ish', scheduledDate: monday)],
+      now: DateTime(2026, 10, 19, 8),
+    );
+    final noDuration = generator.generate(
+      task: _task(),
+      profile: profile,
+      agenda: [_task(id: 'no-duration', scheduledDate: monday, scheduledHour: 10, durationMinutes: null)],
+      now: DateTime(2026, 10, 19, 8),
+    );
+
+    expect(dateOnly.single.availableMinutes, 180);
+    expect(noDuration.single.availableMinutes, 180);
+  });
+
+  test('events with time and duration block exactly their slot', () {
+    final slots = generator.generate(
+      task: _task(),
+      profile: _profile([_range(Weekday.monday, 9 * 60, 12 * 60)]),
+      agenda: [_task(id: 'meeting', scheduledDate: monday, scheduledHour: 10, type: TaskType.event)],
+      now: DateTime(2026, 10, 19, 8),
+    );
+    expect(slots.map((s) => '${s.start.hour}-${s.end.hour}'), ['9-10', '11-12']);
   });
 
   test('returns no candidates for a scheduled agenda item without a date', () {

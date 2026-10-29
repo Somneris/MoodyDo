@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show ThemeMode;
 
 import '../algorithm/agenda_replanner.dart';
 import '../algorithm/energy_calculator.dart';
@@ -9,10 +8,13 @@ import '../algorithm/greeting_engine.dart';
 import '../algorithm/profile_learning.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
 import '../algorithm/streak_calculator.dart';
+import '../models/daily_log.dart';
 import '../models/energy_state.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/app_settings_repository.dart';
+import '../services/daily_log_repository.dart';
+import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
 import '../sync/sync_service.dart';
@@ -48,6 +50,8 @@ class AppController extends ChangeNotifier {
     TaskRepository? taskRepository,
     UserProfileRepository? profileRepository,
     AppSettingsRepository? settingsRepository,
+    DailyLogRepository? dailyLogRepository,
+    this.scope = const DataScope.guest(),
     ScheduleRecommendationEngine? recommendationEngine,
     AgendaReplanner? replanner,
     this.energyCalculator = const EnergyCalculator(),
@@ -58,6 +62,9 @@ class AppController extends ChangeNotifier {
   }) : taskRepository = taskRepository ?? TaskRepository(),
        profileRepository = profileRepository ?? UserProfileRepository(),
        settingsRepository = settingsRepository ?? AppSettingsRepository(),
+       dailyLogRepository =
+           dailyLogRepository ??
+           DailyLogRepository(storage: SharedPreferencesTaskStorage()),
        recommendationEngine =
            recommendationEngine ?? ScheduleRecommendationEngine(),
        replanner = replanner ?? AgendaReplanner(),
@@ -66,6 +73,10 @@ class AppController extends ChangeNotifier {
   final TaskRepository taskRepository;
   final UserProfileRepository profileRepository;
   final AppSettingsRepository settingsRepository;
+  final DailyLogRepository dailyLogRepository;
+
+  /// Ámbito de datos de esta sesión (invitado o cuenta).
+  final DataScope scope;
   final ScheduleRecommendationEngine recommendationEngine;
   final AgendaReplanner replanner;
   final EnergyCalculator energyCalculator;
@@ -79,6 +90,7 @@ class AppController extends ChangeNotifier {
   List<Task> _tasks = const [];
   UserProfile _profile = UserProfile();
   AppSettings _settings = const AppSettings();
+  List<DailyLog> _dailyLogs = const [];
   bool _tasksLoaded = false;
   bool _profileLoaded = false;
   String? _loadError;
@@ -88,8 +100,8 @@ class AppController extends ChangeNotifier {
   UserProfile get profile => _profile;
   AppSettings get settings => _settings;
   EnergyState? get energyState => _settings.energyState;
-  ThemeMode get themeMode => _settings.themeMode;
-  bool get hapticsEnabled => _settings.hapticsEnabled;
+  List<DailyLog> get dailyLogs => _dailyLogs;
+  bool get isGuest => scope.isGuest;
   bool get isLoaded => _tasksLoaded && _profileLoaded;
   bool get profileLoaded => _profileLoaded;
   String? get loadError => _loadError;
@@ -117,6 +129,11 @@ class AppController extends ChangeNotifier {
       errors.add('perfil');
     }
     _profileLoaded = true;
+    try {
+      _dailyLogs = await dailyLogRepository.loadAll();
+    } catch (_) {
+      errors.add('registros diarios');
+    }
     _loadError = errors.isEmpty
         ? null
         : 'No se pudieron cargar: ${errors.join(', ')}.';
@@ -124,7 +141,7 @@ class AppController extends ChangeNotifier {
     final sync = this.sync;
     if (sync != null && !_syncStarted) {
       _syncStarted = true;
-      sync.onRemoteChanges = _reloadFromRepositories;
+      sync.onRemoteChanges = reloadFromRepositories;
       sync.addListener(notifyListeners);
       unawaited(sync.start());
     }
@@ -136,10 +153,11 @@ class AppController extends ChangeNotifier {
 
   /// Tras una descarga remota se releen los repositorios locales, que ya
   /// contienen la versión fusionada.
-  Future<void> _reloadFromRepositories() async {
+  Future<void> reloadFromRepositories() async {
     try {
       _tasks = await taskRepository.loadTasks();
       _profile = await profileRepository.loadProfile() ?? _profile;
+      _dailyLogs = await dailyLogRepository.loadAll();
       notifyListeners();
     } catch (error) {
       debugPrint('No se pudieron recargar los datos sincronizados: $error');
@@ -149,6 +167,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     sync?.removeListener(notifyListeners);
+    sync?.dispose();
     super.dispose();
   }
 
@@ -228,6 +247,8 @@ class AppController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<ActionResult> addTask(Task draft) async {
+    final invalid = draft.validate();
+    if (invalid != null) return ActionResult.error(invalid);
     try {
       final task = await taskRepository.addTask(draft);
       _tasks = [..._tasks, task];
@@ -244,6 +265,8 @@ class AppController extends ChangeNotifier {
     Task task, {
     String message = 'Cambios guardados.',
   }) async {
+    final invalid = task.validate();
+    if (invalid != null) return ActionResult.error(invalid);
     try {
       await taskRepository.updateTask(task);
       final saved = (await taskRepository.loadTasks()).firstWhere(
@@ -280,13 +303,21 @@ class AppController extends ChangeNotifier {
 
   bool get needsAvailability => _profile.usualAvailability.isEmpty;
 
+  /// Duración sugerida cuando una tarea no tiene estimación: la duración de
+  /// concentración declarada en el cuestionario, si existe. La interfaz la
+  /// muestra como sugerencia; nunca se asigna sin que el usuario la elija.
+  int? get suggestedDuration => _profile.preferredFocusMinutes;
+
   /// Calcula hasta tres alternativas. La programación manual del borrador se
   /// convierte en "hora deseada" para evaluarla como propuesta del usuario.
+  ///
+  /// Requiere una duración conocida: sin ella no se puede comprobar que un
+  /// espacio sea suficiente, y la interfaz debe pedir una estimación antes.
   List<ScheduleRecommendation> recommendationsFor(Task draft) {
+    if (!draft.hasKnownDuration) return const [];
     final proposal = draft.preferredStartAt ?? draft.scheduledStart;
     final candidate = draft.withoutSchedule().copyWith(
       preferredStartAt: proposal,
-      durationMinutes: draft.durationMinutes ?? 60,
     );
     return recommendationEngine.recommend(
       task: candidate,
@@ -308,7 +339,7 @@ class AppController extends ChangeNotifier {
         .withoutSchedule()
         .scheduledAt(selected.slot.start)
         .copyWith(
-          durationMinutes: draft.durationMinutes ?? 60,
+          durationMinutes: selected.slot.availableMinutes,
           preferredStartAt: selected.originalUserProposal?.start,
           generatedByAlgorithm: !selected.isUserProposal ||
               selected.userProposalAdjusted,
@@ -470,6 +501,97 @@ class AppController extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // Cuestionario inicial y registro diario
+  // ---------------------------------------------------------------------------
+
+  bool get needsOnboarding => _profileLoaded && !_profile.hasCompletedOnboarding;
+
+  DailyLog? get todayLog {
+    final key = DailyLog.keyFor(now);
+    for (final log in _dailyLogs) {
+      if (log.dateKey == key) return log;
+    }
+    return null;
+  }
+
+  /// Primera apertura del día local sin registro (ni omisión) todavía.
+  bool get needsDailyCheckIn => isLoaded && !needsOnboarding && todayLog == null;
+
+  /// Guarda el perfil del cuestionario. Conserva el historial existente para
+  /// que editar las respuestas no borre lo aprendido.
+  Future<ActionResult> completeOnboarding(UserProfile answers) {
+    final profile = answers.copyWith(
+      history: _profile.history,
+      onboardingCompletedAt: _profile.onboardingCompletedAt ?? now,
+    );
+    return saveProfile(profile, message: 'Tu perfil está listo.');
+  }
+
+  /// Registra la energía (y el ánimo opcional) de hoy. La energía alimenta la
+  /// compatibilidad energética de las recomendaciones del día.
+  Future<ActionResult> saveDailyCheckIn({required double energy, DailyMood? mood}) async {
+    try {
+      final existing = todayLog;
+      final log = await dailyLogRepository.save(
+        (existing ?? DailyLog(dateKey: DailyLog.keyFor(now), updatedAt: now)).copyWith(
+          energy: energy,
+          mood: mood,
+          clearMood: mood == null,
+          skipped: false,
+        ),
+      );
+      _replaceLog(log);
+      await reportEnergy(energy);
+      return const ActionResult('Energía de hoy registrada.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo guardar el registro de hoy.');
+    }
+  }
+
+  /// Omite el registro de hoy (no se vuelve a preguntar hasta mañana).
+  Future<ActionResult> skipDailyCheckIn() async {
+    try {
+      final log = await dailyLogRepository.save(
+        DailyLog(dateKey: DailyLog.keyFor(now), skipped: true, updatedAt: now),
+      );
+      _replaceLog(log);
+      notifyListeners();
+      return const ActionResult('Puedes registrar tu energía cuando quieras.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo guardar.');
+    }
+  }
+
+  void _replaceLog(DailyLog log) {
+    _dailyLogs = [
+      ..._dailyLogs.where((existing) => existing.dateKey != log.dateKey),
+      log,
+    ]..sort((a, b) => a.dateKey.compareTo(b.dateKey));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pendientes
+  // ---------------------------------------------------------------------------
+
+  /// Tareas pendientes agrupadas: sin programar, programadas y vencidas. Los
+  /// eventos pasados no completados también cuentan como vencidos.
+  ({List<Task> unscheduled, List<Task> scheduled, List<Task> overdue}) get pendingGroups {
+    final at = now;
+    final pending = _tasks.where((task) => !task.isCompleted);
+    final overdue = _sorted(pending.where((task) => task.isOverdueAt(at)));
+    final overdueIds = overdue.map((task) => task.id).toSet();
+    return (
+      unscheduled: _sorted(
+        pending.where((task) => task.scheduledDate == null && !overdueIds.contains(task.id)),
+      ),
+      scheduled: _sorted(
+        pending.where((task) => task.scheduledDate != null && !overdueIds.contains(task.id)),
+      ),
+      overdue: overdue,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Perfil, energía y preferencias
   // ---------------------------------------------------------------------------
 
@@ -502,18 +624,6 @@ class AppController extends ChangeNotifier {
     final at = now;
     if (at.isBefore(state.updatedAt)) return state.currentEnergy;
     return energyCalculator.update(state: state, at: at).energyAfter;
-  }
-
-  Future<void> setThemeMode(ThemeMode mode) async {
-    _settings = _settings.copyWith(themeMode: mode);
-    notifyListeners();
-    await _saveSettingsQuietly();
-  }
-
-  Future<void> setHapticsEnabled(bool enabled) async {
-    _settings = _settings.copyWith(hapticsEnabled: enabled);
-    notifyListeners();
-    await _saveSettingsQuietly();
   }
 
   Future<void> setDisplayName(String? name) async {

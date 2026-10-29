@@ -3,6 +3,7 @@ import 'package:moodydo/algorithm/streak_calculator.dart';
 import 'package:moodydo/models/task.dart';
 import 'package:moodydo/models/user_profile.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
+import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/app_controller.dart';
@@ -16,6 +17,7 @@ void main() {
     taskRepository: TaskRepository(storage: storage, clock: () => clock),
     profileRepository: UserProfileRepository(storage: storage),
     settingsRepository: AppSettingsRepository(storage: storage),
+    dailyLogRepository: DailyLogRepository(storage: storage, clock: () => clock),
     clock: () => clock,
   );
 

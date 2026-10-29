@@ -79,7 +79,7 @@ class _AmbientBackgroundState extends State<AmbientBackground>
 
 List<Color> _palette(MoodyColors colors) => colors.isDark
     ? [
-        const Color(0xFF0A1C38),
+        const Color(0xFF081428),
         colors.backgroundDeep,
         colors.glowBlue,
         colors.glowCyan,
@@ -120,7 +120,7 @@ class _ShaderAmbientPainter extends CustomPainter {
     for (final c in palette) {
       color(c);
     }
-    shader.setFloat(i++, colors.isDark ? 0.85 : 0.8);
+    shader.setFloat(i++, colors.isDark ? 0.78 : 0.8);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
 

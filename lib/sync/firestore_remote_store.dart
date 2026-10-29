@@ -86,6 +86,43 @@ class FirestoreRemoteStore implements RemoteStore {
         'schemaVersion': schemaVersion,
       }, field: 'profileUpdatedAtMs');
 
+  CollectionReference<Map<String, dynamic>> _logs(String uid) =>
+      _user(uid).collection('dailyLogs');
+
+  @override
+  Future<bool> upsertDailyLogIfNewer(String uid, Map<String, Object?> log, int updatedAtMs) =>
+      _writeIfNewer(_logs(uid).doc(log['dateKey'] as String), updatedAtMs, {
+        ...log,
+        'updatedAtMs': updatedAtMs,
+      });
+
+  @override
+  Future<List<RemoteDailyLog>> fetchDailyLogs(String uid, int sinceMs) async {
+    Query<Map<String, dynamic>> query = _logs(uid);
+    if (sinceMs > 0) {
+      query = query.where(
+        'syncedAt',
+        isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(sinceMs),
+      );
+    }
+    final snapshot = await query.get();
+    return [
+      for (final doc in snapshot.docs)
+        RemoteDailyLog(
+          data: Map.of(doc.data())
+            ..remove('syncedAt')
+            ..remove('updatedAtMs'),
+          cursorMs: (doc.data()['syncedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0,
+        ),
+    ];
+  }
+
+  @override
+  Future<Set<String>> existingTaskIds(String uid) async {
+    final snapshot = await _tasks(uid).get();
+    return snapshot.docs.map((doc) => doc.id).toSet();
+  }
+
   @override
   Future<RemoteProfile?> fetchProfile(String uid) async {
     final data = (await _user(uid).get()).data();

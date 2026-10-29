@@ -9,8 +9,9 @@ class InputInterpreterService {
   // INTERPRETACIÓN
 
   /// Convierte el texto del usuario en una Task.
-  /// Extrae título, tipo (tarea/evento), fecha, hora y — si es evento —
-  /// un plazo límite cuando el texto usa "antes de".
+  /// Extrae título, tipo (tarea/evento), fecha y hora programadas y, para
+  /// tareas, una fecha límite cuando el texto usa "antes de". La fecha límite
+  /// nunca se interpreta como horario programado.
   Task interpret(String input) {
     String? id; // Se asignará en TaskRepository al crear la tarea.
     String title = input;
@@ -21,8 +22,8 @@ class InputInterpreterService {
 
     final type = _detectType(input);
 
-    // "antes de <fecha>" se interpreta como plazo (solo relevante en
-    // eventos, pero lo extraemos siempre para no perder información).
+    // "antes de <fecha>" se interpreta como fecha límite y se excluye del
+    // texto donde se buscan la fecha y la hora programadas.
     final deadlineMatch = RegExp(
       r'\bantes\s+de(?:l)?\s+(.+)$',
       caseSensitive: false,
@@ -33,7 +34,13 @@ class InputInterpreterService {
       final tail = deadlineMatch.group(1)!;
       final tailDate = _extractSpecificDate(tail) ?? _extractRelativeDate(tail);
       if (tailDate.date != null) {
-        deadline = tailDate.date;
+        final tailTime = _extractTime(tail);
+        final d = tailDate.date!;
+        // Sin hora explícita, el plazo vence al final de ese día.
+        deadline = tailTime.hour == null
+            ? DateTime(d.year, d.month, d.day, 23, 59)
+            : DateTime(d.year, d.month, d.day, tailTime.hour!, tailTime.minute ?? 0);
+        dateSearchInput = input.replaceFirst(deadlineMatch.group(0)!, ' ');
       }
     }
 
@@ -54,7 +61,7 @@ class InputInterpreterService {
       }
     }
 
-    final time = _extractTime(input);
+    final time = _extractTime(dateSearchInput);
     hour = time.hour;
     minute = time.minute;
 
@@ -77,7 +84,9 @@ class InputInterpreterService {
       scheduledDate: date,
       scheduledHour: hour,
       scheduledMinute: minute,
-      deadline: type == TaskType.event ? deadline : null,
+      // Los eventos ocurren en una fecha y hora; la fecha límite es propia
+      // de las tareas.
+      deadline: type == TaskType.task ? deadline : null,
     );
   }
 

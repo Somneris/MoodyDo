@@ -25,8 +25,11 @@ class MoodyBottomNav extends StatelessWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelect,
+    this.itemKeys = const [],
   });
 
+  /// Claves opcionales del icono de cada destino (destinos de animación).
+  final List<Key?> itemKeys;
   final List<NavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -38,7 +41,7 @@ class MoodyBottomNav extends StatelessWidget {
     return CustomPaint(
       painter: _NavBackgroundPainter(moody),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(12, 10, 12, math.max(bottom, 10)),
+        padding: EdgeInsets.fromLTRB(12, 6, 12, math.max(bottom, 6)),
         child: Row(
           children: [
             for (var i = 0; i < destinations.length; i++)
@@ -47,6 +50,7 @@ class MoodyBottomNav extends StatelessWidget {
                   destination: destinations[i],
                   selected: i == selectedIndex,
                   onTap: () => onSelect(i),
+                  iconKey: i < itemKeys.length ? itemKeys[i] : null,
                 ),
               ),
           ],
@@ -63,8 +67,10 @@ class MoodySideNav extends StatelessWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelect,
+    this.itemKeys = const [],
   });
 
+  final List<Key?> itemKeys;
   final List<NavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -84,6 +90,7 @@ class MoodySideNav extends StatelessWidget {
               destination: destinations[i],
               selected: i == selectedIndex,
               onTap: () => onSelect(i),
+              iconKey: i < itemKeys.length ? itemKeys[i] : null,
             ),
             const SizedBox(height: 14),
           ],
@@ -98,8 +105,10 @@ class _NavItem extends StatelessWidget {
     required this.destination,
     required this.selected,
     required this.onTap,
+    this.iconKey,
   });
 
+  final Key? iconKey;
   final NavDestination destination;
   final bool selected;
   final VoidCallback onTap;
@@ -113,8 +122,8 @@ class _NavItem extends StatelessWidget {
         ? AnimatedContainer(
             duration: duration,
             curve: Curves.easeOutCubic,
-            width: 46,
-            height: 46,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
@@ -157,12 +166,12 @@ class _NavItem extends StatelessWidget {
         highlightColor: Colors.transparent,
         splashColor: AppColors.cyan.withValues(alpha: 0.1),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 56),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(height: 46, child: Center(child: icon)),
+              SizedBox(key: iconKey, height: 40, child: Center(child: icon)),
               const SizedBox(height: 2),
               Text(
                 destination.label,

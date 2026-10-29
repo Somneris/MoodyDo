@@ -15,6 +15,7 @@ uniform float uEnergy;   // 0..1, matiz y brillo
 uniform float uProgress; // 0..1, intensidad del halo
 uniform float uPulse;    // 0..1, reacción a interacciones
 uniform float uDark;     // 1 tema oscuro, 0 claro
+uniform float uThinking; // 0..1, el algoritmo está planificando
 
 out vec4 fragColor;
 
@@ -72,6 +73,24 @@ void main() {
   float ringShade = 0.6 + 0.4 * smoothstep(0.6, -0.6, uv.x - uv.y);
   col += vec4(cyan * ring * ringShade, ring * ringShade);
 
+  // Partículas sutiles que orbitan el anillo; se intensifican al planificar.
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float ang = uTime * (0.35 + 0.07 * fi) * (1.0 + 2.0 * uThinking) + fi * 1.047;
+    vec2 pos = vec2(cos(ang), sin(ang)) * ringR * (1.0 + 0.04 * sin(uTime + fi));
+    float d = length(uv - pos);
+    float pa = exp(-d * d * 2200.0) * (0.35 + 0.65 * uThinking);
+    col += vec4(mix(cyan, vec3(0.55, 1.0, 0.75), fract(fi * 0.37)) * pa, pa);
+  }
+
+  // Ondas que se expanden desde la esfera mientras se planifica.
+  for (int k = 0; k < 3; k++) {
+    float phase = fract(uTime * 0.55 + float(k) / 3.0);
+    float rr = R * (1.02 + 0.85 * phase);
+    float wave = smoothstep(0.02, 0.0, abs(r - rr)) * (1.0 - phase) * uThinking * 0.5;
+    col += vec4(cyan * wave, wave);
+  }
+
   vec2 ped = vec2(uv.x / (R * 1.25), (uv.y - R * 1.18) / (R * 0.16));
   float pedA = exp(-dot(ped, ped) * 1.6) * (0.35 + 0.2 * breathe) * mix(0.6, 1.0, uDark);
   col += vec4(cyan * pedA, pedA);
@@ -82,7 +101,7 @@ void main() {
     float z = sqrt(1.0 - d);
     vec3 n = vec3(p.x, -p.y, z);
 
-    float a = uTime * 0.11;
+    float a = uTime * (0.11 + 0.45 * uThinking);
     float ca = cos(a);
     float sa = sin(a);
     vec3 q = vec3(n.x * ca + n.z * sa, n.y, -n.x * sa + n.z * ca);
@@ -112,7 +131,7 @@ void main() {
     c *= 0.62 + 0.62 * diff;
     c += vec3(0.95, 0.98, 1.0) * spec * 0.95;
     c += mix(cyan, vec3(0.6, 0.9, 1.0), 0.4) * fres * 0.9;
-    c *= 0.88 + 0.22 * uEnergy + 0.30 * uPulse;
+    c *= 0.88 + 0.22 * uEnergy + 0.30 * uPulse + 0.15 * uThinking;
 
     float edge = smoothstep(R + 0.01, R - 0.01, r);
     col = vec4(c * edge, edge) + col * (1.0 - edge);

@@ -1,11 +1,1 @@
-{
-  "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
-  },
-  "emulators": {
-    "firestore": { "port": 8080 },
-    "auth": { "port": 9099 },
-    "ui": { "enabled": false }
-  }
-}
+{"firestore":{"rules":"firestore.rules","indexes":"firestore.indexes.json"},"emulators":{"firestore":{"port":8080},"auth":{"port":9099},"ui":{"enabled":false}},"flutter":{"platforms":{"android":{"default":{"projectId":"moodydo-783ef","appId":"1:233201844474:android:4c933c166eb176e085c943","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"moodydo-783ef","configurations":{"android":"1:233201844474:android:4c933c166eb176e085c943","web":"1:233201844474:web:f00426211987bdce85c943"}}}}}}

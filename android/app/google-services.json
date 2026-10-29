@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "233201844474",
+    "project_id": "moodydo-783ef",
+    "storage_bucket": "moodydo-783ef.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233201844474:android:4c933c166eb176e085c943",
+        "android_client_info": {
+          "package_name": "com.example.moodydo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "233201844474-4ch95uca8clmqphkhrmfbc2j4r36m287.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9qHo6IXGioXcRdKpiiZRUfG4JQeN6gwI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "233201844474-4ch95uca8clmqphkhrmfbc2j4r36m287.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

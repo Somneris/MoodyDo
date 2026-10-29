@@ -3,9 +3,13 @@
 /// voluntad para simular desconexiones.
 ///
 /// Estructura (ver README):
-/// - `users/{uid}`: `{profile, profileUpdatedAtMs, schemaVersion}`
-/// - `users/{uid}/tasks/{taskId}`: JSON de `Task` + `updatedAtMs` y
-///   `deletedAtMs` (lápida; `null` si la tarea existe).
+/// - `users/{uid}`: `{profile, profileUpdatedAtMs, schemaVersion, syncedAt}`
+/// - `users/{uid}/tasks/{taskId}`: JSON de `Task` + `updatedAtMs`,
+///   `deletedAtMs` (lápida; `null` si la tarea existe) y `syncedAt`.
+/// - `users/{uid}/dailyLogs/{yyyy-MM-dd}`: registro diario + `updatedAtMs` y
+///   `syncedAt`.
+///
+/// Solo los usuarios autenticados sincronizan; el invitado nunca escribe.
 abstract interface class RemoteStore {
   /// Sube la tarea solo si la remota no es más reciente. Devuelve `false` si
   /// se descartó porque la copia remota ya era más nueva.
@@ -22,6 +26,13 @@ abstract interface class RemoteStore {
   Future<bool> upsertProfileIfNewer(String uid, Map<String, Object?> profile, int updatedAtMs);
 
   Future<RemoteProfile?> fetchProfile(String uid);
+
+  Future<bool> upsertDailyLogIfNewer(String uid, Map<String, Object?> log, int updatedAtMs);
+
+  Future<List<RemoteDailyLog>> fetchDailyLogs(String uid, int sinceMs);
+
+  /// Ids de las tareas remotas existentes (para la carga de la demo).
+  Future<Set<String>> existingTaskIds(String uid);
 }
 
 class RemoteTaskChange {
@@ -51,23 +62,32 @@ class RemoteProfile {
   final int updatedAtMs;
 }
 
-/// Identidad remota del usuario.
+class RemoteDailyLog {
+  const RemoteDailyLog({required this.data, required this.cursorMs});
+
+  final Map<String, dynamic> data;
+  final int cursorMs;
+}
+
+/// Usuario autenticado.
+class AuthUser {
+  const AuthUser({required this.uid, this.email});
+
+  final String uid;
+  final String? email;
+}
+
+/// Identidad con correo y contraseña. Las contraseñas solo pasan por
+/// Firebase Authentication: nunca se guardan en Firestore ni en el
+/// dispositivo.
 abstract interface class IdentityService {
-  /// `uid` actual o `null` si no hay sesión.
-  String? get uid;
+  AuthUser? get currentUser;
 
-  bool get isAnonymous;
+  Future<AuthUser> signIn(String email, String password);
 
-  String? get email;
+  Future<AuthUser> register(String email, String password);
 
-  /// Garantiza una identidad (anónima si no hay sesión).
-  Future<String> ensureSignedIn();
-
-  /// Convierte la cuenta anónima en permanente sin cambiar el `uid`.
-  Future<void> linkEmail(String email, String password);
-
-  /// Entra a una cuenta existente (cambia el `uid`).
-  Future<String> signInWithEmail(String email, String password);
+  Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
 }

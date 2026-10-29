@@ -1,0 +1,197 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../services/app_settings_repository.dart';
+import '../services/daily_log_repository.dart';
+import '../services/scoped_storage.dart';
+import '../services/task_repository.dart';
+import '../services/user_profile_repository.dart';
+import '../sync/firebase_bootstrap.dart';
+import '../sync/guest_migration.dart';
+import '../sync/remote_store.dart';
+import '../sync/sync_service.dart';
+import 'app_controller.dart';
+
+enum SessionPhase { loading, welcome, active }
+
+/// Sesión actual: bienvenida, invitado (solo local) o cuenta autenticada.
+///
+/// Construye un [AppController] por ámbito de datos: al cambiar de sesión se
+/// crean repositorios nuevos sobre otro prefijo de almacenamiento, de modo
+/// que los datos nunca se mezclan entre invitado y cuentas.
+class SessionController extends ChangeNotifier {
+  SessionController({
+    required this.device,
+    this.backend,
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now;
+
+  static const sessionKey = 'moodydo.session.v1';
+
+  final TaskStorage device;
+  final FirebaseBackend? backend;
+  final DateTime Function() clock;
+
+  SessionPhase _phase = SessionPhase.loading;
+  DataScope _scope = const DataScope.guest();
+  String? _email;
+  bool _pendingMigration = false;
+
+  SessionPhase get phase => _phase;
+  DataScope get scope => _scope;
+  bool get isGuest => _scope.isGuest;
+  String? get email => _email;
+  String? get uid => _scope.uid;
+  bool get firebaseConfigured => backend != null;
+  IdentityService? get identity => backend?.identity;
+
+  /// Hay datos del invitado que se pueden migrar a la cuenta recién abierta.
+  bool get pendingMigration => _pendingMigration;
+
+  Future<void> init() async {
+    try {
+      await LegacyDataMigration(device).run();
+    } catch (error) {
+      debugPrint('No se pudieron copiar los datos anteriores: $error');
+    }
+    final user = backend?.identity.currentUser;
+    if (user != null) {
+      await _activateUser(user);
+      return;
+    }
+    final saved = await _readMode();
+    if (saved == 'guest') {
+      _activate(const DataScope.guest());
+    } else {
+      _phase = SessionPhase.welcome;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> _readMode() async {
+    try {
+      final encoded = await device.read(sessionKey);
+      if (encoded == null) return null;
+      return (jsonDecode(encoded) as Map<String, dynamic>)['mode'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveMode(String mode) => device.write(sessionKey, jsonEncode({'mode': mode}));
+
+  void _activate(DataScope scope, {String? email}) {
+    _scope = scope;
+    _email = email;
+    _phase = SessionPhase.active;
+    notifyListeners();
+  }
+
+  Future<void> _activateUser(AuthUser user) async {
+    await _saveMode('user');
+    _pendingMigration = await GuestMigration.hasPendingGuestData(device, user.uid);
+    _activate(DataScope.user(user.uid), email: user.email);
+  }
+
+  Future<void> continueAsGuest() async {
+    await _saveMode('guest');
+    _activate(const DataScope.guest());
+  }
+
+  Future<void> signIn(String email, String password) async =>
+      _activateUser(await _requireIdentity().signIn(email, password));
+
+  Future<void> register(String email, String password) async =>
+      _activateUser(await _requireIdentity().register(email, password));
+
+  Future<void> sendPasswordReset(String email) => _requireIdentity().sendPasswordReset(email);
+
+  /// Cierra la sesión de la cuenta. Sus datos locales quedan en su ámbito
+  /// (se recuperan al volver a entrar); los del invitado no se tocan.
+  Future<void> signOut() async {
+    await backend?.identity.signOut();
+    await _saveMode('none');
+    _pendingMigration = false;
+    _scope = const DataScope.guest();
+    _email = null;
+    _phase = SessionPhase.welcome;
+    notifyListeners();
+  }
+
+  /// Desde el modo invitado, vuelve a la bienvenida para iniciar sesión o
+  /// registrarse. Los datos del invitado se conservan.
+  Future<void> leaveGuest() async {
+    await _saveMode('none');
+    _phase = SessionPhase.welcome;
+    notifyListeners();
+  }
+
+  void dismissMigration() {
+    _pendingMigration = false;
+    notifyListeners();
+  }
+
+  IdentityService _requireIdentity() {
+    final identity = backend?.identity;
+    if (identity == null) {
+      throw const IdentityException(
+        'Firebase no está configurado en esta compilación. Puedes continuar como invitado.',
+      );
+    }
+    return identity;
+  }
+
+  /// Controlador del ámbito actual con repositorios propios y, si es una
+  /// cuenta, su sincronización con Firestore.
+  AppController buildController() {
+    final storage = ScopedStorage(device, _scope);
+    final tasks = TaskRepository(storage: storage, clock: clock);
+    final profiles = UserProfileRepository(storage: storage, clock: clock);
+    final logs = DailyLogRepository(storage: storage, clock: clock);
+    final remote = backend?.remote;
+    final uid = _scope.uid;
+    return AppController(
+      taskRepository: tasks,
+      profileRepository: profiles,
+      settingsRepository: AppSettingsRepository(storage: storage),
+      dailyLogRepository: logs,
+      scope: _scope,
+      clock: clock,
+      sync: uid == null || remote == null
+          ? null
+          : SyncService(
+              uid: uid,
+              tasks: tasks,
+              profiles: profiles,
+              dailyLogs: logs,
+              storage: storage,
+              remote: remote,
+              clock: clock,
+            ),
+    );
+  }
+
+  /// Migra los datos del invitado a la cuenta activa.
+  Future<GuestMigrationReport> migrateGuest(
+    AppController target, {
+    ProfileMergeChoice profileChoice = ProfileMergeChoice.keepAccount,
+  }) async {
+    final uid = _scope.uid;
+    if (uid == null) throw StateError('No hay una cuenta activa.');
+    final report = await GuestMigration(
+      device: device,
+      targetTasks: target.taskRepository,
+      targetProfiles: target.profileRepository,
+      targetLogs: target.dailyLogRepository,
+      sync: target.sync,
+    ).run(uid: uid, profileChoice: profileChoice);
+    await target.reloadFromRepositories();
+    _pendingMigration = false;
+    notifyListeners();
+    return report;
+  }
+
+  Future<bool> accountHasProfile(AppController target) async =>
+      (await target.profileRepository.loadProfile())?.hasCompletedOnboarding ?? false;
+}

@@ -1,7 +1,12 @@
 rules_version = '2';
 
-// Reglas de MoodyDo: cada usuario (incluidos los anónimos) solo puede leer y
-// escribir su propio árbol `users/{uid}`. Todo lo demás está denegado.
+// Reglas de MoodyDo.
+//
+// - Cada usuario autenticado solo puede leer y escribir su propio árbol
+//   `users/{uid}`. No hay acceso público ni entre usuarios.
+// - El modo invitado no tiene sesión de Firebase: cualquier operación sin
+//   autenticación se rechaza (el invitado guarda todo en el dispositivo).
+// - Se valida la forma de los documentos y el sello del servidor.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -14,27 +19,49 @@ service cloud.firestore {
       return request.resource.data.syncedAt == request.time;
     }
 
+    function data() {
+      return request.resource.data;
+    }
+
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && stampedByServer()
-        && request.resource.data.keys().hasOnly(
-             ['profile', 'profileUpdatedAtMs', 'schemaVersion', 'syncedAt'])
-        && request.resource.data.profile is map
-        && request.resource.data.profileUpdatedAtMs is int
-        && request.resource.data.schemaVersion is int;
+        && data().keys().hasOnly(['profile', 'profileUpdatedAtMs', 'schemaVersion', 'syncedAt'])
+        && data().profile is map
+        && data().profileUpdatedAtMs is int
+        && data().schemaVersion is int;
 
       match /tasks/{taskId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && stampedByServer()
-          && request.resource.data.id == taskId
-          && request.resource.data.updatedAtMs is int
-          && (request.resource.data.deletedAtMs == null
-              || request.resource.data.deletedAtMs is int)
-          && (!('title' in request.resource.data)
-              || (request.resource.data.title is string
-                  && request.resource.data.title.size() <= 500));
+          && data().id == taskId
+          && data().updatedAtMs is int
+          && (data().deletedAtMs == null || data().deletedAtMs is int)
+          && (!('title' in data())
+              || (data().title is string && data().title.size() <= 500))
+          // Un evento vigente necesita fecha y hora (las lápidas no).
+          && (data().deletedAtMs != null
+              || !('type' in data())
+              || data().type == 'task'
+              || (data().type == 'event'
+                  && data().scheduledDate is string
+                  && data().scheduledHour is int));
+      }
+
+      match /dailyLogs/{dateKey} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && stampedByServer()
+          && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && data().dateKey == dateKey
+          && data().keys().hasOnly(['dateKey', 'energy', 'mood', 'skipped', 'updatedAt', 'updatedAtMs', 'syncedAt'])
+          && data().updatedAtMs is int
+          && (data().energy == null
+              || (data().energy is number && data().energy >= 0 && data().energy <= 100))
+          && (data().mood == null || data().mood is string)
+          && data().skipped is bool;
       }
     }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/app_settings_repository.dart';
+import '../services/daily_log_repository.dart';
 import '../services/memory_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
@@ -23,6 +24,7 @@ AppController createDemoController() {
     taskRepository: TaskRepository(storage: storage, clock: clock),
     profileRepository: UserProfileRepository(storage: storage),
     settingsRepository: AppSettingsRepository(storage: storage),
+    dailyLogRepository: DailyLogRepository(storage: storage, clock: clock),
     clock: clock,
   );
   () async {

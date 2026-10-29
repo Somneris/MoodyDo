@@ -230,24 +230,34 @@ class ScheduleRecommendationEngine {
             selected.length -
             (pendingImpossibleProposal ? 1 : 0))
         .clamp(0, maximumRecommendations);
-    for (final candidate in candidates.skip(1)) {
-      if (selected.where((r) => r.role == RecommendationRole.alternative).length >= maxAlternatives) {
-        break;
+    // Diversidad: primero se buscan alternativas en otra franja del día
+    // (mañana, tarde, noche) o en otro día; si no las hay, basta con la
+    // separación mínima. Así no se proponen tres horarios casi idénticos.
+    for (final requireNewBucket in [true, false]) {
+      for (final candidate in candidates.skip(1)) {
+        if (selected.where((r) => r.role == RecommendationRole.alternative).length >= maxAlternatives) {
+          break;
+        }
+        if (selected.any((existing) => existing.slot.start == candidate.slot.start)) continue;
+        final sufficientlySeparated = selected.every(
+          (existing) =>
+              candidate.slot.start.difference(existing.slot.start).abs() >=
+              minimumStartSeparation,
+        );
+        if (!sufficientlySeparated) continue;
+        if (requireNewBucket &&
+            selected.any((existing) => _bucket(existing.slot.start) == _bucket(candidate.slot.start))) {
+          continue;
+        }
+        selected.add(
+          ScheduleRecommendation(
+            slot: candidate.slot,
+            breakdown: candidate.breakdown,
+            explanation: candidate.explanation,
+            role: RecommendationRole.alternative,
+          ),
+        );
       }
-      final sufficientlySeparated = selected.every(
-        (existing) =>
-            candidate.slot.start.difference(existing.slot.start).abs() >=
-            minimumStartSeparation,
-      );
-      if (!sufficientlySeparated) continue;
-      selected.add(
-        ScheduleRecommendation(
-          slot: candidate.slot,
-          breakdown: candidate.breakdown,
-          explanation: candidate.explanation,
-          role: RecommendationRole.alternative,
-        ),
-      );
     }
 
     // Step 6: Handle impossible user proposal (conflict, no adjustment)
@@ -289,6 +299,12 @@ class ScheduleRecommendationEngine {
       return List.unmodifiable(selected.take(maximumRecommendations));
     }
     return List.unmodifiable(selected);
+  }
+
+  /// Día y franja (0 mañana, 1 tarde, 2 noche) de un inicio.
+  static String _bucket(DateTime start) {
+    final period = start.hour < 12 ? 0 : start.hour < 18 ? 1 : 2;
+    return '${start.year}-${start.month}-${start.day}-$period';
   }
 
   static _UserProposalResult? _evaluateUserProposal({

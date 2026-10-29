@@ -4,11 +4,14 @@ import 'package:provider/provider.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
+import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
 import '../widgets/availability_setup_sheet.dart';
+import '../widgets/demo_seed_section.dart';
 import '../widgets/sync_section.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
+import 'onboarding_screen.dart';
 
 /// Perfil y preferencias: identidad, apariencia, disponibilidad, rutinas,
 /// energía percibida, distribución de tareas y sincronización.
@@ -91,6 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
+    final prefs = context.watch<DevicePreferences>();
     final moody = context.moody;
 
     Widget section(String title, String? subtitle, List<Widget> children, {IconData? icon}) =>
@@ -175,6 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
+            key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
               section('Tú', 'Tu nombre aparece en el saludo. Se guarda solo en este dispositivo.', [
@@ -196,8 +201,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.wb_sunny_rounded)),
                     ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.nightlight_round)),
                   ],
-                  selected: {controller.themeMode},
-                  onSelectionChanged: (value) => controller.setThemeMode(value.first),
+                  selected: {prefs.themeMode},
+                  onSelectionChanged: (value) => prefs.setThemeMode(value.first),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
@@ -207,12 +212,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     'Al completar, elegir un horario o confirmar cambios (Android e iOS).',
                     style: AppText.caption.copyWith(color: moody.textSecondary),
                   ),
-                  value: controller.hapticsEnabled,
-                  onChanged: controller.setHapticsEnabled,
+                  value: prefs.hapticsEnabled,
+                  onChanged: prefs.setHapticsEnabled,
                 ),
               ], icon: Icons.palette_rounded),
               const SyncSection(),
               const SizedBox(height: 14),
+              const DemoSeedSection(),
+              section('Perfil heurístico', 'Tus respuestas del cuestionario inicial. Alimentan disponibilidad, energía y distribución; cambiarlas no borra tu historial.', [
+                if (controller.profile.questionnaire.isEmpty)
+                  Text('Aún no has respondido el cuestionario.', style: AppText.body.copyWith(color: moody.textMuted))
+                else
+                  for (final entry in _questionLabels.entries)
+                    if (controller.profile.questionnaire[entry.key] != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 118,
+                              child: Text(entry.value, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                            ),
+                            Expanded(
+                              child: Text(
+                                controller.profile.questionnaire[entry.key]!,
+                                style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 13.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('repeat-questionnaire'),
+                    onPressed: _dirty
+                        ? null
+                        : () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)),
+                            );
+                            if (mounted) setState(() => _reset(context.read<AppController>().profile));
+                          },
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text('Repetir cuestionario'),
+                  ),
+                ),
+                if (controller.profile.history.processedFeedbackIds.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Aprendizaje: ${controller.profile.history.processedFeedbackIds.length} registros de feedback procesados.',
+                      style: AppText.caption.copyWith(color: moody.textSecondary),
+                    ),
+                  ),
+              ], icon: Icons.psychology_alt_rounded),
               section('Disponibilidad habitual', 'Días y horas en las que puedes hacer tareas. Las recomendaciones solo usan estos espacios.', [
                 RangeListEditor(ranges: _availability, onChanged: _changed, emptyLabel: 'Sin disponibilidad: no se pueden recomendar horarios.'),
               ], icon: Icons.event_available_rounded),
@@ -279,6 +335,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  static const _questionLabels = {
+    'contexto': 'Contexto',
+    'dias': 'Días disponibles',
+    'horario': 'Horario habitual',
+    'energia_alta': 'Más energía',
+    'energia_baja': 'Menos energía',
+    'concentracion': 'Concentración',
+    'organizacion': 'Organización',
+    'pausa': 'Pausa',
+    'rutinas': 'Bloques fijos',
+  };
 
   TaskDistributionPreferences _copyDistribution({
     bool? Function()? spread,

@@ -25,7 +25,7 @@ class AppHeader extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final VoidCallback onProfile;
 
-  static const double height = 64;
+  static const double height = 56;
   static const double _slot = 76;
 
   @override
@@ -202,8 +202,8 @@ class _CircleButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox.square(
-            dimension: 44,
-            child: Icon(icon, color: moody.textPrimary, size: 24),
+            dimension: 42,
+            child: Icon(icon, color: moody.textPrimary, size: 23),
           ),
         ),
       ),

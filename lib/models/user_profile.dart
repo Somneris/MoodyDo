@@ -363,7 +363,11 @@ class UserProfile {
     List<FixedRoutine> fixedRoutines = const [],
     this.taskDistributionPreferences = const TaskDistributionPreferences(),
     UserProfileHistory? history,
-  }) : usualAvailability = List.unmodifiable(usualAvailability),
+    this.preferredFocusMinutes,
+    this.onboardingCompletedAt,
+    Map<String, String> questionnaire = const {},
+  }) : questionnaire = Map.unmodifiable(questionnaire),
+       usualAvailability = List.unmodifiable(usualAvailability),
        preferredTimeRanges = List.unmodifiable(preferredTimeRanges),
        avoidedTimeRanges = List.unmodifiable(avoidedTimeRanges),
        perceivedHighEnergyPeriods = List.unmodifiable(
@@ -384,6 +388,19 @@ class UserProfile {
   final TaskDistributionPreferences taskDistributionPreferences;
   final UserProfileHistory history;
 
+  /// Duración habitual de concentración declarada en el cuestionario. Se
+  /// ofrece como estimación sugerida cuando una tarea no tiene duración.
+  final int? preferredFocusMinutes;
+
+  /// Momento en que se completó el cuestionario inicial.
+  final DateTime? onboardingCompletedAt;
+
+  /// Respuestas del cuestionario (clave de pregunta → opción elegida), para
+  /// revisarlas en Perfil.
+  final Map<String, String> questionnaire;
+
+  bool get hasCompletedOnboarding => onboardingCompletedAt != null;
+
   UserProfile copyWith({
     UserContext? context,
     String? otherContextDescription,
@@ -395,6 +412,9 @@ class UserProfile {
     List<FixedRoutine>? fixedRoutines,
     TaskDistributionPreferences? taskDistributionPreferences,
     UserProfileHistory? history,
+    int? preferredFocusMinutes,
+    DateTime? onboardingCompletedAt,
+    Map<String, String>? questionnaire,
     bool clearContext = false,
     bool clearOtherContextDescription = false,
   }) => UserProfile(
@@ -413,6 +433,9 @@ class UserProfile {
     taskDistributionPreferences:
         taskDistributionPreferences ?? this.taskDistributionPreferences,
     history: history ?? this.history,
+    preferredFocusMinutes: preferredFocusMinutes ?? this.preferredFocusMinutes,
+    onboardingCompletedAt: onboardingCompletedAt ?? this.onboardingCompletedAt,
+    questionnaire: questionnaire ?? this.questionnaire,
   );
 
   Map<String, Object?> toJson() => {
@@ -436,6 +459,9 @@ class UserProfile {
     'fixedRoutines': fixedRoutines.map((routine) => routine.toJson()).toList(),
     'taskDistributionPreferences': taskDistributionPreferences.toJson(),
     'history': history.toJson(),
+    'preferredFocusMinutes': preferredFocusMinutes,
+    'onboardingCompletedAt': onboardingCompletedAt?.toIso8601String(),
+    'questionnaire': questionnaire,
   };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -468,6 +494,15 @@ class UserProfile {
     history: json['history'] is Map<String, dynamic>
         ? UserProfileHistory.fromJson(json['history'] as Map<String, dynamic>)
         : null,
+    preferredFocusMinutes: (json['preferredFocusMinutes'] as num?)?.toInt(),
+    onboardingCompletedAt: json['onboardingCompletedAt'] is String
+        ? DateTime.tryParse(json['onboardingCompletedAt'] as String)
+        : null,
+    questionnaire: json['questionnaire'] is Map
+        ? (json['questionnaire'] as Map).map(
+            (key, value) => MapEntry('$key', '$value'),
+          )
+        : const {},
   );
 }
 

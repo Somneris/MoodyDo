@@ -80,19 +80,19 @@ class MoodyColors extends ThemeExtension<MoodyColors> {
   final bool isDark;
 
   static const dark = MoodyColors(
-    background: Color(0xFF07152A),
-    backgroundDeep: Color(0xFF040B18),
-    surface: Color(0xFF0E223B),
-    surfaceRaised: Color(0xFF142C4A),
-    surfaceSunken: Color(0xFF0A1A2E),
-    stroke: Color(0x2E7FB2E5),
-    shadow: Color(0xFF030A16),
+    background: Color(0xFF050C18),
+    backgroundDeep: Color(0xFF02060D),
+    surface: Color(0xFF0B1829),
+    surfaceRaised: Color(0xFF102136),
+    surfaceSunken: Color(0xFF07111F),
+    stroke: Color(0x387FB2E5),
+    shadow: Color(0xFF01040A),
     highlight: Color(0x14FFFFFF),
     textPrimary: Color(0xFFEAF2FF),
     textSecondary: Color(0xFFADC0D9),
     textMuted: Color(0xFF7189A8),
-    glowBlue: Color(0xFF1C4FB8),
-    glowCyan: Color(0xFF138FB0),
+    glowBlue: Color(0xFF173F95),
+    glowCyan: Color(0xFF0F7F9E),
     isDark: true,
   );
 

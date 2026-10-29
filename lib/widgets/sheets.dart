@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../algorithm/agenda_replanner.dart';
-import '../algorithm/schedule_recommendation_engine.dart';
 import '../models/task.dart';
 import '../services/haptics.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +27,58 @@ Future<T?> showMoodySheet<T>(
       child: builder(sheetContext),
     ),
   ),
+);
+
+/// Panel flotante centrado (no ocupa toda la pantalla): superficie de
+/// MoodyDo con un borde de luz tenue, que entra con escala y desvanecimiento.
+Future<T?> showMoodyDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  double maxWidth = 520,
+}) => showGeneralDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  barrierLabel: 'Cerrar',
+  barrierColor: context.moody.backgroundDeep.withValues(alpha: 0.72),
+  transitionDuration: AppMotion.duration(context, const Duration(milliseconds: 280)),
+  pageBuilder: (dialogContext, _, _) => SafeArea(
+    child: Center(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.viewInsetsOf(dialogContext).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.86,
+          ),
+          child: Material(
+            color: dialogContext.moody.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(color: AppColors.cyan.withValues(alpha: 0.22)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: builder(dialogContext),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+  transitionBuilder: (_, animation, _, child) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(curved), child: child),
+    );
+  },
 );
 
 /// Estructura común de las hojas: título, cuerpo desplazable y acciones.
@@ -552,234 +603,6 @@ class _TimeBadge extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppText.caption.copyWith(color: context.moody.textPrimary, fontSize: 13),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Recomendaciones de horario
-// -----------------------------------------------------------------------------
-
-/// Hasta tres alternativas comparables: rol, puntuación, explicación y
-/// factores. La propuesta del usuario imposible se muestra sin botón.
-class RecommendationSheet extends StatefulWidget {
-  const RecommendationSheet({
-    super.key,
-    required this.task,
-    required this.compute,
-  });
-
-  final Task task;
-  final List<ScheduleRecommendation> Function() compute;
-
-  @override
-  State<RecommendationSheet> createState() => _RecommendationSheetState();
-}
-
-class _RecommendationSheetState extends State<RecommendationSheet> {
-  List<ScheduleRecommendation>? _options;
-  Object? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _run();
-  }
-
-  void _run() {
-    setState(() {
-      _options = null;
-      _error = null;
-    });
-    // Se difiere un fotograma para mostrar el estado de carga.
-    Future<void>.delayed(Duration.zero, () {
-      if (!mounted) return;
-      try {
-        final options = widget.compute();
-        setState(() => _options = options);
-      } catch (error) {
-        setState(() => _error = error);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final options = _options;
-    return SheetScaffold(
-      title: 'Horarios recomendados',
-      subtitle: widget.task.title,
-      icon: Icons.auto_awesome_rounded,
-      children: [
-        if (_error != null)
-          EmptyState(
-            icon: Icons.error_outline_rounded,
-            color: AppColors.red,
-            title: 'No se pudieron calcular las opciones.',
-            actionLabel: 'Reintentar',
-            onAction: _run,
-          )
-        else if (options == null)
-          const Padding(
-            padding: EdgeInsets.all(28),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (options.isEmpty)
-          const EmptyState(
-            icon: Icons.event_busy_rounded,
-            title: 'No hay espacios viables',
-            message:
-                'No encontramos horarios libres dentro de tu disponibilidad en los próximos 14 días. Revisa tu disponibilidad o elige una hora manualmente.',
-          )
-        else ...[
-          Text(
-            'Compara y elige. Nada se agenda hasta que confirmes.',
-            style: AppText.caption.copyWith(color: moody.textSecondary),
-          ),
-          const SizedBox(height: 12),
-          for (final option in options) ...[
-            _RecommendationCard(option: option),
-            const SizedBox(height: 12),
-          ],
-        ],
-      ],
-    );
-  }
-}
-
-class _RecommendationCard extends StatelessWidget {
-  const _RecommendationCard({required this.option});
-
-  final ScheduleRecommendation option;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final roleColor = switch (option.role) {
-      RecommendationRole.best => AppColors.leaf,
-      RecommendationRole.alternative => AppColors.blue,
-      RecommendationRole.userProposal => AppColors.amber,
-    };
-    final score = option.breakdown.score;
-    final start = option.slot.start;
-    final b = option.breakdown;
-    final factors = <(String, double)>[
-      ('Prioridad', b.priority),
-      ('Energía', b.energyCompatibility),
-      ('Urgencia', b.urgency),
-      ('Satisfacción', b.satisfaction),
-      ('Preferencias', b.preferences),
-      if (b.temporalIntent != 50 || option.isUserProposal) ('Hora deseada', b.temporalIntent),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppSurfaces.raised(
-        context,
-        radius: 20,
-        depth: 3,
-        outlined: true,
-        color: option.isBest ? Color.alphaBlend(AppColors.leaf.withValues(alpha: 0.06), moody.surfaceRaised) : moody.surfaceRaised,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              TonalChip(
-                label: option.roleLabel,
-                color: roleColor,
-                dense: true,
-                icon: option.isBest ? Icons.star_rounded : null,
-              ),
-              const Spacer(),
-              if (option.isSelectable)
-                Text(
-                  '${score.round()}/100',
-                  style: AppText.pill.copyWith(color: roleColor, fontSize: 15),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '${TaskLabels.day(start)} · ${TaskLabels.time(start)} – ${TaskLabels.time(option.slot.end)}',
-            style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 18),
-          ),
-          if (option.isSelectable) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: score / 100,
-                minHeight: 6,
-                backgroundColor: moody.surfaceSunken,
-                color: roleColor,
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Text(option.explanation, style: AppText.body.copyWith(color: moody.textSecondary, fontSize: 13.5)),
-          if (option.userProposalAdjusted && option.originalUserProposal != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Pediste ${TaskLabels.time(option.originalUserProposal!.start)}; esa franja está ocupada.',
-              style: AppText.caption.copyWith(color: AppColors.amber),
-            ),
-          ],
-          if (option.isSelectable) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (name, value) in factors)
-                  Tooltip(
-                    message: '$name: ${value.round()} de 100',
-                    child: TonalChip(
-                      dense: true,
-                      label: '$name ${value.round()}',
-                      color: value >= 70
-                          ? AppColors.leaf
-                          : value >= 45
-                          ? AppColors.cyan
-                          : AppColors.moodNeutral,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                style: option.isBest
-                    ? FilledButton.styleFrom(
-                        backgroundColor: AppColors.leafDeep,
-                      )
-                    : null,
-                onPressed: () {
-                  Haptics.light();
-                  Navigator.of(context).pop(option);
-                },
-                child: const Text('Elegir este horario'),
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.block_rounded, size: 16, color: AppColors.red),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'No se puede elegir: está fuera de tu disponibilidad, ya pasó o choca con tu agenda.',
-                    style: AppText.caption.copyWith(color: AppColors.red),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

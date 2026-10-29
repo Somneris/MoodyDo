@@ -1,0 +1,60 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../services/task_repository.dart';
+
+/// Preferencias del dispositivo, comunes a todas las sesiones: tema y
+/// vibración. Se aplican también en la pantalla de bienvenida, antes de
+/// elegir invitado o cuenta.
+class DevicePreferences extends ChangeNotifier {
+  DevicePreferences(this._storage);
+
+  static const storageKey = 'moodydo.device.v1';
+
+  final TaskStorage _storage;
+  ThemeMode _themeMode = ThemeMode.dark;
+  bool _hapticsEnabled = true;
+
+  ThemeMode get themeMode => _themeMode;
+  bool get hapticsEnabled => _hapticsEnabled;
+
+  Future<void> load() async {
+    try {
+      final encoded = await _storage.read(storageKey);
+      if (encoded == null) return;
+      final json = jsonDecode(encoded) as Map<String, dynamic>;
+      _themeMode = ThemeMode.values.firstWhere(
+        (mode) => mode.name == json['themeMode'],
+        orElse: () => ThemeMode.dark,
+      );
+      _hapticsEnabled = json['hapticsEnabled'] as bool? ?? true;
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Preferencias del dispositivo ilegibles: $error');
+    }
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    _hapticsEnabled = enabled;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> _save() async {
+    try {
+      await _storage.write(
+        storageKey,
+        jsonEncode({'themeMode': _themeMode.name, 'hapticsEnabled': _hapticsEnabled}),
+      );
+    } catch (error) {
+      debugPrint('No se pudieron guardar las preferencias: $error');
+    }
+  }
+}

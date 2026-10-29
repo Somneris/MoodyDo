@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demo/month_scenario.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
+import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/memory_storage.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
@@ -18,6 +19,7 @@ void main() {
       taskRepository: TaskRepository(storage: storage, clock: () => clock),
       profileRepository: UserProfileRepository(storage: storage),
       settingsRepository: AppSettingsRepository(storage: storage),
+      dailyLogRepository: DailyLogRepository(storage: storage, clock: () => clock),
       clock: () => clock,
     );
     await controller.load();
@@ -90,6 +92,7 @@ void main() {
       taskRepository: TaskRepository(storage: storage),
       profileRepository: UserProfileRepository(storage: storage),
       settingsRepository: AppSettingsRepository(storage: storage),
+      dailyLogRepository: DailyLogRepository(storage: storage, clock: () => today),
       clock: () => today,
     );
     await restarted.load();

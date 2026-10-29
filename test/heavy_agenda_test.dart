@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demo/month_scenario.dart';
 import 'package:moodydo/main.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
+import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/memory_storage.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
@@ -16,6 +17,7 @@ void main() {
       taskRepository: TaskRepository(storage: storage, clock: () => clock),
       profileRepository: UserProfileRepository(storage: storage),
       settingsRepository: AppSettingsRepository(storage: storage),
+      dailyLogRepository: DailyLogRepository(storage: storage, clock: () => clock),
       clock: () => clock,
     );
     await tester.runAsync(() async {
@@ -27,7 +29,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MoodyDo(controller: controller, ambientMotion: false));
+    await tester.pumpWidget(MoodyDo(deviceStorage: MemoryKeyValueStorage(), controller: controller, ambientMotion: false));
     await tester.pumpAndSettle();
 
     final stopwatch = Stopwatch()..start();

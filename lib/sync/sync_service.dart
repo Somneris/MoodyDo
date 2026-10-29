@@ -4,18 +4,17 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/daily_log.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
+import '../services/daily_log_repository.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
 import 'remote_store.dart';
 
 enum SyncPhase {
-  /// Firebase no está configurado: los datos viven solo en el dispositivo.
-  localOnly,
-
-  /// Sin sesión (p. ej. tras cerrar sesión).
-  signedOut,
+  /// Aún no se ha intentado sincronizar en esta sesión.
+  idle,
   syncing,
   synced,
 
@@ -31,18 +30,12 @@ class SyncState {
     this.pending = 0,
     this.lastSyncedAt,
     this.message,
-    this.uid,
-    this.isAnonymous = true,
-    this.email,
   });
 
   final SyncPhase phase;
   final int pending;
   final DateTime? lastSyncedAt;
   final String? message;
-  final String? uid;
-  final bool isAnonymous;
-  final String? email;
 
   SyncState copyWith({
     SyncPhase? phase,
@@ -50,28 +43,22 @@ class SyncState {
     DateTime? lastSyncedAt,
     String? message,
     bool clearMessage = false,
-    String? uid,
-    bool? isAnonymous,
-    String? email,
   }) => SyncState(
     phase: phase ?? this.phase,
     pending: pending ?? this.pending,
     lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
     message: clearMessage ? null : message ?? this.message,
-    uid: uid ?? this.uid,
-    isAnonymous: isAnonymous ?? this.isAnonymous,
-    email: email ?? this.email,
   );
 }
 
 /// Operación pendiente de subir. Hay como máximo una por entidad: una
-/// operación nueva sobre la misma tarea reemplaza a la anterior, lo que
+/// operación nueva sobre la misma entidad reemplaza a la anterior, lo que
 /// evita duplicados y subidas innecesarias.
 class _Op {
   const _Op({required this.key, required this.kind, required this.atMs, this.data});
 
-  final String key; // 'task:<id>' o 'profile'
-  final String kind; // 'upsert' | 'delete' | 'profile'
+  final String key; // 'task:<id>', 'profile' o 'log:<yyyy-MM-dd>'
+  final String kind; // 'upsert' | 'delete' | 'profile' | 'log'
   final int atMs;
   final Map<String, Object?>? data;
 
@@ -85,78 +72,74 @@ class _Op {
   );
 }
 
-/// Sincronización local-first con Firestore.
+/// Sincronización local-first de UN usuario autenticado con Firestore.
 ///
-/// - Toda escritura va primero a almacenamiento local y se encola aquí; la
-///   cola se persiste, así que sobrevive a reinicios y a la falta de red.
+/// - Toda escritura va primero al almacenamiento local (del ámbito de ese
+///   usuario) y se encola aquí; la cola se persiste, así que sobrevive a
+///   reinicios y a la falta de red.
 /// - Al sincronizar se sube la cola (cada subida solo se aplica si la copia
 ///   remota no es más reciente) y luego se descargan los cambios remotos
 ///   posteriores al último cursor, que se fusionan con LWW por entidad.
 /// - Los fallos se reintentan con espera exponencial (2 s → 5 min) sin
 ///   perder la cola.
+///
+/// El invitado no tiene instancia de este servicio: nunca escribe en
+/// Firestore.
 class SyncService extends ChangeNotifier implements TaskChangeListener {
   SyncService({
+    required this.uid,
     required this.tasks,
     required this.profiles,
+    required this.dailyLogs,
     required this.storage,
-    this.remote,
-    this.identity,
+    required this.remote,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now,
-       _state = SyncState(
-         phase: remote == null || identity == null ? SyncPhase.localOnly : SyncPhase.signedOut,
-       );
+  }) : _clock = clock ?? DateTime.now;
 
   static const queueKey = 'moodydo.sync.queue.v1';
-  static const cursorKey = 'moodydo.sync.cursor.v1';
-  static const ownerKey = 'moodydo.sync.owner.v1';
+  static const taskCursorKey = 'moodydo.sync.cursor.v1';
+  static const logCursorKey = 'moodydo.sync.log_cursor.v1';
 
+  final String uid;
   final TaskRepository tasks;
   final UserProfileRepository profiles;
+  final DailyLogRepository dailyLogs;
   final TaskStorage storage;
-  final RemoteStore? remote;
-  final IdentityService? identity;
+  final RemoteStore remote;
   final DateTime Function() _clock;
 
-  SyncState _state;
+  SyncState _state = const SyncState(phase: SyncPhase.idle);
   final Map<String, _Op> _queue = {};
   bool _loaded = false;
   bool _running = false;
   bool _again = false;
+  bool _disposed = false;
   int _failures = 0;
   Timer? _retry;
+  Completer<void>? _current;
 
   /// Se llama cuando una descarga remota cambia datos locales.
   VoidCallback? onRemoteChanges;
 
   SyncState get state => _state;
-  bool get isConfigured => remote != null && identity != null;
+  int get pending => _queue.length;
 
   void _set(SyncState next) {
+    if (_disposed) return;
     _state = next.copyWith(pending: _queue.length);
     notifyListeners();
   }
 
-  /// Carga la cola, enlaza los repositorios y arranca con identidad anónima.
+  /// Carga la cola, enlaza los repositorios y sincroniza.
   Future<void> start() async {
     await _loadQueue();
     tasks.listener = this;
     profiles.onSaved = (profile, at) => _enqueue(
       _Op(key: 'profile', kind: 'profile', atMs: at.millisecondsSinceEpoch, data: profile.toJson()),
     );
-    if (!isConfigured) {
-      _set(_state);
-      return;
-    }
-    try {
-      final uid = await identity!.ensureSignedIn();
-      await _adoptOwner(uid);
-      _set(_state.copyWith(uid: uid, isAnonymous: identity!.isAnonymous, email: identity!.email));
-      await syncNow();
-    } catch (error) {
-      _set(_state.copyWith(phase: SyncPhase.offline, message: _describe(error)));
-      _scheduleRetry();
-    }
+    dailyLogs.onSaved = _enqueueLog;
+    _set(_state);
+    await syncNow();
   }
 
   @override
@@ -176,14 +159,18 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
     _enqueue(_Op(key: 'task:$id', kind: 'delete', atMs: deletedAt.millisecondsSinceEpoch));
   }
 
-  void _enqueue(_Op op) {
-    // Sin Firebase no se acumula una cola: al configurarlo, _adoptOwner sube
-    // todo lo local de una vez.
-    if (!isConfigured) return;
+  void _enqueueLog(DailyLog log) => _enqueue(_Op(
+    key: 'log:${log.dateKey}',
+    kind: 'log',
+    atMs: log.updatedAt.millisecondsSinceEpoch,
+    data: log.toJson(),
+  ));
+
+  void _enqueue(_Op op, {bool sync = true}) {
     _queue[op.key] = op;
     unawaited(_persistQueue());
     _set(_state);
-    if (isConfigured && identity!.uid != null) unawaited(syncNow());
+    if (sync) unawaited(syncNow());
   }
 
   Future<void> _loadQueue() async {
@@ -198,7 +185,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
       }
     } on FormatException catch (error) {
       debugPrint('Cola de sincronización ilegible, se reconstruye: $error');
-      await _enqueueEverything();
+      await enqueueEverything();
     }
   }
 
@@ -210,17 +197,10 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
     }
   }
 
-  /// Si la identidad cambió (otra cuenta), se suben todos los datos locales
-  /// a la nueva identidad y se reinicia el cursor; nada local se borra.
-  Future<void> _adoptOwner(String uid) async {
-    final previous = await storage.read(ownerKey);
-    if (previous == uid) return;
-    await storage.write(ownerKey, uid);
-    await storage.write(cursorKey, '0');
-    await _enqueueEverything();
-  }
-
-  Future<void> _enqueueEverything() async {
+  /// Encola todos los datos locales del usuario (p. ej. tras migrar los datos
+  /// del invitado). Las subidas siguen siendo condicionales, así que no
+  /// sobrescriben versiones remotas más nuevas.
+  Future<void> enqueueEverything() async {
     for (final task in await tasks.loadTasks()) {
       final id = task.id;
       if (id == null) continue;
@@ -240,66 +220,87 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
         data: profile.toJson(),
       );
     }
+    for (final log in await dailyLogs.loadAll()) {
+      _queue['log:${log.dateKey}'] = _Op(
+        key: 'log:${log.dateKey}',
+        kind: 'log',
+        atMs: log.updatedAt.millisecondsSinceEpoch,
+        data: log.toJson(),
+      );
+    }
     await _persistQueue();
+    _set(_state);
   }
 
   /// Sube la cola y descarga cambios. Llamadas concurrentes se agrupan.
-  Future<void> syncNow() async {
-    if (!isConfigured) return;
-    final uid = identity!.uid;
-    if (uid == null) {
-      _set(_state.copyWith(phase: SyncPhase.signedOut));
-      return;
-    }
+  Future<void> syncNow() {
     if (_running) {
       _again = true;
-      return;
+      return _current!.future;
     }
     _running = true;
+    _current = Completer<void>();
     _retry?.cancel();
-    _set(_state.copyWith(phase: SyncPhase.syncing, clearMessage: true));
-    try {
-      do {
-        _again = false;
-        await _push(uid);
-        await _pull(uid);
-      } while (_again);
-      _failures = 0;
-      _set(_state.copyWith(phase: SyncPhase.synced, lastSyncedAt: _clock(), clearMessage: true));
-    } catch (error) {
-      _failures++;
-      _set(_state.copyWith(phase: SyncPhase.offline, message: _describe(error)));
-      _scheduleRetry();
-    } finally {
-      _running = false;
-    }
+    final done = _current!;
+    () async {
+      _set(_state.copyWith(phase: SyncPhase.syncing, clearMessage: true));
+      try {
+        do {
+          _again = false;
+          await _push();
+          await _pull();
+        } while (_again);
+        _failures = 0;
+        _set(_state.copyWith(phase: SyncPhase.synced, lastSyncedAt: _clock(), clearMessage: true));
+      } catch (error) {
+        _failures++;
+        _set(_state.copyWith(
+          phase: _isNetwork(error) ? SyncPhase.offline : SyncPhase.error,
+          message: _describe(error),
+        ));
+        _scheduleRetry();
+      } finally {
+        _running = false;
+        done.complete();
+      }
+    }();
+    return done.future;
   }
 
-  Future<void> _push(String uid) async {
-    final store = remote!;
+  /// Sincroniza y devuelve `true` solo si no quedó nada pendiente. Lo usa la
+  /// migración del invitado para verificar antes de ofrecer borrar datos.
+  Future<bool> flush() async {
+    await syncNow();
+    return _queue.isEmpty && _state.phase == SyncPhase.synced;
+  }
+
+  Future<void> _push() async {
     for (final op in List.of(_queue.values)) {
       final accepted = switch (op.kind) {
-        'upsert' => await store.upsertTaskIfNewer(uid, op.data!, op.atMs),
-        'delete' => await store.deleteTaskIfNewer(uid, op.key.substring(5), op.atMs),
-        _ => await store.upsertProfileIfNewer(uid, op.data!, op.atMs),
+        'upsert' => await remote.upsertTaskIfNewer(uid, op.data!, op.atMs),
+        'delete' => await remote.deleteTaskIfNewer(uid, op.key.substring(5), op.atMs),
+        'log' => await remote.upsertDailyLogIfNewer(uid, op.data!, op.atMs),
+        _ => await remote.upsertProfileIfNewer(uid, op.data!, op.atMs),
       };
       // La copia remota era más nueva: se descarta la local y se fuerza una
       // descarga completa para traer la versión ganadora.
-      if (!accepted) await storage.write(cursorKey, '0');
+      if (!accepted) {
+        await storage.write(op.kind == 'log' ? logCursorKey : taskCursorKey, '0');
+      }
       // Solo se retira si no fue reemplazada mientras se subía.
       if (identical(_queue[op.key], op)) _queue.remove(op.key);
       await _persistQueue();
     }
   }
 
-  Future<void> _pull(String uid) async {
-    final store = remote!;
-    final since = int.tryParse(await storage.read(cursorKey) ?? '') ?? 0;
-    final changes = await store.fetchTaskChanges(uid, since);
+  Future<void> _pull() async {
+    var changed = false;
+
+    final since = int.tryParse(await storage.read(taskCursorKey) ?? '') ?? 0;
     var cursor = since;
     final upserts = <Task>[];
     final deletions = <String, DateTime>{};
-    for (final change in changes) {
+    for (final change in await remote.fetchTaskChanges(uid, since)) {
       cursor = max(cursor, change.cursorMs);
       if (_queue.containsKey('task:${change.id}')) continue; // lo local pendiente gana hasta subirse
       if (change.isDeleted) {
@@ -311,9 +312,22 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
         ));
       }
     }
-    var changed = await tasks.mergeRemote(upserts: upserts, deletions: deletions);
+    changed = await tasks.mergeRemote(upserts: upserts, deletions: deletions) || changed;
+    await storage.write(taskCursorKey, '$cursor');
 
-    final profile = await store.fetchProfile(uid);
+    final logSince = int.tryParse(await storage.read(logCursorKey) ?? '') ?? 0;
+    var logCursor = logSince;
+    final logs = <DailyLog>[];
+    for (final remoteLog in await remote.fetchDailyLogs(uid, logSince)) {
+      logCursor = max(logCursor, remoteLog.cursorMs);
+      final log = DailyLog.fromJson(remoteLog.data);
+      if (log == null || _queue.containsKey('log:${log.dateKey}')) continue;
+      logs.add(log);
+    }
+    changed = await dailyLogs.mergeRemote(logs) || changed;
+    await storage.write(logCursorKey, '$logCursor');
+
+    final profile = await remote.fetchProfile(uid);
     if (profile != null && !_queue.containsKey('profile')) {
       changed = await profiles.mergeRemote(
             UserProfile.fromJson(profile.data),
@@ -321,59 +335,42 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
           ) ||
           changed;
     }
-    await storage.write(cursorKey, '$cursor');
     if (changed) onRemoteChanges?.call();
   }
 
   void _scheduleRetry() {
+    if (_disposed) return;
     _retry?.cancel();
     final seconds = min(300, 2 * pow(2, min(_failures, 8)).toInt());
     _retry = Timer(Duration(seconds: seconds), () => unawaited(syncNow()));
   }
 
-  // ---------------------------------------------------------------------------
-  // Identidad
-  // ---------------------------------------------------------------------------
-
-  /// Vincula la cuenta anónima a correo y contraseña (mismo `uid`).
-  Future<void> linkEmail(String email, String password) async {
-    await identity!.linkEmail(email, password);
-    _set(_state.copyWith(isAnonymous: false, email: identity!.email));
+  static bool _isNetwork(Object error) {
+    final text = error.toString();
+    return text.contains('unavailable') ||
+        text.contains('network') ||
+        text.contains('Socket') ||
+        text.contains('deadline-exceeded');
   }
-
-  /// Entra a una cuenta existente y fusiona los datos locales con los suyos.
-  Future<void> signInWithEmail(String email, String password) async {
-    final uid = await identity!.signInWithEmail(email, password);
-    await _adoptOwner(uid);
-    _set(_state.copyWith(uid: uid, isAnonymous: false, email: identity!.email));
-    await syncNow();
-  }
-
-  /// Cierra la sesión. Los datos locales se conservan; la sincronización se
-  /// detiene hasta volver a activar el respaldo.
-  Future<void> signOut() async {
-    _retry?.cancel();
-    await identity!.signOut();
-    _set(SyncState(phase: SyncPhase.signedOut, pending: _queue.length));
-  }
-
-  /// Reactiva el respaldo con una identidad anónima nueva.
-  Future<void> resume() => start();
 
   static String _describe(Object error) {
-    final text = error.toString();
-    if (text.contains('unavailable') || text.contains('network') || text.contains('Socket')) {
+    if (_isNetwork(error)) {
       return 'Sin conexión. Tus cambios se guardan y se enviarán después.';
     }
-    if (text.contains('permission-denied')) {
-      return 'El servidor rechazó el acceso. Revisa la configuración de Firebase.';
+    if (error.toString().contains('permission-denied')) {
+      return 'El servidor rechazó el acceso. Revisa las reglas de Firestore.';
     }
     return 'No se pudo sincronizar. Se reintentará automáticamente.';
   }
 
+  /// Desconecta los repositorios y detiene los reintentos.
   @override
   void dispose() {
+    _disposed = true;
     _retry?.cancel();
+    if (identical(tasks.listener, this)) tasks.listener = null;
+    profiles.onSaved = null;
+    dailyLogs.onSaved = null;
     super.dispose();
   }
 }

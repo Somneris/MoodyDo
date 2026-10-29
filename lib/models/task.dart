@@ -1,6 +1,10 @@
-/// Tipo de actividad. Las tareas solo tienen día y/o hora; los eventos
-/// además pueden tener un plazo (deadline) — p. ej. una reunión que debe
-/// cerrarse antes de cierta fecha/hora.
+/// Tipo de actividad.
+///
+/// - Una **tarea** puede existir sin fecha, sin hora, sin duración y sin fecha
+///   límite; se programa cuando el usuario lo decide (manualmente o con el
+///   algoritmo). La fecha límite no implica un horario programado.
+/// - Un **evento** ocurre en una fecha y hora concretas: ambas son
+///   obligatorias y el evento se respeta como restricción al planificar.
 enum TaskType { task, event }
 
 /// Ánimo asociado a la tarea en la entrada/UI; no es el feedback energético
@@ -31,7 +35,8 @@ class Task {
   /// Minuto de la hora asignada, en formato 0-59.
   final int? scheduledMinute;
 
-  /// Solo aplica a eventos (TaskType.event).
+  /// Fecha límite de una tarea (no es el horario programado). Los eventos no
+  /// la usan: ocurren en su fecha y hora.
   final DateTime? deadline;
 
   /// Fecha/hora deseada por el usuario; no equivale al horario confirmado.
@@ -51,7 +56,9 @@ class Task {
 
   final Mood? mood;
 
-  /// Duración estimada en minutos; el tiempo real aún no se registra.
+  /// Duración estimada en minutos. `null` significa "desconocida": la tarea
+  /// puede existir así, pero el algoritmo pide una estimación antes de
+  /// proponer horarios.
   final int? durationMinutes;
 
   final String? category; // "Personal", "Trabajo", etc.
@@ -239,6 +246,34 @@ class Task {
       scheduledDate != null || scheduledHour != null || scheduledMinute != null;
 
   bool get isFixed => schedulingFlexibility == TaskSchedulingFlexibility.fixed;
+
+  bool get isEvent => type == TaskType.event;
+
+  bool get hasKnownDuration => durationMinutes != null && durationMinutes! > 0;
+
+  /// Vencida: no completada y con la fecha límite (tareas) o el fin
+  /// (eventos) ya pasados.
+  bool isOverdueAt(DateTime now) {
+    if (isCompleted) return false;
+    final limit = isEvent ? scheduledEnd : deadline;
+    return limit != null && limit.isBefore(now);
+  }
+
+  /// Valida las reglas del modelo. Devuelve un mensaje para el usuario o
+  /// `null` si la tarea es válida.
+  String? validate() {
+    if (title.trim().isEmpty) return 'Escribe un título.';
+    if (isEvent && (scheduledDate == null || scheduledHour == null)) {
+      return 'Un evento necesita fecha y hora.';
+    }
+    if (scheduledHour != null && scheduledDate == null) {
+      return 'Elige también la fecha de ese horario.';
+    }
+    if (durationMinutes != null && durationMinutes! <= 0) {
+      return 'La duración debe ser mayor que cero.';
+    }
+    return null;
+  }
 
   /// Copia sin horario asignado, usada para buscar un horario nuevo.
   Task withoutSchedule() => copyWith(

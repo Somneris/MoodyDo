@@ -22,6 +22,7 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   DateTime? _selected;
+  bool _pendingMode = false;
 
   static DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 
@@ -34,7 +35,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final weekStart = DateTime(selected.year, selected.month, selected.day - (selected.weekday - 1));
     final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
     final dayTasks = controller.tasksOn(selected);
-    final unscheduled = controller.unscheduledTasks;
     final busyMinutes = dayTasks
         .where((task) => !task.isCompleted && task.scheduledStart != null)
         .fold<int>(0, (sum, task) => sum + (task.durationMinutes ?? 60));
@@ -93,6 +93,66 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
     );
 
+    final groups = controller.pendingGroups;
+    Widget group(String title, String hint, List<Task> tasks, Color color) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(width: 4, height: 18, decoration: AppSurfaces.tonal(color, radius: 2, alpha: 1)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 17))),
+            Text('${tasks.length}', style: AppText.pill.copyWith(color: color)),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 8),
+          child: Text(hint, style: AppText.caption.copyWith(color: moody.textSecondary)),
+        ),
+        if (tasks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text('Nada por aquí.', style: AppText.body.copyWith(color: moody.textMuted)),
+          )
+        else
+          for (final task in tasks) ...[
+            TaskTile(
+              task: task,
+              showDay: true,
+              onOpen: () => AppFlows.openTask(context, task),
+              onToggleComplete: () => AppFlows.toggleComplete(context, task),
+            ),
+            const SizedBox(height: 8),
+          ],
+        const SizedBox(height: 10),
+      ],
+    );
+    final pending = <Widget>[
+      group('Vencidas', 'Pasó su fecha límite (tareas) o su hora (eventos) sin completarse.', groups.overdue, AppColors.red),
+      group('Sin programar', 'Ábrelas y pulsa "Buscar horario" para recibir alternativas.', groups.unscheduled, AppColors.amber),
+      group('Programadas', 'Pendientes con fecha asignada.', groups.scheduled, AppColors.cyan),
+    ];
+    final modeSwitch = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SegmentedButton<bool>(
+        key: const ValueKey('calendar-mode'),
+        showSelectedIcon: false,
+        segments: [
+          const ButtonSegment(value: false, label: Text('Día'), icon: Icon(Icons.today_rounded)),
+          ButtonSegment(
+            value: true,
+            label: Text('Pendientes (${groups.overdue.length + groups.unscheduled.length + groups.scheduled.length})'),
+            icon: const Icon(Icons.checklist_rounded),
+          ),
+        ],
+        selected: {_pendingMode},
+        onSelectionChanged: (value) {
+          Haptics.selection();
+          setState(() => _pendingMode = value.first);
+        },
+      ),
+    );
+
     final agenda = <Widget>[
       Row(
         children: [
@@ -129,24 +189,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           const SizedBox(height: 10),
         ],
-      if (unscheduled.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        Text('Sin fecha', style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 17)),
-        const SizedBox(height: 4),
-        Text(
-          'Ábrelas y pulsa "Buscar horario" para recibir alternativas.',
-          style: AppText.caption.copyWith(color: moody.textSecondary),
-        ),
-        const SizedBox(height: 10),
-        for (final Task task in unscheduled) ...[
-          TaskTile(
-            task: task,
-            onOpen: () => AppFlows.openTask(context, task),
-            onToggleComplete: () => AppFlows.toggleComplete(context, task),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
     ];
 
     if (widget.wide) {
@@ -161,13 +203,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 width: 420,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(18, 8, 12, 24),
-                  children: [weekCard],
+                  children: [modeSwitch, if (!_pendingMode) weekCard],
                 ),
               ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 8, 18, 24),
-                  children: agenda,
+                  children: _pendingMode ? pending : agenda,
                 ),
               ),
             ],
@@ -178,7 +220,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return ListView(
       key: const ValueKey('page-title-Calendario'),
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
-      children: [weekCard, const SizedBox(height: 18), ...agenda],
+      children: [
+        modeSwitch,
+        if (_pendingMode) ...pending else ...[weekCard, const SizedBox(height: 14), ...agenda],
+      ],
     );
   }
 }

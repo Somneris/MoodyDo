@@ -3,8 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../motion/fly_to_target.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
+import '../state/session_controller.dart';
+import '../sync/guest_migration.dart';
+import '../widgets/daily_check_in.dart';
+import '../widgets/sheets.dart';
+import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/app_header.dart';
@@ -42,6 +48,139 @@ class _ShellScreenState extends State<ShellScreen> {
   final _pageController = PageController(initialPage: ShellScreen.homeIndex);
   final _selected = ValueNotifier<int>(ShellScreen.homeIndex);
   int _programmaticJumps = 0;
+  final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
+  final _homeNavKey = GlobalKey(debugLabel: 'home-nav');
+  final _todayListKey = GlobalKey(debugLabel: 'today-list');
+  final _pendingListKey = GlobalKey(debugLabel: 'pending-list');
+  final _inputBarKey = GlobalKey(debugLabel: 'input-bar');
+  bool _startupHandled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleStartup());
+  }
+
+  /// Al entrar: ofrecer migrar los datos del invitado (si acaba de iniciar
+  /// sesión) y pedir el registro del día (una vez por día local).
+  Future<void> _handleStartup() async {
+    if (_startupHandled || !mounted) return;
+    _startupHandled = true;
+    final session = context.read<SessionController>();
+    final controller = context.read<AppController>();
+    if (session.pendingMigration && !controller.isGuest) {
+      await _offerMigration(session, controller);
+      if (!mounted) return;
+    }
+    if (controller.needsDailyCheckIn) await showDailyCheckIn(context);
+  }
+
+  Future<void> _offerMigration(
+    SessionController session,
+    AppController controller,
+  ) async {
+    final accountHasProfile = await session.accountHasProfile(controller);
+    if (!mounted) return;
+    final choice = await showMoodyDialog<ProfileMergeChoice>(
+      context,
+      barrierDismissible: false,
+      builder: (dialogContext) => SheetScaffold(
+        title: '¿Traer tus datos de invitado?',
+        subtitle:
+            'Este dispositivo tiene tareas o un perfil creados sin cuenta.',
+        icon: Icons.move_down_rounded,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Ahora no'),
+          ),
+          if (accountHasProfile)
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, ProfileMergeChoice.useGuest),
+              child: const Text('Traer y usar mi perfil de invitado'),
+            ),
+          FilledButton(
+            key: const ValueKey('migrate-confirm'),
+            onPressed: () =>
+                Navigator.pop(dialogContext, ProfileMergeChoice.keepAccount),
+            child: Text(
+              accountHasProfile
+                  ? 'Traer y conservar el perfil de la cuenta'
+                  : 'Traer mis datos',
+            ),
+          ),
+        ],
+        children: [
+          Text(
+            'Las tareas y los registros diarios se combinan con los de tu cuenta sin duplicarse '
+            '(si una tarea existe en ambos, se conserva la versión más reciente). '
+            '${accountHasProfile ? 'Tu cuenta ya tiene un perfil: elige cuál conservar; el historial de aprendizaje no se pierde. ' : ''}'
+            'Los datos de invitado se mantienen en este dispositivo hasta que confirmes que la migración terminó bien.',
+            style: AppText.body.copyWith(color: context.moody.textSecondary),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == null) {
+      session.dismissMigration();
+      return;
+    }
+    try {
+      final report = await session.migrateGuest(
+        controller,
+        profileChoice: choice,
+      );
+      if (!mounted) return;
+      final delete = await showMoodyDialog<bool>(
+        context,
+        barrierDismissible: false,
+        builder: (dialogContext) => SheetScaffold(
+          title: report.verifiedRemote
+              ? 'Datos migrados'
+              : 'Datos copiados a tu cuenta',
+          icon: Icons.check_circle_rounded,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Conservar copia de invitado'),
+            ),
+            if (report.verifiedRemote)
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Borrar datos de invitado'),
+              ),
+          ],
+          children: [
+            Text(
+              report.summary,
+              style: AppText.body.copyWith(color: context.moody.textPrimary),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              report.verifiedRemote
+                  ? 'La subida a tu cuenta quedó verificada. Puedes borrar la copia de invitado de este dispositivo o conservarla.'
+                  : 'Los datos ya están en tu cuenta en este dispositivo, pero aún no se confirmó la subida a la nube. La copia de invitado se conserva.',
+              style: AppText.caption.copyWith(
+                color: context.moody.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (delete == true) await GuestMigration.clearGuestData(session.device);
+    } catch (_) {
+      if (mounted) {
+        AppFlows.showResult(
+          context,
+          const ActionResult.error(
+            'No se pudo completar la migración. Tus datos de invitado siguen intactos.',
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -68,8 +207,11 @@ class _ShellScreenState extends State<ShellScreen> {
           )
           .whenComplete(() {
             _programmaticJumps--;
-            if (_programmaticJumps == 0 && mounted && _pageController.hasClients) {
-              _selected.value = _pageController.page?.round() ?? _selected.value;
+            if (_programmaticJumps == 0 &&
+                mounted &&
+                _pageController.hasClients) {
+              _selected.value =
+                  _pageController.page?.round() ?? _selected.value;
             }
           }),
     );
@@ -82,9 +224,9 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   void _openProfile() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
 
   @override
@@ -99,7 +241,14 @@ class _ShellScreenState extends State<ShellScreen> {
       onPageChanged: _onPageChanged,
       children: [
         _KeepAlive(child: CalendarScreen(wide: wide)),
-        _KeepAlive(child: HomeScreen(wide: wide, onSeeAll: () => _goTo(0))),
+        _KeepAlive(
+          child: HomeScreen(
+            wide: wide,
+            onSeeAll: () => _goTo(0),
+            todayListKey: _todayListKey,
+            pendingListKey: _pendingListKey,
+          ),
+        ),
         _KeepAlive(child: StreakScreen(wide: wide)),
       ],
     );
@@ -114,7 +263,7 @@ class _ShellScreenState extends State<ShellScreen> {
           isDark: isDark,
           onToggleTheme: () {
             Haptics.selection();
-            context.read<AppController>().setThemeMode(
+            context.read<DevicePreferences>().setThemeMode(
               isDark ? ThemeMode.light : ThemeMode.dark,
             );
           },
@@ -129,6 +278,7 @@ class _ShellScreenState extends State<ShellScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: InputBar(
+            key: _inputBarKey,
             onSave: (draft) => AppFlows.addTask(context, draft),
             onRecommend: (draft) => AppFlows.recommend(context, draft),
           ),
@@ -136,56 +286,71 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
 
-    return ValueListenableBuilder<int>(
-      valueListenable: _selected,
-      builder: (context, index, _) => PopScope<void>(
-        canPop: index == ShellScreen.homeIndex,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _goTo(ShellScreen.homeIndex);
-        },
-        child: Scaffold(
-          backgroundColor: context.moody.background,
-          resizeToAvoidBottomInset: false,
-          body: AmbientBackground(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: keyboard),
-              child: wide
-                  ? SafeArea(
-                      child: Row(
-                        children: [
-                          MoodySideNav(
-                            destinations: ShellScreen.destinations,
-                            selectedIndex: index,
-                            onSelect: _goTo,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                header(index),
-                                Expanded(child: pages),
-                                if (index != 2) inputBar,
-                              ],
+    return FlyTargets(
+      onNavigate: _goTo,
+      calendarNav: _calendarNavKey,
+      homeNav: _homeNavKey,
+      todayList: _todayListKey,
+      pendingList: _pendingListKey,
+      inputBar: _inputBarKey,
+      child: ValueListenableBuilder<int>(
+        valueListenable: _selected,
+        builder: (context, index, _) => PopScope<void>(
+          canPop: index == ShellScreen.homeIndex,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _goTo(ShellScreen.homeIndex);
+          },
+          child: Scaffold(
+            backgroundColor: context.moody.background,
+            resizeToAvoidBottomInset: false,
+            body: AmbientBackground(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: keyboard),
+                child: wide
+                    ? SafeArea(
+                        child: Row(
+                          children: [
+                            MoodySideNav(
+                              destinations: ShellScreen.destinations,
+                              selectedIndex: index,
+                              onSelect: _goTo,
+                              itemKeys: [_calendarNavKey, _homeNavKey],
                             ),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  header(index),
+                                  Expanded(child: pages),
+                                  if (index != 2) inputBar,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          SafeArea(bottom: false, child: header(index)),
+                          Expanded(child: pages),
+                          AnimatedSize(
+                            duration: AppMotion.duration(
+                              context,
+                              const Duration(milliseconds: 220),
+                            ),
+                            child: index == 2
+                                ? const SizedBox(width: double.infinity)
+                                : inputBar,
                           ),
+                          if (keyboard == 0)
+                            MoodyBottomNav(
+                              destinations: ShellScreen.destinations,
+                              selectedIndex: index,
+                              onSelect: _goTo,
+                              itemKeys: [_calendarNavKey, _homeNavKey],
+                            ),
                         ],
                       ),
-                    )
-                  : Column(
-                      children: [
-                        SafeArea(bottom: false, child: header(index)),
-                        Expanded(child: pages),
-                        AnimatedSize(
-                          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                          child: index == 2 ? const SizedBox(width: double.infinity) : inputBar,
-                        ),
-                        if (keyboard == 0)
-                          MoodyBottomNav(
-                            destinations: ShellScreen.destinations,
-                            selectedIndex: index,
-                            onSelect: _goTo,
-                          ),
-                      ],
-                    ),
+              ),
             ),
           ),
         ),
@@ -203,7 +368,8 @@ class _KeepAlive extends StatefulWidget {
   State<_KeepAlive> createState() => _KeepAliveState();
 }
 
-class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 

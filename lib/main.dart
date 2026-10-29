@@ -4,95 +4,95 @@ import 'package:provider/provider.dart';
 
 import 'demo/demo_mode.dart';
 import 'motion/motion.dart';
-import 'screens/shell_screen.dart';
-import 'services/app_settings_repository.dart';
+import 'screens/session_gate.dart';
 import 'services/haptics.dart';
+import 'services/memory_storage.dart';
 import 'services/task_repository.dart';
-import 'services/user_profile_repository.dart';
 import 'state/app_controller.dart';
+import 'state/device_preferences.dart';
+import 'state/session_controller.dart';
 import 'sync/firebase_bootstrap.dart';
-import 'sync/sync_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kDemoMode) {
     // El modo demo nunca toca Firebase ni el almacenamiento real.
-    runApp(MoodyDo(controller: createDemoController()));
+    runApp(MoodyDo(
+      deviceStorage: MemoryKeyValueStorage(),
+      controller: createDemoController(),
+    ));
     return;
   }
   final backend = await initFirebase();
-  final storage = SharedPreferencesTaskStorage();
-  final tasks = TaskRepository(storage: storage);
-  final profiles = UserProfileRepository();
-  runApp(
-    MoodyDo(
-      taskRepository: tasks,
-      userProfileRepository: profiles,
-      sync: SyncService(
-        tasks: tasks,
-        profiles: profiles,
-        storage: storage,
-        remote: backend?.remote,
-        identity: backend?.identity,
-      ),
-    ),
-  );
+  runApp(MoodyDo(deviceStorage: SharedPreferencesTaskStorage(), backend: backend));
 }
+
+final _navigatorKey = GlobalKey<NavigatorState>();
 
 class MoodyDo extends StatelessWidget {
   const MoodyDo({
     super.key,
-    this.taskRepository,
-    this.userProfileRepository,
-    this.settingsRepository,
+    required this.deviceStorage,
+    this.backend,
     this.clock,
     this.controller,
-    this.sync,
     this.ambientMotion = true,
   });
 
-  final TaskRepository? taskRepository;
-  final UserProfileRepository? userProfileRepository;
-  final AppSettingsRepository? settingsRepository;
+  /// Almacenamiento del dispositivo; cada sesión usa un prefijo propio.
+  final TaskStorage deviceStorage;
+
+  /// Firebase (null si no está configurado: solo modo invitado/local).
+  final FirebaseBackend? backend;
   final DateTime Function()? clock;
 
-  /// Controlador ya construido (modo demo o pruebas).
+  /// Controlador ya construido: omite la sesión (modo demostración).
   final AppController? controller;
-
-  /// Servicio de sincronización (null en pruebas: solo local).
-  final SyncService? sync;
 
   /// Desactiva la esfera y el fondo animados (pruebas automatizadas).
   final bool ambientMotion;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<AppController>(
-      create: (_) =>
-          controller ??
-          (AppController(
-            taskRepository: taskRepository,
-            profileRepository: userProfileRepository,
-            settingsRepository: settingsRepository,
-            clock: clock,
-            sync: sync,
-          )..load()),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => DevicePreferences(deviceStorage)..load()),
+        ChangeNotifierProvider(
+          create: (_) => SessionController(device: deviceStorage, backend: backend, clock: clock)
+            ..init(),
+        ),
+      ],
       child: MotionScope(
         ambient: ambientMotion,
-        child: Selector<AppController, (ThemeMode, bool)>(
-          selector: (_, controller) => (controller.themeMode, controller.hapticsEnabled),
-          builder: (context, value, _) {
-            final (themeMode, haptics) = value;
-            Haptics.enabled = haptics;
+        child: Consumer2<DevicePreferences, SessionController>(
+          builder: (context, prefs, session, _) {
+            Haptics.enabled = prefs.hapticsEnabled;
             final font = GoogleFonts.outfit().fontFamily;
+            // El controlador se inserta sobre el Navigator (por encima de las
+            // rutas y diálogos) y se recrea al cambiar de ámbito, así los
+            // datos nunca se mezclan. La GlobalKey conserva el Navigator.
             return MaterialApp(
               title: 'MoodyDo',
               debugShowCheckedModeBanner: false,
+              navigatorKey: _navigatorKey,
               theme: AppTheme.light(fontFamily: font),
               darkTheme: AppTheme.dark(fontFamily: font),
-              themeMode: themeMode,
-              home: const ShellScreen(),
+              themeMode: prefs.themeMode,
+              home: SessionGate(demo: controller != null),
+              builder: (context, child) {
+                final navigator = child ?? const SizedBox.shrink();
+                final demo = controller;
+                if (demo != null) {
+                  return ChangeNotifierProvider<AppController>.value(value: demo, child: navigator);
+                }
+                if (session.phase != SessionPhase.active) return navigator;
+                return ChangeNotifierProvider<AppController>(
+                  key: ValueKey('scope-${session.scope.id}'),
+                  create: (_) => session.buildController()..load(),
+                  child: navigator,
+                );
+              },
             );
           },
         ),

@@ -103,6 +103,13 @@ class AvailableSlotGenerator {
       identical(candidate, agendaTask) ||
       (candidate.id != null && candidate.id == agendaTask.id);
 
+  /// Franja ocupada por un elemento de la agenda.
+  ///
+  /// - Eventos: ocupan su horario; sin duración (datos antiguos) o sin hora
+  ///   válida se bloquea de forma conservadora el resto del día.
+  /// - Tareas: solo ocupan espacio si tienen hora y duración conocidas. Una
+  ///   tarea "para el viernes" (solo fecha) o con hora pero sin duración no
+  ///   bloquea, porque su duración es desconocida y no se inventa.
   static _TimeRange? _taskBlock(Task task) {
     final date = task.scheduledDate;
     if (date == null) return null;
@@ -111,18 +118,19 @@ class AvailableSlotGenerator {
     final nextDay = dayStart.add(const Duration(days: 1));
     final hour = task.scheduledHour;
     final minute = task.scheduledMinute ?? 0;
+    final validTime = hour != null && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+    final duration = task.durationMinutes;
+    final knownDuration = duration != null && duration > 0;
 
-    // A date-only assignment or invalid time is treated as occupying that day.
-    if (hour == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-      return _TimeRange(dayStart, nextDay);
+    if (task.type == TaskType.task) {
+      if (!validTime || !knownDuration) return null;
+      final start = DateTime(date.year, date.month, date.day, hour, minute);
+      return _TimeRange(start, start.add(Duration(minutes: duration)));
     }
 
+    if (!validTime) return _TimeRange(dayStart, nextDay);
     final start = DateTime(date.year, date.month, date.day, hour, minute);
-    final duration = task.durationMinutes;
-    final end = duration == null || duration <= 0
-        ? nextDay
-        : start.add(Duration(minutes: duration));
-    return _TimeRange(start, end);
+    return _TimeRange(start, knownDuration ? start.add(Duration(minutes: duration)) : nextDay);
   }
 
   static List<_TimeRange> _weeklyRanges(
