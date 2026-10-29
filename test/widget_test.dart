@@ -185,7 +185,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((await harness.tasks.loadTasks()).single.title, 'Comprar pan');
-    await tester.scrollUntilVisible(find.text('Sin fecha'), 200, scrollable: _homeScrollable());
+    await tester.scrollUntilVisible(find.text('Comprar pan'), 200, scrollable: _homeScrollable());
+    expect(find.text('Sin fecha'), findsOneWidget);
     expect(find.text('Comprar pan'), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, isEmpty);

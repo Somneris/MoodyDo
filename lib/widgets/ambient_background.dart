@@ -79,7 +79,7 @@ class _AmbientBackgroundState extends State<AmbientBackground>
 
 List<Color> _palette(MoodyColors colors) => colors.isDark
     ? [
-        const Color(0xFF081428),
+        const Color(0xFF07111F),
         colors.backgroundDeep,
         colors.glowBlue,
         colors.glowCyan,

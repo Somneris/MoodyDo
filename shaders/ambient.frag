@@ -37,9 +37,13 @@ void main() {
   vec2 c3 = vec2(aspect * (0.85 + 0.12 * cos(t * 0.029 + 0.5)), 0.86 + 0.08 * sin(t * 0.053 + 3.0));
 
   float pulse = 0.85 + 0.15 * sin(t * 0.21);
-  col = mix(col, uGlowA, field(p, c1, 0.42) * 0.55 * uIntensity * pulse);
-  col = mix(col, uGlowB, field(p, c2, 0.36) * 0.32 * uIntensity);
-  col = mix(col, uGlowA, field(p, c3, 0.40) * 0.30 * uIntensity);
+  col = mix(col, uGlowA, field(p, c1, 0.32) * 0.48 * uIntensity * pulse);
+  col = mix(col, uGlowB, field(p, c2, 0.30) * 0.20 * uIntensity);
+  col = mix(col, uGlowA, field(p, c3, 0.32) * 0.18 * uIntensity);
+
+  // Viñeta: bordes casi negros, como en el mockup.
+  vec2 v = uv - vec2(0.5, 0.42);
+  col *= 1.0 - 0.45 * uIntensity * clamp(dot(v, v) * 1.6, 0.0, 1.0);
 
   float dither = fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   col += dither / 255.0;

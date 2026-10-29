@@ -124,13 +124,22 @@ class _Metric extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(
-                  value,
-                  style: AppText.metric.copyWith(
-                    color: moody.textPrimary,
-                    fontSize: isText ? 17 : 25,
+                if (isText)
+                  Text(
+                    value,
+                    style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 17),
+                  )
+                else
+                  // Las estadísticas cuentan hasta su nuevo valor al cambiar.
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: double.parse(value)),
+                    duration: AppMotion.duration(context, const Duration(milliseconds: 650)),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animated, _) => Text(
+                      '${animated.round()}',
+                      style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 25),
+                    ),
                   ),
-                ),
                 if (unit != null) ...[
                   const SizedBox(width: 4),
                   Text(
@@ -201,7 +210,7 @@ class NowCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -210,14 +219,14 @@ class NowCard extends StatelessWidget {
                   task?.title ?? 'Estás libre por ahora',
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 21),
+                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 19),
                 ),
               ),
               if (task != null) ...[
                 const SizedBox(width: 10),
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: moody.surfaceSunken.withValues(alpha: 0.7),
@@ -228,7 +237,7 @@ class NowCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           if (task != null)
             Wrap(
               spacing: 12,
@@ -258,7 +267,7 @@ class NowCard extends StatelessWidget {
                   ),
               ],
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           LayoutBuilder(
             builder: (context, constraints) {
               final subtitle = Text(
@@ -434,8 +443,23 @@ class TaskTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  task.title,
+                Text.rich(
+                  TextSpan(
+                    text: task.title,
+                    children: [
+                      if (task.generatedByAlgorithm)
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Tooltip(
+                              message: 'Horario recomendado por MoodyDo',
+                              child: Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.cyan),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
@@ -472,7 +496,7 @@ class TaskTile extends StatelessWidget {
                       ),
                       style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 13.5),
                     ),
-                    if (task.deadline != null && !task.isEvent)
+                    if (task.deadline != null && !task.isEvent && !_sameDay(task.deadline!, task.scheduledDate))
                       Tooltip(
                         message: 'Fecha límite',
                         child: Text.rich(
@@ -503,11 +527,6 @@ class TaskTile extends StatelessWidget {
                         message: 'Ánimo: ${TaskLabels.mood(task.mood!)}',
                         child: Icon(TaskLabels.moodIcon(task.mood), size: 19, color: moody.textSecondary),
                       ),
-                    if (task.generatedByAlgorithm)
-                      const Tooltip(
-                        message: 'Horario recomendado por MoodyDo',
-                        child: Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.cyan),
-                      ),
                   ],
                 ),
               ],
@@ -529,6 +548,9 @@ class TaskTile extends StatelessWidget {
     );
   }
 }
+
+bool _sameDay(DateTime a, DateTime? b) =>
+    b != null && a.year == b.year && a.month == b.month && a.day == b.day;
 
 class _CompleteControl extends StatelessWidget {
   const _CompleteControl({

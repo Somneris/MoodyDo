@@ -120,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           children: [
             Center(
               child: MoodyOrb(
-                size: widget.wide ? 180 : 132,
+                size: widget.wide ? 180 : 118,
                 energy: energy == null ? null : energy / 100,
                 progress: controller.todayProgress,
                 pulseToken: controller.celebration + _orbTaps,
