@@ -63,7 +63,15 @@ class _RecommendationPanelState extends State<RecommendationPanel> {
   @override
   void initState() {
     super.initState();
-    if (_stage == _Stage.planning) _plan();
+    // Reprogramar una tarea que ya tiene duración entra directo a planificar.
+    // _plan lee MediaQuery y llama a setState, así que no puede ejecutarse
+    // dentro de initState (era la causa del congelamiento: la aserción
+    // impedía construir el panel y la barrera modal bloqueaba la pantalla).
+    if (_stage == _Stage.planning) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _plan();
+      });
+    }
   }
 
   Future<void> _plan() async {
@@ -331,7 +339,10 @@ class _OptionCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                TonalChip(label: roleLabel, color: roleColor, dense: true, icon: option.isBest ? Icons.star_rounded : null),
+                Flexible(
+                  child: TonalChip(label: roleLabel, color: roleColor, dense: true, icon: option.isBest ? Icons.star_rounded : null),
+                ),
+                const SizedBox(width: 8),
                 const Spacer(),
                 if (option.isSelectable)
                   Text('${b.score.round()}/100', style: AppText.pill.copyWith(color: roleColor)),
