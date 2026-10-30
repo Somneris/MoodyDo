@@ -4,7 +4,7 @@ MoodyDo es una aplicación Flutter de planificación personal. Recomienda **cuá
 
 Es el proyecto de Trabajo de Grado *"Algoritmo de recomendación para planificar agendas personales según prioridades, energía, satisfacción y tiempo disponible"* (Universidad del Valle). El algoritmo es **heurístico y explicable**: no usa IA generativa ni un modelo entrenado.
 
-Este documento es el **informe de continuidad** del proyecto. Describe el estado verificado al **29 de octubre de 2026**, al cerrar el paso 9.
+Este documento es el **informe de continuidad** del proyecto. Describe el estado verificado al **29 de octubre de 2026**, al cerrar el paso 10.
 
 > **Flujo del producto:**
 > 1. Elegir cómo entrar: cuenta o invitado.
@@ -40,7 +40,7 @@ Referencias del repositorio (`lib/references/`):
 Requisitos:
 
 - Flutter 3.44 (Dart ^3.12).
-- Para Android: Android Studio con su SDK. Este equipo no lo tiene, así que el APK no se compiló aquí.
+- Para Android: Android SDK (este equipo tiene el SDK 36; ver el resultado de la compilación en [Resultados](#resultados-de-la-última-verificación-29-oct-2026)).
 - Web se usa para desarrollo y verificación. Está fuera del alcance del anteproyecto; ver la [matriz de alcance](#requisitos-del-anteproyecto-y-estado-de-cumplimiento).
 
 ```powershell
@@ -59,7 +59,7 @@ flutter build apk --release                           # requiere Android SDK
 
 ```powershell
 flutter analyze
-flutter test                                       # 138 pruebas
+flutter test                                       # 168 pruebas
 cd test/firestore_rules; npm install; npm test     # reglas de Firestore en el emulador (Java 11+)
 ```
 
@@ -73,21 +73,26 @@ cd test/firestore_rules; npm install; npm test     # reglas de Firestore en el e
 | `app_controller_test` | Casos de uso principales: recomendar, retroalimentación, reabrir, replanificar, fallos de escritura y persistencia. |
 | `session_test` | El invitado persiste en local y **no escribe en Firestore**; datos antiguos conservados; registro, cierre e inicio de sesión con **aislamiento entre cuentas**; contraseña errónea y recuperación; **migración del invitado sin duplicados** y conservación del perfil de la cuenta; **registro diario único por día**; tareas sin fecha/duración y eventos con fecha y hora obligatorias; fecha límite ≠ horario; pendientes agrupados; **carga repetible de la demo** solo en la cuenta designada. |
 | `sync_service_test` | Funcionamiento sin conexión con la cola tras un reinicio, deduplicación, dos dispositivos con la escritura más reciente ganando, borrados sin resurrección, registros diarios, perfil y dos cuentas en el mismo dispositivo. |
+| `week_scenario_test` | Escenario de la semana 2–8 nov 2026 (lógica, sin interfaz): **prioridad, urgencia, sin solapes con eventos, duración frente a tiempo disponible, cambios de energía, satisfacción, tareas sin duración, tareas sin hora, reprogramación repetida, agenda saturada, vencidas, completadas que no reaparecen, persistencia local sin red y agenda por día**. Verifica restricciones y propiedades, no recomendaciones exactas; también el determinismo. |
+| `reschedule_regression_test` | Regresión del congelamiento: reprograma **tres veces seguidas** la misma tarea recomendada desde la interfaz, sin excepciones, sin duplicados y con cambio real de horario. |
+| `notification_service_test` | Programación a la hora de inicio, sin duplicados, cancelación al completar, editar o borrar, aviso de atrasos como máximo una vez al día, historial limitado y reinicio de la app. |
 | `month_scenario_test` | Escenario de un mes: las 10 validaciones y el informe `test/scenarios/month_report.md`. |
 | `heavy_agenda_test` | Interfaz con unas 80 tareas sin errores. |
-| `widget_test` | Primer arranque (bienvenida → invitado → cuestionario completo → registro del día, que no se repite el mismo día y vuelve al día siguiente); resumen; sincronía del header; energía; tarea rápida; planificación (disponibilidad → duración → alternativas → guardado); cancelar; completar y deshacer; posponer con replanificación; eliminar; tema; perfil; **evento incompleto que no se guarda**; **pendientes**; pantalla ancha; teléfono pequeño con texto al 130 %. |
+| `widget_test` | Primer arranque (bienvenida → invitado → cuestionario completo → registro del día, que no se repite el mismo día y vuelve al día siguiente); resumen; sincronía del header; energía; tarea rápida; planificación (disponibilidad → duración → alternativas → guardado); cancelar; completar y deshacer; posponer con replanificación; eliminar; tema claro por defecto y oscuro desde *Perfil*; campana de notificaciones; perfil; **evento incompleto que no se guarda**; flexibilidad por defecto (tarea reprogramable, evento fijo); duración manual y satisfacción sin perder el texto; panel de detalles editable con campos vacíos en gris; **calendario semana → mes → día** (caso 14 de la validación); **pendientes**; pantalla ancha; teléfono pequeño con texto al 130 %. |
 | `test/firestore_rules/rules.test.mjs` | Dueño sí; otro usuario y sin sesión no; validación de forma y sello del servidor; **eventos sin fecha u hora rechazados**; **registros diarios** (id de fecha y energía de 0 a 100); **aislamiento entre dos cuentas de prueba**. |
 
 ### Resultados de la última verificación (29-oct-2026)
 
 - `flutter analyze`: **sin incidencias**.
-- `flutter test`: **138 de 138 aprobadas**.
+- `flutter test`: **168 de 168 aprobadas** (paso 10).
+- `flutter build apk --debug`: **correcto** (Android SDK 36, Gradle 9.7.1, ~7 min): `build/app/outputs/flutter-apk/app-debug.apk`. Aviso no bloqueante: `firebase_auth` y `firebase_core` aplican el Kotlin Gradle Plugin, que versiones futuras de Flutter dejarán de admitir. No se instaló en un dispositivo.
 - Reglas de Firestore en el emulador (`firebase-tools` 13, Java 26): **9 de 9 aprobadas**.
 - `flutter build web --release`: **correcto**. En el navegador, Firebase se inicializa con el proyecto real `moodydo-783ef` (verificado en la consola de Edge: *Initializing Firebase firebase_core / firestore / auth*).
+- **Cuenta de prueba `usuario@example.com`:** ya existe en Firebase Authentication con una contraseña **distinta** de la indicada; el script no la modificó (ver [Cuenta de prueba y escenario de la semana](#cuenta-de-prueba-y-escenario-de-la-semana)).
 - **No verificado todavía con el proyecto real:**
-  - iniciar sesión y leer/escribir en Firestore, porque faltan las cuentas de prueba;
+  - leer/escribir en Firestore con la cuenta de prueba (depende de lo anterior);
   - publicar las reglas, porque requiere autorización;
-  - compilar el APK, porque falta el Android SDK.
+  - notificaciones en un dispositivo Android real.
 - Revisión visual: capturas en Edge headless a 390×844 comparadas con el mockup. No se ha probado en un teléfono físico.
 
 ## Arquitectura
@@ -122,20 +127,31 @@ firestore.rules, firebase.json, .firebaserc, firestore.indexes.json
 | | Tarea | Evento |
 | --- | --- | --- |
 | Fecha y hora | Opcionales: puede quedar en *Pendientes* sin programar. | **Obligatorias**: se validan en el modelo (`Task.validate`), la interfaz, el controlador y las reglas de Firestore. |
-| Duración | Opcional; `null` significa "desconocida". | Por defecto 60 min, visible y editable al crearlo. |
+| Duración | Opcional; `null` significa "desconocida" y se muestra en gris como "Sin duración". | Por defecto 60 min, visible y editable al crearlo. |
+| Flexibilidad | **Reprogramable** por defecto (interruptor al crearla o editarla). | **Fija** por defecto; se puede marcar como reprogramable. |
 | Fecha límite | Opcional y **distinta** del horario programado. El intérprete ya no confunde "antes del viernes" con programar el viernes. | No aplica. |
 | Al planificar | Sin duración, el panel **pide una estimación** antes de buscar horarios; ofrece como sugerencia explícita la duración de concentración del cuestionario. Nunca se inventa una duración. | No se planifica: su hora es fija y se respeta como restricción. |
 | Como restricción | Solo bloquea si tiene hora **y** duración conocidas. Una tarea "para el viernes" (solo fecha) o sin duración no bloquea. | Bloquea su horario. Los eventos antiguos sin duración bloquean de forma conservadora el resto del día. |
 
 Los datos existentes no se migraron ni se convirtieron: los campos ya eran opcionales y solo cambiaron las validaciones y la interpretación.
 
+**Edición de campos (paso 10).** Al escribir en la barra flotante aparece encima una tira de campos: categoría, fecha, hora (opcional), duración, prioridad, dificultad, satisfacción, flexibilidad y fecha límite. Cada uno se abre **sin cerrar el teclado ni perder el texto**. La duración se elige con una rueda (horas y minutos) o se escribe a mano; "Sin duración" es una opción explícita y nunca se inventa un valor. El panel de detalles reutiliza la misma tira y edita en el sitio.
+
+**Satisfacción esperada.** Un solo control con cuatro etiquetas escribe dos variables del modelo:
+
+| Etiqueta | `satisfaction` (puntaje, peso 0,12) | `mood` (costo energético) |
+| --- | ---: | --- |
+| Alegre | 5 | `happy` |
+| Regular | 3 | `neutral` |
+| Cansado | 2 | `tired` |
+| Molesto | 1 | `stressed` |
+
 ## Cuestionario inicial y perfil heurístico
 
-Lo responden la primera vez tanto las cuentas como los invitados. Son 7 preguntas, cada una ligada a una variable del perfil:
+Lo responden la primera vez tanto las cuentas como los invitados. Son **6 preguntas**, cada una ligada a una variable del perfil:
 
 | Pregunta | Variable del perfil | Uso en el algoritmo |
 | --- | --- | --- |
-| ¿Qué ocupa tu semana? | `context` | Contexto del perfil y de los reportes. |
 | Días disponibles | `usualAvailability.weekdays` | Ventanas candidatas (generador). |
 | Horario habitual | `usualAvailability` (inicio y fin) | Ventanas candidatas (generador). |
 | Más / menos energía (mañana, tarde, noche) | `perceivedHigh/LowEnergyPeriods` | Subcomponente de energía percibida del puntaje. |
@@ -146,6 +162,8 @@ Lo responden la primera vez tanto las cuentas como los invitados. Son 7 pregunta
 - Las respuestas se guardan también en `questionnaire`, para revisarlas en *Perfil*, donde se puede "Repetir cuestionario".
 - Editar las respuestas **conserva el historial de aprendizaje**.
 - No se preguntan "tipos de tareas que motivan": no tienen una variable ni una regla del algoritmo que las use.
+- **Paso 10:** se quitó "¿Qué ocupa tu semana?" porque `UserProfile.context` no lo usa ninguna regla del algoritmo (el campo se conserva en el modelo para no romper datos guardados).
+- **Nombre:** se pide al crear la cuenta, se edita en *Perfil* y se guarda en `profile.displayName`, así que se sincroniza con Firestore. El invitado también puede escribirlo (solo local).
 - Al terminar hay una secuencia (la esfera "prepara" el perfil) ligada al **guardado real**. Si falla, se informa y se puede reintentar.
 
 ## Registro diario de energía y ánimo
@@ -175,6 +193,28 @@ Lo responden la primera vez tanto las cuentas como los invitados. Son 7 pregunta
   - Todo se sube con la cola de sincronización y se **verifica** (`flush`).
   - **Solo si la subida quedó verificada** se ofrece borrar la copia de invitado, con confirmación. Si no, la copia se conserva.
   - Los datos de un invitado no pueden mezclarse con otra cuenta porque cada ámbito es independiente. La lista `guest_migrated_to` registra a qué cuentas ya se migraron.
+
+## Notificaciones locales
+
+`flutter_local_notifications` 22.3 + `timezone`, implementado en `lib/services/notification_service.dart` y conectado a `AppController`.
+
+- **Qué se notifica:** el inicio de cada tarea o evento pendiente con fecha y hora; se programa a la **hora de inicio exacta** (instante absoluto, sin depender de la zona del plugin).
+- **Atrasos:** si hay tareas vencidas, un único aviso "Tienes N tareas atrasadas" **como máximo una vez por día local**.
+- **Sin duplicados:** cada tarea tiene un id de notificación estable (hash de su id). Al editarla se cancela y se reprograma; al completarla o borrarla se cancela. Las completadas nunca se notifican.
+- **Reconciliación:** cada cambio de la agenda llama a `reconcile(tareas)` (coalescido y serializado). Al abrir la app se cancelan las programaciones antiguas y se vuelven a crear desde los datos, así que no quedan avisos huérfanos.
+- **Sin conexión:** todo es local al dispositivo; no usa Firebase Cloud Messaging.
+- **Historial interno:** la campana del encabezado abre la lista (programada, enviada, cancelada, aviso de atrasos), guardada por ámbito y limitada a 100 entradas.
+- **Plataformas:** solo Android. En web y escritorio el panel indica que no están disponibles y no se programa nada.
+- **Al cerrar sesión** se cancelan todas las notificaciones de esa cuenta.
+
+Configuración Android (ya incluida):
+
+- `AndroidManifest.xml`: permisos `POST_NOTIFICATIONS` (Android 13+) y `RECEIVE_BOOT_COMPLETED`, y los receptores `ScheduledNotificationReceiver` y `ScheduledNotificationBootReceiver` (reprograman tras reiniciar el teléfono o actualizar la app).
+- `build.gradle.kts`: `coreLibraryDesugaring` (`desugar_jdk_libs` 2.1.4), requerido por el plugin.
+- Se usa `AndroidScheduleMode.inexactAllowWhileIdle`: **no** requiere el permiso de alarmas exactas, pero Android puede retrasar el aviso unos minutos en reposo. Para exactitud al minuto habría que añadir `SCHEDULE_EXACT_ALARM` y pedirlo en ajustes (no se hizo por las restricciones de Google Play).
+- El permiso de notificaciones se pide la primera vez que se abre la app en Android 13+. Si se deniega, la app sigue funcionando y el historial interno se mantiene, pero Android no muestra los avisos (el panel todavía no detecta ese caso; se reactiva desde los ajustes del sistema).
+
+**No verificado en un dispositivo:** la entrega real de las notificaciones. La lógica (cuándo, cuáles, sin duplicados, cancelaciones, frecuencia de atrasos) está cubierta por `notification_service_test` con un programador simulado.
 
 ## Persistencia local y remota
 
@@ -251,6 +291,43 @@ Garantías de la carga (`DemoSeeder`):
 - Usa la sesión del propio usuario y las reglas normales, sin credenciales privilegiadas.
 - Lo verifica `session_test` con un Firestore simulado.
 
+### Cuenta de prueba y escenario de la semana
+
+Escenario reproducible `lib/demo/week_scenario.dart`: estudiante universitario que también trabaja, **lunes 2 a domingo 8 de noviembre de 2026**.
+
+| Contenido | Detalle |
+| --- | --- |
+| Perfil | Nombre "Usuario de prueba"; disponible L–V 7–22, sáb 8–20, dom 9–18; almuerzo 12–13 (rutina fija); más energía en la mañana, menos en la tarde; bloques de 50 min con pausas de 10. |
+| Eventos fijos | Cálculo (lun/mié 8–10), Programación (mar/jue 10–12), trabajo (mar/jue 14–18), reunión de proyecto (mié 16), tutoría (vie 9). Gimnasio (lun/mié/vie 18) es un evento **reprogramable**. |
+| Tareas | Prioridad **crítica** (importancia 3 + límite el miércoles), alta, media y baja; límites distintos; duraciones de 20 a 180 min; una **sin duración**; una **sin hora** (solo fecha); una **fija** con hora; una **flexible** programada; una **vencida sin completar**; una **completada**. |
+| Energía por día | 80, 55, 40, 70, 35, 85 y 60 %, con ánimo en algunos días. |
+
+El modelo tiene tres niveles de prioridad (`importance` 1–3); "crítica" se representa como importancia 3 con fecha límite inminente. Todos los ids empiezan por `week2026-`.
+
+**Carga en Firebase (solo `moodydo-783ef`):**
+
+```powershell
+dart run tool/export_week_scenario.dart          # escribe build/seed/week_scenario.json (no versionado)
+cd test/firestore_rules; npm install; cd ../..   # instala el SDK web de Firebase
+$env:MOODYDO_TEST_EMAIL = "usuario@example.com"
+$env:MOODYDO_TEST_PASSWORD = "<contraseña de prueba>"
+node tool/seed_test_account.mjs
+Remove-Item Env:MOODYDO_TEST_PASSWORD
+```
+
+- Las credenciales **solo** se leen de variables de entorno: no se guardan en archivos, en el repositorio ni en Firestore.
+- Usa la configuración pública del cliente web y la sesión del propio usuario: las reglas normales se aplican y no hace falta ninguna credencial administrativa.
+- Se niega a ejecutarse si `firebase_options.dart` apunta a otro proyecto.
+- Inicia sesión; si la cuenta no existe la crea. Si el correo existe con otra contraseña, **se detiene sin modificar nada**.
+- **Idempotente:** solo escribe documentos `week2026-*` (reemplaza los suyos si nadie los editó después de la carga, según `updatedAtMs`), el perfil solo si la cuenta no tiene uno y los registros diarios solo en días sin registro. Nunca borra ni toca otros documentos. Informa cuántos escribió y cuántos omitió.
+
+**Resultado al ejecutarlo (29-oct-2026):** `usuario@example.com` **ya existía** en Authentication con una contraseña distinta de la indicada (`signIn` → `auth/invalid-credential`, `create` → `auth/email-already-in-use`). El script se detuvo y **no se cargó nada**. Para completarlo, el dueño del proyecto debe elegir una opción en Firebase Console → *Authentication* → *Users*:
+
+1. Si esa cuenta es solo de prueba: eliminarla (menú ⋮ → *Delete account*) y volver a ejecutar el script, que la creará con la contraseña de las variables de entorno. Sus datos antiguos en `users/<uid-anterior>` quedarían huérfanos; se pueden borrar desde *Firestore*.
+2. Si se quiere conservar: ejecutar el script con la contraseña real de la cuenta. *Reset password* no sirve aquí porque `example.com` no recibe correo.
+
+La carga escribe con `syncedAt` del servidor, así que las **reglas deben estar publicadas** (`firebase deploy --only firestore:rules --project moodydo-783ef`) o la base debe permitir la escritura del dueño; si la escritura se rechaza, el script muestra el código de error.
+
 ## Algoritmo heurístico
 
 1. **Espacios disponibles** (`AvailableSlotGenerator`): disponibilidad semanal, menos rutinas, eventos y tareas con hora y duración; se recorta a `now`, a la fecha límite y al horizonte de 14 días, y se filtra por duración.
@@ -308,6 +385,16 @@ La referencia principal es `MockupMoodyDo.jpeg`.
 
 **Háptica:** solo en Android e iOS; se puede desactivar en *Perfil*.
 
+**Ajustes del paso 10:**
+
+- **Tema claro por defecto**: fondo blanco con luces difusas azul y verde muy suaves (el mismo `ambient.frag`, sin viñeta en claro). El oscuro se elige en *Perfil* (Sistema, Claro u Oscuro).
+- **Sin sombras negras ni paneles 3D**: las superficies usan un borde fino; solo la pastilla central de la navegación conserva su brillo de marca.
+- **Encabezado**: la campana de notificaciones sustituye al interruptor de tema.
+- **Barra de creación flotante y translúcida**, superpuesta al contenido; la lista deja espacio inferior para no quedar oculta.
+- **Filas de tareas**: el control de completar pasa a la derecha.
+- **Calendario**: el título del mes despliega una **vista mensual**; las flechas avanzan por semana o por mes según la vista, y al elegir un día se vuelve a la semana.
+- **Detalles**: panel compacto y centrado, editable en el sitio; los campos opcionales vacíos se muestran en gris.
+
 ## Requisitos del anteproyecto y estado de cumplimiento
 
 Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
@@ -329,7 +416,7 @@ Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
 | Base de datos local | A (fase 3.2: Room/SQLite) | Implementado (otra tecnología) | Repositorios con `SharedPreferences` | D: el volumen de datos personales es pequeño y JSON por ámbito basta; migrar a SQLite no aporta al objetivo. |
 | Reporte de métricas | A (§4.1) | Parcial | Pantalla Racha (racha, completadas, duración estimada vs. real), informe del escenario | Falta exportar métricas para el informe de validación con usuarios. |
 | Interfaz minimalista de dos secciones (planificación y reportes) | A (§4.2.3) | Implementado con ajustes | Inicio y Calendario (planificación) y Racha (reportes) | D: la sección Calendario se separó del inicio por usabilidad. |
-| Prototipo Android (APK) | A (obj. 3) | **Pendiente de verificar** | App Android configurada, sin compilar aquí | Compilar `flutter build apk` en un equipo con Android SDK. |
+| Prototipo Android (APK) | A (obj. 3) | Compila (debug) | `flutter build apk --debug` correcto el 29-oct-2026 | Falta probarlo en un dispositivo y firmar el release. |
 | Validación con usuarios reales (SUS, cumplimiento, satisfacción, adaptabilidad) | A (obj. 4, fase 4) | Pendiente | Solo hay métricas sintéticas | Etapa de validación del trabajo de grado; no se puede simular. |
 | Evaluación comparativa frente a planificación manual | A (§4.1) | Pendiente | — | Diseñar el protocolo en la fase 4. |
 | SRS, diseño (UML, base de datos) e informe | A (§4.3) | Fuera del código | — | Documentos académicos; este README sirve de insumo. |
@@ -366,10 +453,11 @@ Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
 ## Limitaciones conocidas y pendientes para la entrega
 
 - **Firebase real sin verificar:**
-  - faltan las cuentas de prueba para iniciar sesión, leer y escribir;
+  - la cuenta `usuario@example.com` existe con otra contraseña (ver arriba), así que no se cargó el escenario;
   - falta publicar las reglas (requiere autorización);
   - falta probar la sincronización entre dos dispositivos reales.
-- **APK sin compilar aquí**, por falta del Android SDK. El wrapper de Gradle es 9.7.1 con AGP 9.0.1, más el plugin de Google Services.
+- **Android:** el APK de depuración compila, pero no se ha instalado en un teléfono; el de release no se compiló (requiere firma). El wrapper de Gradle es 9.7.1 con AGP 9.0.1, más el plugin de Google Services.
+- **Notificaciones:** sin probar en un dispositivo; la programación es inexacta (puede retrasarse unos minutos en reposo).
 - **Sin prueba en teléfono físico:** faltan la fluidez, la háptica y las safe areas reales.
 - **Conflictos:** LWW por documento con el reloj del dispositivo para `updatedAtMs`; el perfil es un único documento.
 - **Recuperación de contraseña:** el envío depende de la plantilla de correo de Firebase. Se verificó con un doble de prueba, no con un correo real.
@@ -391,6 +479,29 @@ Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
 | Vuelo de la tarea solo tras guardar | La animación nunca simula un guardado que falló. |
 | Carga de la demo desde la app con la sesión del usuario | No requiere credenciales administrativas y respeta las reglas. |
 | Paquetes de Firebase 5.1 / 7.x | Versiones compatibles entre sí. |
+
+## Paso 10 — Registro de avance
+
+### Congelamiento al reprogramar una tarea recomendada
+
+- **Síntoma:** al pulsar "Buscar horario" en una tarea que ya tenía duración, el panel de planificación quedaba en blanco y la app dejaba de responder.
+- **Causa:** `_RecommendationPanelState.initState` llamaba directamente a `_plan()` cuando la tarea ya tenía duración. `_plan` lee `MediaQuery` (reducir movimiento) y llama a `setState`, lo que en `initState` lanza *"dependOnInheritedWidgetOfExactType<MediaQuery>() was called before initState() completed"*. La excepción dejaba el panel sin construir y la animación de "planificando" sin terminar.
+- **Corrección:** `_plan()` se ejecuta en un `addPostFrameCallback` (con comprobación de `mounted`). No se añadió ningún `try/catch` vacío.
+- **Prueba:** `test/reschedule_regression_test.dart` reprograma la misma tarea tres veces seguidas desde la interfaz.
+
+### Implementado
+
+- Interfaz: tema claro, campana de notificaciones, barra flotante, edición de campos en línea, rueda de duración con entrada manual, satisfacción con etiquetas, flexibilidad, panel de detalles editable y vista mensual (ver [Sistema visual](#sistema-visual-y-animaciones)).
+- Nombre pedido al registrarse, editable y sincronizado.
+- Cuestionario de 6 preguntas.
+- Notificaciones locales con historial (ver [Notificaciones locales](#notificaciones-locales)).
+- Escenario de la semana, script de carga idempotente y 16 pruebas de validación del algoritmo.
+
+### Simplificaciones
+
+- Se eliminaron `input_details.dart` e `input_preview.dart` y la hoja de edición separada: la barra de creación y el panel de detalles comparten `task_fields.dart`.
+- Se quitó el interruptor de tema del encabezado (el tema vive en *Perfil*).
+- Se quitó la pregunta de contexto del cuestionario.
 
 ## Paso 9 — Registro de avance
 
