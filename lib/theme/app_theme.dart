@@ -97,19 +97,20 @@ class MoodyColors extends ThemeExtension<MoodyColors> {
   );
 
   static const light = MoodyColors(
-    background: Color(0xFFEAF2FB),
-    backgroundDeep: Color(0xFFDCE8F6),
+    background: Color(0xFFFFFFFF),
+    backgroundDeep: Color(0xFFF4F8FC),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFF6FAFF),
-    surfaceSunken: Color(0xFFE6EEF8),
-    stroke: Color(0xFFD3E0EF),
-    shadow: Color(0xFFC7D7EA),
+    surfaceRaised: Color(0xFFF8FBFE),
+    surfaceSunken: Color(0xFFF1F5FA),
+    stroke: Color(0xFFE3EAF3),
+    shadow: Color(0x00000000),
     highlight: Color(0x00FFFFFF),
     textPrimary: Color(0xFF0E2340),
-    textSecondary: Color(0xFF46607F),
-    textMuted: Color(0xFF7A8FA9),
-    glowBlue: Color(0xFF9CC2FF),
-    glowCyan: Color(0xFF9FE6F2),
+    textSecondary: Color(0xFF4F6785),
+    textMuted: Color(0xFF8A9BB2),
+    glowBlue: Color(0xFFB9D6FF),
+    // En claro, el segundo campo de luz es verde (degradados azul y verde).
+    glowCyan: Color(0xFFBFEFD6),
     isDark: false,
   );
 
@@ -167,16 +168,9 @@ class AppSurfaces {
         stops: const [0, 0.45],
       ),
       borderRadius: BorderRadius.circular(radius),
-      border: outlined ? Border.all(color: moody.stroke) : null,
-      boxShadow: depth <= 0
-          ? null
-          : [
-              BoxShadow(
-                color: shadowColor ?? moody.shadow,
-                blurRadius: 0,
-                offset: Offset(0, depth),
-              ),
-            ],
+      // Sin sombras ni relieve: los paneles se separan con un contorno tenue.
+      // [depth] y [shadowColor] se conservan por compatibilidad de la API.
+      border: Border.all(color: moody.stroke.withValues(alpha: outlined ? 1 : 0.6)),
     );
   }
 

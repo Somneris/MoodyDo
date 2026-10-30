@@ -7,6 +7,7 @@ import 'motion/motion.dart';
 import 'screens/session_gate.dart';
 import 'services/haptics.dart';
 import 'services/memory_storage.dart';
+import 'services/notification_service.dart';
 import 'services/task_repository.dart';
 import 'state/app_controller.dart';
 import 'state/device_preferences.dart';
@@ -25,7 +26,12 @@ Future<void> main() async {
     return;
   }
   final backend = await initFirebase();
-  runApp(MoodyDo(deviceStorage: SharedPreferencesTaskStorage(), backend: backend));
+  final notifications = await LocalNotificationScheduler.create();
+  runApp(MoodyDo(
+    deviceStorage: SharedPreferencesTaskStorage(),
+    backend: backend,
+    notificationScheduler: notifications,
+  ));
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -37,6 +43,7 @@ class MoodyDo extends StatelessWidget {
     this.backend,
     this.clock,
     this.controller,
+    this.notificationScheduler,
     this.ambientMotion = true,
   });
 
@@ -50,6 +57,9 @@ class MoodyDo extends StatelessWidget {
   /// Controlador ya construido: omite la sesión (modo demostración).
   final AppController? controller;
 
+  /// Notificaciones locales (null: desactivadas, p. ej. en pruebas).
+  final NotificationScheduler? notificationScheduler;
+
   /// Desactiva la esfera y el fondo animados (pruebas automatizadas).
   final bool ambientMotion;
 
@@ -59,7 +69,12 @@ class MoodyDo extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => DevicePreferences(deviceStorage)..load()),
         ChangeNotifierProvider(
-          create: (_) => SessionController(device: deviceStorage, backend: backend, clock: clock)
+          create: (_) => SessionController(
+            device: deviceStorage,
+            backend: backend,
+            notificationScheduler: notificationScheduler,
+            clock: clock,
+          )
             ..init(),
         ),
       ],

@@ -171,43 +171,49 @@ class AppFlows {
 
   /// Abre el detalle de una tarea y ejecuta la acción elegida.
   static Future<void> openTask(BuildContext context, Task task) async {
-    final action = await showMoodySheet<TaskDetailAction>(
-      context,
-      builder: (_) => TaskDetailSheet(task: task),
-    );
-    if (action == null || !context.mounted) return;
     final controller = _controller(context);
-    final current = controller.taskById(task.id) ?? task;
-    switch (action) {
+    final result = await showTaskDetail(context, task, now: controller.now);
+    if (result == null || !context.mounted) return;
+    var current = controller.taskById(task.id) ?? task;
+    if (result.action == TaskDetailAction.delete) {
+      final deleted = await controller.deleteTask(current);
+      if (context.mounted) showResult(context, deleted);
+      return;
+    }
+    // Las ediciones se guardan antes de cualquier otra acción.
+    if (result.edited) {
+      final saved = await _saveEdits(context, current, result.task);
+      if (!context.mounted || saved == null) return;
+      current = saved;
+    }
+    switch (result.action) {
+      case TaskDetailAction.save || TaskDetailAction.delete:
+        return;
       case TaskDetailAction.complete:
         await complete(context, current);
       case TaskDetailAction.reopen:
         await reopen(context, current);
-      case TaskDetailAction.edit:
-        await edit(context, current);
       case TaskDetailAction.reschedule:
         await recommend(context, current);
-      case TaskDetailAction.delete:
-        final result = await controller.deleteTask(current);
-        if (context.mounted) showResult(context, result);
     }
   }
 
-  static Future<void> edit(BuildContext context, Task task) async {
-    final edited = await showMoodySheet<Task>(
-      context,
-      builder: (_) => TaskEditSheet(task: task),
-    );
-    if (edited == null || !context.mounted) return;
-    final scheduleChanged = edited.scheduledStart != task.scheduledStart ||
-        edited.durationMinutes != task.durationMinutes;
-    final result = await _controller(context).updateTask(
+  /// Guarda las ediciones del panel. Si el horario cambió a mano deja de
+  /// figurar como recomendado y se revisan los conflictos.
+  static Future<Task?> _saveEdits(BuildContext context, Task original, Task edited) async {
+    final controller = _controller(context);
+    final scheduleChanged =
+        edited.scheduledStart != original.scheduledStart || edited.durationMinutes != original.durationMinutes;
+    final result = await controller.updateTask(
       scheduleChanged ? edited.copyWith(generatedByAlgorithm: false, clearAiReason: true) : edited,
     );
-    if (!context.mounted) return;
+    if (!context.mounted) return null;
     showResult(context, result);
-    if (result.ok && scheduleChanged && edited.scheduledStart != null) {
-      await _offerConflictResolution(context, edited);
+    if (!result.ok) return null;
+    final saved = controller.taskById(edited.id) ?? edited;
+    if (scheduleChanged && saved.scheduledStart != null) {
+      await _offerConflictResolution(context, saved);
     }
+    return saved;
   }
 }

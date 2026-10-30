@@ -14,15 +14,18 @@ class AppHeader extends StatelessWidget {
     super.key,
     required this.sectionTitle,
     required this.isHome,
-    required this.isDark,
-    required this.onToggleTheme,
+    required this.onNotifications,
+    this.notificationBadge = 0,
     required this.onProfile,
   });
 
   final String sectionTitle;
   final bool isHome;
-  final bool isDark;
-  final VoidCallback onToggleTheme;
+  /// Abre el historial de notificaciones.
+  final VoidCallback onNotifications;
+
+  /// Avisos programados pendientes (se muestra como punto).
+  final int notificationBadge;
   final VoidCallback onProfile;
 
   static const double height = 56;
@@ -39,7 +42,30 @@ class AppHeader extends StatelessWidget {
             width: _slot,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: ThemeToggle(isDark: isDark, onTap: onToggleTheme),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _CircleButton(
+                    tooltip: 'Notificaciones',
+                    icon: Icons.notifications_none_rounded,
+                    onTap: onNotifications,
+                  ),
+                  if (notificationBadge > 0)
+                    Positioned(
+                      right: 2,
+                      top: 2,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.leaf,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: moody.background, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -103,77 +129,6 @@ class AppHeader extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Píldora sol/luna. Muestra ambos símbolos y resalta el tema activo.
-class ThemeToggle extends StatelessWidget {
-  const ThemeToggle({super.key, required this.isDark, required this.onTap});
-
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
-    return Tooltip(
-      message: isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro',
-      child: Semantics(
-        button: true,
-        toggled: isDark,
-        label: 'Tema oscuro',
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 70,
-            height: 36,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: moody.surfaceSunken,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: moody.stroke),
-            ),
-            child: Stack(
-              children: [
-                AnimatedAlign(
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  alignment: isDark ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: moody.surfaceRaised,
-                      boxShadow: [BoxShadow(color: moody.shadow, offset: const Offset(0, 2))],
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Icon(
-                        Icons.wb_sunny_rounded,
-                        size: 17,
-                        color: isDark ? moody.textMuted : AppColors.amber,
-                      ),
-                    ),
-                    Expanded(
-                      child: Icon(
-                        Icons.nightlight_round,
-                        size: 16,
-                        color: isDark ? AppColors.cyan : moody.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

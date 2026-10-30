@@ -6,6 +6,7 @@ import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/home_components.dart';
+import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
@@ -23,6 +24,7 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   DateTime? _selected;
   bool _pendingMode = false;
+  bool _monthExpanded = false;
 
   static DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 
@@ -36,12 +38,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
     final dayTasks = controller.tasksOn(selected);
     final busyMinutes = dayTasks
-        .where((task) => !task.isCompleted && task.scheduledStart != null)
-        .fold<int>(0, (sum, task) => sum + (task.durationMinutes ?? 60));
+        .where((task) => !task.isCompleted && task.scheduledStart != null && task.hasKnownDuration)
+        .fold<int>(0, (sum, task) => sum + task.durationMinutes!);
 
-    void select(DateTime day) {
+    void select(DateTime day, {bool collapse = false}) {
       Haptics.selection();
-      setState(() => _selected = _day(day));
+      setState(() {
+        _selected = _day(day);
+        if (collapse) _monthExpanded = false;
+      });
+    }
+
+    // Vista mensual: semanas completas (lunes a domingo) del mes elegido.
+    final monthStart = DateTime(selected.year, selected.month);
+    final gridStart = DateTime(monthStart.year, monthStart.month, 1 - (monthStart.weekday - 1));
+    final daysInMonth = DateTime(selected.year, selected.month + 1, 0).day;
+    final weeks = ((monthStart.weekday - 1 + daysInMonth) / 7).ceil();
+    String monthLabel(DateTime d) {
+      final name = TaskLabels.months[d.month - 1];
+      return '${name[0].toUpperCase()}${name.substring(1)} ${d.year}';
     }
 
     final weekCard = MoodyCard(
@@ -51,38 +66,113 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Row(
             children: [
               IconButton(
-                tooltip: 'Semana anterior',
-                onPressed: () => select(selected.subtract(const Duration(days: 7))),
+                tooltip: _monthExpanded ? 'Mes anterior' : 'Semana anterior',
+                onPressed: () => select(
+                  _monthExpanded
+                      ? DateTime(selected.year, selected.month - 1, 1)
+                      : selected.subtract(const Duration(days: 7)),
+                ),
                 icon: Icon(Icons.chevron_left_rounded, color: moody.textSecondary),
               ),
               Expanded(
-                child: Text(
-                  '${TaskLabels.months[selected.month - 1][0].toUpperCase()}${TaskLabels.months[selected.month - 1].substring(1)} ${selected.year}',
-                  textAlign: TextAlign.center,
-                  style: AppText.cardTitle.copyWith(color: moody.textPrimary),
+                child: InkWell(
+                  key: const ValueKey('calendar-month-toggle'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    Haptics.selection();
+                    setState(() => _monthExpanded = !_monthExpanded);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            monthLabel(selected),
+                            textAlign: TextAlign.center,
+                            style: AppText.cardTitle.copyWith(color: moody.textPrimary),
+                          ),
+                        ),
+                        AnimatedRotation(
+                          turns: _monthExpanded ? 0.5 : 0,
+                          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                          child: Icon(Icons.expand_more_rounded, color: moody.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               IconButton(
-                tooltip: 'Semana siguiente',
-                onPressed: () => select(selected.add(const Duration(days: 7))),
+                tooltip: _monthExpanded ? 'Mes siguiente' : 'Semana siguiente',
+                onPressed: () => select(
+                  _monthExpanded
+                      ? DateTime(selected.year, selected.month + 1, 1)
+                      : selected.add(const Duration(days: 7)),
+                ),
                 icon: Icon(Icons.chevron_right_rounded, color: moody.textSecondary),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              for (final day in days)
-                Expanded(
-                  child: _DayCell(
-                    day: day,
-                    selected: day == selected,
-                    isToday: day == today,
-                    load: controller.tasksOn(day).where((t) => !t.isCompleted).length,
-                    onTap: () => select(day),
+          AnimatedSize(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _monthExpanded
+                ? Column(
+                    key: const ValueKey('calendar-month-grid'),
+                    children: [
+                      Row(
+                        children: [
+                          for (final label in TaskLabels.weekdaysShort)
+                            Expanded(
+                              child: Text(
+                                label,
+                                textAlign: TextAlign.center,
+                                style: AppText.caption.copyWith(color: moody.textMuted),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      for (var w = 0; w < weeks; w++)
+                        Row(
+                          children: [
+                            for (var d = 0; d < 7; d++)
+                              Expanded(
+                                child: _MonthDay(
+                                  day: DateTime(gridStart.year, gridStart.month, gridStart.day + w * 7 + d),
+                                  month: selected.month,
+                                  selected: selected,
+                                  today: today,
+                                  load: controller
+                                      .tasksOn(DateTime(gridStart.year, gridStart.month, gridStart.day + w * 7 + d))
+                                      .where((t) => !t.isCompleted)
+                                      .length,
+                                  onTap: (day) => select(day, collapse: true),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  )
+                : Row(
+                    key: const ValueKey('calendar-week-strip'),
+                    children: [
+                      for (final day in days)
+                        Expanded(
+                          child: _DayCell(
+                            day: day,
+                            selected: day == selected,
+                            isToday: day == today,
+                            load: controller.tasksOn(day).where((t) => !t.isCompleted).length,
+                            onTap: () => select(day),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
           ),
           if (selected != today)
             TextButton(
@@ -208,7 +298,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 18, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 18, kFloatingBarClearance),
                   children: _pendingMode ? pending : agenda,
                 ),
               ),
@@ -219,11 +309,75 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
     return ListView(
       key: const ValueKey('page-title-Calendario'),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, kFloatingBarClearance),
       children: [
         modeSwitch,
         if (_pendingMode) ...pending else ...[weekCard, const SizedBox(height: 14), ...agenda],
       ],
+    );
+  }
+}
+
+/// Día de la vista mensual (más compacto que el de la tira semanal).
+class _MonthDay extends StatelessWidget {
+  const _MonthDay({
+    required this.day,
+    required this.month,
+    required this.selected,
+    required this.today,
+    required this.load,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final int month;
+  final DateTime selected;
+  final DateTime today;
+  final int load;
+  final ValueChanged<DateTime> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final isSelected = day == selected;
+    final inMonth = day.month == month;
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      label: '${day.day} de ${TaskLabels.months[day.month - 1]}, $load pendientes',
+      child: InkWell(
+        onTap: () => onTap(day),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 40,
+          margin: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: isSelected ? AppGradients.electric : null,
+            border: day == today && !isSelected ? Border.all(color: AppColors.cyan.withValues(alpha: 0.7)) : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${day.day}',
+                style: AppText.body.copyWith(
+                  color: isSelected ? Colors.white : (inMonth ? moody.textPrimary : moody.textMuted.withValues(alpha: 0.5)),
+                  fontWeight: day == today ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: load == 0 ? Colors.transparent : (isSelected ? Colors.white : AppColors.cyan),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

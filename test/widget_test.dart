@@ -18,6 +18,7 @@ import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/greeting_header.dart';
 import 'package:moodydo/widgets/moody_orb.dart';
+import 'package:moodydo/widgets/task_sheets.dart';
 
 import 'support/memory_storage.dart';
 
@@ -316,19 +317,29 @@ void main() {
     expect(await harness.tasks.loadTasks(), isEmpty);
   });
 
-  testWidgets('theme toggle switches to light and is remembered', (tester) async {
+  testWidgets('light theme is the default; dark is chosen in Profile and remembered', (tester) async {
     final harness = _Harness();
     await harness.ready();
     await _pumpApp(tester, harness);
     BuildContext context() => tester.element(find.byType(AppHeader));
 
-    expect(Theme.of(context()).brightness, Brightness.dark);
-    await tester.tap(find.byType(ThemeToggle));
-    await tester.pumpAndSettle();
     expect(Theme.of(context()).brightness, Brightness.light);
+    await tester.tap(find.byTooltip('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oscuro'));
+    await tester.pumpAndSettle();
     final prefs = DevicePreferences(harness.storage);
     await prefs.load();
-    expect(prefs.themeMode, ThemeMode.light);
+    expect(prefs.themeMode, ThemeMode.dark);
+  });
+
+  testWidgets('the header bell opens the notifications history', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notificaciones'), findsWidgets);
   });
 
   testWidgets('profile screen edits availability ranges', (tester) async {
@@ -393,9 +404,6 @@ void main() {
     expect(find.text('Preparemos tu perfil'), findsOneWidget);
     await tester.tap(find.text('Empezar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Estudio'));
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar')); // días (L-V por defecto)
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar')); // horario 08-20
@@ -419,7 +427,6 @@ void main() {
 
     final profile = (await harness.profiles.loadProfile())!;
     expect(profile.hasCompletedOnboarding, isTrue);
-    expect(profile.context, UserContext.student);
     expect(profile.preferredFocusMinutes, 45);
     expect(profile.usualAvailability.single.startMinuteOfDay, 8 * 60);
     expect(profile.perceivedHighEnergyPeriods.single.startMinuteOfDay, 6 * 60);
@@ -464,8 +471,118 @@ void main() {
     await tester.tap(find.byTooltip('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Detalles de la tarea'), findsOneWidget);
+    expect(find.textContaining('Un evento necesita fecha y hora'), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-date')), findsOneWidget, reason: 'los campos siguen visibles');
     expect(await harness.tasks.loadTasks(), isEmpty);
+  });
+
+  testWidgets('new tasks are reprogrammable and new events fixed by default', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+
+    await tester.enterText(find.byType(TextField), 'Lavar ropa');
+    await tester.pump();
+    expect(find.text('Reprogramable'), findsOneWidget);
+    await tester.tap(find.byTooltip('Guardar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Cambiar a evento'));
+    await tester.enterText(find.byType(TextField), 'Clase hoy a las 15:00');
+    await tester.pump();
+    expect(find.text('Fija'), findsOneWidget);
+    await tester.tap(find.byTooltip('Guardar'));
+    await tester.pumpAndSettle();
+
+    final saved = await harness.tasks.loadTasks();
+    expect(saved.firstWhere((t) => t.title == 'Lavar ropa').isFixed, isFalse);
+    final event = saved.firstWhere((t) => t.isEvent);
+    expect(event.isFixed, isTrue);
+    expect(event.scheduledHour, 15);
+  });
+
+  testWidgets('details stay editable without losing the text: manual duration and satisfaction', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+
+    await tester.enterText(find.byType(TextField), 'Repasar apuntes');
+    await tester.pumpAndSettle();
+    expect(find.text('Sin duración'), findsOneWidget, reason: 'sin duración no se inventa');
+    await tester.ensureVisible(find.byKey(const ValueKey('field-duration')));
+    await tester.tap(find.byKey(const ValueKey('field-duration')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('duration-manual')), '50');
+    await tester.tap(find.byKey(const ValueKey('duration-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('50 min'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('field-satisfaction')));
+    await tester.tap(find.byKey(const ValueKey('field-satisfaction')));
+    await tester.pumpAndSettle();
+    expect(find.text('Alegre'), findsOneWidget);
+    expect(find.text('Molesto'), findsOneWidget);
+    await tester.tap(find.text('Cansado'));
+    await tester.pumpAndSettle();
+
+    final input = tester.widget<TextField>(find.byType(TextField).first);
+    expect(input.controller!.text, 'Repasar apuntes', reason: 'el texto se conserva');
+    await tester.tap(find.byTooltip('Guardar'));
+    await tester.pumpAndSettle();
+    final task = (await harness.tasks.loadTasks()).single;
+    expect(task.durationMinutes, 50);
+    expect(task.satisfaction, 2);
+    expect(task.mood, Mood.tired);
+  });
+
+  testWidgets('the detail panel edits in place and shows empty optional fields in gray', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.tasks.addTask(Task(id: null, title: 'Sin nada'));
+    await _pumpApp(tester, harness);
+
+    await tester.scrollUntilVisible(find.text('Sin nada'), 200, scrollable: _homeScrollable());
+    await tester.drag(_homeScrollable(), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sin nada'));
+    await tester.pumpAndSettle();
+    final panel = find.byType(TaskDetailPanel);
+    expect(find.descendant(of: panel, matching: find.text('Sin hora')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Sin duración')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('detail-title')), 'Con título nuevo');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('detail-save')));
+    await tester.pumpAndSettle();
+    expect((await harness.tasks.loadTasks()).single.title, 'Con título nuevo');
+  });
+
+  testWidgets('the calendar expands from week to month and selects any date', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.tasks.addTask(Task(
+      id: null,
+      title: 'Entrega de fin de mes',
+      type: TaskType.event,
+      scheduledDate: DateTime(2026, 10, 30),
+      scheduledHour: 9,
+      durationMinutes: 60,
+    ));
+    await _pumpApp(tester, harness);
+
+    await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-week-strip')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('calendar-month-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('calendar-month-grid')), matching: find.text('30')).last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-week-strip')), findsOneWidget, reason: 'vuelve a la semana');
+    expect(find.text('Entrega de fin de mes'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Semana siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Noviembre 2026'), findsOneWidget);
   });
 
   testWidgets('pending view separates unscheduled, scheduled and overdue tasks', (tester) async {

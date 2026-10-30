@@ -174,6 +174,7 @@ class AuthPanel extends StatefulWidget {
 }
 
 class _AuthPanelState extends State<AuthPanel> {
+  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -184,6 +185,7 @@ class _AuthPanelState extends State<AuthPanel> {
 
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
@@ -191,6 +193,7 @@ class _AuthPanelState extends State<AuthPanel> {
   }
 
   bool get _valid =>
+      (!_register || _name.text.trim().isNotEmpty) &&
       _email.text.contains('@') &&
       _password.text.length >= 6 &&
       (!_register || _password.text == _confirm.text);
@@ -206,7 +209,7 @@ class _AuthPanelState extends State<AuthPanel> {
     final navigator = Navigator.of(context);
     try {
       if (_register) {
-        await session.register(_email.text, _password.text);
+        await session.register(_email.text, _password.text, name: _name.text);
       } else {
         await session.signIn(_email.text, _password.text);
       }
@@ -263,6 +266,17 @@ class _AuthPanelState extends State<AuthPanel> {
         ),
       ],
       children: [
+        if (_register) ...[
+          TextField(
+            key: const ValueKey('auth-name'),
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            decoration: const InputDecoration(labelText: 'Tu nombre'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 10),
+        ],
         TextField(
           key: const ValueKey('auth-email'),
           controller: _email,

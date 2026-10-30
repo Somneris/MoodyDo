@@ -363,6 +363,7 @@ class UserProfile {
     List<FixedRoutine> fixedRoutines = const [],
     this.taskDistributionPreferences = const TaskDistributionPreferences(),
     UserProfileHistory? history,
+    this.displayName,
     this.preferredFocusMinutes,
     this.onboardingCompletedAt,
     Map<String, String> questionnaire = const {},
@@ -388,6 +389,9 @@ class UserProfile {
   final TaskDistributionPreferences taskDistributionPreferences;
   final UserProfileHistory history;
 
+  /// Nombre visible (se pide al registrarse; se sincroniza con la cuenta).
+  final String? displayName;
+
   /// Duración habitual de concentración declarada en el cuestionario. Se
   /// ofrece como estimación sugerida cuando una tarea no tiene duración.
   final int? preferredFocusMinutes;
@@ -412,6 +416,8 @@ class UserProfile {
     List<FixedRoutine>? fixedRoutines,
     TaskDistributionPreferences? taskDistributionPreferences,
     UserProfileHistory? history,
+    String? displayName,
+    bool clearDisplayName = false,
     int? preferredFocusMinutes,
     DateTime? onboardingCompletedAt,
     Map<String, String>? questionnaire,
@@ -433,6 +439,7 @@ class UserProfile {
     taskDistributionPreferences:
         taskDistributionPreferences ?? this.taskDistributionPreferences,
     history: history ?? this.history,
+    displayName: clearDisplayName ? null : displayName ?? this.displayName,
     preferredFocusMinutes: preferredFocusMinutes ?? this.preferredFocusMinutes,
     onboardingCompletedAt: onboardingCompletedAt ?? this.onboardingCompletedAt,
     questionnaire: questionnaire ?? this.questionnaire,
@@ -459,6 +466,7 @@ class UserProfile {
     'fixedRoutines': fixedRoutines.map((routine) => routine.toJson()).toList(),
     'taskDistributionPreferences': taskDistributionPreferences.toJson(),
     'history': history.toJson(),
+    'displayName': displayName,
     'preferredFocusMinutes': preferredFocusMinutes,
     'onboardingCompletedAt': onboardingCompletedAt?.toIso8601String(),
     'questionnaire': questionnaire,
@@ -494,6 +502,7 @@ class UserProfile {
     history: json['history'] is Map<String, dynamic>
         ? UserProfileHistory.fromJson(json['history'] as Map<String, dynamic>)
         : null,
+    displayName: json['displayName'] as String?,
     preferredFocusMinutes: (json['preferredFocusMinutes'] as num?)?.toInt(),
     onboardingCompletedAt: json['onboardingCompletedAt'] is String
         ? DateTime.tryParse(json['onboardingCompletedAt'] as String)

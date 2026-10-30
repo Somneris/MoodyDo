@@ -9,8 +9,8 @@ import '../state/app_controller.dart';
 import '../state/session_controller.dart';
 import '../sync/guest_migration.dart';
 import '../widgets/daily_check_in.dart';
+import '../widgets/notifications_panel.dart';
 import '../widgets/sheets.dart';
-import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/app_header.dart';
@@ -234,7 +234,6 @@ class _ShellScreenState extends State<ShellScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final pages = PageView(
       controller: _pageController,
@@ -253,24 +252,27 @@ class _ShellScreenState extends State<ShellScreen> {
       ],
     );
 
-    Widget header(int index) => Padding(
+    final notificationService = context.read<AppController>().notifications;
+    Widget headerFor(int index, int notificationBadge) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1100),
         child: AppHeader(
           sectionTitle: ShellScreen.sectionTitles[index],
           isHome: index == ShellScreen.homeIndex,
-          isDark: isDark,
-          onToggleTheme: () {
-            Haptics.selection();
-            context.read<DevicePreferences>().setThemeMode(
-              isDark ? ThemeMode.light : ThemeMode.dark,
-            );
-          },
+          onNotifications: () => showNotificationsPanel(context),
+          notificationBadge: notificationBadge,
           onProfile: _openProfile,
         ),
       ),
     );
+    // El punto de avisos se actualiza con el servicio de notificaciones.
+    Widget header(int index) => notificationService == null
+        ? headerFor(index, 0)
+        : ListenableBuilder(
+            listenable: notificationService,
+            builder: (context, _) => headerFor(index, notificationService.upcomingCount),
+          );
 
     final inputBar = Padding(
       padding: EdgeInsets.fromLTRB(16, 4, 16, keyboard > 0 ? 8 : 10),
@@ -320,8 +322,14 @@ class _ShellScreenState extends State<ShellScreen> {
                               child: Column(
                                 children: [
                                   header(index),
-                                  Expanded(child: pages),
-                                  if (index != 2) inputBar,
+                                  Expanded(
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(child: pages),
+                                        if (index != 2) Positioned(left: 0, right: 0, bottom: 0, child: inputBar),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -331,15 +339,23 @@ class _ShellScreenState extends State<ShellScreen> {
                     : Column(
                         children: [
                           SafeArea(bottom: false, child: header(index)),
-                          Expanded(child: pages),
-                          AnimatedSize(
-                            duration: AppMotion.duration(
-                              context,
-                              const Duration(milliseconds: 220),
+                          // La barra flota sobre el contenido (que se desplaza
+                          // por debajo) en lugar de ocupar su propia franja.
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                Positioned.fill(child: pages),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: AnimatedSwitcher(
+                                    duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                                    child: index == 2 ? const SizedBox.shrink() : inputBar,
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: index == 2
-                                ? const SizedBox(width: double.infinity)
-                                : inputBar,
                           ),
                           if (keyboard == 0)
                             MoodyBottomNav(

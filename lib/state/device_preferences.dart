@@ -13,7 +13,7 @@ class DevicePreferences extends ChangeNotifier {
   static const storageKey = 'moodydo.device.v1';
 
   final TaskStorage _storage;
-  ThemeMode _themeMode = ThemeMode.dark;
+  ThemeMode _themeMode = ThemeMode.light;
   bool _hapticsEnabled = true;
 
   ThemeMode get themeMode => _themeMode;
@@ -26,7 +26,7 @@ class DevicePreferences extends ChangeNotifier {
       final json = jsonDecode(encoded) as Map<String, dynamic>;
       _themeMode = ThemeMode.values.firstWhere(
         (mode) => mode.name == json['themeMode'],
-        orElse: () => ThemeMode.dark,
+        orElse: () => ThemeMode.light,
       );
       _hapticsEnabled = json['hapticsEnabled'] as bool? ?? true;
       notifyListeners();

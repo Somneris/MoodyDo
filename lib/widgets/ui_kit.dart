@@ -265,14 +265,6 @@ class IconBubble extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: solid ? color : color.withValues(alpha: 0.18),
-        boxShadow: solid
-            ? [
-                BoxShadow(
-                  color: Color.lerp(color, Colors.black, 0.45)!,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
       child: Icon(icon, size: size * 0.5, color: solid ? Colors.white : color),
     );

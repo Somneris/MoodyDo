@@ -14,6 +14,7 @@ import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/app_settings_repository.dart';
 import '../services/daily_log_repository.dart';
+import '../services/notification_service.dart';
 import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
@@ -52,6 +53,8 @@ class AppController extends ChangeNotifier {
     AppSettingsRepository? settingsRepository,
     DailyLogRepository? dailyLogRepository,
     this.scope = const DataScope.guest(),
+    this.initialDisplayName,
+    this.notifications,
     ScheduleRecommendationEngine? recommendationEngine,
     AgendaReplanner? replanner,
     this.energyCalculator = const EnergyCalculator(),
@@ -68,7 +71,9 @@ class AppController extends ChangeNotifier {
        recommendationEngine =
            recommendationEngine ?? ScheduleRecommendationEngine(),
        replanner = replanner ?? AgendaReplanner(),
-       clock = clock ?? DateTime.now;
+       clock = clock ?? DateTime.now {
+    addListener(_syncNotifications);
+  }
 
   final TaskRepository taskRepository;
   final UserProfileRepository profileRepository;
@@ -77,6 +82,25 @@ class AppController extends ChangeNotifier {
 
   /// Ámbito de datos de esta sesión (invitado o cuenta).
   final DataScope scope;
+
+  /// Nombre pedido al registrarse; se guarda en el perfil al cargar.
+  final String? initialDisplayName;
+
+  /// Notificaciones locales de la agenda (opcional; local y sin conexión).
+  final NotificationService? notifications;
+  bool _reconcilePending = false;
+
+  /// Tras cualquier cambio de estado se concilian las notificaciones con la
+  /// agenda. Varios cambios seguidos se agrupan en una sola conciliación.
+  void _syncNotifications() {
+    final service = notifications;
+    if (service == null || !isLoaded || _reconcilePending) return;
+    _reconcilePending = true;
+    scheduleMicrotask(() {
+      _reconcilePending = false;
+      service.reconcile(_tasks);
+    });
+  }
   final ScheduleRecommendationEngine recommendationEngine;
   final AgendaReplanner replanner;
   final EnergyCalculator energyCalculator;
@@ -137,6 +161,17 @@ class AppController extends ChangeNotifier {
     _loadError = errors.isEmpty
         ? null
         : 'No se pudieron cargar: ${errors.join(', ')}.';
+    // Nombre pedido al registrarse, o nombre que antes solo estaba en el
+    // dispositivo: se lleva al perfil (sincronizado) si aún no tiene uno.
+    final pendingName = (initialDisplayName ?? _settings.displayName)?.trim();
+    if (errors.isEmpty && _profile.displayName == null && pendingName != null && pendingName.isNotEmpty) {
+      try {
+        await profileRepository.saveProfile(_profile.copyWith(displayName: pendingName));
+        _profile = _profile.copyWith(displayName: pendingName);
+      } catch (error) {
+        debugPrint('No se pudo guardar el nombre en el perfil: $error');
+      }
+    }
     notifyListeners();
     final sync = this.sync;
     if (sync != null && !_syncStarted) {
@@ -626,14 +661,18 @@ class AppController extends ChangeNotifier {
     return energyCalculator.update(state: state, at: at).energyAfter;
   }
 
-  Future<void> setDisplayName(String? name) async {
+  /// Nombre visible. Vive en el perfil para sincronizarse con la cuenta;
+  /// los nombres guardados antes solo en el dispositivo se leen como respaldo.
+  String? get displayName => _profile.displayName ?? _settings.displayName;
+
+  Future<ActionResult> setDisplayName(String? name) async {
     final trimmed = name?.trim();
-    _settings = _settings.copyWith(
-      displayName: trimmed,
-      clearDisplayName: trimmed == null || trimmed.isEmpty,
+    final empty = trimmed == null || trimmed.isEmpty;
+    if ((_profile.displayName ?? '') == (trimmed ?? '')) return const ActionResult('Sin cambios.');
+    return saveProfile(
+      _profile.copyWith(displayName: empty ? null : trimmed, clearDisplayName: empty),
+      message: 'Nombre guardado.',
     );
-    notifyListeners();
-    await _saveSettingsQuietly();
   }
 
   Future<void> _saveSettingsQuietly() async {

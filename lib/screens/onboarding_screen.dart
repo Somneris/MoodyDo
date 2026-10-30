@@ -131,13 +131,6 @@ class OnboardingAnswers {
         maximumConsecutiveHighEffortTasks: distribution.maximumConsecutiveHighEffortTasks,
       ),
       questionnaire: {
-        'contexto': switch (context) {
-          UserContext.student => 'Estudio',
-          UserContext.worker => 'Trabajo',
-          UserContext.studentAndWorker => 'Estudio y trabajo',
-          UserContext.other => 'Otro',
-          null => 'Sin responder',
-        },
         'dias': Weekday.values.where(days.contains).map((d) => TaskLabels.weekdaysShort[d.index]).join(', '),
         'horario': '${hourLabel(hours.start)}–${hourLabel(hours.end)}',
         'energia_alta': highEnergy.isEmpty ? 'Sin responder' : highEnergy.map((p) => p.label).join(', '),
@@ -172,7 +165,7 @@ extension on String {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _questions = 7;
+  static const _questions = 6;
   late final OnboardingAnswers _answers = widget.editing
       ? OnboardingAnswers.fromProfile(context.read<AppController>().profile)
       : OnboardingAnswers();
@@ -335,29 +328,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       0 => _Question(
         title: widget.editing ? 'Actualicemos tu perfil' : 'Preparemos tu perfil',
         subtitle:
-            'Siete preguntas rápidas para que MoodyDo sepa cuándo puedes trabajar y cómo te gusta organizarte. Podrás cambiarlas en Perfil.',
+            'Seis preguntas rápidas para que MoodyDo sepa cuándo puedes trabajar y cómo te gusta organizarte. Podrás cambiarlas en Perfil.',
         primaryLabel: 'Empezar',
         onPrimary: () => _go(1),
         children: const [],
       ),
       1 => _Question(
-        title: '¿Qué ocupa la mayor parte de tu semana?',
-        subtitle: 'Contextualiza tu perfil.',
-        onPrimary: () => _go(2),
-        children: [
-          for (final (value, label, icon) in [
-            (UserContext.student, 'Estudio', Icons.school_rounded),
-            (UserContext.worker, 'Trabajo', Icons.work_rounded),
-            (UserContext.studentAndWorker, 'Estudio y trabajo', Icons.balance_rounded),
-            (UserContext.other, 'Otro', Icons.more_horiz_rounded),
-          ])
-            _Option(label: label, icon: icon, selected: a.context == value, onTap: () => update(() => a.context = value)),
-        ],
-      ),
-      2 => _Question(
         title: '¿Qué días sueles tener tiempo para tus tareas?',
         subtitle: 'Las recomendaciones solo usarán estos días.',
-        onPrimary: a.days.isEmpty ? null : () => _go(3),
+        onPrimary: a.days.isEmpty ? null : () => _go(2),
         children: [
           Wrap(
             alignment: WrapAlignment.center,
@@ -375,10 +354,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      3 => _Question(
+      2 => _Question(
         title: '¿En qué horario puedes dedicarte a ellas?',
         subtitle: 'Tu disponibilidad habitual en esos días.',
-        onPrimary: () => _go(4),
+        onPrimary: () => _go(3),
         children: [
           _RangeCard(
             label: '${OnboardingAnswers.hourLabel(a.hours.start)} – ${OnboardingAnswers.hourLabel(a.hours.end)}',
@@ -387,10 +366,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      4 => _Question(
+      3 => _Question(
         title: '¿Cuándo sueles tener más energía?',
         subtitle: 'Las tareas exigentes se recomendarán en esas franjas. Puedes elegir varias.',
-        onPrimary: () => _go(5),
+        onPrimary: () => _go(4),
         children: [
           for (final period in DayPeriod.values)
             _Option(
@@ -423,10 +402,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      5 => _Question(
+      4 => _Question(
         title: '¿Cuánto tiempo seguido te concentras bien?',
         subtitle: 'Se sugerirá como duración cuando una tarea no tenga una estimada.',
-        onPrimary: () => _go(6),
+        onPrimary: () => _go(5),
         children: [
           for (final minutes in [25, 45, 60, 90])
             _Option(
@@ -437,10 +416,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
         ],
       ),
-      6 => _Question(
+      5 => _Question(
         title: '¿Cómo prefieres organizar tu día?',
         subtitle: 'Ajusta cómo se distribuyen las recomendaciones.',
-        onPrimary: () => _go(7),
+        onPrimary: () => _go(6),
         children: [
           _Option(label: 'Repartir las tareas a lo largo del día', icon: Icons.scatter_plot_rounded, selected: a.spreadTasks == true, onTap: () => update(() => a.spreadTasks = true)),
           _Option(label: 'Agruparlas en bloques', icon: Icons.view_agenda_rounded, selected: a.spreadTasks == false, onTap: () => update(() => a.spreadTasks = false)),
@@ -461,10 +440,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      7 => _Question(
+      6 => _Question(
         title: '¿Tienes bloques fijos que no deban usarse?',
         subtitle: 'Nunca se recomendarán tareas en ellos. Es opcional.',
-        onPrimary: () => _go(8),
+        onPrimary: () => _go(7),
         children: [
           SwitchListTile(
             value: a.lunch,
@@ -492,7 +471,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final moody = context.moody;
     final answers = _answers.toProfile(UserProfile()).questionnaire;
     const labels = {
-      'contexto': 'Contexto',
       'dias': 'Días',
       'horario': 'Horario',
       'energia_alta': 'Más energía',

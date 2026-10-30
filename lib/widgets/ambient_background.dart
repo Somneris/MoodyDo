@@ -85,7 +85,7 @@ List<Color> _palette(MoodyColors colors) => colors.isDark
         colors.glowCyan,
       ]
     : [
-        const Color(0xFFF2F7FD),
+        const Color(0xFFFFFFFF),
         colors.backgroundDeep,
         colors.glowBlue,
         colors.glowCyan,
@@ -120,7 +120,8 @@ class _ShaderAmbientPainter extends CustomPainter {
     for (final c in palette) {
       color(c);
     }
-    shader.setFloat(i++, colors.isDark ? 0.78 : 0.8);
+    shader.setFloat(i++, colors.isDark ? 0.78 : 0.7);
+    shader.setFloat(i++, colors.isDark ? 1 : 0); // viñeta solo en oscuro
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
 

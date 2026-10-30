@@ -2,61 +2,87 @@ import 'package:flutter/material.dart';
 
 import '../models/task.dart';
 import '../theme/app_theme.dart';
-import 'input_details.dart';
 import 'sheets.dart';
+import 'task_fields.dart';
 import 'ui_kit.dart';
 
-enum TaskDetailAction { complete, reopen, edit, reschedule, delete }
+enum TaskDetailAction { save, complete, reopen, reschedule, delete }
 
-/// Detalle de una tarea con sus acciones principales.
-class TaskDetailSheet extends StatefulWidget {
-  const TaskDetailSheet({super.key, required this.task});
+/// Resultado del panel de detalles: la acción y la tarea con las ediciones.
+class TaskDetailResult {
+  const TaskDetailResult(this.action, this.task, {this.edited = false});
 
+  final TaskDetailAction action;
   final Task task;
 
-  @override
-  State<TaskDetailSheet> createState() => _TaskDetailSheetState();
+  /// La tarea cambió respecto de la original (hay que guardarla).
+  final bool edited;
 }
 
-class _TaskDetailSheetState extends State<TaskDetailSheet> {
+/// Panel compacto y centrado para ver y editar una tarea o evento.
+///
+/// Todos los campos se editan en el mismo panel; los opcionales sin valor se
+/// muestran en gris. Nada se guarda hasta pulsar "Guardar" (o una acción que
+/// guarda primero las ediciones).
+class TaskDetailPanel extends StatefulWidget {
+  const TaskDetailPanel({super.key, required this.task, this.now});
+
+  final Task task;
+  final DateTime? now;
+
+  @override
+  State<TaskDetailPanel> createState() => _TaskDetailPanelState();
+}
+
+class _TaskDetailPanelState extends State<TaskDetailPanel> {
+  late Task _draft = widget.task;
+  late final _title = TextEditingController(text: widget.task.title);
+  late final _description = TextEditingController(text: widget.task.description ?? '');
   bool _confirmDelete = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Task get _current {
+    final description = _description.text.trim();
+    return _draft.copyWith(
+      title: _title.text.trim(),
+      description: description.isEmpty ? null : description,
+      clearDescription: description.isEmpty,
+    );
+  }
+
+  bool get _edited => _current.toJson().toString() != widget.task.toJson().toString();
+
+  void _finish(TaskDetailAction action) {
+    final task = _current;
+    final invalid = task.validate();
+    if (invalid != null && (_edited || action == TaskDetailAction.save)) {
+      setState(() => _error = invalid);
+      return;
+    }
+    Navigator.pop(context, TaskDetailResult(action, task, edited: _edited));
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final task = widget.task;
-    final start = task.scheduledStart;
-    Widget row(IconData icon, String label, String value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: color ?? moody.textSecondary),
-          const SizedBox(width: 12),
-          Text(label, style: AppText.body.copyWith(color: moody.textSecondary)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: AppText.body.copyWith(color: moody.textPrimary),
-            ),
-          ),
-        ],
-      ),
-    );
-
+    final task = _current;
+    final edited = _edited;
     return SheetScaffold(
-      title: task.title,
-      subtitle: task.type == TaskType.event ? 'Evento' : 'Tarea',
+      title: task.isEvent ? 'Evento' : 'Tarea',
+      subtitle: task.isCompleted ? 'Completada' : (task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null),
       actions: _confirmDelete
           ? [
-              TextButton(
-                onPressed: () => setState(() => _confirmDelete = false),
-                child: const Text('Conservar'),
-              ),
+              TextButton(onPressed: () => setState(() => _confirmDelete = false), child: const Text('Conservar')),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.red),
-                onPressed: () => Navigator.pop(context, TaskDetailAction.delete),
+                onPressed: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, widget.task)),
                 child: const Text('Eliminar definitivamente'),
               ),
             ]
@@ -66,257 +92,109 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 onPressed: () => setState(() => _confirmDelete = true),
                 icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
               ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(context, TaskDetailAction.edit),
-                icon: const Icon(Icons.edit_rounded, size: 18),
-                label: const Text('Editar'),
-              ),
-              if (!task.isCompleted)
+              if (!task.isCompleted && !task.isEvent)
                 OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, TaskDetailAction.reschedule),
+                  onPressed: () => _finish(TaskDetailAction.reschedule),
                   icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                   label: const Text('Buscar horario'),
                 ),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(
-                  context,
-                  task.isCompleted ? TaskDetailAction.reopen : TaskDetailAction.complete,
+              if (edited)
+                FilledButton(
+                  key: const ValueKey('detail-save'),
+                  onPressed: () => _finish(TaskDetailAction.save),
+                  child: const Text('Guardar'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: () => _finish(task.isCompleted ? TaskDetailAction.reopen : TaskDetailAction.complete),
+                  icon: Icon(task.isCompleted ? Icons.undo_rounded : Icons.check_rounded, size: 18),
+                  label: Text(task.isCompleted ? 'Reabrir' : 'Completar'),
                 ),
-                icon: Icon(task.isCompleted ? Icons.undo_rounded : Icons.check_rounded, size: 18),
-                label: Text(task.isCompleted ? 'Reabrir' : 'Completar'),
-              ),
             ],
       children: [
         if (_confirmDelete)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '¿Eliminar esta tarea? Esta acción no se puede deshacer.',
+              '¿Eliminar "${widget.task.title}"? Esta acción no se puede deshacer.',
               style: AppText.body.copyWith(color: AppColors.red),
             ),
           ),
-        if (task.description != null && task.description!.trim().isNotEmpty) ...[
-          Text(task.description!, style: AppText.body.copyWith(color: moody.textPrimary)),
-          const SizedBox(height: 8),
-        ],
-        row(Icons.event_rounded, 'Fecha', start == null
-            ? (task.scheduledDate == null ? 'Sin fecha' : TaskLabels.day(task.scheduledDate!))
-            : TaskLabels.day(start)),
-        row(Icons.schedule_rounded, 'Horario', TaskLabels.range(task)),
-        row(Icons.timelapse_rounded, 'Duración estimada',
-            task.durationMinutes == null ? '—' : '${task.durationMinutes} min'),
-        if (task.deadline != null)
-          row(Icons.hourglass_bottom_rounded, 'Fecha límite',
-              '${TaskLabels.day(task.deadline!)} · ${TaskLabels.time(task.deadline!)}',
-              color: AppColors.amber),
-        row(Icons.flag_rounded, 'Prioridad', TaskLabels.priority(task.importance),
-            color: AppColors.priority(task.importance)),
-        if (task.category != null) row(Icons.label_rounded, 'Categoría', task.category!),
-        if (task.mood != null)
-          row(TaskLabels.moodIcon(task.mood), 'Ánimo', TaskLabels.mood(task.mood!)),
-        if (task.satisfaction != null)
-          row(Icons.star_rounded, 'Satisfacción esperada', '${task.satisfaction}/5',
-              color: AppColors.amber),
-        row(task.isFixed ? Icons.lock_rounded : Icons.lock_open_rounded, 'Tipo de horario',
-            task.isFixed ? 'Fijo' : 'Reprogramable',
-            color: task.isFixed ? AppColors.red : AppColors.leaf),
+        TextField(
+          key: const ValueKey('detail-title'),
+          controller: _title,
+          onChanged: (_) => setState(() {}),
+          textCapitalization: TextCapitalization.sentences,
+          style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 18),
+          decoration: const InputDecoration(isDense: true, hintText: 'Título'),
+        ),
+        const SizedBox(height: 10),
+        TaskFieldsEditor(
+          task: _draft,
+          now: widget.now,
+          onChanged: (field, updated) => setState(() {
+            _draft = applyTaskField(_draft, updated, field);
+            if (field == TaskField.time) _draft = applyTaskField(_draft, updated, TaskField.date);
+            _error = null;
+          }),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _description,
+          onChanged: (_) => setState(() {}),
+          minLines: 1,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          style: AppText.body.copyWith(color: moody.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Sin descripción',
+            hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
+          ),
+        ),
         if (task.aiReason != null && task.aiReason!.trim().isNotEmpty) ...[
           const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: AppSurfaces.tonal(AppColors.cyan, radius: 14, alpha: 0.1),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.cyan),
+                const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.cyan),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    task.aiReason!,
-                    style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 13.5),
-                  ),
+                  child: Text(task.aiReason!, style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 13)),
                 ),
               ],
             ),
           ),
         ],
         if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
-          const SizedBox(height: 12),
-          Text('Último registro', style: AppText.caption.copyWith(color: moody.textSecondary)),
-          if (task.lastAttemptOutcome != null)
-            row(Icons.history_rounded, 'Resultado', switch (task.lastAttemptOutcome!) {
-              TaskAttemptOutcome.completed => 'Completada',
-              TaskAttemptOutcome.postponed => 'Pospuesta',
-              TaskAttemptOutcome.interrupted => 'Interrumpida',
-            }),
-          if (task.energyFeedback != null)
-            row(TaskLabels.feedbackIcon(task.energyFeedback!), 'Energía',
-                TaskLabels.feedback(task.energyFeedback!)),
-          if (task.actualDurationMinutes != null)
-            row(Icons.timer_rounded, 'Duración real', '${task.actualDurationMinutes} min'),
-          if (task.actualSatisfaction != null)
-            row(Icons.star_rounded, 'Satisfacción real', '${task.actualSatisfaction}/5'),
-        ],
-      ],
-    );
-  }
-}
-
-/// Edición completa de una tarea existente.
-class TaskEditSheet extends StatefulWidget {
-  const TaskEditSheet({super.key, required this.task});
-
-  final Task task;
-
-  @override
-  State<TaskEditSheet> createState() => _TaskEditSheetState();
-}
-
-class _TaskEditSheetState extends State<TaskEditSheet> {
-  late final _title = TextEditingController(text: widget.task.title);
-  late final _description = TextEditingController(text: widget.task.description ?? '');
-  late Task _draft = widget.task;
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _description.dispose();
-    super.dispose();
-  }
-
-  void _update(Task Function(Task) change) => setState(() => _draft = change(_draft));
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    Widget scale({
-      required String label,
-      required int? value,
-      required ValueChanged<int?> onChanged,
-      required IconData icon,
-    }) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppText.caption.copyWith(color: moody.textSecondary)),
-        Row(
-          children: [
-            for (var i = 1; i <= 5; i++)
-              IconButton(
-                tooltip: '$label $i de 5',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => onChanged(value == i ? null : i),
-                icon: Icon(
-                  icon,
-                  size: 24,
-                  color: (value ?? 0) >= i ? AppColors.amber : moody.textMuted.withValues(alpha: 0.5),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-
-    return SheetScaffold(
-      title: 'Editar',
-      icon: Icons.edit_rounded,
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: _title.text.trim().isEmpty
-              ? null
-              : () {
-                  final description = _description.text.trim();
-                  Navigator.pop(
-                    context,
-                    _draft.copyWith(
-                      title: _title.text.trim(),
-                      description: description.isEmpty ? null : description,
-                      clearDescription: description.isEmpty,
-                    ),
-                  );
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (task.lastAttemptOutcome != null)
+                switch (task.lastAttemptOutcome!) {
+                  TaskAttemptOutcome.completed => 'Completada',
+                  TaskAttemptOutcome.postponed => 'Pospuesta',
+                  TaskAttemptOutcome.interrupted => 'Interrumpida',
                 },
-          child: const Text('Guardar cambios'),
-        ),
-      ],
-      children: [
-        SegmentedButton<TaskType>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: TaskType.task, label: Text('Tarea'), icon: Icon(Icons.check_box_rounded)),
-            ButtonSegment(value: TaskType.event, label: Text('Evento'), icon: Icon(Icons.calendar_month_rounded)),
-          ],
-          selected: {_draft.type},
-          onSelectionChanged: (value) => _update((t) => t.copyWith(type: value.first)),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _title,
-          onChanged: (_) => setState(() {}),
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Título'),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _description,
-          minLines: 1,
-          maxLines: 3,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
-        ),
-        const SizedBox(height: 12),
-        InputDetails(
-          date: _draft.scheduledDate,
-          hour: _draft.scheduledHour,
-          minute: _draft.scheduledMinute,
-          category: _draft.category,
-          priority: _draft.importance,
-          mood: _draft.mood,
-          durationMinutes: _draft.durationMinutes,
-          flexibility: _draft.schedulingFlexibility,
-          onDateSelected: (date) => _update((t) => t.copyWith(scheduledDate: date)),
-          onTimeSelected: (time) => _update(
-            (t) => t.copyWith(
-              scheduledDate: t.scheduledDate ?? DateTime.now(),
-              scheduledHour: time.hour,
-              scheduledMinute: time.minute,
-            ),
+              if (task.energyFeedback != null) 'energía: ${TaskLabels.feedback(task.energyFeedback!).toLowerCase()}',
+              if (task.actualDurationMinutes != null) '${task.actualDurationMinutes} min reales',
+              if (task.actualSatisfaction != null) 'satisfacción ${task.actualSatisfaction}/5',
+            ].join(' · '),
+            style: AppText.caption.copyWith(color: moody.textSecondary),
           ),
-          onDateRemoved: () => _update((t) => t.copyWith(clearScheduledDate: true)),
-          onTimeRemoved: () => _update(
-            (t) => t.copyWith(clearScheduledHour: true, clearScheduledMinute: true),
+        ],
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: AppText.caption.copyWith(color: AppColors.red)),
           ),
-          onCategorySelected: (value) => _update((t) => t.copyWith(category: value)),
-          onPrioritySelected: (value) => _update((t) => t.copyWith(importance: value)),
-          onMoodSelected: (value) => _update((t) => t.copyWith(mood: value)),
-          onDurationSelected: (value) => _update((t) => t.copyWith(durationMinutes: value)),
-          onDurationRemoved: () => _update((t) => t.copyWith(clearDurationMinutes: true)),
-          onFlexibilitySelected: (value) =>
-              _update((t) => t.copyWith(schedulingFlexibility: value)),
-        ),
-        const SizedBox(height: 12),
-        scale(
-          label: 'Satisfacción esperada',
-          value: _draft.satisfaction,
-          icon: Icons.star_rounded,
-          onChanged: (value) => _update(
-            (t) => value == null ? _withoutSatisfaction(t) : t.copyWith(satisfaction: value),
-          ),
-        ),
-        scale(
-          label: 'Complejidad',
-          value: _draft.complexity,
-          icon: Icons.bolt_rounded,
-          onChanged: (value) => _update(
-            (t) => value == null ? _withoutComplexity(t) : t.copyWith(complexity: value),
-          ),
-        ),
       ],
     );
   }
-
-  static Task _withoutSatisfaction(Task t) =>
-      Task.fromJson({...t.toJson(), 'satisfaction': null});
-
-  static Task _withoutComplexity(Task t) =>
-      Task.fromJson({...t.toJson(), 'complexity': null});
 }
+
+Future<TaskDetailResult?> showTaskDetail(BuildContext context, Task task, {DateTime? now}) =>
+    showMoodyDialog<TaskDetailResult>(context, maxWidth: 480, builder: (_) => TaskDetailPanel(task: task, now: now));

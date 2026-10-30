@@ -116,6 +116,21 @@ void main() {
       aAgain.dispose();
     });
 
+    test('the name asked at registration is stored in the synced profile and editable', () async {
+      final remote = FakeRemote();
+      final session = SessionController(device: MemoryStorage(), backend: fakeBackend(remote, FakeIdentity()), clock: () => clock);
+      await session.init();
+      await session.register('n@prueba.co', 'secreto1', name: 'Laura');
+      final controller = session.buildController();
+      await controller.load();
+      expect(controller.displayName, 'Laura');
+      await controller.setDisplayName('Laura M.');
+      await controller.sync!.flush();
+      final uid = session.uid!;
+      expect((remote.users[uid]!['profile'] as Map)['displayName'], 'Laura M.');
+      controller.dispose();
+    });
+
     test('wrong password and password reset report clear results', () async {
       final identity = FakeIdentity();
       final session = SessionController(

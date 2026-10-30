@@ -15,6 +15,7 @@ uniform vec3 uBottom;
 uniform vec3 uGlowA;
 uniform vec3 uGlowB;
 uniform float uIntensity;
+uniform float uVignette;
 
 out vec4 fragColor;
 
@@ -43,7 +44,7 @@ void main() {
 
   // Viñeta: bordes casi negros, como en el mockup.
   vec2 v = uv - vec2(0.5, 0.42);
-  col *= 1.0 - 0.45 * uIntensity * clamp(dot(v, v) * 1.6, 0.0, 1.0);
+  col *= 1.0 - 0.45 * uIntensity * uVignette * clamp(dot(v, v) * 1.6, 0.0, 1.0);
 
   float dither = fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   col += dither / 255.0;

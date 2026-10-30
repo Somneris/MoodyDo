@@ -8,6 +8,7 @@ import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/greeting_header.dart';
 import '../widgets/home_components.dart';
+import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/moody_orb.dart';
 import '../widgets/sheets.dart';
 import '../widgets/daily_check_in.dart';
@@ -136,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         GreetingHeader(
           context_: controller.dayContext,
           seed: _phraseSeed,
-          name: controller.settings.displayName,
+          name: controller.displayName,
         ),
       ),
       const SizedBox(height: 12),
@@ -252,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Expanded(
                 child: ListView(
                   key: const ValueKey('home-scroll-view'),
-                  padding: const EdgeInsets.fromLTRB(12, 12, 18, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 18, kFloatingBarClearance),
                   children: tasks,
                 ),
               ),
@@ -263,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     return ListView(
       key: const ValueKey('home-scroll-view'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
       children: [...summary, const SizedBox(height: 14), ...tasks],
     );
   }

@@ -37,7 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     final controller = context.read<AppController>();
-    _name = TextEditingController(text: controller.settings.displayName ?? '');
+    _name = TextEditingController(text: controller.displayName ?? '');
     _reset(controller.profile);
   }
 
@@ -182,7 +182,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
-              section('Tú', 'Tu nombre aparece en el saludo. Se guarda solo en este dispositivo.', [
+              section('Tú', controller.isGuest
+                  ? 'Tu nombre aparece en el saludo. Como invitado se guarda solo en este dispositivo.'
+                  : 'Tu nombre aparece en el saludo y se sincroniza con tu cuenta.', [
                 TextField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
@@ -337,7 +339,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   static const _questionLabels = {
-    'contexto': 'Contexto',
     'dias': 'Días disponibles',
     'horario': 'Horario habitual',
     'energia_alta': 'Más energía',

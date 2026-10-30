@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../services/app_settings_repository.dart';
 import '../services/daily_log_repository.dart';
+import '../services/notification_service.dart';
 import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
@@ -24,6 +25,7 @@ class SessionController extends ChangeNotifier {
   SessionController({
     required this.device,
     this.backend,
+    this.notificationScheduler,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now;
 
@@ -31,12 +33,16 @@ class SessionController extends ChangeNotifier {
 
   final TaskStorage device;
   final FirebaseBackend? backend;
+
+  /// Notificaciones del sistema (null en pruebas o plataformas sin soporte).
+  final NotificationScheduler? notificationScheduler;
   final DateTime Function() clock;
 
   SessionPhase _phase = SessionPhase.loading;
   DataScope _scope = const DataScope.guest();
   String? _email;
   bool _pendingMigration = false;
+  String? _pendingName;
 
   SessionPhase get phase => _phase;
   DataScope get scope => _scope;
@@ -102,8 +108,12 @@ class SessionController extends ChangeNotifier {
   Future<void> signIn(String email, String password) async =>
       _activateUser(await _requireIdentity().signIn(email, password));
 
-  Future<void> register(String email, String password) async =>
-      _activateUser(await _requireIdentity().register(email, password));
+  /// Crea la cuenta; [name] se guarda en el perfil sincronizado.
+  Future<void> register(String email, String password, {String? name}) async {
+    final user = await _requireIdentity().register(email, password);
+    _pendingName = name?.trim();
+    await _activateUser(user);
+  }
 
   Future<void> sendPasswordReset(String email) => _requireIdentity().sendPasswordReset(email);
 
@@ -111,6 +121,8 @@ class SessionController extends ChangeNotifier {
   /// (se recuperan al volver a entrar); los del invitado no se tocan.
   Future<void> signOut() async {
     await backend?.identity.signOut();
+    // Los avisos de la cuenta no deben seguir llegando tras cerrar sesión.
+    await notificationScheduler?.cancelAll();
     await _saveMode('none');
     _pendingMigration = false;
     _scope = const DataScope.guest();
@@ -157,6 +169,10 @@ class SessionController extends ChangeNotifier {
       settingsRepository: AppSettingsRepository(storage: storage),
       dailyLogRepository: logs,
       scope: _scope,
+      initialDisplayName: _takePendingName(),
+      notifications: notificationScheduler == null
+          ? null
+          : NotificationService(scheduler: notificationScheduler!, storage: storage, clock: clock),
       clock: clock,
       sync: uid == null || remote == null
           ? null
@@ -170,6 +186,12 @@ class SessionController extends ChangeNotifier {
               clock: clock,
             ),
     );
+  }
+
+  String? _takePendingName() {
+    final name = _pendingName;
+    _pendingName = null;
+    return name;
   }
 
   /// Migra los datos del invitado a la cuenta activa.

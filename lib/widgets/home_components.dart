@@ -429,16 +429,10 @@ class TaskTile extends StatelessWidget {
       key: ValueKey('task-${task.id}'),
       radius: 20,
       depth: 3,
-      padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
+      padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
       onTap: onOpen,
       child: Row(
         children: [
-          _CompleteControl(
-            done: done,
-            isEvent: isEvent,
-            onTap: onToggleComplete,
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,7 +536,13 @@ class TaskTile extends StatelessWidget {
               ),
             ),
           ],
-          Icon(Icons.chevron_right_rounded, color: moody.textMuted),
+          const SizedBox(width: 10),
+          // Completar va a la derecha: el texto es lo primero que se lee.
+          _CompleteControl(
+            done: done,
+            isEvent: isEvent,
+            onTap: onToggleComplete,
+          ),
         ],
       ),
     );
@@ -590,12 +590,6 @@ class _CompleteControl extends StatelessWidget {
                 : null,
             color: done || isEvent ? null : color.withValues(alpha: 0.14),
             border: done || isEvent ? null : Border.all(color: color.withValues(alpha: 0.7), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Color.lerp(color, Colors.black, 0.55)!.withValues(alpha: done || isEvent ? 1 : 0),
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: AnimatedSwitcher(
             duration: duration,

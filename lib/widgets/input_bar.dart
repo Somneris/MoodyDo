@@ -4,14 +4,24 @@ import 'package:flutter/services.dart';
 import '../models/task.dart';
 import '../services/input_interpreter_service.dart';
 import '../theme/app_theme.dart';
-import 'input_details.dart';
-import 'input_preview.dart';
+import 'task_fields.dart';
 
+/// Espacio inferior que dejan las listas para que la barra flotante no tape
+/// el último elemento.
+const double kFloatingBarClearance = 96;
+
+/// Barra flotante de creación de tareas y eventos.
+///
+/// Mientras hay texto aparecen, encima de la barra, una vista previa
+/// compacta y la franja de campos editables. Ambas viven dentro de la misma
+/// región del campo de texto, por lo que tocarlas no quita el foco: el
+/// teclado y el texto se conservan mientras se ajustan los detalles.
 class InputBar extends StatefulWidget {
-  const InputBar({super.key, required this.onSave, this.onRecommend});
+  const InputBar({super.key, required this.onSave, this.onRecommend, this.now});
 
   final Future<bool> Function(Task task) onSave;
   final Future<bool> Function(Task task)? onRecommend;
+  final DateTime Function()? now;
 
   @override
   State<InputBar> createState() => _InputBarState();
@@ -19,48 +29,39 @@ class InputBar extends StatefulWidget {
 
 class _InputBarState extends State<InputBar> {
   final _controller = TextEditingController();
-  final _interpreter = InputInterpreterService();
+  late final _interpreter = InputInterpreterService(clock: widget.now);
   final _focusNode = FocusNode();
 
   TaskType _type = TaskType.task;
   bool _saving = false;
-  bool _hasManualDate = false;
-  bool _hasManualTime = false;
-  DateTime? _manualDate;
-  int? _manualHour;
-  int? _manualMinute;
-  String? _manualCategory;
-  int? _manualPriority;
-  Mood? _manualMood;
-  int? _manualDuration;
-  TaskSchedulingFlexibility? _manualFlexibility;
+
+  /// Valores elegidos a mano; tienen prioridad sobre lo interpretado del texto.
+  final Map<TaskField, Task> _overrides = {};
 
   bool get _hasContent => _controller.text.trim().isNotEmpty;
 
   Task get _draft {
     final base = _interpreter.interpret(_hasContent ? _controller.text : ' ');
-    return Task(
-      id: base.id,
+    var draft = Task(
+      id: null,
       title: base.title,
       type: _type,
-      scheduledDate: _hasManualDate ? _manualDate : base.scheduledDate,
-      scheduledHour: _hasManualTime ? _manualHour : base.scheduledHour,
-      scheduledMinute: _hasManualTime ? _manualMinute : base.scheduledMinute,
-      deadline: base.deadline,
-      importance: _manualPriority ?? base.importance,
-      complexity: base.complexity,
-      satisfaction: base.satisfaction,
-      mood: _manualMood ?? base.mood,
+      scheduledDate: base.scheduledDate,
+      scheduledHour: base.scheduledHour,
+      scheduledMinute: base.scheduledMinute,
+      deadline: _type == TaskType.task ? base.deadline : null,
       // Los eventos muestran por defecto 60 min (visible y editable); las
       // tareas pueden quedar sin duración.
-      durationMinutes: _manualDuration ??
-          base.durationMinutes ??
-          (_type == TaskType.event ? 60 : null),
-      category: _manualCategory ?? base.category,
-      generatedByAlgorithm: base.generatedByAlgorithm,
-      aiReason: base.aiReason,
-      schedulingFlexibility: _manualFlexibility ?? base.schedulingFlexibility,
+      durationMinutes: _type == TaskType.event ? 60 : null,
+      // Tareas reprogramables y eventos fijos por defecto; se puede cambiar.
+      schedulingFlexibility: _type == TaskType.event
+          ? TaskSchedulingFlexibility.fixed
+          : TaskSchedulingFlexibility.reprogrammable,
     );
+    for (final entry in _overrides.entries) {
+      draft = applyTaskField(draft, entry.value, entry.key);
+    }
+    return draft;
   }
 
   @override
@@ -73,16 +74,7 @@ class _InputBarState extends State<InputBar> {
   void _clearAll() {
     _controller.clear();
     setState(() {
-      _hasManualDate = false;
-      _hasManualTime = false;
-      _manualDate = null;
-      _manualHour = null;
-      _manualMinute = null;
-      _manualCategory = null;
-      _manualPriority = null;
-      _manualMood = null;
-      _manualDuration = null;
-      _manualFlexibility = null;
+      _overrides.clear();
       _type = TaskType.task;
     });
   }
@@ -90,19 +82,19 @@ class _InputBarState extends State<InputBar> {
   Future<void> _confirmSave() async {
     if (!_hasContent || _saving) return;
     final draft = _draft;
-    if (draft.type == TaskType.event &&
-        (draft.scheduledDate == null || draft.scheduledHour == null)) {
+    if (draft.type == TaskType.event && (draft.scheduledDate == null || draft.scheduledHour == null)) {
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Un evento necesita fecha y hora. Elígelas en los detalles.')));
-      await _showTaskDetails();
+        ..showSnackBar(const SnackBar(content: Text('Un evento necesita fecha y hora. Elígelas arriba.')));
       return;
     }
-    _focusNode.unfocus();
     setState(() => _saving = true);
     try {
-      final saved = await widget.onSave(_draft);
-      if (saved && mounted) _clearAll();
+      final saved = await widget.onSave(draft);
+      if (saved && mounted) {
+        _focusNode.unfocus();
+        _clearAll();
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -121,127 +113,13 @@ class _InputBarState extends State<InputBar> {
     }
   }
 
-  Future<void> _showTaskDetails() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 620,
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.82,
-          ),
-          child: StatefulBuilder(
-            builder: (context, setDialogState) {
-              void updateDraft(VoidCallback update) {
-                setState(update);
-                setDialogState(() {});
-              }
-
-              return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  20 + MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Detalles de la tarea',
-                        style: AppText.cardTitle,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    InputPreview(
-                      task: _draft,
-                      onRemoveDate: () => updateDraft(() {
-                        _hasManualDate = true;
-                        _manualDate = null;
-                      }),
-                      onRemoveTime: () => updateDraft(() {
-                        _hasManualTime = true;
-                        _manualHour = null;
-                        _manualMinute = null;
-                      }),
-                      onRemoveCategory: () =>
-                          updateDraft(() => _manualCategory = null),
-                      onRemovePriority: () =>
-                          updateDraft(() => _manualPriority = null),
-                      onRemoveMood: () => updateDraft(() => _manualMood = null),
-                      onRemoveDuration: () =>
-                          updateDraft(() => _manualDuration = null),
-                      onRemoveFlexibility: () =>
-                          updateDraft(() => _manualFlexibility = null),
-                    ),
-                    const SizedBox(height: 10),
-                    InputDetails(
-                      date: _draft.scheduledDate,
-                      hour: _draft.scheduledHour,
-                      minute: _draft.scheduledMinute,
-                      category: _manualCategory,
-                      priority: _manualPriority,
-                      mood: _manualMood,
-                      durationMinutes: _manualDuration,
-                      flexibility: _manualFlexibility,
-                      onDateSelected: (date) => updateDraft(() {
-                        _hasManualDate = true;
-                        _manualDate = date;
-                      }),
-                      onTimeSelected: (time) => updateDraft(() {
-                        _hasManualTime = true;
-                        _manualHour = time.hour;
-                        _manualMinute = time.minute;
-                      }),
-                      onDateRemoved: () => updateDraft(() {
-                        _hasManualDate = true;
-                        _manualDate = null;
-                      }),
-                      onTimeRemoved: () => updateDraft(() {
-                        _hasManualTime = true;
-                        _manualHour = null;
-                        _manualMinute = null;
-                      }),
-                      onCategorySelected: (value) =>
-                          updateDraft(() => _manualCategory = value),
-                      onPrioritySelected: (value) =>
-                          updateDraft(() => _manualPriority = value),
-                      onMoodSelected: (value) =>
-                          updateDraft(() => _manualMood = value),
-                      onDurationSelected: (value) =>
-                          updateDraft(() => _manualDuration = value),
-                      onDurationRemoved: () =>
-                          updateDraft(() => _manualDuration = null),
-                      onFlexibilitySelected: (value) =>
-                          updateDraft(() => _manualFlexibility = value),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('Listo'),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final moody = context.moody;
+    final draft = _draft;
     return Focus(
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
           _focusNode.unfocus();
           return KeyEventResult.handled;
         }
@@ -250,85 +128,68 @@ class _InputBarState extends State<InputBar> {
       child: TextFieldTapRegion(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AnimatedSize(
-              duration: AppMotion.duration(
-                context,
-                const Duration(milliseconds: 280),
-              ),
+              duration: AppMotion.duration(context, const Duration(milliseconds: 240)),
               curve: Curves.easeOutCubic,
               alignment: Alignment.bottomCenter,
-              child: AnimatedSwitcher(
-                duration: AppMotion.duration(
-                  context,
-                  const Duration(milliseconds: 240),
-                ),
-                reverseDuration: AppMotion.duration(
-                  context,
-                  const Duration(milliseconds: 200),
-                ),
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.12),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: _hasContent
-                    ? Column(
-                        key: const ValueKey('input-extras'),
+              child: _hasContent
+                  ? Container(
+                      key: const ValueKey('input-extras'),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      decoration: BoxDecoration(
+                        color: moody.surface.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: moody.stroke),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 620,
-                                ),
-                                child: InputPreview(
-                                  task: _draft,
-                                  onRemoveDate: () => setState(() {
-                                    _hasManualDate = true;
-                                    _manualDate = null;
-                                  }),
-                                  onRemoveTime: () => setState(() {
-                                    _hasManualTime = true;
-                                    _manualHour = null;
-                                    _manualMinute = null;
-                                  }),
-                                  onRemoveCategory: () =>
-                                      setState(() => _manualCategory = null),
-                                  onRemovePriority: () =>
-                                      setState(() => _manualPriority = null),
-                                  onRemoveMood: () =>
-                                      setState(() => _manualMood = null),
-                                  onRemoveDuration: () =>
-                                      setState(() => _manualDuration = null),
-                                  onRemoveFlexibility: () =>
-                                      setState(() => _manualFlexibility = null),
+                          Row(
+                            children: [
+                              Icon(
+                                draft.isEvent ? Icons.event_rounded : Icons.check_circle_outline_rounded,
+                                size: 18,
+                                color: AppColors.cyan,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  draft.title.isEmpty ? 'Sin título' : draft.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                           const SizedBox(height: 8),
+                          TaskFieldsEditor(
+                            key: const ValueKey('input-fields'),
+                            task: draft,
+                            now: widget.now?.call(),
+                            onChanged: (field, updated) => setState(() {
+                              _overrides[field] = updated;
+                              // Elegir una hora también fija la fecha usada.
+                              if (field == TaskField.time) _overrides[TaskField.date] = updated;
+                            }),
+                          ),
                         ],
-                      )
-                    : const SizedBox.shrink(key: ValueKey('input-empty')),
-              ),
+                      ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('input-empty')),
             ),
-            _buildBottomBar(),
+            _bar(context, moody),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBottomBar() {
-    final moody = context.moody;
+  Widget _bar(BuildContext context, MoodyColors moody) {
     final isTask = _type == TaskType.task;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
     return AnimatedScale(
@@ -337,52 +198,49 @@ class _InputBarState extends State<InputBar> {
       curve: Curves.easeOutCubic,
       child: Container(
         key: const ValueKey('task-input-bar'),
-        decoration: AppSurfaces.raised(context, radius: 30, depth: 4, outlined: true),
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        // Flotante: superficie translúcida con contorno, sin fondo opaco.
+        decoration: BoxDecoration(
+          color: moody.surface.withValues(alpha: moody.isDark ? 0.82 : 0.92),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: moody.stroke),
+        ),
+        padding: const EdgeInsets.all(6),
         child: Row(
           children: [
             Tooltip(
               message: isTask ? 'Cambiar a evento' : 'Cambiar a tarea',
               child: Material(
-                color: AppColors.electricBlue.withValues(alpha: moody.isDark ? 0.22 : 0.12),
+                color: AppColors.electricBlue.withValues(alpha: moody.isDark ? 0.22 : 0.1),
                 shape: const StadiumBorder(),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
-                  onTap: () => setState(() => _type = isTask ? TaskType.event : TaskType.task),
+                  onTap: () => setState(() {
+                    _type = isTask ? TaskType.event : TaskType.task;
+                    // La flexibilidad por defecto depende del tipo.
+                    _overrides.remove(TaskField.flexibility);
+                  }),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(5, 5, 14, 5),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 30,
+                          height: 30,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(color: AppColors.blue.withValues(alpha: 0.6)),
                           ),
-                          child: AnimatedSwitcher(
-                            duration: duration,
-                            transitionBuilder: (child, animation) => RotationTransition(
-                              turns: Tween(begin: 0.75, end: 1.0).animate(animation),
-                              child: FadeTransition(opacity: animation, child: child),
-                            ),
-                            child: Icon(
-                              isTask ? Icons.add_rounded : Icons.calendar_month_rounded,
-                              key: ValueKey(_type),
-                              size: 20,
-                              color: moody.textPrimary,
-                            ),
+                          child: Icon(
+                            isTask ? Icons.add_rounded : Icons.calendar_month_rounded,
+                            size: 18,
+                            color: moody.textPrimary,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        AnimatedSwitcher(
-                          duration: duration,
-                          child: Text(
-                            isTask ? 'Tarea' : 'Evento',
-                            key: ValueKey('label-$_type'),
-                            style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 15),
-                          ),
+                        Text(
+                          isTask ? 'Tarea' : 'Evento',
+                          style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 15),
                         ),
                       ],
                     ),
@@ -397,7 +255,6 @@ class _InputBarState extends State<InputBar> {
                 focusNode: _focusNode,
                 textInputAction: TextInputAction.done,
                 textCapitalization: TextCapitalization.sentences,
-                onTapOutside: (_) => _focusNode.unfocus(),
                 onSubmitted: (_) => _confirmSave(),
                 onChanged: (_) => setState(() {}),
                 style: AppText.body.copyWith(color: moody.textPrimary),
@@ -412,14 +269,7 @@ class _InputBarState extends State<InputBar> {
                 ),
               ),
             ),
-            if (_hasContent)
-              IconButton(
-                tooltip: 'Detalles de tarea',
-                onPressed: _saving ? null : _showTaskDetails,
-                icon: const Icon(Icons.tune_rounded),
-                color: moody.textSecondary,
-              ),
-            if (_hasContent && widget.onRecommend != null && _type == TaskType.task)
+            if (_hasContent && widget.onRecommend != null && isTask)
               IconButton(
                 tooltip: 'Buscar horarios recomendados',
                 onPressed: _saving ? null : _requestRecommendation,
@@ -439,14 +289,11 @@ class _InputBarState extends State<InputBar> {
                     gradient: _hasContent
                         ? AppGradients.leaf
                         : LinearGradient(colors: [
-                            AppColors.leafDeep.withValues(alpha: 0.75),
-                            AppColors.leafDeep.withValues(alpha: 0.6),
+                            AppColors.leafDeep.withValues(alpha: 0.55),
+                            AppColors.leafDeep.withValues(alpha: 0.45),
                           ]),
-                    boxShadow: [
-                      BoxShadow(color: Color.lerp(AppColors.leafDeep, Colors.black, 0.5)!, offset: const Offset(0, 2)),
-                    ],
                   ),
-                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
                 ),
               ),
             ),
