@@ -1,3 +1,5 @@
+// Cubre: regresión del congelamiento al reprogramar: mover varias veces la misma
+// tarea desde la interfaz.
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,3 +1,12 @@
+// Qué hace: Modos de demostración y reloj de pruebas: cargan escenarios en memoria,
+//   sin tocar Firebase ni los datos reales.
+// Usado por: main.dart
+// Depende de: demo/month_scenario.dart, demo/week_scenario.dart,
+//   models/daily_log.dart, services/app_settings_repository.dart,
+//   services/daily_log_repository.dart, services/memory_storage.dart,
+//   services/task_repository.dart, services/user_profile_repository.dart,
+//   state/app_controller.dart
+// Notas: Se activan con --dart-define.
 import 'package:flutter/foundation.dart';
 
 import '../models/daily_log.dart';

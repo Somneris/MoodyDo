@@ -1,3 +1,10 @@
+// Qué hace: Ajustes locales de cada sesión: nombre, energía actual, último descanso
+//   y qué tareas diarias ya se hicieron.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, state/app_controller.dart,
+//   state/session_controller.dart
+// Depende de: models/category.dart, models/energy_state.dart,
+//   services/task_repository.dart
+// Notas: No se sincronizan.
 import 'dart:convert';
 
 import 'package:flutter/material.dart' show ThemeMode;

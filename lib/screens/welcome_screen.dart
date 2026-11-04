@@ -1,3 +1,10 @@
+// Qué hace: Bienvenida: iniciar sesión, crear cuenta o continuar como invitado.
+// Usado por: screens/session_gate.dart, widgets/sync_section.dart
+// Depende de: services/haptics.dart, state/session_controller.dart,
+//   sync/remote_store.dart, theme/app_theme.dart, widgets/ambient_background.dart,
+//   widgets/leaf_logo.dart, widgets/moody_orb.dart, widgets/sheets.dart, paquete
+//   provider
+// Notas: Las contraseñas solo pasan por Firebase Authentication.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

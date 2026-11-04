@@ -1,3 +1,5 @@
+// Cubre: la sincronización: sin conexión, cola tras reiniciar, sin duplicados, dos
+// dispositivos y borrados.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/models/daily_log.dart';
 import 'package:moodydo/models/task.dart';

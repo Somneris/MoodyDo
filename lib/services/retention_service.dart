@@ -1,10 +1,9 @@
-// Qué hace: decide qué registros individuales ya cumplieron los 30 días de
-//   conservación y resume lo que la racha necesita recordar de ellos.
-// Usado por: state/app_controller.dart, screens/category_detail_screen.dart
-// Depende de: models/task.dart, models/daily_log.dart
-// Notas: Dart puro. Solo selecciona: el borrado local y en Firebase lo hace el
-//   controlador con deleteTask. Lo pendiente, lo no realizado (requiere
-//   seguimiento) y lo que aún no está en la memoria nunca se selecciona.
+// Qué hace: Decide qué registros individuales ya cumplieron los 30 días de
+//   conservación y qué debe recordar la racha de ellos.
+// Usado por: screens/category_detail_screen.dart, state/app_controller.dart
+// Depende de: models/daily_log.dart, models/task.dart
+// Notas: Dart puro. Lo pendiente, lo no realizado y lo que aún no está en la
+//   memoria nunca se selecciona.
 import '../models/daily_log.dart';
 import '../models/task.dart';
 

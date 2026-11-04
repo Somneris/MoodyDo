@@ -1,3 +1,8 @@
+// Qué hace: Anima una tarea recién guardada hacia su destino real: calendario, hoy
+//   o pendientes.
+// Usado por: screens/flows.dart, screens/shell_screen.dart
+// Depende de: models/task.dart, theme/app_theme.dart
+// Notas: Solo se lanza tras un guardado exitoso.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

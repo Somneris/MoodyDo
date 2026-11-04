@@ -1,3 +1,9 @@
+// Qué hace: Aprendizaje por franja horaria: ajusta de forma acotada e idempotente
+//   la compatibilidad de cada categoría y la energía por hora.
+// Usado por: state/app_controller.dart
+// Depende de: models/task.dart, models/user_profile.dart
+// Notas: Dart puro. Complementa a category_memory.dart, que guarda los agregados
+//   por categoría.
 import '../models/task.dart';
 import '../models/user_profile.dart';
 

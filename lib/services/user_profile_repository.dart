@@ -1,3 +1,9 @@
+// Qué hace: Persistencia local del perfil y aviso de cambios para sincronizar.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart,
+//   services/memory_storage.dart, services/scoped_storage.dart,
+//   state/app_controller.dart, state/session_controller.dart,
+//   sync/guest_migration.dart, sync/sync_service.dart
+// Depende de: models/user_profile.dart, paquete shared_preferences
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';

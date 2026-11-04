@@ -1,3 +1,4 @@
+// Cubre: el cálculo base de energía: desgaste, costo y recuperación.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/energy_calculator.dart';
 import 'package:moodydo/models/energy_state.dart';

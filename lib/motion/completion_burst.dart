@@ -1,8 +1,8 @@
-// Qué hace: animación breve al completar: un anillo verde y unas chispas salen
-//   del punto tocado, en la capa superior y sin bloquear los toques.
+// Qué hace: Animación breve al completar: un anillo verde y unas chispas salen del
+//   punto tocado.
 // Usado por: widgets/home_components.dart
 // Depende de: theme/app_theme.dart
-// Notas: con "reducir movimiento" no se muestra.
+// Notas: Con "reducir movimiento" no se muestra.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

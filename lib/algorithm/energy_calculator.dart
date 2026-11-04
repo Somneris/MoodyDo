@@ -1,3 +1,9 @@
+// Qué hace: Cálculo base de la energía: desgaste por tiempo, costo de una tarea
+//   según dificultad, ánimo y duración, y recuperación.
+// Usado por: algorithm/energy_estimator.dart, algorithm/slot_scorer.dart,
+//   state/app_controller.dart
+// Depende de: models/energy_state.dart, models/task.dart
+// Notas: Dart puro.
 import '../models/energy_state.dart';
 import '../models/task.dart';
 

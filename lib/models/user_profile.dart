@@ -1,3 +1,17 @@
+// Qué hace: Perfil del usuario: categorías, sueño, franjas productivas,
+//   disponibilidad, rutinas, preferencias e historial de aprendizaje.
+// Usado por: algorithm/agenda_replanner.dart,
+//   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
+//   algorithm/energy_estimator.dart, algorithm/insights.dart,
+//   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
+//   demo/demo_seeder.dart, demo/month_scenario.dart, demo/week_scenario.dart,
+//   screens/category_detail_screen.dart, screens/flows.dart,
+//   screens/home_screen.dart, screens/onboarding_screen.dart,
+//   screens/profile_screen.dart, services/user_profile_repository.dart,
+//   state/app_controller.dart, sync/guest_migration.dart, sync/sync_service.dart,
+//   widgets/availability_setup_sheet.dart
+// Depende de: models/category.dart
 import 'category.dart';
 
 enum UserContext { student, worker, studentAndWorker, other }

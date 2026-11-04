@@ -1,13 +1,14 @@
-// Qué hace: es la entrada única del algoritmo al planificar. Revisa lo pedido
-//   contra la agenda, la carga del día, la energía y la memoria, y devuelve una
-//   decisión con avisos breves y hasta tres opciones viables.
-// Usado por: state/app_controller.dart, widgets/recommendation_panel.dart
-// Depende de: algorithm/available_slot_generator.dart, algorithm/slot_scorer.dart,
-//   algorithm/schedule_recommendation_engine.dart, algorithm/category_memory.dart,
-//   algorithm/agenda_replanner.dart, models/task.dart, models/user_profile.dart,
-//   models/energy_state.dart
-// Notas: Dart puro y determinista. Nunca aplica cambios: el usuario elige. Nunca
-//   propone mover un compromiso fijo.
+// Qué hace: Entrada única del algoritmo al planificar: revisa lo pedido contra la
+//   agenda, la carga del día, la energía y la memoria, y devuelve avisos breves y
+//   hasta tres opciones viables.
+// Usado por: screens/flows.dart, state/app_controller.dart,
+//   widgets/recommendation_panel.dart
+// Depende de: algorithm/agenda_replanner.dart,
+//   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart
+// Notas: Dart puro y determinista. Nunca aplica cambios ni propone mover un
+//   compromiso fijo.
 import 'agenda_replanner.dart';
 import 'available_slot_generator.dart';
 import 'category_memory.dart';
@@ -455,9 +456,11 @@ class PlanAdvisor {
       ));
     }
 
-    for (final option in _recommend(base, others, profile, now, energy, margin)) {
+    // Con la hora pedida como referencia, la mejor opción queda cerca de ella.
+    final nearRequested = base.copyWith(preferredStartAt: requested);
+    for (final option in _recommend(nearRequested, others, profile, now, energy, margin)) {
       if (options.length + exclude.length >= _maxOptions) break;
-      if (!used.add(option.slot.start)) continue;
+      if (option.isUserProposal || !used.add(option.slot.start)) continue;
       options.add(PlanOption(
         kind: PlanOptionKind.recommended,
         label: _formatSlot(option.slot),

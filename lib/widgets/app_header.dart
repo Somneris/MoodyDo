@@ -1,8 +1,7 @@
-// Qué hace: encabezado fijo: racha y energía estimada a la izquierda, identidad
-//   de MoodyDo al centro y notificaciones a la derecha.
+// Qué hace: Encabezado fijo: racha y energía estimada a la izquierda, identidad al
+//   centro y notificaciones a la derecha.
 // Usado por: screens/shell_screen.dart
 // Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
-// Notas: las ranuras laterales miden igual para que la identidad quede centrada.
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';

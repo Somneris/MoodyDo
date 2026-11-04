@@ -1,15 +1,10 @@
-/// Contrato de la persistencia remota. La implementación real usa Cloud
-/// Firestore; las pruebas usan una versión en memoria que puede fallar a
-/// voluntad para simular desconexiones.
-///
-/// Estructura (ver README):
-/// - `users/{uid}`: `{profile, profileUpdatedAtMs, schemaVersion, syncedAt}`
-/// - `users/{uid}/tasks/{taskId}`: JSON de `Task` + `updatedAtMs`,
-///   `deletedAtMs` (lápida; `null` si la tarea existe) y `syncedAt`.
-/// - `users/{uid}/dailyLogs/{yyyy-MM-dd}`: registro diario + `updatedAtMs` y
-///   `syncedAt`.
-///
-/// Solo los usuarios autenticados sincronizan; el invitado nunca escribe.
+// Qué hace: Contrato de la nube y de la identidad, para poder probar la
+//   sincronización sin Firebase.
+// Usado por: demo/demo_seeder.dart, screens/welcome_screen.dart,
+//   state/session_controller.dart, sync/firebase_bootstrap.dart,
+//   sync/firebase_identity_service.dart, sync/firestore_remote_store.dart,
+//   sync/sync_service.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
 abstract interface class RemoteStore {
   /// Sube la tarea solo si la remota no es más reciente. Devuelve `false` si
   /// se descartó porque la copia remota ya era más nueva.

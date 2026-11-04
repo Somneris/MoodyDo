@@ -1,10 +1,9 @@
-// Qué hace: reproduce los sonidos breves de las acciones importantes (completar,
-//   confirmar, aceptar, aviso) y permite silenciarlos.
-// Usado por: screens/flows.dart, main.dart
-// Depende de: paquete audioplayers (Flutter no reproduce audio propio por sí solo),
-//   assets/sounds/*.wav
-// Notas: si el audio falla la app sigue funcionando. Las pruebas sustituyen
-//   [player] para comprobar qué sonaría, sin audio real.
+// Qué hace: Reproduce los sonidos breves de las acciones importantes y permite
+//   silenciarlos.
+// Usado por: main.dart, screens/flows.dart
+// Depende de: paquete audioplayers
+// Notas: Si el audio falla la app sigue funcionando. Las pruebas sustituyen el
+//   reproductor.
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 

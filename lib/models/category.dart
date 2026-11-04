@@ -1,11 +1,15 @@
-// Qué hace: define las categorías de vida del usuario y la memoria estadística
-//   por categoría y por tipo de descanso.
-// Usado por: models/user_profile.dart, algorithm/category_rules.dart,
-//   algorithm/category_memory.dart
-// Depende de: dart:math (Dart puro).
-// Notas: las estadísticas son agregados que sobreviven al borrado de los
-//   registros individuales (retención de 30 días). `Task.category` guarda el
-//   nombre de la categoría.
+// Qué hace: Define las categorías de vida y la memoria estadística por categoría y
+//   por tipo de descanso.
+// Usado por: algorithm/category_memory.dart, algorithm/category_rules.dart,
+//   algorithm/energy_estimator.dart, algorithm/insights.dart,
+//   demo/week_scenario.dart, models/user_profile.dart,
+//   screens/category_detail_screen.dart, screens/onboarding_screen.dart,
+//   screens/profile_screen.dart, services/app_settings_repository.dart,
+//   state/app_controller.dart, widgets/category_share_editor.dart,
+//   widgets/moody_dialogs.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
+// Notas: Son agregados que sobreviven al borrado de los registros individuales.
+//   Task.category guarda el nombre de la categoría.
 import 'dart:math' as math;
 
 /// Categoría de vida y porcentaje de tiempo que el usuario quiere dedicarle.

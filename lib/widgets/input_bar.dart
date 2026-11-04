@@ -1,12 +1,11 @@
-// Qué hace: barra flotante de creación. El usuario escribe, ajusta los controles
-//   rápidos y pulsa la esfera, que valida y envía todo al algoritmo. La única
-//   salida sin analizar es "Guardar como nota".
-// Usado por: screens/shell_screen.dart, screens/home_screen.dart,
-//   screens/calendar_screen.dart, screens/streak_screen.dart
+// Qué hace: Barra flotante de creación: el usuario escribe, ajusta los controles y
+//   pulsa la esfera, que valida y envía todo al algoritmo.
+// Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
+//   screens/shell_screen.dart
 // Depende de: models/task.dart, services/input_interpreter_service.dart,
-//   widgets/task_fields.dart, widgets/moody_orb.dart, theme/app_theme.dart
-// Notas: los controles viven en la misma región del campo de texto: tocarlos no
-//   cierra el teclado ni borra lo escrito.
+//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/task_fields.dart
+// Notas: La única salida sin analizar es "Guardar como nota". Tocar los controles
+//   no cierra el teclado ni borra el texto.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

@@ -1,3 +1,6 @@
+// Qué hace: Almacenamiento en memoria para el modo demostración.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, main.dart
+// Depende de: services/task_repository.dart, services/user_profile_repository.dart
 import 'task_repository.dart';
 import 'user_profile_repository.dart';
 

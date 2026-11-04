@@ -1,3 +1,11 @@
+// Qué hace: Marco común de los diálogos y hojas de la app.
+// Usado por: screens/flows.dart, screens/shell_screen.dart,
+//   screens/welcome_screen.dart, widgets/availability_setup_sheet.dart,
+//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
+//   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
+//   widgets/recommendation_panel.dart, widgets/sync_section.dart,
+//   widgets/task_sheets.dart
+// Depende de: theme/app_theme.dart, widgets/ui_kit.dart
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';

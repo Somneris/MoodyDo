@@ -41,13 +41,15 @@ service cloud.firestore {
           && (data().deletedAtMs == null || data().deletedAtMs is int)
           && (!('title' in data())
               || (data().title is string && data().title.size() <= 500))
-          // Un evento vigente necesita fecha y hora (las lápidas no).
+          // Un evento vigente necesita fecha y hora, salvo que sea de todo el
+          // día (las lápidas no).
           && (data().deletedAtMs != null
               || !('type' in data())
               || data().type == 'task'
               || (data().type == 'event'
                   && data().scheduledDate is string
-                  && data().scheduledHour is int));
+                  && (data().scheduledHour is int
+                      || ('allDay' in data() && data().allDay == true))));
       }
 
       match /dailyLogs/{dateKey} {

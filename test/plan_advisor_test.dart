@@ -89,6 +89,16 @@ void main() {
       }
     });
 
+    test('la opción recomendada queda cerca de la hora pedida', () {
+      final meeting = task('Reunión', hour: 15, fixed: true, type: TaskType.event);
+      final decision = evaluate(draftAt(15), [meeting]);
+      final recommended = decision.options.where((o) => o.kind == PlanOptionKind.recommended);
+      expect(recommended, isNotEmpty);
+      for (final option in recommended) {
+        expect(option.slot!.start.difference(DateTime(2026, 11, 9, 15)).inDays.abs(), lessThanOrEqualTo(1));
+      }
+    });
+
     test('no ofrece mover la flexible si no tendría adónde ir', () {
       final tight = UserProfile(
         usualAvailability: [

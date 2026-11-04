@@ -1,14 +1,10 @@
-// Qué hace: escenario reproducible de una semana (lunes 9 a domingo 15 de noviembre
-//   de 2026) de un estudiante que también trabaja, con todos los casos de prueba:
-//   eventos fijos y flexibles, jornada sobrecargada, vencidas, reprogramadas,
-//   completadas tarde y duraciones desconocidas.
-// Usado por: demo/demo_mode.dart, tool/export_week_scenario.dart,
-//   test/week_scenario_test.dart
-// Depende de: models/task.dart, models/category.dart, models/daily_log.dart,
+// Qué hace: Escenario reproducible de la semana del 9 al 15 de noviembre de 2026,
+//   con todos los casos de prueba.
+// Usado por: demo/demo_mode.dart
+// Depende de: models/category.dart, models/daily_log.dart, models/task.dart,
 //   models/user_profile.dart
-// Notas: Dart puro. Todos los ids empiezan por [WeekScenario.idPrefix]: la carga en
-//   Firebase solo toca esos documentos y repetirla no duplica nada. La memoria por
-//   categoría no se escribe aquí: la app la calcula de estas tareas al cargarlas.
+// Notas: Dart puro. Los ids empiezan por week2026-: repetir la carga no duplica. La
+//   memoria la calcula la app al cargar estas tareas.
 import '../models/category.dart';
 import '../models/daily_log.dart';
 import '../models/task.dart';

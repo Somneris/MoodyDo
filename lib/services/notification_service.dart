@@ -1,3 +1,11 @@
+// Qué hace: Notificaciones locales: mantiene los avisos al día con la agenda, sin
+//   duplicados, con historial interno y aviso diario de atrasos.
+// Usado por: main.dart, state/app_controller.dart, state/session_controller.dart,
+//   widgets/notifications_panel.dart
+// Depende de: models/task.dart, services/task_repository.dart, paquete
+//   flutter_local_notifications, paquete timezone
+// Notas: Funciona sin conexión y no depende de Firebase. Solo se entregan en
+//   Android.
 import 'dart:async';
 import 'dart:convert';
 
@@ -192,6 +200,9 @@ class NotificationService extends ChangeNotifier {
   static const overdueNoticeId = 1;
   static const maxHistory = 100;
 
+  /// Antelación del aviso de un evento próximo.
+  static const eventLeadTime = Duration(minutes: 15);
+
   final NotificationScheduler scheduler;
   final TaskStorage storage;
   final DateTime Function() _clock;
@@ -246,7 +257,9 @@ class NotificationService extends ChangeNotifier {
       final id = task.id;
       final start = task.scheduledStart;
       if (id == null || start == null || !task.isActive || !start.isAfter(now)) continue;
-      desired[idFor(id)] = (task, start);
+      // Los eventos avisan un poco antes para poder llegar; las tareas, al empezar.
+      final early = start.subtract(eventLeadTime);
+      desired[idFor(id)] = (task, task.isEvent && early.isAfter(now) ? early : start);
     }
 
     final next = <NotificationRecord>[];
@@ -275,7 +288,7 @@ class NotificationService extends ChangeNotifier {
         await scheduler.schedule(
           id: entry.key,
           title: task.isEvent ? 'Evento: ${task.title}' : 'Tarea: ${task.title}',
-          body: _body(task, start),
+          body: _body(task, task.scheduledStart ?? start),
           at: start,
         );
         next.add(NotificationRecord(

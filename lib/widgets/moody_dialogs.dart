@@ -1,9 +1,10 @@
-// Qué hace: diálogos breves de la esfera: cómo te sientes tras una tarea, qué pasó
-//   con una vencida, energía baja, panel de energía y registro de descansos.
+// Qué hace: Diálogos breves de la esfera: cómo te sientes tras una tarea, qué pasó
+//   con una vencida, energía baja y descansos.
 // Usado por: screens/flows.dart
-// Depende de: models/task.dart, models/category.dart, state/app_controller.dart,
-//   widgets/moody_orb.dart, widgets/sheets.dart, widgets/ui_kit.dart
-// Notas: solo preguntan y devuelven la respuesta; flows.dart aplica el resultado.
+// Depende de: models/category.dart, models/task.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/sheets.dart,
+//   widgets/ui_kit.dart
+// Notas: Solo preguntan; flows.dart aplica el resultado.
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';

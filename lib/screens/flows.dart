@@ -1,3 +1,16 @@
+// Qué hace: Flujos de interacción: planificar con la esfera, reprogramar,
+//   completar, vencidas, energía baja y descansos.
+// Usado por: screens/calendar_screen.dart, screens/category_detail_screen.dart,
+//   screens/home_screen.dart, screens/profile_screen.dart,
+//   screens/shell_screen.dart
+// Depende de: algorithm/plan_advisor.dart, models/task.dart,
+//   models/user_profile.dart, motion/fly_to_target.dart, services/haptics.dart,
+//   services/sound_service.dart, state/app_controller.dart,
+//   widgets/availability_setup_sheet.dart, widgets/daily_check_in.dart,
+//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
+//   widgets/sheets.dart, widgets/task_sheets.dart, paquete provider
+// Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
+//   algoritmo.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

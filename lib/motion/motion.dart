@@ -1,3 +1,7 @@
+// Qué hace: Reloj de las animaciones ambientales y carga de los shaders, con
+//   respaldo si fallan.
+// Usado por: main.dart, widgets/ambient_background.dart, widgets/moody_orb.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';

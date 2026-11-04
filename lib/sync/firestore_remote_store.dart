@@ -1,3 +1,7 @@
+// Qué hace: Lee y escribe en Firestore: tareas, perfil y registros diarios de cada
+//   usuario.
+// Usado por: sync/firebase_bootstrap.dart
+// Depende de: sync/remote_store.dart, paquete cloud_firestore
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'remote_store.dart';

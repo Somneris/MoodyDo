@@ -1,3 +1,27 @@
+// Qué hace: Estado de la app y casos de uso: tareas, planificación, memoria,
+//   energía, vencidas y retención.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
+//   main.dart, screens/calendar_screen.dart, screens/category_detail_screen.dart,
+//   screens/flows.dart, screens/home_screen.dart, screens/onboarding_screen.dart,
+//   screens/profile_screen.dart, screens/session_gate.dart,
+//   screens/shell_screen.dart, screens/streak_screen.dart,
+//   state/session_controller.dart, widgets/daily_check_in.dart,
+//   widgets/demo_seed_section.dart, widgets/moody_dialogs.dart,
+//   widgets/notifications_panel.dart, widgets/recommendation_panel.dart,
+//   widgets/sync_section.dart
+// Depende de: algorithm/agenda_replanner.dart,
+//   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
+//   algorithm/category_rules.dart, algorithm/energy_calculator.dart,
+//   algorithm/energy_estimator.dart, algorithm/plan_advisor.dart,
+//   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart,
+//   services/app_settings_repository.dart, services/daily_log_repository.dart,
+//   services/notification_service.dart, services/retention_service.dart,
+//   services/scoped_storage.dart, services/task_repository.dart,
+//   services/user_profile_repository.dart, sync/sync_service.dart,
+//   widgets/day_timeline.dart
+// Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -8,7 +32,6 @@ import '../algorithm/category_memory.dart';
 import '../algorithm/category_rules.dart';
 import '../algorithm/energy_calculator.dart';
 import '../algorithm/energy_estimator.dart';
-import '../algorithm/greeting_engine.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
@@ -26,6 +49,7 @@ import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
 import '../sync/sync_service.dart';
+import '../widgets/day_timeline.dart' show RoutineBlock;
 
 /// Resultado de una operación que la interfaz comunica al usuario.
 class ActionResult {
@@ -319,11 +343,6 @@ class AppController extends ChangeNotifier {
   List<Task> get completedToday =>
       todayTasks.where((task) => task.isCompleted).toList();
 
-  /// Tarea actual o próxima del día para la tarjeta "En este momento":
-  /// la que está ocurriendo, la siguiente que empieza o, si todas las de hoy
-  /// ya pasaron, la pendiente más importante.
-  Task? get currentTask => NowSelector.currentOrNext(pendingToday, now: now);
-
   double get todayProgress {
     final total = todayTasks.length;
     return total == 0 ? 0 : completedToday.length / total;
@@ -343,11 +362,6 @@ class AppController extends ChangeNotifier {
     archivedCompleted: _profile.history.archivedCompleted,
   );
 
-  DayContext get dayContext => DayContext(
-    pendingToday: pendingToday.length,
-    streakDays: streak.currentStreak,
-  );
-
   List<Task> tasksOn(DateTime day) => _sorted(_tasks.where(
     (task) => _isSameDay(task.scheduledDate, day) && task.resolution == null && !task.isNote,
   ));
@@ -355,6 +369,16 @@ class AppController extends ChangeNotifier {
   List<Task> get unscheduledTasks => _sorted(
     _tasks.where((task) => task.scheduledDate == null && task.isActive),
   );
+
+  /// Rutinas fijas de un día, para mostrarlas como tiempo ocupado.
+  List<RoutineBlock> routinesOn(DateTime day) {
+    final weekday = Weekday.values[day.weekday - 1];
+    return [
+      for (final routine in _profile.fixedRoutines)
+        if (routine.timeRange.weekdays.contains(weekday))
+          RoutineBlock(routine.name, routine.timeRange.startMinuteOfDay, routine.timeRange.endMinuteOfDay),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+  }
 
   /// Anotaciones: no intervienen en la planificación hasta convertirlas.
   List<Task> get notes => _sorted(_tasks.where((task) => task.isNote && !task.isClosed));

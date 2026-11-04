@@ -1,12 +1,11 @@
-// Qué hace: panel de la esfera. Conversa con el usuario: pregunta cuándo o cuánto
-//   dura si hace falta, muestra brevemente que analiza y presenta los avisos y
-//   las opciones del algoritmo. Nada se guarda hasta que el usuario elige.
+// Qué hace: Panel de la esfera: pregunta cuándo o cuánto dura si hace falta,
+//   analiza brevemente y presenta avisos y opciones.
 // Usado por: screens/flows.dart
-// Depende de: algorithm/plan_advisor.dart, models/task.dart,
+// Depende de: algorithm/plan_advisor.dart, models/task.dart, services/haptics.dart,
 //   services/input_interpreter_service.dart, state/app_controller.dart,
-//   widgets/moody_orb.dart, widgets/sheets.dart, widgets/task_fields.dart
-// Notas: si guardar falla, el panel sigue abierto con el error y permite
-//   reintentar sin perder la selección.
+//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/sheets.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Notas: Nada se guarda hasta que el usuario elige; si falla, permite reintentar.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

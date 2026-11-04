@@ -1,11 +1,11 @@
-// Qué hace: estima la energía disponible del usuario: punto de partida según su
-//   sueño, reporte del día, desgaste, franjas productivas, respuestas tras las
-//   tareas y descansos, cuya recuperación aprende por tipo.
-// Usado por: state/app_controller.dart, screens/profile_screen.dart
-// Depende de: algorithm/energy_calculator.dart, models/energy_state.dart,
-//   models/category.dart, models/task.dart, models/user_profile.dart
-// Notas: Dart puro. Es una herramienta de planificación, no una medición médica:
-//   el reporte del usuario siempre manda sobre la estimación.
+// Qué hace: Estima la energía disponible: punto de partida según el sueño, reporte
+//   del día, desgaste, franjas productivas, respuestas tras las tareas y descansos
+//   aprendidos.
+// Usado por: state/app_controller.dart
+// Depende de: algorithm/energy_calculator.dart, models/category.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart
+// Notas: Dart puro. Herramienta de planificación, no una medición médica: el
+//   reporte del usuario manda.
 import 'energy_calculator.dart';
 import '../models/category.dart';
 import '../models/energy_state.dart';

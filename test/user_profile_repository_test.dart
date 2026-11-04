@@ -1,3 +1,4 @@
+// Cubre: la persistencia local del perfil y su compatibilidad con datos antiguos.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/models/user_profile.dart';
 import 'package:moodydo/services/user_profile_repository.dart';

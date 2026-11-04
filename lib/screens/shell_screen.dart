@@ -1,3 +1,15 @@
+// Qué hace: Contenedor principal: fondo, encabezado, páginas, barra de creación
+//   flotante y navegación inferior.
+// Usado por: screens/session_gate.dart
+// Depende de: motion/fly_to_target.dart, screens/calendar_screen.dart,
+//   screens/flows.dart, screens/home_screen.dart, screens/profile_screen.dart,
+//   services/haptics.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/guest_migration.dart, theme/app_theme.dart,
+//   widgets/ambient_background.dart, widgets/app_header.dart,
+//   widgets/bottom_nav.dart, widgets/daily_check_in.dart, widgets/input_bar.dart,
+//   widgets/notifications_panel.dart, widgets/sheets.dart, paquete provider
+// Notas: La sección activa tiene una sola fuente de verdad para que el encabezado
+//   no rebote al saltar de página.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

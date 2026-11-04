@@ -1,3 +1,9 @@
+// Qué hace: Nivel de energía en un instante y resultado de actualizarlo.
+// Usado por: algorithm/agenda_replanner.dart, algorithm/energy_calculator.dart,
+//   algorithm/energy_estimator.dart, algorithm/plan_advisor.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
+//   services/app_settings_repository.dart, state/app_controller.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
 class EnergyState {
   EnergyState({required num currentEnergy, DateTime? updatedAt})
     : currentEnergy = currentEnergy.clamp(minimum, maximum).toDouble(),

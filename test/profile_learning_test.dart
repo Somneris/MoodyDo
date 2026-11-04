@@ -1,3 +1,4 @@
+// Cubre: el aprendizaje por franja: muestras, duplicados y límites del ajuste.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/profile_learning.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';

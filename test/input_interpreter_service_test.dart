@@ -1,3 +1,5 @@
+// Cubre: la interpretación del texto: fechas, horas, duraciones, rangos y categoría
+// sugerida.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/services/input_interpreter_service.dart';
 

@@ -1,10 +1,10 @@
-// Qué hace: dibuja un día de dos formas: la línea de tiempo de Home (lista con
-//   horas y espacios libres) y la rejilla de 24 horas del Calendario, donde
-//   tocar un espacio vacío crea una actividad a esa hora.
-// Usado por: screens/home_screen.dart, screens/calendar_screen.dart
-// Depende de: models/task.dart, widgets/home_components.dart, widgets/ui_kit.dart,
-//   theme/app_theme.dart
-// Notas: solo presenta. Crear, abrir y completar llegan como funciones.
+// Qué hace: Dibuja un día de dos formas: la línea de tiempo de Home y la rejilla de
+//   24 horas del Calendario.
+// Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
+//   state/app_controller.dart
+// Depende de: models/task.dart, theme/app_theme.dart, widgets/home_components.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Notas: Solo presenta; crear, abrir y completar llegan como funciones.
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
@@ -12,6 +12,15 @@ import '../theme/app_theme.dart';
 import 'home_components.dart';
 import 'task_fields.dart' show formatDuration;
 import 'ui_kit.dart';
+
+/// Bloque de una rutina fija de ese día, en minutos desde medianoche.
+class RoutineBlock {
+  const RoutineBlock(this.name, this.start, this.end);
+
+  final String name;
+  final int start;
+  final int end;
+}
 
 /// Fin real de una actividad: sin duración conocida no se le asume ocupación.
 DateTime _endOf(Task task) => task.hasKnownDuration ? task.scheduledEnd! : task.scheduledStart!;
@@ -28,6 +37,7 @@ class DayTimeline extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onToggle,
+    this.routines = const [],
     required this.onCreateAt,
   });
 
@@ -41,6 +51,9 @@ class DayTimeline extends StatelessWidget {
   final ValueChanged<Task> onOpen;
   final ValueChanged<Task> onToggle;
   final ValueChanged<DateTime> onCreateAt;
+
+  /// Rutinas fijas: ocupan tiempo, así que no cuentan como espacio libre.
+  final List<RoutineBlock> routines;
 
   /// Espacio mínimo que vale la pena mostrar como libre.
   static const _minimumGap = Duration(minutes: 15);
@@ -65,14 +78,20 @@ class DayTimeline extends StatelessWidget {
       rows.add(_FreeRow(start: start, end: end, onTap: () => onCreateAt(start)));
     }
 
-    for (final task in timed) {
-      addGap(cursor, task.scheduledStart);
-      rows.add(_TimedRow(
-        task: task,
-        onOpen: () => onOpen(task),
-        onToggle: () => onToggle(task),
-      ));
-      final end = _endOf(task);
+    // Actividades y rutinas en orden; una rutina nunca se presenta como libre.
+    final items = <(DateTime, DateTime, Widget)>[
+      for (final task in timed)
+        (
+          task.scheduledStart!,
+          _endOf(task),
+          _TimedRow(task: task, onOpen: () => onOpen(task), onToggle: () => onToggle(task)),
+        ),
+      for (final routine in routines)
+        (_at(routine.start), _at(routine.end), _RoutineRow(routine: routine)),
+    ]..sort((x, y) => x.$1.compareTo(y.$1));
+    for (final (start, end, row) in items) {
+      addGap(cursor, start);
+      rows.add(row);
       if (cursor == null || end.isAfter(cursor)) cursor = end;
     }
     addGap(cursor, until);
@@ -115,6 +134,39 @@ class _TimedRow extends StatelessWidget {
           ),
           Expanded(
             child: TaskTile(task: task, onOpen: onOpen, onToggleComplete: onToggle, hideTime: true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoutineRow extends StatelessWidget {
+  const _RoutineRow({required this.routine});
+
+  final RoutineBlock routine;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    String clock(int minutes) => TaskLabels.time(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 50,
+            child: Text(clock(routine.start), style: AppText.caption.copyWith(color: moody.textMuted)),
+          ),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: AppSurfaces.sunken(context, radius: 14),
+              child: Text(
+                '${routine.name} · hasta ${clock(routine.end)}',
+                style: AppText.caption.copyWith(color: moody.textSecondary),
+              ),
+            ),
           ),
         ],
       ),
@@ -182,6 +234,7 @@ class DayGrid extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onCreateAt,
+    this.routines = const [],
   });
 
   static const hourHeight = 60.0;
@@ -193,6 +246,7 @@ class DayGrid extends StatelessWidget {
   final DateTime now;
   final ValueChanged<Task> onOpen;
   final ValueChanged<DateTime> onCreateAt;
+  final List<RoutineBlock> routines;
 
   double _top(DateTime value, DateTime midnight) =>
       value.difference(midnight).inMinutes / 60 * hourHeight;
@@ -241,6 +295,25 @@ class DayGrid extends StatelessWidget {
                     child: Container(height: 1, color: moody.stroke),
                   ),
                 ],
+                for (final routine in routines)
+                  Positioned(
+                    top: routine.start / 60 * hourHeight + 1,
+                    left: _labelWidth + 2,
+                    right: 2,
+                    height: (routine.end - routine.start) / 60 * hourHeight - 2,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: AppSurfaces.sunken(context, radius: 10),
+                        child: Text(
+                          routine.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption.copyWith(color: moody.textMuted),
+                        ),
+                      ),
+                    ),
+                  ),
                 for (final task in timed)
                   () {
                     final slot = columns[task]!;

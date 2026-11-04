@@ -1,0 +1,185 @@
+# Qué hace: mantiene el encabezado de cada archivo de lib/: escribe "Qué hace" y
+#   "Notas" desde la tabla de abajo y calcula "Usado por" y "Depende de" leyendo
+#   los import reales, para que nunca queden desactualizados.
+# Uso: python tool/update_file_headers.py        (escribe)
+#      python tool/update_file_headers.py --check (solo avisa; falla si hay diferencias)
+# Notas: los archivos generados, como firebase_options.dart, no llevan encabezado.
+import os
+import posixpath
+import re
+import sys
+
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+LIB = os.path.join(ROOT, 'lib')
+SKIP = {'firebase_options.dart'}
+
+DOCS = {
+    'main.dart': ('Punto de entrada: inicia Firebase y las notificaciones, y arma la app con su tema y sus preferencias.', None),
+    'algorithm/agenda_replanner.dart': ('Propone mover actividades al posponer, interrumpir o chocar; valida que el resultado no cree solapamientos.', 'Dart puro. Nunca aplica cambios: el usuario confirma.'),
+    'algorithm/available_slot_generator.dart': ('Calcula los espacios libres donde cabe una tarea: disponibilidad menos rutinas, eventos y tareas agendadas, recortada a ahora y a su fecha límite.', 'Dart puro. Es la restricción dura del algoritmo: lo que no sale de aquí no se recomienda.'),
+    'algorithm/category_memory.dart': ('Memoria del algoritmo por categoría: suma los resultados reales de las tareas y deduce márgenes, duraciones sugeridas y patrones.', 'Dart puro. Cada categoría aprende por separado y las conclusiones exigen una muestra mínima.'),
+    'algorithm/category_rules.dart': ('Reglas de las categorías: valores iniciales, reparto automático de porcentajes para sumar 100 y límites de categorías activas.', 'Dart puro. Devuelve listas nuevas; no guarda nada.'),
+    'algorithm/energy_calculator.dart': ('Cálculo base de la energía: desgaste por tiempo, costo de una tarea según dificultad, ánimo y duración, y recuperación.', 'Dart puro.'),
+    'algorithm/energy_estimator.dart': ('Estima la energía disponible: punto de partida según el sueño, reporte del día, desgaste, franjas productivas, respuestas tras las tareas y descansos aprendidos.', 'Dart puro. Herramienta de planificación, no una medición médica: el reporte del usuario manda.'),
+    'algorithm/insights.dart': ('Convierte la memoria en recomendaciones breves para el Perfil, cada una con los datos de los que sale.', 'Dart puro. Describe lo observado sin afirmar causas y calla si la muestra es insuficiente.'),
+    'algorithm/plan_advisor.dart': ('Entrada única del algoritmo al planificar: revisa lo pedido contra la agenda, la carga del día, la energía y la memoria, y devuelve avisos breves y hasta tres opciones viables.', 'Dart puro y determinista. Nunca aplica cambios ni propone mover un compromiso fijo.'),
+    'algorithm/profile_learning.dart': ('Aprendizaje por franja horaria: ajusta de forma acotada e idempotente la compatibilidad de cada categoría y la energía por hora.', 'Dart puro. Complementa a category_memory.dart, que guarda los agregados por categoría.'),
+    'algorithm/schedule_recommendation_engine.dart': ('Recorre los espacios libres, puntúa cada inicio posible y selecciona la mejor opción y alternativas variadas.', 'Dart puro y determinista.'),
+    'algorithm/slot_scorer.dart': ('Función de puntuación: da de 0 a 100 a una franja según prioridad, energía, urgencia, hora deseada, satisfacción, preferencias y balance de categorías.', 'Dart puro. Los pesos están en SlotScoringWeights y deben sumar 1.'),
+    'algorithm/streak_calculator.dart': ('Calcula la racha de constancia y los logros. Un día cuenta si se completó al menos una actividad; la racha sigue viva si la última fue ayer.', 'Dart puro. No se persiste: se deriva de las tareas y de los días archivados por la retención.'),
+    'demo/demo_mode.dart': ('Modos de demostración y reloj de pruebas: cargan escenarios en memoria, sin tocar Firebase ni los datos reales.', 'Se activan con --dart-define.'),
+    'demo/demo_seeder.dart': ('Carga el escenario de un mes en la cuenta designada, de forma repetible y con la sesión del propio usuario.', None),
+    'demo/month_scenario.dart': ('Escenario sintético y determinista de un mes de uso, para validar el algoritmo y generar el informe.', 'Las métricas que produce son sintéticas: no describen a personas reales.'),
+    'demo/week_scenario.dart': ('Escenario reproducible de la semana del 9 al 15 de noviembre de 2026, con todos los casos de prueba.', 'Dart puro. Los ids empiezan por week2026-: repetir la carga no duplica. La memoria la calcula la app al cargar estas tareas.'),
+    'models/category.dart': ('Define las categorías de vida y la memoria estadística por categoría y por tipo de descanso.', 'Son agregados que sobreviven al borrado de los registros individuales. Task.category guarda el nombre de la categoría.'),
+    'models/daily_log.dart': ('Registro diario de energía y ánimo, con la fecha local como clave.', None),
+    'models/energy_state.dart': ('Nivel de energía en un instante y resultado de actualizarlo.', None),
+    'models/task.dart': ('Modelo de tareas, eventos y anotaciones: horario, fecha límite, prioridad, estados de cumplimiento y su resultado real.', 'Formato compatible: los campos nuevos son opcionales y los datos antiguos se siguen leyendo.'),
+    'models/user_profile.dart': ('Perfil del usuario: categorías, sueño, franjas productivas, disponibilidad, rutinas, preferencias e historial de aprendizaje.', None),
+    'motion/completion_burst.dart': ('Animación breve al completar: un anillo verde y unas chispas salen del punto tocado.', 'Con "reducir movimiento" no se muestra.'),
+    'motion/fly_to_target.dart': ('Anima una tarea recién guardada hacia su destino real: calendario, hoy o pendientes.', 'Solo se lanza tras un guardado exitoso.'),
+    'motion/motion.dart': ('Reloj de las animaciones ambientales y carga de los shaders, con respaldo si fallan.', None),
+    'screens/calendar_screen.dart': ('Calendario: semana o mes para elegir el día y rejilla de 24 horas. Tocar un espacio vacío abre la creación a esa hora.', None),
+    'screens/category_detail_screen.dart': ('Detalle de una categoría: lo que se quiere dedicarle frente a lo que muestra la memoria, recomendaciones y actividades por semana.', 'Las métricas salen de la memoria agregada; la lista solo muestra los registros conservados.'),
+    'screens/flows.dart': ('Flujos de interacción: planificar con la esfera, reprogramar, completar, vencidas, energía baja y descansos.', 'Coordina diálogos y mensajes; las reglas viven en AppController y en el algoritmo.'),
+    'screens/home_screen.dart': ('Pantalla principal: responde "¿Qué tengo que hacer hoy?" con esfera, progreso, línea de tiempo, lo que quedó por resolver, pendientes y notas.', 'No contiene reglas; lee el estado derivado del controlador.'),
+    'screens/onboarding_screen.dart': ('Cuestionario inicial con solo lo que el algoritmo usa: categorías y porcentajes, sueño, franjas productivas, disponibilidad y bloques fijos.', 'Al repetirlo se conservan el historial y la memoria.'),
+    'screens/profile_screen.dart': ('Reúne la información personal y lo aprendido: racha, recomendaciones, categorías, descanso, energía, disponibilidad y preferencias.', 'Los cambios se guardan juntos con "Guardar cambios"; el historial no se borra.'),
+    'screens/session_gate.dart': ('Decide qué mostrar según la sesión: bienvenida, cuestionario o la app.', None),
+    'screens/shell_screen.dart': ('Contenedor principal: fondo, encabezado, páginas, barra de creación flotante y navegación inferior.', 'La sección activa tiene una sola fuente de verdad para que el encabezado no rebote al saltar de página.'),
+    'screens/streak_screen.dart': ('Racha de constancia, su regla, actividad reciente y logros.', 'Se abre desde Perfil.'),
+    'screens/welcome_screen.dart': ('Bienvenida: iniciar sesión, crear cuenta o continuar como invitado.', 'Las contraseñas solo pasan por Firebase Authentication.'),
+    'services/app_settings_repository.dart': ('Ajustes locales de cada sesión: nombre, energía actual, último descanso y qué tareas diarias ya se hicieron.', 'No se sincronizan.'),
+    'services/daily_log_repository.dart': ('Guarda los registros diarios de energía, uno por día local.', None),
+    'services/haptics.dart': ('Respuesta táctil escasa e intencional, que se puede desactivar.', None),
+    'services/input_interpreter_service.dart': ('Interpreta el texto libre con reglas en español: título, fecha, hora, rango, duración, fecha límite y categoría sugerida.', 'No usa IA. La categoría sugerida nunca se asigna sola.'),
+    'services/memory_storage.dart': ('Almacenamiento en memoria para el modo demostración.', None),
+    'services/notification_service.dart': ('Notificaciones locales: mantiene los avisos al día con la agenda, sin duplicados, con historial interno y aviso diario de atrasos.', 'Funciona sin conexión y no depende de Firebase. Solo se entregan en Android.'),
+    'services/retention_service.dart': ('Decide qué registros individuales ya cumplieron los 30 días de conservación y qué debe recordar la racha de ellos.', 'Dart puro. Lo pendiente, lo no realizado y lo que aún no está en la memoria nunca se selecciona.'),
+    'services/scoped_storage.dart': ('Separa los datos por ámbito (invitado o cuenta) con un prefijo en el almacenamiento.', None),
+    'services/sound_service.dart': ('Reproduce los sonidos breves de las acciones importantes y permite silenciarlos.', 'Si el audio falla la app sigue funcionando. Las pruebas sustituyen el reproductor.'),
+    'services/task_repository.dart': ('Persistencia local de las tareas, con lápidas de borrado y aviso de cambios para sincronizar.', None),
+    'services/user_profile_repository.dart': ('Persistencia local del perfil y aviso de cambios para sincronizar.', None),
+    'state/app_controller.dart': ('Estado de la app y casos de uso: tareas, planificación, memoria, energía, vencidas y retención.', 'Las pantallas solo hablan con este controlador; aquí no hay interfaz.'),
+    'state/device_preferences.dart': ('Preferencias del dispositivo, comunes a todas las sesiones: tema, vibración y sonidos.', None),
+    'state/session_controller.dart': ('Sesión actual: bienvenida, invitado o cuenta; crea un controlador por ámbito para que los datos nunca se mezclen.', None),
+    'sync/firebase_bootstrap.dart': ('Inicia Firebase. Si falla, la app sigue en modo invitado.', None),
+    'sync/firebase_identity_service.dart': ('Identidad con Firebase Authentication: registro, inicio y cierre de sesión y recuperación de contraseña.', 'Las contraseñas nunca se guardan fuera de Firebase Authentication.'),
+    'sync/firestore_remote_store.dart': ('Lee y escribe en Firestore: tareas, perfil y registros diarios de cada usuario.', None),
+    'sync/guest_migration.dart': ('Lleva los datos de invitado a una cuenta sin duplicar y sin borrar nada hasta verificarlo.', None),
+    'sync/remote_store.dart': ('Contrato de la nube y de la identidad, para poder probar la sincronización sin Firebase.', None),
+    'sync/sync_service.dart': ('Sincroniza por cuenta: cola persistente, subidas que no pisan versiones más nuevas y descargas incrementales.', 'Los cambios sin conexión esperan en la cola hasta recuperar la red.'),
+    'theme/app_theme.dart': ('Sistema visual: colores, tipografía, superficies y tema claro y oscuro.', None),
+    'widgets/ambient_background.dart': ('Fondo con luces muy tenues azul y verde, animado con un shader.', 'Se pausa fuera de pantalla y en segundo plano.'),
+    'widgets/app_header.dart': ('Encabezado fijo: racha y energía estimada a la izquierda, identidad al centro y notificaciones a la derecha.', None),
+    'widgets/availability_setup_sheet.dart': ('Editor de rangos semanales de disponibilidad y rutinas.', None),
+    'widgets/bottom_nav.dart': ('Navegación inferior: Calendario, MoodyDo (Inicio) y Perfil.', None),
+    'widgets/category_share_editor.dart': ('Editor visual de categorías: barra de proporción, un deslizador por categoría que reparte el resto para sumar 100 %, añadir y archivar.', 'No guarda nada; avisa de cada cambio.'),
+    'widgets/daily_check_in.dart': ('Panel del registro diario de energía y ánimo.', None),
+    'widgets/day_timeline.dart': ('Dibuja un día de dos formas: la línea de tiempo de Home y la rejilla de 24 horas del Calendario.', 'Solo presenta; crear, abrir y completar llegan como funciones.'),
+    'widgets/demo_seed_section.dart': ('Sección de Perfil para cargar la demostración en la cuenta designada.', None),
+    'widgets/home_components.dart': ('Tarjeta simple de una tarea o evento y su control para completarla.', None),
+    'widgets/input_bar.dart': ('Barra flotante de creación: el usuario escribe, ajusta los controles y pulsa la esfera, que valida y envía todo al algoritmo.', 'La única salida sin analizar es "Guardar como nota". Tocar los controles no cierra el teclado ni borra el texto.'),
+    'widgets/leaf_logo.dart': ('Hoja de la marca, dibujada con código.', None),
+    'widgets/moody_dialogs.dart': ('Diálogos breves de la esfera: cómo te sientes tras una tarea, qué pasó con una vencida, energía baja y descansos.', 'Solo preguntan; flows.dart aplica el resultado.'),
+    'widgets/moody_orb.dart': ('La esfera de MoodyDo: reacciona a la energía, el progreso, el análisis y las confirmaciones.', 'Usa un shader, con un pintor de respaldo si no carga.'),
+    'widgets/notifications_panel.dart': ('Panel con el historial interno de notificaciones.', None),
+    'widgets/recommendation_panel.dart': ('Panel de la esfera: pregunta cuándo o cuánto dura si hace falta, analiza brevemente y presenta avisos y opciones.', 'Nada se guarda hasta que el usuario elige; si falla, permite reintentar.'),
+    'widgets/sheets.dart': ('Marco común de los diálogos y hojas de la app.', None),
+    'widgets/sync_section.dart': ('Sección de Perfil con el estado de la cuenta y de la sincronización.', None),
+    'widgets/task_fields.dart': ('Controles rápidos de una tarea o evento: categoría con búsqueda y cuatro iconos (Tiempo, Energía, Prioridad, Satisfacción).', 'Viven en la región del campo de texto: tocarlos no cierra el teclado.'),
+    'widgets/task_sheets.dart': ('Panel de detalles de una tarea, evento o nota: se edita en el sitio y ofrece completar, reprogramar, planificar o eliminar.', 'No guarda nada; devuelve la acción a flows.dart.'),
+    'widgets/ui_kit.dart': ('Componentes base: tarjeta, botón principal con relieve, chips, estados vacíos y etiquetas de los datos.', None),
+}
+
+IMPORT = re.compile(r"^import\s+'([^']+)'", re.M)
+
+
+def files():
+    found = []
+    for folder, _, names in os.walk(LIB):
+        for name in names:
+            if name.endswith('.dart') and name not in SKIP:
+                found.append(os.path.relpath(os.path.join(folder, name), LIB).replace(os.sep, '/'))
+    return sorted(found)
+
+
+def strip_header(text):
+    lines = text.split('\n')
+    if lines and lines[0].startswith('// Qué hace:'):
+        i = 0
+        while i < len(lines) and lines[i].startswith('//'):
+            i += 1
+        lines = lines[i:]
+    return '\n'.join(lines).lstrip('\n')
+
+
+def wrap(prefix, text):
+    words, out, line = text.split(), [], prefix
+    for word in words:
+        if len(line) + len(word) + 1 > 84 and line.strip() != prefix.strip():
+            out.append(line)
+            line = '//   ' + word
+        else:
+            line = (line + ' ' + word) if not line.endswith(': ') and line != prefix else line + word
+    out.append(line)
+    return out
+
+
+def main():
+    check = '--check' in sys.argv
+    paths = files()
+    sources = {}
+    for path in paths:
+        raw = open(os.path.join(LIB, path), encoding='utf-8', newline='').read()
+        sources[path] = (raw, strip_header(raw.replace('\r\n', '\n')))
+    deps = {}
+    for path, (_, body) in sources.items():
+        local = set()
+        for target in IMPORT.findall(body):
+            if target.startswith('dart:') or target.startswith('package:flutter/'):
+                continue
+            if target.startswith('package:'):
+                if target.startswith('package:moodydo/'):
+                    local.add(target[len('package:moodydo/'):])
+                continue
+            local.add(posixpath.normpath(posixpath.join(posixpath.dirname(path), target)))
+        deps[path] = local
+    used = {path: sorted(p for p, d in deps.items() if path in d) for path in paths}
+    missing = [path for path in paths if path not in DOCS]
+    stale = [path for path in DOCS if path not in paths]
+    if missing or stale:
+        print('Sin descripción:', missing, '\nDescripción sin archivo:', stale)
+        return 1
+    changed = 0
+    changed_paths = []
+    for path in paths:
+        raw, body = sources[path]
+        what, notes = DOCS[path]
+        packages = sorted(
+            t[len('package:'):].split('/')[0]
+            for t in IMPORT.findall(body)
+            if t.startswith('package:') and not t.startswith('package:flutter/') and not t.startswith('package:moodydo/')
+        )
+        header = wrap('// Qué hace: ', what)
+        header += wrap('// Usado por: ', ', '.join(used[path]) or 'punto de entrada')
+        external = [f'paquete {name}' for name in dict.fromkeys(packages)]
+        header += wrap('// Depende de: ', ', '.join(sorted(deps[path]) + external) or 'nada del proyecto (Dart puro o solo Flutter)')
+        if notes:
+            header += wrap('// Notas: ', notes)
+        new = '\n'.join(header) + '\n' + body
+        if '\r\n' in raw:
+            new = new.replace('\n', '\r\n')
+        if new != raw:
+            changed += 1
+            changed_paths.append(path)
+            if not check:
+                open(os.path.join(LIB, path), 'w', encoding='utf-8', newline='').write(new)
+    orphans = [p for p in paths if not used[p] and p != 'main.dart']
+    print(f'{len(paths)} archivos, {changed} con cambios.', changed_paths if check else '')
+    if orphans:
+        print('Huérfanos (nadie los importa):', orphans)
+    return 1 if check and changed else 0
+
+
+sys.exit(main())

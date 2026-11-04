@@ -1,3 +1,8 @@
+// Qué hace: Fondo con luces muy tenues azul y verde, animado con un shader.
+// Usado por: screens/onboarding_screen.dart, screens/session_gate.dart,
+//   screens/shell_screen.dart, screens/welcome_screen.dart
+// Depende de: motion/motion.dart, theme/app_theme.dart
+// Notas: Se pausa fuera de pantalla y en segundo plano.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 

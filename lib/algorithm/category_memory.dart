@@ -1,10 +1,10 @@
-// Qué hace: memoria del algoritmo por categoría: suma los resultados reales de
-//   las tareas y deduce márgenes, duraciones sugeridas y patrones.
-// Usado por: algorithm/plan_advisor.dart, algorithm/insights.dart,
-//   state/app_controller.dart, services/retention_service.dart
-// Depende de: models/task.dart, models/category.dart, models/user_profile.dart
-// Notas: Dart puro. Cada categoría aprende por separado; nada se generaliza a
-//   las demás. Las conclusiones exigen una muestra mínima.
+// Qué hace: Memoria del algoritmo por categoría: suma los resultados reales de las
+//   tareas y deduce márgenes, duraciones sugeridas y patrones.
+// Usado por: algorithm/insights.dart, algorithm/plan_advisor.dart,
+//   screens/category_detail_screen.dart, state/app_controller.dart
+// Depende de: models/category.dart, models/task.dart, models/user_profile.dart
+// Notas: Dart puro. Cada categoría aprende por separado y las conclusiones exigen
+//   una muestra mínima.
 import '../models/category.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';

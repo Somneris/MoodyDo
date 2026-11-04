@@ -1,3 +1,15 @@
+// Qué hace: Componentes base: tarjeta, botón principal con relieve, chips, estados
+//   vacíos y etiquetas de los datos.
+// Usado por: main.dart, screens/calendar_screen.dart,
+//   screens/category_detail_screen.dart, screens/home_screen.dart,
+//   screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   screens/streak_screen.dart, widgets/availability_setup_sheet.dart,
+//   widgets/category_share_editor.dart, widgets/day_timeline.dart,
+//   widgets/demo_seed_section.dart, widgets/home_components.dart,
+//   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
+//   widgets/recommendation_panel.dart, widgets/sheets.dart,
+//   widgets/sync_section.dart, widgets/task_fields.dart, widgets/task_sheets.dart
+// Depende de: models/task.dart, theme/app_theme.dart
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
@@ -375,6 +387,9 @@ class IconBubble extends StatelessWidget {
 class TaskLabels {
   TaskLabels._();
 
+  /// Reloj de la app, para que "Hoy" y "Mañana" coincidan con el de pruebas.
+  static DateTime Function() clock = DateTime.now;
+
   static String priority(int? importance) => switch (importance) {
     3 => 'Alta',
     2 => 'Media',
@@ -442,7 +457,7 @@ class TaskLabels {
   ];
 
   static String day(DateTime value, {DateTime? today}) {
-    final now = today ?? DateTime.now();
+    final now = today ?? clock();
     final d = DateTime(value.year, value.month, value.day);
     final t = DateTime(now.year, now.month, now.day);
     final diff = d.difference(t).inDays;

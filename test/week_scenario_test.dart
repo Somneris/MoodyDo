@@ -5,6 +5,7 @@
 // sync_service_test.dart; aquí se cubre la persistencia local sin red.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';
+import 'package:moodydo/algorithm/plan_advisor.dart';
 import 'package:moodydo/algorithm/schedule_recommendation_engine.dart';
 import 'package:moodydo/algorithm/slot_scorer.dart';
 import 'package:moodydo/demo/week_scenario.dart';
@@ -202,6 +203,31 @@ void main() {
     for (final option in recommend(overdue)) {
       expect(option.slot.start.isBefore(now), isFalse);
     }
+  });
+
+  test('la semana incluye los casos pedidos y su jueves está sobrecargado', () {
+    expect(agenda.any((t) => t.isEvent && !t.isFixed), isTrue, reason: 'evento flexible autorizado');
+    expect(agenda.any((t) => t.isEvent && t.allDay), isTrue);
+    expect(agenda.any((t) => !t.isEvent && t.rescheduleCount >= 3), isTrue);
+    expect(agenda.any((t) => t.isCompleted && (t.actualDurationMinutes ?? 0) > (t.durationMinutes ?? 0)), isTrue);
+    expect(agenda.any((t) => t.resolution == TaskResolution.notDone), isTrue);
+    expect(agenda.any((t) => t.resolution == TaskResolution.cancelled), isTrue);
+    expect(agenda.any((t) => t.isNote), isTrue);
+    expect(profile.categories.fold<int>(0, (sum, c) => sum + c.sharePercent), 100);
+    final thursday = Task(
+      id: 'x',
+      title: 'Una más',
+      category: 'Estudio',
+      importance: 2,
+      satisfaction: 3,
+      durationMinutes: 30,
+      scheduledDate: WeekScenario.day(3),
+      scheduledHour: 20,
+      scheduledMinute: 30,
+    );
+    final decision = PlanAdvisor().evaluate(draft: thursday, agenda: agenda, profile: profile, now: now);
+    expect(decision.overloaded, isTrue);
+    expect(decision.notices.join(' '), contains('cargado'));
   });
 
   test('las recomendaciones son deterministas', () {

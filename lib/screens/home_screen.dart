@@ -1,10 +1,12 @@
-// Qué hace: pantalla principal. Responde "¿Qué tengo que hacer hoy?" con un eje
-//   centrado: esfera, pregunta, progreso, línea de tiempo del día, lo que quedó
-//   por resolver, pendientes sin fecha y notas.
+// Qué hace: Pantalla principal: responde "¿Qué tengo que hacer hoy?" con esfera,
+//   progreso, línea de tiempo, lo que quedó por resolver, pendientes y notas.
 // Usado por: screens/shell_screen.dart
-// Depende de: state/app_controller.dart, screens/flows.dart,
-//   widgets/day_timeline.dart, widgets/home_components.dart, widgets/moody_orb.dart
-// Notas: no contiene reglas; lee el estado derivado del controlador.
+// Depende de: models/task.dart, models/user_profile.dart, screens/flows.dart,
+//   services/haptics.dart, state/app_controller.dart, theme/app_theme.dart,
+//   widgets/day_timeline.dart, widgets/home_components.dart,
+//   widgets/input_bar.dart, widgets/moody_orb.dart, widgets/ui_kit.dart, paquete
+//   provider
+// Notas: No contiene reglas; lee el estado derivado del controlador.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -173,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       availableFrom: from,
                       availableUntil: until,
                       now: now,
+                      routines: controller.routinesOn(now),
                       onOpen: open,
                       onToggle: toggle,
                       onCreateAt: widget.onCreateAt,

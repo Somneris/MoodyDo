@@ -1,3 +1,8 @@
+// Qué hace: Panel con el historial interno de notificaciones.
+// Usado por: screens/shell_screen.dart
+// Depende de: services/notification_service.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/sheets.dart, widgets/ui_kit.dart, paquete
+//   provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

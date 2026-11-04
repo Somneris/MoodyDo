@@ -1,9 +1,8 @@
-// Exporta el escenario de la semana (2–8 nov 2026) con la forma exacta de
-// los documentos de Firestore que usa la app.
-//
-//   dart run tool/export_week_scenario.dart [salida.json]
-//
-// Por defecto escribe build/seed/week_scenario.json (no versionado).
+// Qué hace: exporta el escenario de la semana (9 a 15 nov 2026) con la forma exacta
+//   de los documentos de Firestore, para que lo cargue seed_test_account.mjs.
+// Uso: dart run tool/export_week_scenario.dart [salida.json]
+// Depende de: lib/demo/week_scenario.dart
+// Notas: por defecto escribe build/seed/week_scenario.json, que no se versiona.
 import 'dart:convert';
 import 'dart:io';
 

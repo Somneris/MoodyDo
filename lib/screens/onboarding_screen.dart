@@ -1,10 +1,12 @@
-// Qué hace: cuestionario inicial, con solo lo que el algoritmo usa: categorías y
+// Qué hace: Cuestionario inicial con solo lo que el algoritmo usa: categorías y
 //   porcentajes, sueño, franjas productivas, disponibilidad y bloques fijos.
-// Usado por: screens/session_gate.dart, screens/profile_screen.dart
+// Usado por: screens/profile_screen.dart, screens/session_gate.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
-//   models/user_profile.dart, state/app_controller.dart,
-//   widgets/category_share_editor.dart, widgets/moody_orb.dart
-// Notas: al repetirlo se conservan el historial y la memoria.
+//   models/user_profile.dart, services/haptics.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/ambient_background.dart,
+//   widgets/category_share_editor.dart, widgets/moody_orb.dart,
+//   widgets/ui_kit.dart, paquete provider
+// Notas: Al repetirlo se conservan el historial y la memoria.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

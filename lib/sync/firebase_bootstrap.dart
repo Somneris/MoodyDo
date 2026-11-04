@@ -1,3 +1,8 @@
+// Qué hace: Inicia Firebase. Si falla, la app sigue en modo invitado.
+// Usado por: main.dart, state/session_controller.dart
+// Depende de: firebase_options.dart, sync/firebase_identity_service.dart,
+//   sync/firestore_remote_store.dart, sync/remote_store.dart, paquete
+//   cloud_firestore, paquete firebase_auth, paquete firebase_core
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';

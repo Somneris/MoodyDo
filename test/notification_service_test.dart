@@ -1,3 +1,5 @@
+// Cubre: las notificaciones: horario, sin duplicados, cancelaciones, atrasos e
+// historial.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/models/task.dart';
 import 'package:moodydo/services/notification_service.dart';
@@ -65,7 +67,23 @@ void main() {
     expect(scheduler.scheduleCalls, 2, reason: 'conciliar de nuevo no duplica');
     expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 9));
     expect(scheduler.scheduled[NotificationService.idFor('b')]!.$1, startsWith('Evento'));
+    expect(
+      scheduler.scheduled[NotificationService.idFor('b')]!.$2,
+      DateTime(2026, 11, 2, 13, 45),
+      reason: 'un evento próximo avisa antes de empezar',
+    );
     expect(notifications.upcomingCount, 2);
+  });
+
+  test('notes, all-day events and closed activities do not schedule an alert', () async {
+    final scheduler = FakeScheduler();
+    final notifications = service(scheduler, MemoryStorage());
+    await notifications.reconcile([
+      Task(id: 'nota', title: 'Nota', isNote: true, scheduledDate: DateTime(2026, 11, 2), scheduledHour: 9),
+      Task(id: 'dia', title: 'Todo el día', type: TaskType.event, allDay: true, scheduledDate: DateTime(2026, 11, 2)),
+      task('cancelada', hour: 9).copyWith(resolution: TaskResolution.cancelled),
+    ]);
+    expect(scheduler.scheduled, isEmpty);
   });
 
   test('updates when the time changes and cancels when completed or deleted', () async {

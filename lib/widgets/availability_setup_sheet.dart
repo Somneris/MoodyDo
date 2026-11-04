@@ -1,3 +1,7 @@
+// Qué hace: Editor de rangos semanales de disponibilidad y rutinas.
+// Usado por: screens/flows.dart, screens/profile_screen.dart
+// Depende de: models/user_profile.dart, theme/app_theme.dart, widgets/sheets.dart,
+//   widgets/ui_kit.dart
 import 'package:flutter/material.dart';
 
 import '../models/user_profile.dart';

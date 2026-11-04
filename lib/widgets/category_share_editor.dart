@@ -1,9 +1,9 @@
-// Qué hace: editor visual de las categorías: barra de proporción, un deslizador por
+// Qué hace: Editor visual de categorías: barra de proporción, un deslizador por
 //   categoría que reparte el resto para sumar 100 %, añadir y archivar.
 // Usado por: screens/onboarding_screen.dart, screens/profile_screen.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
-//   widgets/ui_kit.dart, theme/app_theme.dart
-// Notas: no guarda nada; avisa de cada cambio con la lista completa.
+//   theme/app_theme.dart, widgets/ui_kit.dart
+// Notas: No guarda nada; avisa de cada cambio.
 import 'package:flutter/material.dart';
 
 import '../algorithm/category_rules.dart';

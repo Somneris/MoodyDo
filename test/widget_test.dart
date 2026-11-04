@@ -1,3 +1,5 @@
+// Cubre: la interfaz: captura, planificación con la esfera, completar, energía,
+// perfil y calendario (casos 1-9, 18-20, 25, 29-30, 35).
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

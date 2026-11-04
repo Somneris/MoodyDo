@@ -1,3 +1,5 @@
+// Cubre: la función de puntuación: normalización, pesos, energía, urgencia y hora
+// deseada.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';
 import 'package:moodydo/algorithm/energy_calculator.dart';

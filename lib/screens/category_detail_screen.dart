@@ -1,11 +1,13 @@
-// Qué hace: detalle de una categoría: lo que el usuario quiere dedicarle frente a
-//   lo que muestra su memoria, recomendaciones y actividades por semana.
+// Qué hace: Detalle de una categoría: lo que se quiere dedicarle frente a lo que
+//   muestra la memoria, recomendaciones y actividades por semana.
 // Usado por: screens/profile_screen.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
-//   models/category.dart, services/retention_service.dart, state/app_controller.dart,
-//   screens/flows.dart, widgets/home_components.dart
-// Notas: las métricas salen de la memoria agregada, así que sobreviven al borrado
-//   de los registros individuales; la lista solo muestra los conservados.
+//   models/category.dart, models/task.dart, models/user_profile.dart,
+//   screens/flows.dart, services/retention_service.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/home_components.dart, widgets/ui_kit.dart,
+//   paquete provider
+// Notas: Las métricas salen de la memoria agregada; la lista solo muestra los
+//   registros conservados.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

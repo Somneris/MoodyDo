@@ -74,6 +74,10 @@ test('eventos sin fecha u hora se rechazan; tareas sin fecha se aceptan', async 
   await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t10'), task('t10', { type: 'task', scheduledDate: null })));
   await assertFails(setDoc(doc(db, 'users/alice/tasks/t11'), task('t11', { type: 'event', scheduledDate: null, scheduledHour: null })));
   await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t12'), task('t12', { type: 'event', scheduledDate: '2026-10-30T00:00:00.000', scheduledHour: 9 })));
+  // Un evento de todo el día no tiene hora; solo eso exime de ella.
+  await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t13'), task('t13', { type: 'event', allDay: true, scheduledDate: '2026-10-30T00:00:00.000', scheduledHour: null })));
+  await assertFails(setDoc(doc(db, 'users/alice/tasks/t14'), task('t14', { type: 'event', allDay: false, scheduledDate: '2026-10-30T00:00:00.000', scheduledHour: null })));
+  await assertFails(setDoc(doc(db, 'users/alice/tasks/t15'), task('t15', { type: 'event', allDay: true, scheduledDate: null })));
   // Una lápida de evento no necesita fecha.
   await assertSucceeds(setDoc(doc(db, 'users/alice/tasks/t12'), { id: 't12', updatedAtMs: 2, deletedAtMs: 2, syncedAt: serverTimestamp() }));
 });

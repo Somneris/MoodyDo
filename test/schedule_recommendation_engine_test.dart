@@ -1,3 +1,5 @@
+// Cubre: el motor de recomendaciones: mejores opciones, roles, propuesta del
+// usuario y variedad.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/schedule_recommendation_engine.dart';
 import 'package:moodydo/models/task.dart';

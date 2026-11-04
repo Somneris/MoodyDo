@@ -1,3 +1,8 @@
+// Qué hace: Sección de Perfil con el estado de la cuenta y de la sincronización.
+// Usado por: screens/profile_screen.dart
+// Depende de: screens/welcome_screen.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
+//   widgets/sheets.dart, widgets/ui_kit.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

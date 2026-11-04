@@ -1,3 +1,4 @@
+// Cubre: la persistencia local de tareas y las lápidas de borrado.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/models/task.dart';
 import 'package:moodydo/services/task_repository.dart';

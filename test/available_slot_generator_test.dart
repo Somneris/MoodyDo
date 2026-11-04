@@ -1,3 +1,5 @@
+// Cubre: el generador de espacios: duración, bloqueos, rutinas, límites y
+// horizonte.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';
 import 'package:moodydo/models/task.dart';

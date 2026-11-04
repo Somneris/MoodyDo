@@ -1,3 +1,4 @@
+// Cubre: que la interfaz funcione con un mes de datos, sin errores.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demo/month_scenario.dart';

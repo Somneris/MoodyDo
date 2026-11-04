@@ -1,3 +1,5 @@
+// Cubre: el replanificador: posponer, interrumpir, conflictos y tareas fijas que
+// nunca se mueven.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/agenda_replanner.dart';
 import 'package:moodydo/models/task.dart';

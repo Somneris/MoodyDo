@@ -1,9 +1,9 @@
-// Qué hace: panel de detalles de una tarea, evento o anotación: se edita en el
-//   sitio y ofrece completar, reprogramar, planificar o eliminar.
+// Qué hace: Panel de detalles de una tarea, evento o nota: se edita en el sitio y
+//   ofrece completar, reprogramar, planificar o eliminar.
 // Usado por: screens/flows.dart
-// Depende de: models/task.dart, widgets/task_fields.dart, widgets/sheets.dart,
-//   widgets/ui_kit.dart, theme/app_theme.dart
-// Notas: no guarda nada; devuelve la acción y la tarea editada a flows.dart.
+// Depende de: models/task.dart, theme/app_theme.dart, widgets/sheets.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Notas: No guarda nada; devuelve la acción a flows.dart.
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';

@@ -1,3 +1,4 @@
+// Cubre: invitado y cuenta, aislamiento de datos, migración y registro diario.
 import 'package:moodydo/algorithm/category_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demo/demo_seeder.dart';

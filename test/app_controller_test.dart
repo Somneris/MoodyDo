@@ -1,3 +1,4 @@
+// Cubre: los casos de uso del controlador, fallos de escritura y persistencia.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/streak_calculator.dart';
 import 'package:moodydo/models/task.dart';

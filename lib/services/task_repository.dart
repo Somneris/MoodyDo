@@ -1,3 +1,12 @@
+// Qué hace: Persistencia local de las tareas, con lápidas de borrado y aviso de
+//   cambios para sincronizar.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, main.dart,
+//   services/app_settings_repository.dart, services/daily_log_repository.dart,
+//   services/memory_storage.dart, services/notification_service.dart,
+//   services/scoped_storage.dart, state/app_controller.dart,
+//   state/device_preferences.dart, state/session_controller.dart,
+//   sync/guest_migration.dart, sync/sync_service.dart
+// Depende de: models/task.dart, paquete shared_preferences
 import 'dart:convert';
 import 'dart:math';
 

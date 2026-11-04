@@ -1,5 +1,4 @@
-// Qué hace: navegación inferior con tres destinos: Calendario, MoodyDo (Inicio)
-//   y Perfil, este último abajo a la derecha.
+// Qué hace: Navegación inferior: Calendario, MoodyDo (Inicio) y Perfil.
 // Usado por: screens/shell_screen.dart
 // Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
 import 'dart:math' as math;

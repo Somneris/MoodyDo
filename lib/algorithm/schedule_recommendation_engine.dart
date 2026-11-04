@@ -1,3 +1,10 @@
+// Qué hace: Recorre los espacios libres, puntúa cada inicio posible y selecciona la
+//   mejor opción y alternativas variadas.
+// Usado por: algorithm/agenda_replanner.dart, algorithm/plan_advisor.dart,
+//   demo/month_scenario.dart, state/app_controller.dart
+// Depende de: algorithm/available_slot_generator.dart, algorithm/slot_scorer.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart
+// Notas: Dart puro y determinista.
 import 'available_slot_generator.dart';
 import 'slot_scorer.dart';
 import '../models/energy_state.dart';

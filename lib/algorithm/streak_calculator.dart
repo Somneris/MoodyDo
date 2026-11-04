@@ -1,10 +1,9 @@
-// Qué hace: calcula la racha de constancia y los logros a partir de lo completado.
-//   Regla: un día cuenta si se completó al menos una actividad; la racha sigue viva
-//   si la última fue ayer. Mide constancia, no cantidad ni horas.
-// Usado por: state/app_controller.dart, screens/streak_screen.dart
+// Qué hace: Calcula la racha de constancia y los logros. Un día cuenta si se
+//   completó al menos una actividad; la racha sigue viva si la última fue ayer.
+// Usado por: screens/streak_screen.dart, state/app_controller.dart
 // Depende de: models/task.dart
-// Notas: Dart puro. No se persiste: se deriva de las tareas y de los días archivados
-//   por la retención.
+// Notas: Dart puro. No se persiste: se deriva de las tareas y de los días
+//   archivados por la retención.
 import '../models/task.dart';
 
 /// Resumen de constancia derivado del historial de tareas completadas.

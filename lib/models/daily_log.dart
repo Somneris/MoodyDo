@@ -1,12 +1,9 @@
-/// Registro de inicio del día: energía declarada y, opcionalmente, ánimo.
-///
-/// Hay como máximo un registro por día local (`dateKey`, `yyyy-MM-dd`), que
-/// también es su identificador al sincronizar: así no se duplican registros
-/// aunque la app se reinicie o se use en varios dispositivos.
-///
-/// El ánimo es un dato complementario autodeclarado: se guarda para el
-/// historial y los reportes, pero NO modifica la puntuación de horarios, y
-/// nunca se usa para hacer diagnósticos.
+// Qué hace: Registro diario de energía y ánimo, con la fecha local como clave.
+// Usado por: demo/demo_mode.dart, demo/month_scenario.dart,
+//   demo/week_scenario.dart, screens/profile_screen.dart,
+//   services/daily_log_repository.dart, services/retention_service.dart,
+//   state/app_controller.dart, sync/sync_service.dart, widgets/daily_check_in.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
 enum DailyMood { great, good, neutral, low, stressed }
 
 class DailyLog {

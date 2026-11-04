@@ -1,3 +1,8 @@
+// Qué hace: Panel del registro diario de energía y ánimo.
+// Usado por: screens/flows.dart, screens/shell_screen.dart
+// Depende de: models/daily_log.dart, services/haptics.dart,
+//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_orb.dart,
+//   widgets/sheets.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

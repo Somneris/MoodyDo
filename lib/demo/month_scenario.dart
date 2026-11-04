@@ -1,3 +1,11 @@
+// Qué hace: Escenario sintético y determinista de un mes de uso, para validar el
+//   algoritmo y generar el informe.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart
+// Depende de: algorithm/available_slot_generator.dart,
+//   algorithm/category_rules.dart, algorithm/schedule_recommendation_engine.dart,
+//   models/daily_log.dart, models/task.dart, models/user_profile.dart,
+//   state/app_controller.dart
+// Notas: Las métricas que produce son sintéticas: no describen a personas reales.
 import '../algorithm/category_rules.dart';
 import 'dart:math';
 

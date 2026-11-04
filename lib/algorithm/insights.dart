@@ -1,10 +1,10 @@
-// Qué hace: convierte la memoria en recomendaciones breves para el Perfil, cada
-//   una con los datos de los que sale.
-// Usado por: screens/profile_screen.dart, screens/category_detail_screen.dart
+// Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
+//   con los datos de los que sale.
+// Usado por: screens/category_detail_screen.dart, screens/profile_screen.dart
 // Depende de: algorithm/category_memory.dart, models/category.dart,
 //   models/user_profile.dart
-// Notas: Dart puro. Describe lo observado sin afirmar causas, y calla si la
-//   muestra es insuficiente.
+// Notas: Dart puro. Describe lo observado sin afirmar causas y calla si la muestra
+//   es insuficiente.
 import 'category_memory.dart';
 import '../models/category.dart';
 import '../models/user_profile.dart';

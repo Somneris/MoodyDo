@@ -1,11 +1,9 @@
-// Qué hace: controles rápidos de una tarea o evento: selector de categoría con
-//   búsqueda y cuatro iconos (Tiempo, Energía, Prioridad, Satisfacción) con su
-//   selector pequeño. No guarda nada: avisa de cada cambio.
-// Usado por: widgets/input_bar.dart, widgets/task_sheets.dart,
-//   widgets/recommendation_panel.dart
+// Qué hace: Controles rápidos de una tarea o evento: categoría con búsqueda y
+//   cuatro iconos (Tiempo, Energía, Prioridad, Satisfacción).
+// Usado por: widgets/day_timeline.dart, widgets/input_bar.dart,
+//   widgets/recommendation_panel.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, theme/app_theme.dart, widgets/ui_kit.dart
-// Notas: vive dentro de la región del campo de texto, así que tocarlo no cierra
-//   el teclado ni borra lo escrito.
+// Notas: Viven en la región del campo de texto: tocarlos no cierra el teclado.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -233,19 +231,23 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // La categoría tiene su propia fila: los iconos no cambian de sitio.
+        Center(
+          child: _CategoryPill(
+            key: const ValueKey('field-category'),
+            category: task.category,
+            open: _open == FieldGroup.category,
+            onTap: () => _toggle(FieldGroup.category),
+            onClear: () => _set(TaskField.category, task.copyWith(clearCategory: true)),
+          ),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
+          spacing: 10,
           runSpacing: 6,
           children: [
-            _CategoryPill(
-              key: const ValueKey('field-category'),
-              category: task.category,
-              open: _open == FieldGroup.category,
-              onTap: () => _toggle(FieldGroup.category),
-              onClear: () => _set(TaskField.category, task.copyWith(clearCategory: true)),
-            ),
             _GroupIcon(
               key: const ValueKey('field-time'),
               tooltip: 'Tiempo',

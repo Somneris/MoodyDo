@@ -1,3 +1,5 @@
+// Cubre: el escenario de un mes y sus validaciones; genera
+// test/scenarios/month_report.md.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

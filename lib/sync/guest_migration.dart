@@ -1,3 +1,9 @@
+// Qué hace: Lleva los datos de invitado a una cuenta sin duplicar y sin borrar nada
+//   hasta verificarlo.
+// Usado por: screens/shell_screen.dart, state/session_controller.dart
+// Depende de: models/user_profile.dart, services/daily_log_repository.dart,
+//   services/scoped_storage.dart, services/task_repository.dart,
+//   services/user_profile_repository.dart, sync/sync_service.dart
 import '../models/user_profile.dart';
 import '../services/daily_log_repository.dart';
 import '../services/scoped_storage.dart';

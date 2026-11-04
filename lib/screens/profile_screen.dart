@@ -1,11 +1,17 @@
-// Qué hace: reúne la información personal y lo que MoodyDo ha aprendido: racha,
-//   recomendaciones, categorías, descanso, energía, disponibilidad y preferencias.
+// Qué hace: Reúne la información personal y lo aprendido: racha, recomendaciones,
+//   categorías, descanso, energía, disponibilidad y preferencias.
 // Usado por: screens/shell_screen.dart
-// Depende de: algorithm/insights.dart, algorithm/category_rules.dart,
-//   algorithm/energy_estimator.dart, state/app_controller.dart,
-//   state/device_preferences.dart, widgets/category_share_editor.dart
-// Notas: los cambios se guardan juntos con "Guardar cambios"; el historial no se
-//   borra al modificarlos.
+// Depende de: algorithm/category_rules.dart, algorithm/insights.dart,
+//   models/category.dart, models/daily_log.dart, models/user_profile.dart,
+//   screens/category_detail_screen.dart, screens/flows.dart,
+//   screens/onboarding_screen.dart, screens/streak_screen.dart,
+//   services/haptics.dart, state/app_controller.dart,
+//   state/device_preferences.dart, theme/app_theme.dart,
+//   widgets/availability_setup_sheet.dart, widgets/category_share_editor.dart,
+//   widgets/demo_seed_section.dart, widgets/sync_section.dart, widgets/ui_kit.dart,
+//   paquete provider
+// Notas: Los cambios se guardan juntos con "Guardar cambios"; el historial no se
+//   borra.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

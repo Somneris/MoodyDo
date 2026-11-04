@@ -1,3 +1,8 @@
+// Qué hace: Separa los datos por ámbito (invitado o cuenta) con un prefijo en el
+//   almacenamiento.
+// Usado por: state/app_controller.dart, state/session_controller.dart,
+//   sync/guest_migration.dart
+// Depende de: services/task_repository.dart, services/user_profile_repository.dart
 import 'task_repository.dart';
 import 'user_profile_repository.dart';
 

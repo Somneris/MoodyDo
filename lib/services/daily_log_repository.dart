@@ -1,3 +1,8 @@
+// Qué hace: Guarda los registros diarios de energía, uno por día local.
+// Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/guest_migration.dart,
+//   sync/sync_service.dart
+// Depende de: models/daily_log.dart, services/task_repository.dart
 import 'dart:convert';
 
 import '../models/daily_log.dart';

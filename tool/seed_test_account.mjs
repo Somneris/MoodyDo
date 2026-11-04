@@ -1,4 +1,6 @@
-// Aprovisiona la cuenta de prueba y carga el escenario de la semana.
+// Qué hace: aprovisiona la cuenta de prueba y carga el escenario de la semana.
+// Depende de: build/seed/week_scenario.json, lib/firebase_options.dart y el SDK web
+//   de Firebase instalado en test/firestore_rules.
 //
 // Uso (desde la raíz del repositorio):
 //   dart run tool/export_week_scenario.dart
@@ -24,8 +26,8 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(root, 'test/firestore_rules/package.json'));
 const { initializeApp } = require('firebase/app');
-const { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } = require('firebase/auth');
-const { getFirestore, doc, getDoc, setDoc, serverTimestamp } = require('firebase/firestore');
+const { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, connectAuthEmulator } = require('firebase/auth');
+const { getFirestore, doc, getDoc, getDocs, collection, setDoc, serverTimestamp, connectFirestoreEmulator } = require('firebase/firestore');
 
 const email = process.env.MOODYDO_TEST_EMAIL;
 const password = process.env.MOODYDO_TEST_PASSWORD;
@@ -54,6 +56,14 @@ const scenario = JSON.parse(readFileSync(join(root, 'build/seed/week_scenario.js
 const app = initializeApp(config);
 const auth = getAuth(app);
 const db = getFirestore(app);
+// Para probar la carga sin tocar el proyecto real:
+//   firebase emulators:exec --only auth,firestore --project moodydo-783ef "node tool/seed_test_account.mjs"
+// con MOODYDO_SEED_EMULATOR=1.
+if (process.env.MOODYDO_SEED_EMULATOR === '1') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  console.log('Usando los emuladores locales.');
+}
 
 let created = false;
 let user;
@@ -119,5 +129,8 @@ if (userDoc.exists() && userDoc.data().profile) {
   report.profile = 'perfil del escenario cargado';
 }
 
+const stored = await getDocs(collection(db, 'users', user.uid, 'tasks'));
+report.scenarioDocuments = stored.docs.filter((item) => item.id.startsWith(scenario.idPrefix)).length;
+report.totalDocuments = stored.size;
 console.log(JSON.stringify(report, null, 2));
 process.exit(0);

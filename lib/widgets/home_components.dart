@@ -1,7 +1,8 @@
-// Qué hace: tarjeta simple de una tarea o evento y su control para completarla.
-// Usado por: widgets/day_timeline.dart, screens/home_screen.dart,
-//   screens/calendar_screen.dart
-// Depende de: models/task.dart, widgets/ui_kit.dart, theme/app_theme.dart
+// Qué hace: Tarjeta simple de una tarea o evento y su control para completarla.
+// Usado por: screens/calendar_screen.dart, screens/category_detail_screen.dart,
+//   screens/home_screen.dart, widgets/day_timeline.dart
+// Depende de: models/task.dart, motion/completion_burst.dart, theme/app_theme.dart,
+//   widgets/ui_kit.dart
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';

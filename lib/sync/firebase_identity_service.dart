@@ -1,3 +1,8 @@
+// Qué hace: Identidad con Firebase Authentication: registro, inicio y cierre de
+//   sesión y recuperación de contraseña.
+// Usado por: sync/firebase_bootstrap.dart
+// Depende de: sync/remote_store.dart, paquete firebase_auth
+// Notas: Las contraseñas nunca se guardan fuera de Firebase Authentication.
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'remote_store.dart';

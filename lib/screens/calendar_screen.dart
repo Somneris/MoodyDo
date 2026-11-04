@@ -1,3 +1,10 @@
+// Qué hace: Calendario: semana o mes para elegir el día y rejilla de 24 horas.
+//   Tocar un espacio vacío abre la creación a esa hora.
+// Usado por: screens/shell_screen.dart
+// Depende de: models/task.dart, screens/flows.dart, services/haptics.dart,
+//   state/app_controller.dart, theme/app_theme.dart, widgets/day_timeline.dart,
+//   widgets/home_components.dart, widgets/input_bar.dart, widgets/ui_kit.dart,
+//   paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -292,6 +299,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   day: selected,
                   tasks: dayTasks,
                   now: controller.now,
+                  routines: controller.routinesOn(selected),
                   onOpen: (task) => AppFlows.openTask(context, task),
                   onCreateAt: widget.onCreateAt,
                 ),

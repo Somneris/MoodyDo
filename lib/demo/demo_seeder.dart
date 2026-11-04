@@ -1,3 +1,11 @@
+// Qué hace: Carga el escenario de un mes en la cuenta designada, de forma repetible
+//   y con la sesión del propio usuario.
+// Usado por: widgets/demo_seed_section.dart
+// Depende de: demo/month_scenario.dart, models/user_profile.dart,
+//   services/app_settings_repository.dart, services/daily_log_repository.dart,
+//   services/memory_storage.dart, services/task_repository.dart,
+//   services/user_profile_repository.dart, state/app_controller.dart,
+//   sync/remote_store.dart
 import '../models/user_profile.dart';
 import '../services/app_settings_repository.dart';
 import '../services/daily_log_repository.dart';

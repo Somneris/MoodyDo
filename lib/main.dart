@@ -1,3 +1,13 @@
+// Qué hace: Punto de entrada: inicia Firebase y las notificaciones, y arma la app
+//   con su tema y sus preferencias.
+// Usado por: punto de entrada
+// Depende de: demo/demo_mode.dart, motion/motion.dart, screens/session_gate.dart,
+//   services/haptics.dart, services/memory_storage.dart,
+//   services/notification_service.dart, services/sound_service.dart,
+//   services/task_repository.dart, state/app_controller.dart,
+//   state/device_preferences.dart, state/session_controller.dart,
+//   sync/firebase_bootstrap.dart, theme/app_theme.dart, widgets/ui_kit.dart,
+//   paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +24,7 @@ import 'state/device_preferences.dart';
 import 'state/session_controller.dart';
 import 'sync/firebase_bootstrap.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ui_kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +105,7 @@ class MoodyDo extends StatelessWidget {
           builder: (context, prefs, session, _) {
             Haptics.enabled = prefs.hapticsEnabled;
             Sounds.enabled = prefs.soundsEnabled;
+            TaskLabels.clock = clock ?? DateTime.now;
             // El controlador se inserta sobre el Navigator (por encima de las
             // rutas y diálogos) y se recrea al cambiar de ámbito, así los
             // datos nunca se mezclan. La GlobalKey conserva el Navigator.
