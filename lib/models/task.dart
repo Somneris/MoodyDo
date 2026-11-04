@@ -17,6 +17,13 @@ enum TaskSchedulingFlexibility { fixed, reprogrammable }
 
 enum TaskAttemptOutcome { completed, postponed, interrupted }
 
+/// Cierre de una actividad que no se completó. Se distingue de completarla: las
+/// métricas tratan distinto no hacerla y que ya no sea necesaria.
+enum TaskResolution { notDone, cancelled }
+
+/// Estado de cumplimiento, derivado de los campos de la tarea.
+enum TaskStatus { pending, scheduled, rescheduled, completed, notDone, cancelled }
+
 class Task {
   final String? id;
 
@@ -94,6 +101,31 @@ class Task {
   /// "la escritura más reciente gana" comparando este valor.
   final DateTime? updatedAt;
 
+  /// Anotación: se guarda sin planificar y el algoritmo no la tiene en cuenta
+  /// hasta que el usuario la convierte en tarea.
+  final bool isNote;
+
+  /// Evento de todo el día: no usa hora de inicio ni de fin.
+  final bool allDay;
+
+  /// Cierre sin completar; `null` si la actividad sigue abierta o se completó.
+  final TaskResolution? resolution;
+  final DateTime? resolvedAt;
+
+  /// Cuándo se confirmó la finalización. Puede ser posterior a [completedAt]
+  /// si el usuario olvidó marcarla a tiempo.
+  final DateTime? confirmedAt;
+
+  /// Cambios de horario antes de considerarse incumplida.
+  final int rescheduleCount;
+
+  /// Veces que se volvió a ubicar después de vencer o de no realizarse.
+  final int reagendaCount;
+
+  /// El resultado ya se sumó a la memoria por categoría. Evita contarlo dos
+  /// veces y permite borrar la tarea sin perder sus datos.
+  final bool statsRecorded;
+
   Task({
     required this.id,
     required this.title,
@@ -124,6 +156,14 @@ class Task {
     this.lastAttemptOutcome,
     this.feedbackEventId,
     this.updatedAt,
+    this.isNote = false,
+    this.allDay = false,
+    this.resolution,
+    this.resolvedAt,
+    this.confirmedAt,
+    this.rescheduleCount = 0,
+    this.reagendaCount = 0,
+    this.statsRecorded = false,
   });
 
   Task copyWith({
@@ -156,6 +196,16 @@ class Task {
     TaskAttemptOutcome? lastAttemptOutcome,
     String? feedbackEventId,
     DateTime? updatedAt,
+    bool? isNote,
+    bool? allDay,
+    TaskResolution? resolution,
+    DateTime? resolvedAt,
+    DateTime? confirmedAt,
+    int? rescheduleCount,
+    int? reagendaCount,
+    bool? statsRecorded,
+    bool clearResolution = false,
+    bool clearConfirmedAt = false,
     bool clearScheduledDate = false,
     bool clearScheduledHour = false,
     bool clearScheduledMinute = false,
@@ -227,6 +277,14 @@ class Task {
           ? null
           : feedbackEventId ?? this.feedbackEventId,
       updatedAt: updatedAt ?? this.updatedAt,
+      isNote: isNote ?? this.isNote,
+      allDay: allDay ?? this.allDay,
+      resolution: clearResolution ? null : resolution ?? this.resolution,
+      resolvedAt: clearResolution ? null : resolvedAt ?? this.resolvedAt,
+      confirmedAt: clearConfirmedAt ? null : confirmedAt ?? this.confirmedAt,
+      rescheduleCount: rescheduleCount ?? this.rescheduleCount,
+      reagendaCount: reagendaCount ?? this.reagendaCount,
+      statsRecorded: statsRecorded ?? this.statsRecorded,
     );
   }
 
@@ -251,10 +309,26 @@ class Task {
 
   bool get hasKnownDuration => durationMinutes != null && durationMinutes! > 0;
 
-  /// Vencida: no completada y con la fecha límite (tareas) o el fin
-  /// (eventos) ya pasados.
+  /// Cerrada: completada, no realizada o cancelada. Ya no ocupa la agenda.
+  bool get isClosed => isCompleted || resolution != null;
+
+  /// Abierta y parte de la planificación (excluye las anotaciones).
+  bool get isActive => !isClosed && !isNote;
+
+  TaskStatus get status {
+    if (isCompleted) return TaskStatus.completed;
+    if (resolution == TaskResolution.notDone) return TaskStatus.notDone;
+    if (resolution == TaskResolution.cancelled) return TaskStatus.cancelled;
+    if (scheduledDate == null) return TaskStatus.pending;
+    return rescheduleCount + reagendaCount > 0
+        ? TaskStatus.rescheduled
+        : TaskStatus.scheduled;
+  }
+
+  /// Vencida: abierta y con la fecha límite (tareas) o el fin (eventos) ya
+  /// pasados. Las anotaciones nunca vencen.
   bool isOverdueAt(DateTime now) {
-    if (isCompleted) return false;
+    if (!isActive) return false;
     final limit = isEvent ? scheduledEnd : deadline;
     return limit != null && limit.isBefore(now);
   }
@@ -263,7 +337,8 @@ class Task {
   /// `null` si la tarea es válida.
   String? validate() {
     if (title.trim().isEmpty) return 'Escribe un título.';
-    if (isEvent && (scheduledDate == null || scheduledHour == null)) {
+    if (isEvent && scheduledDate == null) return 'Un evento necesita fecha y hora.';
+    if (isEvent && !allDay && scheduledHour == null) {
       return 'Un evento necesita fecha y hora.';
     }
     if (scheduledHour != null && scheduledDate == null) {
@@ -272,6 +347,19 @@ class Task {
     if (durationMinutes != null && durationMinutes! <= 0) {
       return 'La duración debe ser mayor que cero.';
     }
+    return null;
+  }
+
+  /// Datos que faltan para entrar a la planificación; `null` si está completa.
+  /// La duración de una tarea puede ser desconocida ("No lo sé"); un evento la
+  /// obtiene de su intervalo, salvo que sea de todo el día.
+  String? validateForPlanning() {
+    final basic = validate();
+    if (basic != null) return basic;
+    if (category == null || category!.trim().isEmpty) return 'Elige una categoría.';
+    if (importance == null) return 'Elige la prioridad.';
+    if (satisfaction == null) return '¿Cómo te hace sentir esta actividad?';
+    if (isEvent && !allDay && !hasKnownDuration) return '¿A qué hora termina?';
     return null;
   }
 
@@ -320,6 +408,14 @@ class Task {
     'lastAttemptOutcome': lastAttemptOutcome?.name,
     'feedbackEventId': feedbackEventId,
     'updatedAt': updatedAt?.toUtc().toIso8601String(),
+    'isNote': isNote,
+    'allDay': allDay,
+    'resolution': resolution?.name,
+    'resolvedAt': resolvedAt?.toIso8601String(),
+    'confirmedAt': confirmedAt?.toIso8601String(),
+    'rescheduleCount': rescheduleCount,
+    'reagendaCount': reagendaCount,
+    'statsRecorded': statsRecorded,
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -363,6 +459,14 @@ class Task {
     ),
     feedbackEventId: json['feedbackEventId'] as String?,
     updatedAt: _dateTimeValue(json['updatedAt']),
+    isNote: json['isNote'] as bool? ?? false,
+    allDay: json['allDay'] as bool? ?? false,
+    resolution: _enumValue(TaskResolution.values, json['resolution']),
+    resolvedAt: _dateTimeValue(json['resolvedAt']),
+    confirmedAt: _dateTimeValue(json['confirmedAt']),
+    rescheduleCount: (json['rescheduleCount'] as num?)?.toInt() ?? 0,
+    reagendaCount: (json['reagendaCount'] as num?)?.toInt() ?? 0,
+    statsRecorded: json['statsRecorded'] as bool? ?? false,
   );
 
   static DateTime? _dateTimeValue(Object? value) =>

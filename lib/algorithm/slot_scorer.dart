@@ -353,7 +353,7 @@ class SlotScorer {
           (other) =>
               !_isSameTask(task, other) &&
               _sameDate(other.scheduledDate, slot.start) &&
-              !other.isCompleted,
+              other.isActive,
         )
         .toList();
     final distribution = profile.taskDistributionPreferences;
@@ -526,7 +526,7 @@ class SlotScorer {
     AvailableSlot slot,
     DateTime now,
   ) {
-    if (task.isCompleted) return 'taskCompleted';
+    if (task.isClosed) return 'taskCompleted';
     if (task.scheduledDate != null ||
         task.scheduledHour != null ||
         task.scheduledMinute != null) {

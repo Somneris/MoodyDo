@@ -216,14 +216,17 @@ class AppController extends ChangeNotifier {
       a != null && a.year == b.year && a.month == b.month && a.day == b.day;
 
   /// Tareas agendadas hoy. Las tareas sin fecha se listan aparte
-  /// ([unscheduledTasks]) y no cuentan en el progreso del día.
+  /// ([unscheduledTasks]) y no cuentan en el progreso del día, igual que las
+  /// no realizadas o canceladas.
   List<Task> get todayTasks {
     final today = now;
-    return _sorted(_tasks.where((task) => _isSameDay(task.scheduledDate, today)));
+    return _sorted(_tasks.where(
+      (task) => _isSameDay(task.scheduledDate, today) && task.resolution == null && !task.isNote,
+    ));
   }
 
   List<Task> get pendingToday =>
-      todayTasks.where((task) => !task.isCompleted).toList();
+      todayTasks.where((task) => task.isActive).toList();
 
   List<Task> get completedToday =>
       todayTasks.where((task) => task.isCompleted).toList();
@@ -248,12 +251,16 @@ class AppController extends ChangeNotifier {
     streakDays: streak.currentStreak,
   );
 
-  List<Task> tasksOn(DateTime day) =>
-      _sorted(_tasks.where((task) => _isSameDay(task.scheduledDate, day)));
+  List<Task> tasksOn(DateTime day) => _sorted(_tasks.where(
+    (task) => _isSameDay(task.scheduledDate, day) && task.resolution == null && !task.isNote,
+  ));
 
   List<Task> get unscheduledTasks => _sorted(
-    _tasks.where((task) => task.scheduledDate == null && !task.isCompleted),
+    _tasks.where((task) => task.scheduledDate == null && task.isActive),
   );
+
+  /// Anotaciones: no intervienen en la planificación hasta convertirlas.
+  List<Task> get notes => _sorted(_tasks.where((task) => task.isNote && !task.isClosed));
 
   Task? taskById(String? id) {
     for (final task in _tasks) {
@@ -612,7 +619,7 @@ class AppController extends ChangeNotifier {
   /// eventos pasados no completados también cuentan como vencidos.
   ({List<Task> unscheduled, List<Task> scheduled, List<Task> overdue}) get pendingGroups {
     final at = now;
-    final pending = _tasks.where((task) => !task.isCompleted);
+    final pending = _tasks.where((task) => task.isActive);
     final overdue = _sorted(pending.where((task) => task.isOverdueAt(at)));
     final overdueIds = overdue.map((task) => task.id).toSet();
     return (

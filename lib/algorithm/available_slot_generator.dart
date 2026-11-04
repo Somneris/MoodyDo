@@ -27,7 +27,7 @@ class AvailableSlotGenerator {
     required DateTime now,
   }) {
     final durationMinutes = task.durationMinutes;
-    if (task.isCompleted ||
+    if (task.isClosed ||
         _hasAssignedSchedule(task) ||
         durationMinutes == null ||
         durationMinutes <= 0 ||
@@ -58,7 +58,7 @@ class AvailableSlotGenerator {
     final scheduledAgenda = agenda
         .where(
           (scheduledTask) =>
-              !_isSameTask(task, scheduledTask) && !scheduledTask.isCompleted,
+              !_isSameTask(task, scheduledTask) && scheduledTask.isActive,
         )
         .toList();
     if (scheduledAgenda.any(

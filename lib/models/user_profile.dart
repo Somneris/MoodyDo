@@ -1,4 +1,78 @@
+import 'category.dart';
+
 enum UserContext { student, worker, studentAndWorker, other }
+
+/// Franjas en las que el usuario suele sentirse más productivo. Es una
+/// preferencia declarada y no equivale a su energía física.
+enum ProductivePeriod {
+  earlyMorning(5, 8, 'Temprano en la mañana'),
+  morning(8, 12, 'Durante la mañana'),
+  afterNoon(12, 15, 'Después del mediodía'),
+  afternoon(15, 19, 'Durante la tarde'),
+  night(19, 24, 'Durante la noche'),
+  lateNight(0, 5, 'De madrugada');
+
+  const ProductivePeriod(this.startHour, this.endHour, this.label);
+
+  final int startHour;
+  final int endHour;
+  final String label;
+
+  static ProductivePeriod ofHour(int hour) => values.firstWhere(
+    (period) => hour >= period.startHour && hour < period.endHour,
+    orElse: () => lateNight,
+  );
+}
+
+/// Horarios habituales de descanso, como rangos en minutos del día. Sirven de
+/// referencia para planificar; no son una medición ni un consejo médico.
+class SleepWindow {
+  const SleepWindow({
+    required this.bedtimeEarliest,
+    required this.bedtimeLatest,
+    required this.wakeEarliest,
+    required this.wakeLatest,
+  });
+
+  /// Rango en que se acuesta. Puede cruzar medianoche (23:00 a 02:00).
+  final int bedtimeEarliest;
+  final int bedtimeLatest;
+
+  /// Rango en que se levanta.
+  final int wakeEarliest;
+  final int wakeLatest;
+
+  static int _span(int from, int to) => (to - from) % (24 * 60);
+
+  /// Horas de descanso posibles: de la combinación más corta a la más larga.
+  double get minHours => _span(bedtimeLatest, wakeEarliest) / 60;
+  double get maxHours => _span(bedtimeEarliest, wakeLatest) / 60;
+  double get midHours => (minHours + maxHours) / 2;
+
+  Map<String, Object?> toJson() => {
+    'bedtimeEarliest': bedtimeEarliest,
+    'bedtimeLatest': bedtimeLatest,
+    'wakeEarliest': wakeEarliest,
+    'wakeLatest': wakeLatest,
+  };
+
+  static SleepWindow? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final values = [
+      json['bedtimeEarliest'],
+      json['bedtimeLatest'],
+      json['wakeEarliest'],
+      json['wakeLatest'],
+    ];
+    if (values.any((value) => value is! num)) return null;
+    return SleepWindow(
+      bedtimeEarliest: (values[0] as num).toInt(),
+      bedtimeLatest: (values[1] as num).toInt(),
+      wakeEarliest: (values[2] as num).toInt(),
+      wakeLatest: (values[3] as num).toInt(),
+    );
+  }
+}
 
 enum Weekday { monday, tuesday, wednesday, thursday, friday, saturday, sunday }
 
@@ -277,7 +351,12 @@ class UserProfileHistory {
     this.completionBehavior,
     List<ProfileFeedbackAdjustment> feedbackAdjustments = const [],
     List<String> processedFeedbackIds = const [],
-  }) : hourlyEnergyPatterns = List.unmodifiable(hourlyEnergyPatterns),
+    List<CategoryStats> categoryStats = const [],
+    List<RestStats> restStats = const [],
+    this.preferenceChanges = 0,
+  }) : categoryStats = List.unmodifiable(categoryStats),
+       restStats = List.unmodifiable(restStats),
+       hourlyEnergyPatterns = List.unmodifiable(hourlyEnergyPatterns),
        taskTimeCompatibility = List.unmodifiable(taskTimeCompatibility),
        durationHistory = List.unmodifiable(durationHistory),
        feedbackAdjustments = List.unmodifiable(feedbackAdjustments),
@@ -290,6 +369,13 @@ class UserProfileHistory {
   final List<ProfileFeedbackAdjustment> feedbackAdjustments;
     final List<String> processedFeedbackIds;
 
+  /// Memoria por categoría y por tipo de descanso (ver `models/category.dart`).
+  final List<CategoryStats> categoryStats;
+  final List<RestStats> restStats;
+
+  /// Veces que el usuario cambió sus preferencias de planificación.
+  final int preferenceChanges;
+
     UserProfileHistory copyWith({
     List<HourlyEnergyPattern>? hourlyEnergyPatterns,
     List<TaskTimeCompatibility>? taskTimeCompatibility,
@@ -297,6 +383,9 @@ class UserProfileHistory {
     CompletionBehaviorHistory? completionBehavior,
     List<ProfileFeedbackAdjustment>? feedbackAdjustments,
     List<String>? processedFeedbackIds,
+    List<CategoryStats>? categoryStats,
+    List<RestStats>? restStats,
+    int? preferenceChanges,
     }) =>
       UserProfileHistory(
       hourlyEnergyPatterns:
@@ -309,6 +398,9 @@ class UserProfileHistory {
         feedbackAdjustments ?? this.feedbackAdjustments,
       processedFeedbackIds:
         processedFeedbackIds ?? this.processedFeedbackIds,
+      categoryStats: categoryStats ?? this.categoryStats,
+      restStats: restStats ?? this.restStats,
+      preferenceChanges: preferenceChanges ?? this.preferenceChanges,
       );
 
   Map<String, Object?> toJson() => {
@@ -324,6 +416,9 @@ class UserProfileHistory {
         .map((entry) => entry.toJson())
         .toList(),
     'processedFeedbackIds': processedFeedbackIds,
+    'categoryStats': categoryStats.map((entry) => entry.toJson()).toList(),
+    'restStats': restStats.map((entry) => entry.toJson()).toList(),
+    'preferenceChanges': preferenceChanges,
   };
 
   factory UserProfileHistory.fromJson(Map<String, dynamic> json) =>
@@ -348,6 +443,13 @@ class UserProfileHistory {
         processedFeedbackIds: json['processedFeedbackIds'] is List
             ? (json['processedFeedbackIds'] as List).whereType<String>().toList()
             : const [],
+        categoryStats: _objectList(
+          json['categoryStats'],
+        ).map(CategoryStats.fromJson).toList(),
+        restStats: _objectList(
+          json['restStats'],
+        ).map(RestStats.fromJson).whereType<RestStats>().toList(),
+        preferenceChanges: (json['preferenceChanges'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -367,7 +469,14 @@ class UserProfile {
     this.preferredFocusMinutes,
     this.onboardingCompletedAt,
     Map<String, String> questionnaire = const {},
-  }) : questionnaire = Map.unmodifiable(questionnaire),
+    List<CategoryPreference> categories = const [],
+    this.sleepWindow,
+    Set<ProductivePeriod> productivePeriods = const {},
+    this.graceMinutes = defaultGraceMinutes,
+    this.defaultMarginMinutes = initialMarginMinutes,
+  }) : categories = List.unmodifiable(categories),
+       productivePeriods = Set.unmodifiable(productivePeriods),
+       questionnaire = Map.unmodifiable(questionnaire),
        usualAvailability = List.unmodifiable(usualAvailability),
        preferredTimeRanges = List.unmodifiable(preferredTimeRanges),
        avoidedTimeRanges = List.unmodifiable(avoidedTimeRanges),
@@ -403,6 +512,28 @@ class UserProfile {
   /// revisarlas en Perfil.
   final Map<String, String> questionnaire;
 
+  /// Margen de cortesía antes de tratar una actividad como vencida.
+  static const defaultGraceMinutes = 60;
+
+  /// Margen inicial entre actividades mientras no hay historial suficiente.
+  static const initialMarginMinutes = 10;
+
+  /// Máximo de franjas productivas que se pueden declarar.
+  static const maxProductivePeriods = 2;
+
+  /// Categorías y su porcentaje deseado (ver `algorithm/category_rules.dart`).
+  final List<CategoryPreference> categories;
+
+  final SleepWindow? sleepWindow;
+  final Set<ProductivePeriod> productivePeriods;
+  final int graceMinutes;
+  final int defaultMarginMinutes;
+
+  /// Perfil creado antes de existir las categorías y el sueño: debe responder
+  /// las preguntas nuevas. Su historial no se toca.
+  bool get needsPlanningPreferences =>
+      hasCompletedOnboarding && categories.isEmpty;
+
   bool get hasCompletedOnboarding => onboardingCompletedAt != null;
 
   UserProfile copyWith({
@@ -421,6 +552,11 @@ class UserProfile {
     int? preferredFocusMinutes,
     DateTime? onboardingCompletedAt,
     Map<String, String>? questionnaire,
+    List<CategoryPreference>? categories,
+    SleepWindow? sleepWindow,
+    Set<ProductivePeriod>? productivePeriods,
+    int? graceMinutes,
+    int? defaultMarginMinutes,
     bool clearContext = false,
     bool clearOtherContextDescription = false,
   }) => UserProfile(
@@ -443,6 +579,11 @@ class UserProfile {
     preferredFocusMinutes: preferredFocusMinutes ?? this.preferredFocusMinutes,
     onboardingCompletedAt: onboardingCompletedAt ?? this.onboardingCompletedAt,
     questionnaire: questionnaire ?? this.questionnaire,
+    categories: categories ?? this.categories,
+    sleepWindow: sleepWindow ?? this.sleepWindow,
+    productivePeriods: productivePeriods ?? this.productivePeriods,
+    graceMinutes: graceMinutes ?? this.graceMinutes,
+    defaultMarginMinutes: defaultMarginMinutes ?? this.defaultMarginMinutes,
   );
 
   Map<String, Object?> toJson() => {
@@ -470,6 +611,11 @@ class UserProfile {
     'preferredFocusMinutes': preferredFocusMinutes,
     'onboardingCompletedAt': onboardingCompletedAt?.toIso8601String(),
     'questionnaire': questionnaire,
+    'categories': categories.map((category) => category.toJson()).toList(),
+    'sleepWindow': sleepWindow?.toJson(),
+    'productivePeriods': productivePeriods.map((period) => period.name).toList(),
+    'graceMinutes': graceMinutes,
+    'defaultMarginMinutes': defaultMarginMinutes,
   };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -512,6 +658,17 @@ class UserProfile {
             (key, value) => MapEntry('$key', '$value'),
           )
         : const {},
+    categories: _objectList(
+      json['categories'],
+    ).map(CategoryPreference.fromJson).toList(),
+    sleepWindow: SleepWindow.fromJson(json['sleepWindow']),
+    productivePeriods: _enumValues(
+      ProductivePeriod.values,
+      json['productivePeriods'],
+    ),
+    graceMinutes: (json['graceMinutes'] as num?)?.toInt() ?? defaultGraceMinutes,
+    defaultMarginMinutes:
+        (json['defaultMarginMinutes'] as num?)?.toInt() ?? initialMarginMinutes,
   );
 }
 

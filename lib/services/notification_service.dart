@@ -245,7 +245,7 @@ class NotificationService extends ChangeNotifier {
     for (final task in tasks) {
       final id = task.id;
       final start = task.scheduledStart;
-      if (id == null || start == null || task.isCompleted || !start.isAfter(now)) continue;
+      if (id == null || start == null || !task.isActive || !start.isAfter(now)) continue;
       desired[idFor(id)] = (task, start);
     }
 

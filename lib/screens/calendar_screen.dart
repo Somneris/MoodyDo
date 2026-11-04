@@ -38,7 +38,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
     final dayTasks = controller.tasksOn(selected);
     final busyMinutes = dayTasks
-        .where((task) => !task.isCompleted && task.scheduledStart != null && task.hasKnownDuration)
+        .where((task) => task.isActive && task.scheduledStart != null && task.hasKnownDuration)
         .fold<int>(0, (sum, task) => sum + task.durationMinutes!);
 
     void select(DateTime day, {bool collapse = false}) {
@@ -149,7 +149,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   today: today,
                                   load: controller
                                       .tasksOn(DateTime(gridStart.year, gridStart.month, gridStart.day + w * 7 + d))
-                                      .where((t) => !t.isCompleted)
+                                      .where((t) => t.isActive)
                                       .length,
                                   onTap: (day) => select(day, collapse: true),
                                 ),
@@ -167,7 +167,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             day: day,
                             selected: day == selected,
                             isToday: day == today,
-                            load: controller.tasksOn(day).where((t) => !t.isCompleted).length,
+                            load: controller.tasksOn(day).where((t) => t.isActive).length,
                             onTap: () => select(day),
                           ),
                         ),

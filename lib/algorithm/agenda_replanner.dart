@@ -204,7 +204,7 @@ class AgendaReplanner {
     }
 
     final affected = agenda.where((task) {
-      if (task.id == triggerTask.id || task.isCompleted) return false;
+      if (task.id == triggerTask.id || !task.isActive) return false;
       final slot = _taskToSlot(task);
       return slot != null && _overlaps(slot, triggerSlot);
     }).toList()..sort(_byStart);
