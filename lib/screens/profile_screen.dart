@@ -12,6 +12,7 @@ import '../widgets/sync_section.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 import 'onboarding_screen.dart';
+import 'streak_screen.dart';
 
 /// Perfil y preferencias: identidad, apariencia, disponibilidad, rutinas,
 /// energía percibida, distribución de tareas y sincronización.
@@ -145,11 +146,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: moody.background,
-      appBar: AppBar(
-        backgroundColor: moody.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text('Perfil', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-      ),
       bottomNavigationBar: AnimatedSize(
         duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
         child: _dirty
@@ -182,6 +178,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
             key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: MoodyCard(
+                  key: const ValueKey('profile-streak'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('Racha y logros')),
+                        body: const StreakScreen(),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.local_fire_department_rounded, color: AppColors.flame),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Racha y logros',
+                          style: AppText.cardTitle.copyWith(color: moody.textPrimary),
+                        ),
+                      ),
+                      Text(
+                        '${controller.streak.currentStreak}',
+                        style: AppText.pill.copyWith(color: moody.textSecondary),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: moody.textMuted),
+                    ],
+                  ),
+                ),
+              ),
               section('Tú', controller.isGuest
                   ? 'Tu nombre aparece en el saludo. Como invitado se guarda solo en este dispositivo.'
                   : 'Tu nombre aparece en el saludo y se sincroniza con tu cuenta.', [

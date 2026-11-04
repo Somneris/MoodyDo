@@ -20,12 +20,11 @@ import 'calendar_screen.dart';
 import 'flows.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
-import 'streak_screen.dart';
 
 /// Contenedor principal: fondo ambiental, header, secciones y navegación.
 ///
 /// La sección activa tiene una sola fuente de verdad, [_selected]. Durante
-/// un salto programático (p. ej. Calendario → Racha) el [PageView] atraviesa
+/// un salto programático (p. ej. Calendario → Perfil) el [PageView] atraviesa
 /// la página intermedia y emite `onPageChanged` con ella; esos eventos se
 /// ignoran mientras dura la animación para que el header y la barra no
 /// "reboten" hacia Inicio. Al terminar se sincroniza con la página real.
@@ -35,9 +34,9 @@ class ShellScreen extends StatefulWidget {
   static const destinations = [
     NavDestination(label: 'Calendario', icon: Icons.calendar_today_rounded),
     NavDestination(label: 'MoodyDo', icon: Icons.eco_rounded, isBrand: true),
-    NavDestination(label: 'Racha', icon: Icons.local_fire_department_rounded),
+    NavDestination(label: 'Perfil', icon: Icons.person_rounded),
   ];
-  static const sectionTitles = ['Calendario', 'Inicio', 'Racha'];
+  static const sectionTitles = ['Calendario', 'Inicio', 'Perfil'];
   static const homeIndex = 1;
 
   @override
@@ -52,7 +51,7 @@ class _ShellScreenState extends State<ShellScreen> {
   final _homeNavKey = GlobalKey(debugLabel: 'home-nav');
   final _todayListKey = GlobalKey(debugLabel: 'today-list');
   final _pendingListKey = GlobalKey(debugLabel: 'pending-list');
-  final _inputBarKey = GlobalKey(debugLabel: 'input-bar');
+  final _inputBarKey = GlobalKey<InputBarState>(debugLabel: 'input-bar');
   bool _startupHandled = false;
 
   @override
@@ -223,46 +222,56 @@ class _ShellScreenState extends State<ShellScreen> {
     _selected.value = index;
   }
 
-  void _openProfile() {
-    Navigator.of(
+  /// La racha es constancia: se explica sin presionar y su detalle está en Perfil.
+  void _showStreakInfo(AppController controller) {
+    final days = controller.streak.currentStreak;
+    AppFlows.showResult(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+      ActionResult(
+        days == 0
+            ? 'Tu racha crece cada día que completas algo.'
+            : '$days ${days == 1 ? 'día' : 'días'} de constancia. Cuenta los días con algo completado.',
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 900;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final controller = context.watch<AppController>();
 
     final pages = PageView(
       controller: _pageController,
       onPageChanged: _onPageChanged,
       children: [
-        _KeepAlive(child: CalendarScreen(wide: wide)),
+        _KeepAlive(
+          child: CalendarScreen(onCreateAt: (start) => _inputBarKey.currentState?.startAt(start)),
+        ),
         _KeepAlive(
           child: HomeScreen(
-            wide: wide,
-            onSeeAll: () => _goTo(0),
             todayListKey: _todayListKey,
             pendingListKey: _pendingListKey,
+            onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
           ),
         ),
-        _KeepAlive(child: StreakScreen(wide: wide)),
+        const _KeepAlive(child: ProfileScreen()),
       ],
     );
 
-    final notificationService = context.read<AppController>().notifications;
+    final notificationService = controller.notifications;
     Widget headerFor(int index, int notificationBadge) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: AppHeader(
           sectionTitle: ShellScreen.sectionTitles[index],
           isHome: index == ShellScreen.homeIndex,
+          streakDays: controller.streak.currentStreak,
+          energy: controller.displayedEnergy,
+          onStreak: () => _showStreakInfo(controller),
+          onEnergy: () => showDailyCheckIn(context, editing: true),
           onNotifications: () => showNotificationsPanel(context),
           notificationBadge: notificationBadge,
-          onProfile: _openProfile,
         ),
       ),
     );
@@ -277,12 +286,16 @@ class _ShellScreenState extends State<ShellScreen> {
     final inputBar = Padding(
       padding: EdgeInsets.fromLTRB(16, 4, 16, keyboard > 0 ? 8 : 10),
       child: Center(
+        heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 640),
           child: InputBar(
             key: _inputBarKey,
-            onSave: (draft) => AppFlows.addTask(context, draft),
-            onRecommend: (draft) => AppFlows.recommend(context, draft),
+            categories: controller.activeCategories,
+            durationFor: controller.suggestedDurationFor,
+            now: () => controller.now,
+            onPlan: (draft) => AppFlows.plan(context, draft),
+            onSaveNote: (title) => AppFlows.saveNote(context, title),
           ),
         ),
       ),
@@ -308,64 +321,33 @@ class _ShellScreenState extends State<ShellScreen> {
             body: AmbientBackground(
               child: Padding(
                 padding: EdgeInsets.only(bottom: keyboard),
-                child: wide
-                    ? SafeArea(
-                        child: Row(
-                          children: [
-                            MoodySideNav(
-                              destinations: ShellScreen.destinations,
-                              selectedIndex: index,
-                              onSelect: _goTo,
-                              itemKeys: [_calendarNavKey, _homeNavKey],
-                            ),
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  header(index),
-                                  Expanded(
-                                    child: Stack(
-                                      children: [
-                                        Positioned.fill(child: pages),
-                                        if (index != 2) Positioned(left: 0, right: 0, bottom: 0, child: inputBar),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : Column(
+                child: Column(
+                  children: [
+                    SafeArea(bottom: false, child: Center(heightFactor: 1, child: header(index))),
+                    // La barra flota sobre el contenido, que se desplaza debajo.
+                    // Perfil no crea actividades, así que allí no aparece.
+                    Expanded(
+                      child: Stack(
                         children: [
-                          SafeArea(bottom: false, child: header(index)),
-                          // La barra flota sobre el contenido (que se desplaza
-                          // por debajo) en lugar de ocupar su propia franja.
-                          Expanded(
-                            child: Stack(
-                              children: [
-                                Positioned.fill(child: pages),
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  bottom: 0,
-                                  child: AnimatedSwitcher(
-                                    duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                                    child: index == 2 ? const SizedBox.shrink() : inputBar,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          Positioned.fill(child: pages),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Offstage(offstage: index == 2, child: inputBar),
                           ),
-                          if (keyboard == 0)
-                            MoodyBottomNav(
-                              destinations: ShellScreen.destinations,
-                              selectedIndex: index,
-                              onSelect: _goTo,
-                              itemKeys: [_calendarNavKey, _homeNavKey],
-                            ),
                         ],
                       ),
+                    ),
+                    if (keyboard == 0)
+                      MoodyBottomNav(
+                        destinations: ShellScreen.destinations,
+                        selectedIndex: index,
+                        onSelect: _goTo,
+                        itemKeys: [_calendarNavKey, _homeNavKey],
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

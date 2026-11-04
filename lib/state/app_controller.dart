@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../algorithm/agenda_replanner.dart';
 import '../algorithm/available_slot_generator.dart';
 import '../algorithm/category_memory.dart';
+import '../algorithm/category_rules.dart';
 import '../algorithm/energy_calculator.dart';
 import '../algorithm/greeting_engine.dart';
 import '../algorithm/plan_advisor.dart';
@@ -488,7 +489,8 @@ class AppController extends ChangeNotifier {
     if (moved && oldStart != null && oldEnd != null) {
       freed = planAdvisor.freedSlotSuggestion(
         freed: AvailableSlot(start: oldStart, end: oldEnd),
-        agenda: _tasks,
+        // La actividad que el usuario acaba de mover no vuelve a su sitio.
+        agenda: _tasks.where((other) => other.id != existing.id),
         profile: _profile,
         now: now,
         energyState: energyState,
@@ -598,10 +600,19 @@ class AppController extends ChangeNotifier {
   /// Vencida con margen de cortesía: al completarla se pregunta qué pasó.
   bool isPastDue(Task task) => task.isPastDueAt(now, _profile.graceMinutes);
 
-  /// Duración sugerida cuando una tarea no tiene estimación: la duración de
-  /// concentración declarada en el cuestionario, si existe. La interfaz la
-  /// muestra como sugerencia; nunca se asigna sin que el usuario la elija.
-  int? get suggestedDuration => _profile.preferredFocusMinutes;
+  /// Duración sugerida por el historial de la categoría; el usuario la
+  /// confirma. Sin datos suficientes es `null` y se le pregunta.
+  int? suggestedDurationFor(String? category) =>
+      CategoryMemory(_profile).suggestedDuration(category);
+
+  /// Nombres de las categorías que se pueden elegir. Un perfil anterior a las
+  /// categorías usa las iniciales hasta que responda las preguntas nuevas.
+  List<String> get activeCategories {
+    final active = _profile.categories.where((category) => !category.archived);
+    return active.isEmpty
+        ? CategoryRules.defaultNames
+        : active.map((category) => category.name).toList();
+  }
 
   /// Calcula hasta tres alternativas. La programación manual del borrador se
   /// convierte en "hora deseada" para evaluarla como propuesta del usuario.

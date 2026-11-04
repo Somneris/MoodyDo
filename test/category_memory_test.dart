@@ -311,6 +311,14 @@ void main() {
       expect(app.taskById('Informe')!.scheduledDate, isNull, reason: 'es solo una propuesta');
     });
 
+    test('regresión: el espacio liberado nunca propone la misma tarea que se movió', () async {
+      final app = await controller(tasks: [planned('Salida', hour: 15, day: 13)]);
+      final draft = app.taskById('Salida')!.copyWith(scheduledDate: DateTime(2026, 11, 14));
+      final result = await app.applyPlanOption(draft, app.planDecisionFor(draft).options.first);
+      expect(result.ok, isTrue);
+      expect(result.freed, isNull);
+    });
+
     group('vencidas', () {
       test('25. hecha, no hecha y cancelada dan estados y métricas distintos', () async {
         clock = DateTime(2026, 11, 10, 12);

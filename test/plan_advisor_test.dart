@@ -171,7 +171,10 @@ void main() {
       final decision = evaluate(Task(id: 'x', title: 'x', category: 'Estudio', importance: 2, satisfaction: 3), const []);
       expect(decision.status, PlanStatus.needsDuration);
       expect(decision.suggestedDuration, isNull);
-      expect(decision.options, isEmpty);
+      final keep = decision.options.single;
+      expect(keep.kind, PlanOptionKind.dateOnly, reason: 'se puede guardar sin horario');
+      expect(keep.slot, isNull);
+      expect(keep.date, isNull);
     });
 
     test('con fecha y sin duración permite dejarla ese día', () {

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/task.dart';
 import '../theme/app_theme.dart';
 
-/// Tarjeta base de MoodyDo: superficie sólida con sombra plana y, si es
-/// interactiva, un leve hundimiento al presionarla.
+/// Tarjeta base de MoodyDo: simple, con sombra suave y, si es interactiva, un
+/// leve hundimiento al presionarla.
 class MoodyCard extends StatelessWidget {
   const MoodyCard({
     super.key,
@@ -14,7 +14,7 @@ class MoodyCard extends StatelessWidget {
     this.depth = 4,
     this.color,
     this.onTap,
-    this.outlined = true,
+    this.outlined = false,
   });
 
   final Widget child;
@@ -36,7 +36,9 @@ class MoodyCard extends StatelessWidget {
         color: color,
         outlined: outlined,
       ),
-      child: child,
+      // Material transparente: los controles internos dibujan su respuesta
+      // táctil sobre la tarjeta, no debajo de su color.
+      child: Material(type: MaterialType.transparency, child: child),
     );
     if (onTap == null) return card;
     return Pressable(
@@ -88,6 +90,104 @@ class _PressableState extends State<Pressable> {
             splashColor: AppColors.cyan.withValues(alpha: 0.08),
             highlightColor: Colors.transparent,
             child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón principal con relieve: un borde inferior sólido que se hunde al
+/// presionarlo. Reservado para la acción más importante de cada pantalla.
+class PrimaryButton extends StatefulWidget {
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.color = AppColors.electricBlue,
+    this.shade = AppColors.blueShade,
+    this.loading = false,
+  });
+
+  /// Variante verde, para confirmar y completar.
+  const PrimaryButton.green({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.loading = false,
+  }) : color = AppColors.leaf,
+       shade = AppColors.leafDeep;
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final Color color;
+  final Color shade;
+  final bool loading;
+
+  @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  static const _lip = 4.0;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null && !widget.loading;
+    final moody = context.moody;
+    final face = enabled ? widget.color : moody.stroke;
+    final lip = enabled ? widget.shade : moody.textMuted.withValues(alpha: 0.35);
+    final sunk = _down && enabled;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTap: enabled ? widget.onPressed : null,
+        child: AnimatedContainer(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 70)),
+          margin: EdgeInsets.only(top: sunk ? _lip : 0),
+          padding: EdgeInsets.only(bottom: sunk ? 0 : _lip),
+          decoration: BoxDecoration(color: lip, borderRadius: BorderRadius.circular(16)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+            decoration: BoxDecoration(color: face, borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.loading)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                  )
+                else ...[
+                  if (widget.icon != null) ...[
+                    Icon(widget.icon, size: 19, color: enabled ? Colors.white : moody.textMuted),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      textAlign: TextAlign.center,
+                      style: AppText.pill.copyWith(
+                        color: enabled ? Colors.white : moody.textMuted,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -321,11 +421,15 @@ class TaskLabels {
 
   static Color categoryColor(String? category) {
     final key = category?.trim().toLowerCase() ?? '';
+    if (key.isEmpty) return AppColors.moodNeutral;
     if (key.contains('trab')) return AppColors.amber;
-    if (key.contains('estud') || key.contains('univ')) return AppColors.blue;
-    if (key.contains('casa') || key.contains('hogar')) return const Color(0xFF9AA9C2);
+    if (key.contains('estud') || key.contains('univ')) return AppColors.electricBlue;
+    if (key.contains('ocio') || key.contains('recre')) return const Color(0xFFB65CFF);
+    if (key.contains('deber') || key.contains('casa') || key.contains('hogar')) return AppColors.leafDeep;
     if (key.contains('person') || key.contains('salud')) return AppColors.leaf;
-    return AppColors.cyan;
+    // Otras categorías: un color estable según el nombre.
+    const palette = [AppColors.cyan, AppColors.flame, Color(0xFFEC4899), Color(0xFF6366F1)];
+    return palette[key.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % palette.length];
   }
 
   static String time(DateTime value) =>

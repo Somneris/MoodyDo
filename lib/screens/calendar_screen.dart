@@ -5,17 +5,19 @@ import '../models/task.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/day_timeline.dart';
 import '../widgets/home_components.dart';
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
-/// Calendario semanal: tira de días con indicadores de carga y la agenda del
-/// día elegido, más las tareas pendientes sin fecha.
+/// Calendario: semana o mes para elegir el día y la rejilla de 24 horas de ese
+/// día. Tocar un espacio vacío abre la creación a esa hora.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, this.wide = false});
+  const CalendarScreen({super.key, required this.onCreateAt});
 
-  final bool wide;
+  /// Abre la creación con esa fecha y hora.
+  final ValueChanged<DateTime> onCreateAt;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -25,6 +27,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   DateTime? _selected;
   bool _pendingMode = false;
   bool _monthExpanded = false;
+
+  /// Empieza mostrando desde las 7, sin obligar a recorrer la madrugada.
+  final _gridScroll = ScrollController(initialScrollOffset: 7 * DayGrid.hourHeight);
+
+  @override
+  void dispose() {
+    _gridScroll.dispose();
+    super.dispose();
+  }
 
   static DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
 
@@ -37,9 +48,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final weekStart = DateTime(selected.year, selected.month, selected.day - (selected.weekday - 1));
     final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
     final dayTasks = controller.tasksOn(selected);
-    final busyMinutes = dayTasks
-        .where((task) => task.isActive && task.scheduledStart != null && task.hasKnownDuration)
-        .fold<int>(0, (sum, task) => sum + task.durationMinutes!);
 
     void select(DateTime day, {bool collapse = false}) {
       Haptics.selection();
@@ -60,7 +68,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
 
     final weekCard = MoodyCard(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       child: Column(
         children: [
           Row(
@@ -217,13 +225,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
         const SizedBox(height: 10),
       ],
     );
+    final notes = controller.notes;
     final pending = <Widget>[
-      group('Vencidas', 'Pasó su fecha límite (tareas) o su hora (eventos) sin completarse.', groups.overdue, AppColors.red),
-      group('Sin programar', 'Ábrelas y pulsa "Buscar horario" para recibir alternativas.', groups.unscheduled, AppColors.amber),
-      group('Programadas', 'Pendientes con fecha asignada.', groups.scheduled, AppColors.cyan),
+      group('Vencidas', 'Pasó su límite o su hora sin completarse.', groups.overdue, AppColors.red),
+      group('Sin programar', 'Ábrelas para que Moody les busque un horario.', groups.unscheduled, AppColors.amber),
+      group('Programadas', 'Con fecha asignada.', groups.scheduled, AppColors.electricBlue),
+      if (notes.isNotEmpty) group('Notas', 'No se planifican hasta que las conviertas.', notes, AppColors.moodNeutral),
     ];
     final modeSwitch = Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: SegmentedButton<bool>(
         key: const ValueKey('calendar-mode'),
         showSelectedIcon: false,
@@ -243,77 +253,66 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
     );
 
-    final agenda = <Widget>[
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              TaskLabels.day(selected, today: today),
-              style: AppText.sectionTitle.copyWith(color: moody.textPrimary),
-            ),
-          ),
-          if (dayTasks.isNotEmpty)
-            TonalChip(
-              dense: true,
-              icon: Icons.timelapse_rounded,
-              label: busyMinutes >= 60
-                  ? '${(busyMinutes / 60).toStringAsFixed(busyMinutes % 60 == 0 ? 0 : 1)} h ocupadas'
-                  : '$busyMinutes min ocupados',
-              color: AppColors.cyan,
-            ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      if (dayTasks.isEmpty)
-        const EmptyState(
-          icon: Icons.event_available_rounded,
-          title: 'Nada agendado este día',
-          message: 'Escribe una tarea abajo y pide un horario recomendado.',
-        )
-      else
-        for (final task in dayTasks) ...[
-          TaskTile(
-            task: task,
-            onOpen: () => AppFlows.openTask(context, task),
-            onToggleComplete: () => AppFlows.toggleComplete(context, task),
-          ),
-          const SizedBox(height: 10),
-        ],
-    ];
+    // Lo que no ocupa una hora concreta va sobre la rejilla.
+    final untimed = dayTasks.where((task) => task.scheduledStart == null).toList();
 
-    if (widget.wide) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 420,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 12, 24),
-                  children: [modeSwitch, if (!_pendingMode) weekCard],
-                ),
+    final Widget body;
+    if (_pendingMode) {
+      body = ListView(
+        key: const ValueKey('calendar-pending'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
+        children: pending,
+      );
+    } else if (_monthExpanded) {
+      body = ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
+        children: [weekCard],
+      );
+    } else {
+      body = Column(
+        children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: weekCard),
+          for (final task in untimed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: TaskTile(
+                task: task,
+                onOpen: () => AppFlows.openTask(context, task),
+                onToggleComplete: () => AppFlows.toggleComplete(context, task),
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 18, kFloatingBarClearance),
-                  children: _pendingMode ? pending : agenda,
+            ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: ListView(
+              key: const ValueKey('page-title-Calendario'),
+              controller: _gridScroll,
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, kFloatingBarClearance),
+              children: [
+                DayGrid(
+                  day: selected,
+                  tasks: dayTasks,
+                  now: controller.now,
+                  onOpen: (task) => AppFlows.openTask(context, task),
+                  onCreateAt: widget.onCreateAt,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       );
     }
-    return ListView(
-      key: const ValueKey('page-title-Calendario'),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, kFloatingBarClearance),
-      children: [
-        modeSwitch,
-        if (_pendingMode) ...pending else ...[weekCard, const SizedBox(height: 14), ...agenda],
-      ],
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: modeSwitch),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -353,8 +352,8 @@ class _MonthDay extends StatelessWidget {
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            gradient: isSelected ? AppGradients.electric : null,
-            border: day == today && !isSelected ? Border.all(color: AppColors.cyan.withValues(alpha: 0.7)) : null,
+            color: isSelected ? AppColors.electricBlue : null,
+            border: day == today && !isSelected ? Border.all(color: AppColors.electricBlue, width: 1.4) : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -371,7 +370,7 @@ class _MonthDay extends StatelessWidget {
                 height: 4,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: load == 0 ? Colors.transparent : (isSelected ? Colors.white : AppColors.cyan),
+                  color: load == 0 ? Colors.transparent : (isSelected ? Colors.white : AppColors.electricBlue),
                 ),
               ),
             ],
@@ -413,8 +412,8 @@ class _DayCell extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: selected ? AppGradients.electric : null,
-            border: isToday && !selected ? Border.all(color: AppColors.cyan.withValues(alpha: 0.7)) : null,
+            color: selected ? AppColors.electricBlue : null,
+            border: isToday && !selected ? Border.all(color: AppColors.electricBlue, width: 1.4) : null,
           ),
           child: Column(
             children: [
@@ -438,7 +437,7 @@ class _DayCell extends StatelessWidget {
                       margin: const EdgeInsets.symmetric(horizontal: 1.5),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: selected ? Colors.white : AppColors.cyan,
+                        color: selected ? Colors.white : AppColors.electricBlue,
                       ),
                     ),
                   if (load == 0) const SizedBox(height: 5),

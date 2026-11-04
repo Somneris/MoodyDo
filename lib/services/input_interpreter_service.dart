@@ -12,7 +12,8 @@ class InputInterpreterService {
   /// Extrae título, tipo (tarea/evento), fecha y hora programadas y, para
   /// tareas, una fecha límite cuando el texto usa "antes de". La fecha límite
   /// nunca se interpreta como horario programado.
-  Task interpret(String input) {
+  Task interpret(String rawInput) {
+    final input = _normalizeHourWords(rawInput);
     String? id; // Se asignará en TaskRepository al crear la tarea.
     String title = input;
     DateTime? date;
@@ -61,12 +62,28 @@ class InputInterpreterService {
       }
     }
 
-    final time = _extractTime(dateSearchInput);
-    hour = time.hour;
-    minute = time.minute;
+    // "de 8 a 10" da el inicio y la duración; si no, se busca una hora suelta.
+    int? durationMinutes;
+    final range = _extractRange(dateSearchInput);
+    if (range != null) {
+      hour = range.startHour;
+      minute = range.startMinute;
+      durationMinutes = range.minutes;
+      title = title.replaceFirst(range.text, '');
+    } else {
+      final time = _extractTime(dateSearchInput);
+      hour = time.hour;
+      minute = time.minute;
 
-    if (time.text != null) {
-      title = title.replaceFirst(time.text!, '');
+      if (time.text != null) {
+        title = title.replaceFirst(time.text!, '');
+      }
+    }
+
+    final duration = _extractDuration(title);
+    if (duration != null) {
+      durationMinutes = duration.minutes;
+      title = title.replaceFirst(duration.text, '');
     }
 
     // Si detectamos un plazo tipo "antes de X", lo quitamos del título.
@@ -87,7 +104,96 @@ class InputInterpreterService {
       // Los eventos ocurren en una fecha y hora; la fecha límite es propia
       // de las tareas.
       deadline: type == TaskType.task ? deadline : null,
+      durationMinutes: durationMinutes,
     );
+  }
+
+  /// Título limpio de una anotación: quita las muletillas, pero no interpreta
+  /// fechas ni horas porque una nota no se programa.
+  String cleanTitle(String input) => _cleanTitle(_cleanConnectors(input));
+
+  // CATEGORÍAS
+
+  /// Palabras frecuentes de cada categoría inicial. Solo sirven para sugerir:
+  /// la categoría siempre la confirma el usuario.
+  static const _categoryHints = <String, List<String>>{
+    'trabajo': ['trabajo', 'oficina', 'reunión', 'reunion', 'cliente', 'turno', 'jefe'],
+    'estudio': ['estudiar', 'estudio', 'examen', 'parcial', 'clase', 'taller', 'tesis', 'universidad', 'leer', 'repasar'],
+    'ocio': ['comer con', 'cine', 'salir', 'fiesta', 'amigos', 'jugar', 'pasear', 'concierto', 'ejercicio', 'gimnasio'],
+    'deberes': ['comprar', 'limpiar', 'lavar', 'ordenar', 'pagar', 'cocinar', 'mercado', 'trámite', 'tramite'],
+  };
+
+  /// Sugiere una categoría activa si el texto la nombra o usa una palabra
+  /// frecuente suya. Devuelve `null` ante la duda.
+  String? suggestCategory(String input, List<String> categories) {
+    final text = input.toLowerCase();
+    if (text.trim().length < 3) return null;
+    for (final category in categories) {
+      final name = category.toLowerCase();
+      if (RegExp('\\b${RegExp.escape(name)}\\b').hasMatch(text)) return category;
+    }
+    for (final category in categories) {
+      final name = category.toLowerCase();
+      for (final entry in _categoryHints.entries) {
+        if (!name.contains(entry.key)) continue;
+        if (entry.value.any((hint) => RegExp('\\b${RegExp.escape(hint)}\\b').hasMatch(text))) {
+          return category;
+        }
+      }
+    }
+    return null;
+  }
+
+  // HORAS Y DURACIONES ESCRITAS
+
+  static const _numberWords = {
+    'una': 1, 'un': 1, 'dos': 2, 'tres': 3, 'cuatro': 4, 'cinco': 5, 'seis': 6,
+    'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10, 'once': 11, 'doce': 12,
+  };
+
+  /// Convierte "a las ocho" en "a las 8" para reutilizar el análisis numérico.
+  String _normalizeHourWords(String input) => input.replaceAllMapped(
+    RegExp(r'\b(a\s+las?)\s+(una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b', caseSensitive: false),
+    (match) => '${match.group(1)} ${_numberWords[match.group(2)!.toLowerCase()]}',
+  );
+
+  _RangeResult? _extractRange(String input) {
+    final match = RegExp(
+      r'\bde\s+(?:las?\s+)?(\d{1,2})(?::(\d{2}))?\s+a\s+(?:las?\s+)?(\d{1,2})(?::(\d{2}))?'
+      r'(\s+de\s+la\s+(?:ma[ñn]ana|tarde|noche))?',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (match == null) return null;
+    var start = int.parse(match.group(1)!);
+    final startMinute = int.tryParse(match.group(2) ?? '') ?? 0;
+    var end = int.parse(match.group(3)!);
+    final endMinute = int.tryParse(match.group(4) ?? '') ?? 0;
+    final period = match.group(5)?.toLowerCase() ?? '';
+    if (start > 23 || end > 23 || startMinute > 59 || endMinute > 59) return null;
+    if ((period.contains('tarde') || period.contains('noche')) && end < 12) {
+      end += 12;
+      if (start < 12 && start + 12 < end) start += 12;
+    }
+    final minutes = (end * 60 + endMinute) - (start * 60 + startMinute);
+    if (minutes <= 0) return null;
+    return _RangeResult(start, startMinute, minutes, match.group(0)!);
+  }
+
+  _DurationResult? _extractDuration(String input) {
+    final half = RegExp(r'\b(?:durante\s+|por\s+)?media\s+hora\b', caseSensitive: false).firstMatch(input);
+    if (half != null) return _DurationResult(30, half.group(0)!);
+    final match = RegExp(
+      r'\b(?:durante|por)\s+(\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*'
+      r'(horas?|h|minutos?|min)\b(\s+y\s+media)?',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (match == null) return null;
+    final raw = match.group(1)!.toLowerCase();
+    final amount = int.tryParse(raw) ?? _numberWords[raw];
+    if (amount == null || amount <= 0) return null;
+    final isHours = match.group(2)!.toLowerCase().startsWith('h');
+    final minutes = isHours ? amount * 60 + (match.group(3) != null ? 30 : 0) : amount;
+    return _DurationResult(minutes, match.group(0)!);
   }
 
   // TIPO: TAREA VS EVENTO
@@ -334,6 +440,8 @@ class InputInterpreterService {
       '',
     );
 
+    title = title.replaceFirst(RegExp(r'\s+(?:el|la|de|del)\s*$', caseSensitive: false), '');
+
     return title.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
@@ -349,6 +457,11 @@ class InputInterpreterService {
 
     title = title.replaceFirst(
       RegExp(r'^tengo que\s+', caseSensitive: false),
+      '',
+    );
+
+    title = title.replaceFirst(
+      RegExp(r'^(?:debo|quisiera|me gustar[ií]a|voy a)\s+', caseSensitive: false),
       '',
     );
 
@@ -436,6 +549,22 @@ class _DateResult {
   final String? text;
 
   _DateResult(this.date, this.text);
+}
+
+class _RangeResult {
+  final int startHour;
+  final int startMinute;
+  final int minutes;
+  final String text;
+
+  _RangeResult(this.startHour, this.startMinute, this.minutes, this.text);
+}
+
+class _DurationResult {
+  final int minutes;
+  final String text;
+
+  _DurationResult(this.minutes, this.text);
 }
 
 class _TimeResult {

@@ -3,24 +3,26 @@ import 'package:flutter/material.dart';
 /// -----------------------------------------------------------------------
 /// SISTEMA VISUAL DE MOODYDO
 ///
-/// Dirección: azul profundo atmosférico, luz azul/cian, hoja verde como
-/// marca y acentos cálidos solo cuando aportan significado (racha,
-/// prioridad). Las superficies usan una sombra plana de un único color con
-/// un pequeño desplazamiento vertical, sin desenfoques ni bordes gruesos.
+/// Dirección: blanco, mucho aire y tipografía redondeada con peso. El color
+/// vivo se reserva para la acción principal de cada pantalla y para los
+/// estados (prioridad, completado, aviso). Azul y verde son la identidad.
+/// Las tarjetas son simples, con una sombra suave; el relieve se usa solo en
+/// lo que debe destacar, como el botón principal.
 /// -----------------------------------------------------------------------
 
 /// Acentos de marca. Funcionan sobre fondo oscuro y claro.
 class AppColors {
   AppColors._();
 
-  static const Color electricBlue = Color(0xFF3D8BFF);
-  static const Color blue = Color(0xFF4FA3FF);
-  static const Color cyan = Color(0xFF4FD1E8);
-  static const Color leaf = Color(0xFF3FD68F);
-  static const Color leafDeep = Color(0xFF1FAE73);
-  static const Color flame = Color(0xFFFF8A3D);
-  static const Color amber = Color(0xFFFFC24D);
-  static const Color red = Color(0xFFFF5A6A);
+  static const Color electricBlue = Color(0xFF1E6BFF);
+  static const Color blueShade = Color(0xFF1450C8);
+  static const Color blue = Color(0xFF3B82F6);
+  static const Color cyan = Color(0xFF12B5D0);
+  static const Color leaf = Color(0xFF12C27E);
+  static const Color leafDeep = Color(0xFF0A9E64);
+  static const Color flame = Color(0xFFFF7A1A);
+  static const Color amber = Color(0xFFFFB020);
+  static const Color red = Color(0xFFF5475B);
 
   // Alias semánticos usados por los componentes.
   static const Color blueDeep = electricBlue;
@@ -32,7 +34,7 @@ class AppColors {
   static const Color priorityMedium = priorityOrange;
   static const Color priorityLow = leaf;
   static const Color moodHappy = leaf;
-  static const Color moodNeutral = Color(0xFF8FA6C2);
+  static const Color moodNeutral = Color(0xFF98A2B3);
   static const Color moodFun = cyan;
   static const Color aiBadge = cyan;
 
@@ -86,7 +88,7 @@ class MoodyColors extends ThemeExtension<MoodyColors> {
     surfaceRaised: Color(0xFF102136),
     surfaceSunken: Color(0xFF07111F),
     stroke: Color(0x387FB2E5),
-    shadow: Color(0xFF01040A),
+    shadow: Color(0x00000000),
     highlight: Color(0x14FFFFFF),
     textPrimary: Color(0xFFEAF2FF),
     textSecondary: Color(0xFFADC0D9),
@@ -98,19 +100,19 @@ class MoodyColors extends ThemeExtension<MoodyColors> {
 
   static const light = MoodyColors(
     background: Color(0xFFFFFFFF),
-    backgroundDeep: Color(0xFFF4F8FC),
+    backgroundDeep: Color(0xFFF2F4F7),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFF8FBFE),
-    surfaceSunken: Color(0xFFF1F5FA),
-    stroke: Color(0xFFE3EAF3),
-    shadow: Color(0x00000000),
+    surfaceRaised: Color(0xFFF8F9FB),
+    surfaceSunken: Color(0xFFF2F4F7),
+    stroke: Color(0xFFEAECF0),
+    shadow: Color(0x14182E4D),
     highlight: Color(0x00FFFFFF),
-    textPrimary: Color(0xFF0E2340),
-    textSecondary: Color(0xFF4F6785),
-    textMuted: Color(0xFF8A9BB2),
-    glowBlue: Color(0xFFB9D6FF),
+    textPrimary: Color(0xFF101828),
+    textSecondary: Color(0xFF475467),
+    textMuted: Color(0xFF98A2B3),
+    glowBlue: Color(0xFFCFE0FF),
     // En claro, el segundo campo de luz es verde (degradados azul y verde).
-    glowCyan: Color(0xFFBFEFD6),
+    glowCyan: Color(0xFFCDF5E3),
     isDark: false,
   );
 
@@ -148,29 +150,31 @@ extension MoodyThemeContext on BuildContext {
 class AppSurfaces {
   AppSurfaces._();
 
-  /// Superficie elevada: color sólido con un brillo superior muy tenue y
-  /// una sombra plana desplazada [depth] píxeles.
+  /// Tarjeta simple: color sólido con una sombra suave. En oscuro, donde la
+  /// sombra no se ve, la separa un contorno tenue. [outlined] añade contorno
+  /// también en claro.
   static BoxDecoration raised(
     BuildContext context, {
-    double radius = 20,
+    double radius = 18,
     Color? color,
     double depth = 4,
     Color? shadowColor,
     bool outlined = false,
   }) {
     final moody = context.moody;
-    final base = color ?? moody.surface;
     return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color.alphaBlend(moody.highlight, base), base],
-        stops: const [0, 0.45],
-      ),
+      color: color ?? moody.surface,
       borderRadius: BorderRadius.circular(radius),
-      // Sin sombras ni relieve: los paneles se separan con un contorno tenue.
-      // [depth] y [shadowColor] se conservan por compatibilidad de la API.
-      border: Border.all(color: moody.stroke.withValues(alpha: outlined ? 1 : 0.6)),
+      border: moody.isDark || outlined ? Border.all(color: moody.stroke) : null,
+      boxShadow: depth <= 0
+          ? null
+          : [
+              BoxShadow(
+                color: shadowColor ?? moody.shadow,
+                blurRadius: depth * 4,
+                offset: Offset(0, depth),
+              ),
+            ],
     );
   }
 
@@ -231,7 +235,7 @@ class AppTheme {
           primary: moody.isDark ? AppColors.blue : AppColors.electricBlue,
           onPrimary: Colors.white,
           secondary: AppColors.leaf,
-          onSecondary: const Color(0xFF04261A),
+          onSecondary: Colors.white,
           tertiary: AppColors.cyan,
           error: AppColors.red,
           surface: moody.surface,
@@ -246,9 +250,9 @@ class AppTheme {
           outlineVariant: moody.stroke,
           inverseSurface: moody.isDark
               ? const Color(0xFFE5EEFB)
-              : const Color(0xFF0E2340),
+              : const Color(0xFF101828),
           onInverseSurface: moody.isDark
-              ? const Color(0xFF0E2340)
+              ? const Color(0xFF101828)
               : const Color(0xFFEAF2FF),
         );
     final family = fontFamily ?? AppText.fontFamily;
@@ -396,58 +400,57 @@ class AppMotion {
 class AppText {
   AppText._();
 
-  /// Familia por defecto si no se inyecta otra (las pruebas usan la de
-  /// Flutter). Los estilos no fijan familia: heredan la del tema, que en la
-  /// app es Outfit registrada por google_fonts.
-  static const String fontFamily = 'Outfit';
+  /// Nunito va incluida en la app (ver `pubspec.yaml`): funciona sin conexión.
+  static const String fontFamily = 'Nunito';
 
   static const TextStyle brand = TextStyle(
-    fontSize: 27,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
+    fontSize: 22,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -0.2,
   );
 
   static const TextStyle greetingSmall = TextStyle(
     fontSize: 15,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle headline = TextStyle(
-    fontSize: 26,
-    fontWeight: FontWeight.w600,
+    fontSize: 28,
+    fontWeight: FontWeight.w900,
     height: 1.15,
-    letterSpacing: 0,
+    letterSpacing: -0.3,
   );
 
   static const TextStyle metric = TextStyle(
-    fontSize: 28,
-    fontWeight: FontWeight.w600,
+    fontSize: 24,
+    fontWeight: FontWeight.w800,
     height: 1,
   );
 
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 19,
-    fontWeight: FontWeight.w600,
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.1,
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 16.5,
-    fontWeight: FontWeight.w600,
+    fontSize: 16,
+    fontWeight: FontWeight.w800,
   );
 
   static const TextStyle body = TextStyle(
-    fontSize: 14.5,
-    fontWeight: FontWeight.w500,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
     height: 1.35,
   );
 
   static const TextStyle caption = TextStyle(
-    fontSize: 12.5,
-    fontWeight: FontWeight.w500,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
   );
 
   static const TextStyle pill = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    fontWeight: FontWeight.w800,
   );
 }

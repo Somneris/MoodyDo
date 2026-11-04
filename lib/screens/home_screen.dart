@@ -1,274 +1,235 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+// Qué hace: pantalla principal. Responde "¿Qué tengo que hacer hoy?" con un eje
+//   centrado: esfera, pregunta, progreso, línea de tiempo del día, lo que quedó
+//   por resolver, pendientes sin fecha y notas.
+// Usado por: screens/shell_screen.dart
+// Depende de: state/app_controller.dart, screens/flows.dart,
+//   widgets/day_timeline.dart, widgets/home_components.dart, widgets/moody_orb.dart
+// Notas: no contiene reglas; lee el estado derivado del controlador.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/task.dart';
+import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import '../widgets/greeting_header.dart';
+import '../widgets/day_timeline.dart';
 import '../widgets/home_components.dart';
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/moody_orb.dart';
-import '../widgets/sheets.dart';
-import '../widgets/daily_check_in.dart';
-import '../widgets/slot_scoring_debug_panel.dart';
-import '../widgets/sync_section.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
-/// Inicio y resumen diario.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
-    this.wide = false,
-    this.onSeeAll,
     this.todayListKey,
     this.pendingListKey,
+    required this.onCreateAt,
   });
-
-  final bool wide;
-  final VoidCallback? onSeeAll;
 
   /// Destinos de la animación de "tarea programada".
   final GlobalKey? todayListKey;
   final GlobalKey? pendingListKey;
 
+  /// Abre la creación con esa fecha y hora.
+  final ValueChanged<DateTime> onCreateAt;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  int _phraseSeed = 0;
+class _HomeScreenState extends State<HomeScreen> {
   int _orbTaps = 0;
 
-  /// Entrada al inicio: las secciones aparecen escalonadas una sola vez.
-  late final AnimationController _entrance = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      MediaQuery.disableAnimationsOf(context) ? _entrance.value = 1 : _entrance.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _entrance.dispose();
-    super.dispose();
-  }
-
-  Widget _enter(int index, Widget child) {
-    final start = (index * 0.12).clamp(0.0, 0.7);
-    final animation = CurvedAnimation(
-      parent: _entrance,
-      curve: Interval(start, (start + 0.45).clamp(0.0, 1.0), curve: Curves.easeOutCubic),
-    );
-    return FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(animation),
-        child: child,
-      ),
-    );
-  }
-
-  void _onOrbTap() {
-    Haptics.selection();
-    setState(() {
-      _phraseSeed++;
-      _orbTaps++;
-    });
-  }
-
-  void _cheer(AppController controller) {
-    Haptics.light();
-    setState(() => _orbTaps++);
-    AppFlows.showResult(
-      context,
-      ActionResult(
-        controller.currentTask == null
-            ? 'Disfruta tu pausa. Volver con energía también es avanzar.'
-            : '¡Tú puedes! Empieza por los primeros cinco minutos.',
-      ),
-    );
+  /// Rango disponible del día: del primer inicio al último fin declarados.
+  static (int?, int?) _availability(UserProfile profile, DateTime day) {
+    final weekday = Weekday.values[day.weekday - 1];
+    final ranges = profile.usualAvailability.where((range) => range.weekdays.contains(weekday));
+    if (ranges.isEmpty) return (null, null);
+    final from = ranges.map((range) => range.startMinuteOfDay).reduce((a, b) => a < b ? a : b);
+    final until = ranges.map((range) => range.endMinuteOfDay).reduce((a, b) => a > b ? a : b);
+    return (from, until);
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final today = controller.todayTasks;
-    final current = controller.currentTask;
-    final list = today.where((task) => task.id != current?.id).toList()
-      ..sort((a, b) => (a.isCompleted ? 1 : 0).compareTo(b.isCompleted ? 1 : 0));
+    final moody = context.moody;
     final now = controller.now;
-    final isCurrent = current?.scheduledStart != null &&
-        !now.isBefore(current!.scheduledStart!) &&
-        now.isBefore(current.scheduledEnd!);
+    final today = controller.todayTasks;
+    final done = controller.completedToday.length;
     final energy = controller.displayedEnergy;
-    final unscheduled = controller.unscheduledTasks;
+    final (from, until) = _availability(controller.profile, now);
+    final name = controller.displayName?.trim();
+    final pastDue = controller.tasks
+        .where((task) => controller.isPastDue(task) && !_sameDay(task.scheduledDate, now))
+        .toList();
+    final unscheduled = controller.unscheduledTasks
+        .where((task) => !pastDue.contains(task))
+        .toList();
+    final notes = controller.notes;
 
-    final summary = <Widget>[
-      _enter(
-        0,
-        Stack(
-          alignment: Alignment.topCenter,
+    void open(Task task) => AppFlows.openTask(context, task);
+    void toggle(Task task) => AppFlows.toggleComplete(context, task);
+
+    Widget tile(Task task) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TaskTile(
+        task: task,
+        showDay: true,
+        onOpen: () => open(task),
+        onToggleComplete: () => toggle(task),
+      ),
+    );
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          key: const ValueKey('home-scroll-view'),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, kFloatingBarClearance),
           children: [
             Center(
               child: MoodyOrb(
-                size: widget.wide ? 180 : 118,
+                size: 92,
                 energy: energy == null ? null : energy / 100,
                 progress: controller.todayProgress,
                 pulseToken: controller.celebration + _orbTaps,
-                onTap: _onOrbTap,
+                onTap: () {
+                  Haptics.selection();
+                  setState(() => _orbTaps++);
+                },
               ),
             ),
-            const Positioned(right: 0, top: 4, child: SyncBadge()),
+            const SizedBox(height: 8),
+            if (name != null && name.isNotEmpty)
+              Text(
+                'Hola, $name',
+                textAlign: TextAlign.center,
+                style: AppText.greetingSmall.copyWith(color: moody.textSecondary),
+              ),
+            Text(
+              '¿Qué tengo que hacer hoy?',
+              key: const ValueKey('home-question'),
+              textAlign: TextAlign.center,
+              style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 24),
+            ),
+            const SizedBox(height: 10),
+            if (today.isNotEmpty) ...[
+              Center(
+                child: SizedBox(
+                  width: 180,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: controller.todayProgress),
+                      duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, _) => LinearProgressIndicator(
+                        key: const ValueKey('home-progress'),
+                        value: value,
+                        minHeight: 6,
+                        color: AppColors.leaf,
+                        backgroundColor: moody.surfaceSunken,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$done de ${today.length} listas',
+                textAlign: TextAlign.center,
+                style: AppText.caption.copyWith(color: moody.textSecondary),
+              ),
+              const SizedBox(height: 12),
+            ],
+            KeyedSubtree(
+              key: widget.todayListKey,
+              child: controller.loadError != null
+                  ? EmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      color: AppColors.red,
+                      title: controller.loadError!,
+                      actionLabel: 'Reintentar',
+                      onAction: controller.load,
+                    )
+                  : !controller.isLoaded
+                  ? const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : today.isEmpty && from == null
+                  ? const EmptyState(
+                      icon: Icons.spa_rounded,
+                      color: AppColors.leaf,
+                      title: 'Tu día está libre',
+                    )
+                  : DayTimeline(
+                      day: now,
+                      tasks: today,
+                      availableFrom: from,
+                      availableUntil: until,
+                      now: now,
+                      onOpen: open,
+                      onToggle: toggle,
+                      onCreateAt: widget.onCreateAt,
+                    ),
+            ),
+            if (pastDue.isNotEmpty) ...[
+              const _SectionTitle(title: 'Por resolver'),
+              ...pastDue.take(3).map(tile),
+            ],
+            if (unscheduled.isNotEmpty) ...[
+              _SectionTitle(key: widget.pendingListKey, title: 'Pendientes'),
+              ...unscheduled.take(3).map(tile),
+            ],
+            if (notes.isNotEmpty) ...[
+              const _SectionTitle(title: 'Notas'),
+              for (final note in notes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: MoodyCard(
+                    key: ValueKey('note-${note.id}'),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    depth: 2,
+                    onTap: () => open(note),
+                    child: Row(
+                      children: [
+                        Icon(Icons.sticky_note_2_outlined, size: 17, color: moody.textMuted),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(note.title, style: AppText.body.copyWith(color: moody.textPrimary)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
-      _enter(
-        1,
-        GreetingHeader(
-          context_: controller.dayContext,
-          seed: _phraseSeed,
-          name: controller.displayName,
-        ),
-      ),
-      const SizedBox(height: 12),
-      _enter(
-        2,
-        MetricStrip(
-          streakDays: controller.streak.currentStreak,
-          doneToday: controller.completedToday.length,
-          totalToday: today.length,
-          energy: energy,
-          onEnergyTap: () => showDailyCheckIn(context, editing: true),
-        ),
-      ),
-      const SizedBox(height: 10),
-      _enter(
-        3,
-        NowCard(
-          task: current,
-          isCurrent: isCurrent,
-          onOpen: current == null ? null : () => AppFlows.openTask(context, current),
-          onCheer: () => _cheer(controller),
-        ),
-      ),
-      const SizedBox(height: 10),
-      _enter(4, ProgressStrip(progress: controller.todayProgress)),
-    ];
-
-    final tasks = <Widget>[
-      SectionHeader(
-        key: widget.todayListKey,
-        title: 'Tareas de hoy',
-        actionLabel: 'Ver todas',
-        onAction: widget.onSeeAll,
-      ),
-      const SizedBox(height: 6),
-      if (controller.loadError != null)
-        EmptyState(
-          icon: Icons.cloud_off_rounded,
-          color: AppColors.red,
-          title: controller.loadError!,
-          actionLabel: 'Reintentar',
-          onAction: controller.load,
-        )
-      else if (!controller.isLoaded)
-        const Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (list.isEmpty)
-        EmptyState(
-          icon: Icons.spa_rounded,
-          color: AppColors.leaf,
-          title: current == null ? 'Tu día está libre' : 'No hay más tareas para hoy',
-          message: 'Escribe abajo una tarea o un evento. MoodyDo puede sugerirte el mejor momento.',
-        )
-      else
-        for (final task in list) ...[
-          TaskTile(
-            task: task,
-            onOpen: () => AppFlows.openTask(context, task),
-            onToggleComplete: () => AppFlows.toggleComplete(context, task),
-          ),
-          const SizedBox(height: 8),
-        ],
-      if (controller.isLoaded && unscheduled.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        SectionHeader(
-          key: widget.pendingListKey,
-          title: 'Sin fecha',
-          actionLabel: unscheduled.length > 3 ? 'Ver ${unscheduled.length}' : null,
-          onAction: widget.onSeeAll,
-        ),
-        const SizedBox(height: 8),
-        for (final task in unscheduled.take(3)) ...[
-          TaskTile(
-            task: task,
-            onOpen: () => AppFlows.openTask(context, task),
-            onToggleComplete: () => AppFlows.toggleComplete(context, task),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ],
-      if (kDebugMode)
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            key: const ValueKey('open-slot-scoring-debug'),
-            onPressed: () => showMoodySheet<void>(
-              context,
-              builder: (_) => const SlotScoringDebugPanel(),
-            ),
-            icon: const Icon(Icons.science_outlined, size: 17),
-            label: const Text('Scoring temporal · debug'),
-          ),
-        ),
-    ];
-
-    if (widget.wide) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 440,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 12, 24),
-                  children: summary,
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  key: const ValueKey('home-scroll-view'),
-                  padding: const EdgeInsets.fromLTRB(12, 12, 18, kFloatingBarClearance),
-                  children: tasks,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return ListView(
-      key: const ValueKey('home-scroll-view'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
-      children: [...summary, const SizedBox(height: 14), ...tasks],
     );
   }
+
+  static bool _sameDay(DateTime? a, DateTime b) =>
+      a != null && a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-/// Exposición para pruebas del selector de "tarea actual".
-Task? nowSelectorCurrentOrNext(AppController controller) => controller.currentTask;
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 8),
+    child: Text(
+      title,
+      textAlign: TextAlign.center,
+      style: AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: 17),
+    ),
+  );
+}

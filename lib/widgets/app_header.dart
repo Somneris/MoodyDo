@@ -1,35 +1,42 @@
+// Qué hace: encabezado fijo: racha y energía estimada a la izquierda, identidad
+//   de MoodyDo al centro y notificaciones a la derecha.
+// Usado por: screens/shell_screen.dart
+// Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
+// Notas: las ranuras laterales miden igual para que la identidad quede centrada.
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'leaf_logo.dart';
 
-/// Encabezado fijo: interruptor de tema (izquierda), marca o título de la
-/// sección activa (centro) y acceso al perfil (derecha).
-///
-/// Las ranuras laterales tienen ancho fijo para que el título quede siempre
-/// centrado; el título se deriva de [sectionTitle], que viene del mismo
-/// índice que controla la navegación, por lo que no puede desincronizarse.
 class AppHeader extends StatelessWidget {
   const AppHeader({
     super.key,
     required this.sectionTitle,
     required this.isHome,
+    required this.streakDays,
+    required this.energy,
+    required this.onStreak,
+    required this.onEnergy,
     required this.onNotifications,
     this.notificationBadge = 0,
-    required this.onProfile,
   });
 
+  /// Sección activa; deriva del mismo índice que la navegación.
   final String sectionTitle;
   final bool isHome;
-  /// Abre el historial de notificaciones.
+  final int streakDays;
+
+  /// Energía estimada (0–100) o `null` si aún no hay datos.
+  final double? energy;
+  final VoidCallback onStreak;
+  final VoidCallback onEnergy;
   final VoidCallback onNotifications;
 
   /// Avisos programados pendientes (se muestra como punto).
   final int notificationBadge;
-  final VoidCallback onProfile;
 
   static const double height = 56;
-  static const double _slot = 76;
+  static const double _slot = 104;
 
   @override
   Widget build(BuildContext context) {
@@ -40,91 +47,75 @@ class AppHeader extends StatelessWidget {
         children: [
           SizedBox(
             width: _slot,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  _CircleButton(
-                    tooltip: 'Notificaciones',
-                    icon: Icons.notifications_none_rounded,
-                    onTap: onNotifications,
-                  ),
-                  if (notificationBadge > 0)
-                    Positioned(
-                      right: 2,
-                      top: 2,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppColors.leaf,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: moody.background, width: 1.5),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+            child: Row(
+              children: [
+                _Indicator(
+                  key: const ValueKey('header-streak'),
+                  tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
+                  icon: Icons.local_fire_department_rounded,
+                  color: AppColors.flame,
+                  value: '$streakDays',
+                  onTap: onStreak,
+                ),
+                _Indicator(
+                  key: const ValueKey('energy-input'),
+                  tooltip: energy == null ? 'Energía estimada: sin datos' : 'Energía estimada: ${energy!.round()} %',
+                  icon: Icons.bolt_rounded,
+                  color: AppColors.leafDeep,
+                  value: energy == null ? '–' : '${energy!.round()}',
+                  onTap: onEnergy,
+                ),
+              ],
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.duration(
-                context,
-                const Duration(milliseconds: 260),
-              ),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.center,
-                children: [...previous, ?current],
-              ),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween(begin: 0.96, end: 1.0).animate(animation),
-                  child: child,
+            child: Row(
+              key: ValueKey('active-section-$sectionTitle'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const LeafLogo(size: 24),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: Text(
+                    'MoodyDo',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: AppText.brand.copyWith(color: moody.textPrimary),
+                  ),
                 ),
-              ),
-              child: isHome
-                  ? Row(
-                      key: const ValueKey('active-section-Inicio'),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'MoodyDo',
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            softWrap: false,
-                            style: AppText.brand.copyWith(color: moody.textPrimary),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const LeafLogo(size: 30),
-                      ],
-                    )
-                  : Text(
-                      sectionTitle,
-                      key: ValueKey('active-section-$sectionTitle'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.brand.copyWith(
-                        fontSize: 23,
-                        color: moody.textPrimary,
-                      ),
-                    ),
+              ],
             ),
           ),
           SizedBox(
             width: _slot,
             child: Align(
               alignment: Alignment.centerRight,
-              child: _CircleButton(
-                tooltip: 'Perfil',
-                icon: Icons.person_outline_rounded,
-                onTap: onProfile,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Tooltip(
+                    message: 'Notificaciones',
+                    child: InkResponse(
+                      radius: 24,
+                      onTap: onNotifications,
+                      child: SizedBox.square(
+                        dimension: 42,
+                        child: Icon(Icons.notifications_none_rounded, color: moody.textPrimary, size: 25),
+                      ),
+                    ),
+                  ),
+                  if (notificationBadge > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(color: AppColors.leaf, shape: BoxShape.circle),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -134,34 +125,42 @@ class AppHeader extends StatelessWidget {
   }
 }
 
-class _CircleButton extends StatelessWidget {
-  const _CircleButton({
+class _Indicator extends StatelessWidget {
+  const _Indicator({
+    super.key,
     required this.tooltip,
     required this.icon,
+    required this.color,
+    required this.value,
     required this.onTap,
   });
 
   final String tooltip;
   final IconData icon;
+  final Color color;
+  final String value;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: moody.surfaceSunken,
-        shape: CircleBorder(side: BorderSide(color: moody.stroke)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 42,
-            child: Icon(icon, color: moody.textPrimary, size: 23),
-          ),
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: color),
+            Text(
+              value,
+              maxLines: 1,
+              style: AppText.pill.copyWith(color: context.moody.textPrimary),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

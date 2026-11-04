@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../algorithm/agenda_replanner.dart';
+import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
@@ -30,43 +31,23 @@ class AppFlows {
       ..showSnackBar(SnackBar(content: Text(result.message)));
   }
 
-  /// Guarda un borrador escrito en la barra. Si su horario manual choca con
-  /// otras tareas, ofrece resolverlo (sin moverlas sin confirmación).
-  static Future<bool> addTask(BuildContext context, Task draft) async {
-    final controller = _controller(context);
-    final targets = FlyTargets.maybeOf(context);
-    final from = targets == null ? null : rectOf(targets.inputBar);
-    final before = controller.tasks.map((task) => task.id).toSet();
-    final result = await controller.addTask(draft);
-    if (!context.mounted) return result.ok;
-    showResult(context, result);
-    if (!result.ok) return false;
-    final saved = controller.tasks.where((task) => !before.contains(task.id)).firstOrNull;
-    if (saved != null && from != null) {
-      unawaited(_flyToDestination(context, targets, saved, from));
-    }
-    if (saved?.scheduledStart != null) {
-      await _offerConflictResolution(context, saved!);
-    }
-    return true;
+  /// Guarda el texto como anotación, sin pasar por el algoritmo.
+  static Future<bool> saveNote(BuildContext context, String title) async {
+    final result = await _controller(context).addNote(title);
+    if (context.mounted) showResult(context, result);
+    return result.ok;
   }
 
-  static Future<void> _offerConflictResolution(BuildContext context, Task task) async {
-    final proposal = _controller(context).conflictsFor(task);
-    if (proposal.isValid && !proposal.hasChanges) return;
-    if (!context.mounted) return;
-    await _confirmReplanning(context, proposal);
-  }
-
-  /// Pide hasta tres horarios y guarda el elegido. Devuelve `true` si se
-  /// guardó la tarea.
-  static Future<bool> recommend(BuildContext context, Task draft) async {
+  /// Envía el borrador al algoritmo y guarda lo que el usuario elija. Devuelve
+  /// `true` si quedó guardado. [askWhen] empieza preguntando cuándo (reprogramar).
+  static Future<bool> plan(BuildContext context, Task draft, {bool askWhen = false}) async {
     final controller = _controller(context);
     if (!controller.profileLoaded) {
       showResult(context, const ActionResult.error('Espera a que se cargue tu perfil.'));
       return false;
     }
-    if (controller.needsAvailability) {
+    // Sin hora pedida hace falta saber cuándo está disponible para proponerla.
+    if (controller.needsAvailability && !draft.isEvent && draft.scheduledHour == null) {
       final configured = await editAvailability(context);
       if (!configured || !context.mounted) return false;
     }
@@ -75,14 +56,88 @@ class AppFlows {
     final choice = await showRecommendationPanel(
       context,
       task: draft,
-      suggestedDuration: controller.suggestedDuration,
-      compute: controller.recommendationsFor,
-      onConfirm: controller.scheduleWithRecommendation,
+      askWhen: askWhen,
+      now: () => controller.now,
+      decide: controller.planDecisionFor,
+      onApply: controller.applyPlanOption,
+      onRejected: controller.recordPlanRejected,
     );
     if (choice == null || !context.mounted) return false;
-    showResult(context, const ActionResult('Horario seleccionado y tarea guardada.'));
-    await _flyToDestination(context, targets, choice.task, choice.from);
+    final outcome = choice.outcome;
+    showResult(context, outcome);
+    final task = outcome.task;
+    if (task != null) await _flyToDestination(context, targets, task, choice.from);
+    final freed = outcome.freed;
+    if (freed != null && context.mounted) await _offerFreedSlot(context, freed);
     return true;
+  }
+
+  /// Propone aprovechar el espacio que quedó libre. Se aplica solo si el usuario
+  /// acepta, y aceptarlo no vuelve a proponer nada: no hay cadenas de cambios.
+  static Future<void> _offerFreedSlot(BuildContext context, FreedSlotSuggestion freed) async {
+    final accepted = await showMoodyDialog<bool>(
+      context,
+      maxWidth: 420,
+      builder: (dialogContext) => SheetScaffold(
+        title: 'Te quedó un espacio libre',
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Ahora no')),
+          FilledButton(
+            key: const ValueKey('freed-accept'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Adelantarla'),
+          ),
+        ],
+        children: [Text(freed.message, textAlign: TextAlign.center)],
+      ),
+    );
+    if (accepted != true || !context.mounted) return;
+    final result = await _controller(context).applyPlanOption(
+      freed.task,
+      PlanOption(
+        kind: PlanOptionKind.recommended,
+        label: '',
+        reason: 'Aprovecha el espacio que quedó libre.',
+        slot: freed.slot,
+      ),
+    );
+    if (context.mounted) showResult(context, result);
+  }
+
+  /// Un compromiso fijo solo se mueve si el usuario le quita antes esa condición.
+  static Future<bool> _confirmUnfix(BuildContext context, Task task) async {
+    final accepted = await showMoodyDialog<bool>(
+      context,
+      maxWidth: 420,
+      builder: (dialogContext) => SheetScaffold(
+        title: 'Es fija',
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Dejarla como está')),
+          FilledButton(
+            key: const ValueKey('unfix-accept'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Permitir moverla'),
+          ),
+        ],
+        children: [
+          Text(
+            '«${task.title}» no se puede mover. ¿Quieres quitarle esa condición?',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+    return accepted == true;
+  }
+
+  /// Reprograma una actividad existente con el flujo de la esfera.
+  static Future<void> reschedule(BuildContext context, Task task) async {
+    var draft = task;
+    if (task.isFixed) {
+      if (!await _confirmUnfix(context, task) || !context.mounted) return;
+      draft = task.copyWith(schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable);
+    }
+    await plan(context, draft, askWhen: true);
   }
 
   /// Lleva visualmente la tarea a su destino real (calendario, hoy o
@@ -172,7 +227,12 @@ class AppFlows {
   /// Abre el detalle de una tarea y ejecuta la acción elegida.
   static Future<void> openTask(BuildContext context, Task task) async {
     final controller = _controller(context);
-    final result = await showTaskDetail(context, task, now: controller.now);
+    final result = await showTaskDetail(
+      context,
+      task,
+      now: controller.now,
+      categories: controller.activeCategories,
+    );
     if (result == null || !context.mounted) return;
     var current = controller.taskById(task.id) ?? task;
     if (result.action == TaskDetailAction.delete) {
@@ -194,26 +254,27 @@ class AppFlows {
       case TaskDetailAction.reopen:
         await reopen(context, current);
       case TaskDetailAction.reschedule:
-        await recommend(context, current);
+        await reschedule(context, current);
+      case TaskDetailAction.plan:
+        await plan(context, current.copyWith(isNote: false));
     }
   }
 
-  /// Guarda las ediciones del panel. Si el horario cambió a mano deja de
-  /// figurar como recomendado y se revisan los conflictos.
+  /// Guarda las ediciones del panel. Un cambio de horario pasa por el algoritmo;
+  /// los demás datos se guardan directo.
   static Future<Task?> _saveEdits(BuildContext context, Task original, Task edited) async {
     final controller = _controller(context);
     final scheduleChanged =
-        edited.scheduledStart != original.scheduledStart || edited.durationMinutes != original.durationMinutes;
-    final result = await controller.updateTask(
-      scheduleChanged ? edited.copyWith(generatedByAlgorithm: false, clearAiReason: true) : edited,
-    );
+        edited.scheduledDate != original.scheduledDate ||
+        edited.scheduledStart != original.scheduledStart ||
+        edited.durationMinutes != original.durationMinutes;
+    if (scheduleChanged && edited.isActive && edited.scheduledDate != null) {
+      final saved = await plan(context, edited);
+      return saved ? controller.taskById(edited.id) : null;
+    }
+    final result = await controller.updateTask(edited);
     if (!context.mounted) return null;
     showResult(context, result);
-    if (!result.ok) return null;
-    final saved = controller.taskById(edited.id) ?? edited;
-    if (scheduleChanged && saved.scheduledStart != null) {
-      await _offerConflictResolution(context, saved);
-    }
-    return saved;
+    return result.ok ? controller.taskById(edited.id) ?? edited : null;
   }
 }

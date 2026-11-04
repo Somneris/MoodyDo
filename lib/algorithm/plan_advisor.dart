@@ -169,13 +169,12 @@ class PlanAdvisor {
         suggestedDuration: suggested,
         marginMinutes: margin,
         options: [
-          if (draft.scheduledDate != null)
-            PlanOption(
-              kind: PlanOptionKind.dateOnly,
-              label: 'Dejarla ese día, sin hora',
-              reason: 'Sin duración no puedo reservarle un horario.',
-              date: draft.scheduledDate,
-            ),
+          PlanOption(
+            kind: PlanOptionKind.dateOnly,
+            label: draft.scheduledDate == null ? 'Dejarla en pendientes' : 'Dejarla ese día, sin hora',
+            reason: 'Sin duración no puedo reservarle un horario.',
+            date: draft.scheduledDate,
+          ),
         ],
       );
     }

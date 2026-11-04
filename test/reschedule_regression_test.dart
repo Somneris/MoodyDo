@@ -24,7 +24,7 @@ void main() {
       usualAvailability: [WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: 540, endMinuteOfDay: 1080)],
     ));
     await DailyLogRepository(storage: scoped, clock: () => now).save(DailyLog(dateKey: DailyLog.keyFor(now), skipped: true, updatedAt: now));
-    await TaskRepository(storage: scoped, clock: () => now).addTask(Task(id: null, title: 'Recomendada', durationMinutes: 60,
+    await TaskRepository(storage: scoped, clock: () => now).addTask(Task(id: null, title: 'Recomendada', durationMinutes: 60, category: 'Estudio', importance: 2, satisfaction: 3,
       scheduledDate: DateTime(2026, 10, 19), scheduledHour: 10, generatedByAlgorithm: true, aiReason: 'x',
       schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable));
     tester.view.physicalSize = const Size(780, 1688);
@@ -33,24 +33,29 @@ void main() {
     await tester.pumpWidget(MoodyDo(deviceStorage: storage, clock: () => now, ambientMotion: false));
     await tester.pumpAndSettle();
     DateTime? previous = DateTime(2026, 10, 19, 10);
-    for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byKey(const ValueKey('now-card')), warnIfMissed: true);
+    const hours = [11, 13, 15];
+    for (var i = 0; i < hours.length; i++) {
+      final id = (await TaskRepository(storage: scoped).loadTasks()).single.id;
+      await tester.tap(find.byKey(ValueKey('task-$id')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Buscar horario'));
+      await tester.tap(find.byKey(const ValueKey('detail-reschedule')));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.enterText(find.byKey(const ValueKey('plan-when')), 'hoy a las ${hours[i]}');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
       expect(tester.takeException(), isNull);
-      expect(find.text('Elegir este horario'), findsWidgets);
-      final option = find.text('Elegir este horario').at(1);
-      await tester.ensureVisible(option);
-      await tester.pumpAndSettle();
+      final option = find.byKey(const ValueKey('option-choose-0'));
+      expect(option, findsOneWidget);
       await tester.tap(option);
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
       final tasks = await TaskRepository(storage: scoped).loadTasks();
       expect(tasks, hasLength(1), reason: 'sin duplicados en la iteración $i');
       expect(tasks.single.title, 'Recomendada');
-      expect(tasks.single.scheduledStart, isNot(previous), reason: 'se movió a otra alternativa');
+      expect(tasks.single.scheduledStart, isNot(previous), reason: 'cambió de horario');
+      expect(tasks.single.scheduledHour, hours[i]);
+      expect(tasks.single.rescheduleCount, i + 1);
       expect(tester.takeException(), isNull);
       previous = tasks.single.scheduledStart;
     }

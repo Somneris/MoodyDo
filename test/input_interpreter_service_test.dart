@@ -64,4 +64,58 @@ void main() {
     expect(task.title, 'Reunión');
     expect(task.scheduledHour, 21);
   });
+
+  group('entrada conversacional', () {
+    test('quita las muletillas y entiende horas escritas', () {
+      final task = interpreter.interpret('Quiero ir a comer con Esmeralda mañana a las ocho de la noche');
+      expect(task.title, 'Ir a comer con Esmeralda');
+      expect(task.scheduledDate, DateTime(2026, 9, 30));
+      expect(task.scheduledHour, 20);
+      expect(task.durationMinutes, isNull, reason: 'no se inventa una duración');
+    });
+
+    test('entiende duraciones', () {
+      final hours = interpreter.interpret('Tengo que estudiar programación durante dos horas');
+      expect(hours.title, 'Estudiar programación');
+      expect(hours.durationMinutes, 120);
+      expect(interpreter.interpret('Leer por 45 minutos').durationMinutes, 45);
+      expect(interpreter.interpret('Correr durante una hora y media').durationMinutes, 90);
+      expect(interpreter.interpret('Meditar media hora').durationMinutes, 30);
+    });
+
+    test('un rango da inicio y duración', () {
+      final task = interpreter.interpret('Clase de 8 a 10');
+      expect(task.title, 'Clase');
+      expect(task.scheduledHour, 8);
+      expect(task.durationMinutes, 120);
+      final night = interpreter.interpret('Turno de 8 a 10 de la noche');
+      expect(night.scheduledHour, 20);
+      expect(night.durationMinutes, 120);
+    });
+
+    test('la fecha límite no se confunde con el horario', () {
+      final task = interpreter.interpret('Quiero terminar el informe antes del viernes');
+      expect(task.title, 'Terminar el informe');
+      expect(task.scheduledDate, isNull);
+      expect(task.deadline, isNotNull);
+    });
+
+    const categories = ['Trabajo', 'Estudio', 'Ocio y recreación', 'Deberes personales'];
+
+    test('sugiere una categoría solo cuando hay indicios', () {
+      expect(interpreter.suggestCategory('Quiero ir a comer con Esmeralda', categories), 'Ocio y recreación');
+      expect(interpreter.suggestCategory('Estudiar programación', categories), 'Estudio');
+      expect(interpreter.suggestCategory('Comprar pan', categories), 'Deberes personales');
+      expect(interpreter.suggestCategory('Llamar a Pedro', categories), isNull);
+      expect(interpreter.suggestCategory('', categories), isNull);
+    });
+
+    test('solo sugiere categorías que existen', () {
+      expect(interpreter.suggestCategory('Comprar pan', const ['Trabajo', 'Estudio', 'Salud']), isNull);
+    });
+
+    test('una nota conserva el texto y quita las muletillas', () {
+      expect(interpreter.cleanTitle('Necesito comprar un cuaderno mañana'), 'Comprar un cuaderno mañana');
+    });
+  });
 }

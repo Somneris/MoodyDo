@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'demo/demo_mode.dart';
@@ -83,7 +82,6 @@ class MoodyDo extends StatelessWidget {
         child: Consumer2<DevicePreferences, SessionController>(
           builder: (context, prefs, session, _) {
             Haptics.enabled = prefs.hapticsEnabled;
-            final font = GoogleFonts.outfit().fontFamily;
             // El controlador se inserta sobre el Navigator (por encima de las
             // rutas y diálogos) y se recrea al cambiar de ámbito, así los
             // datos nunca se mezclan. La GlobalKey conserva el Navigator.
@@ -91,8 +89,8 @@ class MoodyDo extends StatelessWidget {
               title: 'MoodyDo',
               debugShowCheckedModeBanner: false,
               navigatorKey: _navigatorKey,
-              theme: AppTheme.light(fontFamily: font),
-              darkTheme: AppTheme.dark(fontFamily: font),
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
               themeMode: prefs.themeMode,
               home: SessionGate(demo: controller != null),
               builder: (context, child) {
