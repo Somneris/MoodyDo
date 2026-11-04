@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../algorithm/agenda_replanner.dart';
+import '../algorithm/available_slot_generator.dart';
+import '../algorithm/category_memory.dart';
 import '../algorithm/energy_calculator.dart';
 import '../algorithm/greeting_engine.dart';
+import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
 import '../algorithm/streak_calculator.dart';
@@ -42,6 +45,23 @@ class AttemptResult extends ActionResult {
   final ReplanningProposal? replanning;
 }
 
+/// Resultado de aplicar una opción de planificación. [freed] propone
+/// aprovechar el espacio que quedó libre; nunca se aplica solo.
+class PlanOutcome extends ActionResult {
+  const PlanOutcome(super.message, {super.ok, this.task, this.freed});
+
+  const PlanOutcome.error(super.message)
+    : task = null,
+      freed = null,
+      super(ok: false);
+
+  final Task? task;
+  final FreedSlotSuggestion? freed;
+}
+
+/// Respuestas a "¿Llegaste a realizarla?".
+enum OverdueAnswer { done, notDone, cancelled }
+
 /// Estado de la aplicación y casos de uso de MoodyDo.
 ///
 /// Las pantallas leen el estado derivado y llaman a estos métodos; la lógica
@@ -57,6 +77,7 @@ class AppController extends ChangeNotifier {
     this.notifications,
     ScheduleRecommendationEngine? recommendationEngine,
     AgendaReplanner? replanner,
+    PlanAdvisor? planAdvisor,
     this.energyCalculator = const EnergyCalculator(),
     this.profileLearning = const ProfileLearning(),
     this.streakCalculator = const StreakCalculator(),
@@ -71,6 +92,7 @@ class AppController extends ChangeNotifier {
        recommendationEngine =
            recommendationEngine ?? ScheduleRecommendationEngine(),
        replanner = replanner ?? AgendaReplanner(),
+       planAdvisor = planAdvisor ?? PlanAdvisor(),
        clock = clock ?? DateTime.now {
     addListener(_syncNotifications);
   }
@@ -103,6 +125,7 @@ class AppController extends ChangeNotifier {
   }
   final ScheduleRecommendationEngine recommendationEngine;
   final AgendaReplanner replanner;
+  final PlanAdvisor planAdvisor;
   final EnergyCalculator energyCalculator;
   final ProfileLearning profileLearning;
   final StreakCalculator streakCalculator;
@@ -172,6 +195,7 @@ class AppController extends ChangeNotifier {
         debugPrint('No se pudo guardar el nombre en el perfil: $error');
       }
     }
+    if (errors.isEmpty) await _backfillMemory();
     notifyListeners();
     final sync = this.sync;
     if (sync != null && !_syncStarted) {
@@ -180,6 +204,32 @@ class AppController extends ChangeNotifier {
       sync.addListener(notifyListeners);
       unawaited(sync.start());
     }
+  }
+
+  /// Suma a la memoria, una sola vez, las tareas cerradas que aún no lo están
+  /// (datos anteriores a esta versión).
+  Future<void> _backfillMemory() async {
+    final result = CategoryMemory.backfill(
+      _profile.history,
+      _tasks,
+      graceMinutes: _profile.graceMinutes,
+    );
+    if (result.recorded.isEmpty) return;
+    try {
+      for (final task in result.recorded) {
+        await taskRepository.updateTask(task);
+      }
+      _tasks = await taskRepository.loadTasks();
+      await _saveHistory(result.history);
+    } catch (error) {
+      debugPrint('No se pudo actualizar la memoria: $error');
+    }
+  }
+
+  Future<void> _saveHistory(UserProfileHistory history) async {
+    final updated = _profile.copyWith(history: history);
+    await profileRepository.saveProfile(updated);
+    _profile = updated;
   }
 
   bool _syncStarted = false;
@@ -345,6 +395,209 @@ class AppController extends ChangeNotifier {
 
   bool get needsAvailability => _profile.usualAvailability.isEmpty;
 
+  /// Revisa lo pedido contra la agenda, la carga, la energía y la memoria.
+  PlanDecision planDecisionFor(Task draft) => planAdvisor.evaluate(
+    draft: draft,
+    agenda: _tasks,
+    profile: _profile,
+    now: now,
+    energyState: energyState,
+  );
+
+  /// Aplica la opción elegida por el usuario y los movimientos que autorizó.
+  /// Exige los datos de planificación y nunca mueve un compromiso fijo.
+  Future<PlanOutcome> applyPlanOption(Task draft, PlanOption option) async {
+    final invalid = draft.validateForPlanning();
+    if (invalid != null) return PlanOutcome.error(invalid);
+    for (final move in option.moves) {
+      if (taskById(move.taskId)?.isFixed ?? true) {
+        return const PlanOutcome.error('Esa actividad no se puede mover sin tu autorización.');
+      }
+    }
+
+    final existing = draft.id == null ? null : taskById(draft.id);
+    final slot = option.slot;
+    final requested = draft.preferredStartAt ?? draft.scheduledStart;
+    final byAlgorithm = option.kind != PlanOptionKind.requested && option.kind != PlanOptionKind.dateOnly;
+    Task placed;
+    if (slot != null) {
+      placed = draft.withoutSchedule().scheduledAt(slot.start).copyWith(
+        durationMinutes: slot.availableMinutes,
+        preferredStartAt: requested,
+        generatedByAlgorithm: byAlgorithm,
+        aiReason: option.reason,
+      );
+    } else {
+      placed = draft.withoutSchedule().copyWith(
+        scheduledDate: option.date,
+        generatedByAlgorithm: false,
+        clearAiReason: true,
+      );
+    }
+    final oldStart = existing?.scheduledStart;
+    final oldEnd = existing?.scheduledEnd;
+    final moved = existing != null && _scheduleChanged(existing, placed);
+    if (moved) placed = _countScheduleChange(existing, placed);
+
+    final before = _tasks.map((task) => task.id).toSet();
+    final saved = existing != null
+        ? await updateTask(placed, message: 'Listo, quedó programada.')
+        : await addTask(placed);
+    if (!saved.ok) return PlanOutcome.error(saved.message);
+
+    var moves = 0;
+    for (final move in option.moves) {
+      final task = taskById(move.taskId);
+      if (task == null) continue;
+      final result = await updateTask(
+        task.withoutSchedule().scheduledAt(move.newSlot.start).copyWith(
+          generatedByAlgorithm: true,
+          aiReason: move.reason,
+          rescheduleCount: task.rescheduleCount + 1,
+        ),
+      );
+      if (!result.ok) {
+        return PlanOutcome.error(
+          'Se guardó, pero solo se movieron $moves de ${option.moves.length}. Revisa tu conexión.',
+        );
+      }
+      moves++;
+    }
+
+    var history = _profile.history;
+    if (moved && !_wasMissed(existing)) {
+      history = CategoryMemory.recordReschedule(history, draft.category);
+    }
+    if (byAlgorithm) {
+      history = CategoryMemory.recordSuggestion(history, draft.category, accepted: true);
+    }
+    if (!identical(history, _profile.history)) {
+      try {
+        await _saveHistory(history);
+      } catch (error) {
+        debugPrint('No se pudo guardar la memoria: $error');
+      }
+    }
+    _celebration++;
+    notifyListeners();
+
+    final task = existing != null
+        ? taskById(existing.id)!
+        : _tasks.firstWhere((task) => !before.contains(task.id));
+    FreedSlotSuggestion? freed;
+    if (moved && oldStart != null && oldEnd != null) {
+      freed = planAdvisor.freedSlotSuggestion(
+        freed: AvailableSlot(start: oldStart, end: oldEnd),
+        agenda: _tasks,
+        profile: _profile,
+        now: now,
+        energyState: energyState,
+      );
+    }
+    return PlanOutcome(saved.message, task: task, freed: freed);
+  }
+
+  /// El usuario descartó las recomendaciones: la memoria lo registra.
+  Future<void> recordPlanRejected(Task draft) async {
+    final history = CategoryMemory.recordSuggestion(
+      _profile.history,
+      draft.category,
+      accepted: false,
+    );
+    if (identical(history, _profile.history)) return;
+    try {
+      await _saveHistory(history);
+    } catch (error) {
+      debugPrint('No se pudo guardar la memoria: $error');
+    }
+  }
+
+  /// Guarda una anotación: sin categoría ni horario, fuera del algoritmo.
+  Future<ActionResult> addNote(String title, {String? description}) async {
+    final result = await addTask(Task(
+      id: null,
+      title: title,
+      description: description,
+      isNote: true,
+      schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
+    ));
+    return result.ok ? const ActionResult('Anotación guardada.') : result;
+  }
+
+  bool _scheduleChanged(Task before, Task after) =>
+      before.scheduledDate != null &&
+      (before.scheduledStart != after.scheduledStart || before.scheduledDate != after.scheduledDate);
+
+  /// No realizada confirmada, o ya pasó su horario o límite.
+  bool _wasMissed(Task task) =>
+      task.resolution == TaskResolution.notDone ||
+      task.isPastDueAt(now, _profile.graceMinutes);
+
+  /// Antes de incumplirse es reprogramar; después, reagendar. Reagendar reabre
+  /// la tarea y la deja lista para sumar su nuevo resultado.
+  Task _countScheduleChange(Task before, Task after) => _wasMissed(before)
+      ? after.copyWith(
+          reagendaCount: before.reagendaCount + 1,
+          clearResolution: true,
+          statsRecorded: false,
+        )
+      : after.copyWith(rescheduleCount: before.rescheduleCount + 1);
+
+  /// Respuesta a "¿Llegaste a realizarla?" para una actividad vencida. Solo este
+  /// paso cambia su estado; el vencimiento por sí solo no lo hace.
+  Future<ActionResult> resolveOverdue(
+    Task task,
+    OverdueAnswer answer, {
+    DateTime? finishedAt,
+  }) async {
+    final at = now;
+    final Task updated;
+    final String message;
+    switch (answer) {
+      case OverdueAnswer.done:
+        final estimated = finishedAt ?? task.scheduledEnd ?? task.deadline ?? at;
+        updated = task.copyWith(
+          isCompleted: true,
+          completedAt: estimated.isAfter(at) ? at : estimated,
+          confirmedAt: at,
+          lastAttemptOutcome: TaskAttemptOutcome.completed,
+          statsRecorded: true,
+        );
+        message = 'Anotado como hecha.';
+      case OverdueAnswer.notDone:
+        updated = task.copyWith(
+          resolution: TaskResolution.notDone,
+          resolvedAt: at,
+          statsRecorded: true,
+        );
+        message = 'Anotado. Puedes volver a ubicarla cuando quieras.';
+      case OverdueAnswer.cancelled:
+        updated = task.copyWith(
+          resolution: TaskResolution.cancelled,
+          resolvedAt: at,
+          statsRecorded: true,
+        );
+        message = 'Cancelada.';
+    }
+    final saved = await updateTask(updated, message: message);
+    if (!saved.ok) return saved;
+    try {
+      await _saveHistory(CategoryMemory.recordOutcome(
+        _profile.history,
+        updated,
+        graceMinutes: _profile.graceMinutes,
+      ));
+    } catch (error) {
+      debugPrint('No se pudo guardar la memoria: $error');
+    }
+    if (answer == OverdueAnswer.done) _celebration++;
+    notifyListeners();
+    return saved;
+  }
+
+  /// Vencida con margen de cortesía: al completarla se pregunta qué pasó.
+  bool isPastDue(Task task) => task.isPastDueAt(now, _profile.graceMinutes);
+
   /// Duración sugerida cuando una tarea no tiene estimación: la duración de
   /// concentración declarada en el cuestionario, si existe. La interfaz la
   /// muestra como sugerencia; nunca se asigna sin que el usuario la elija.
@@ -377,9 +630,10 @@ class AppController extends ChangeNotifier {
     if (!selected.isSelectable) {
       return const ActionResult.error('Esa opción no es viable.');
     }
-    final scheduled = draft
-        .withoutSchedule()
-        .scheduledAt(selected.slot.start)
+    final existing = draft.id == null ? null : taskById(draft.id);
+    final base = draft.withoutSchedule().scheduledAt(selected.slot.start);
+    final moved = existing != null && _scheduleChanged(existing, base);
+    final scheduled = (moved ? _countScheduleChange(existing, base) : base)
         .copyWith(
           durationMinutes: selected.slot.availableMinutes,
           preferredStartAt: selected.originalUserProposal?.start,
@@ -387,8 +641,16 @@ class AppController extends ChangeNotifier {
               selected.userProposalAdjusted,
           aiReason: selected.explanation,
         );
-    if (draft.id != null && taskById(draft.id) != null) {
-      return updateTask(scheduled, message: 'Horario actualizado.');
+    if (existing != null) {
+      final result = await updateTask(scheduled, message: 'Horario actualizado.');
+      if (result.ok && moved && !_wasMissed(existing)) {
+        try {
+          await _saveHistory(CategoryMemory.recordReschedule(_profile.history, draft.category));
+        } catch (error) {
+          debugPrint('No se pudo guardar la memoria: $error');
+        }
+      }
+      return result;
     }
     final result = await addTask(scheduled);
     return result.ok
@@ -427,6 +689,8 @@ class AppController extends ChangeNotifier {
       feedbackEventId: ProfileLearning.feedbackKey(task, at),
       energyBeforeTask: energyUpdate?.energyBefore,
       energyAfterTask: energyUpdate?.energyAfter,
+      confirmedAt: completed ? at : null,
+      statsRecorded: completed ? true : null,
       clearActualDurationMinutes: actualDurationMinutes == null,
       clearActualSatisfaction: actualSatisfaction == null,
     );
@@ -454,10 +718,19 @@ class AppController extends ChangeNotifier {
       outcome: outcome,
       now: at,
     );
-    if (learning.hasChanges) {
+    final remembered = completed
+        ? learning.profile.copyWith(
+            history: CategoryMemory.recordOutcome(
+              learning.profile.history,
+              updated,
+              graceMinutes: _profile.graceMinutes,
+            ),
+          )
+        : learning.profile;
+    if (learning.hasChanges || completed) {
       try {
-        await profileRepository.saveProfile(learning.profile);
-        _profile = learning.profile;
+        await profileRepository.saveProfile(remembered);
+        _profile = remembered;
       } catch (error) {
         // La tarea ya quedó guardada; solo este aporte al historial se pierde.
         debugPrint('No se pudo guardar el aprendizaje del perfil: $error');
@@ -493,9 +766,14 @@ class AppController extends ChangeNotifier {
     energyState: energyState,
   );
 
-  Future<ActionResult> reopenTask(Task task) => updateTask(
-    task.copyWith(
+  /// Reabrir deshace el resultado en la memoria para no contarlo dos veces.
+  Future<ActionResult> reopenTask(Task task) async {
+    final result = await updateTask(
+      task.copyWith(
       isCompleted: false,
+      statsRecorded: false,
+      clearResolution: true,
+      clearConfirmedAt: true,
       clearCompletedAt: true,
       clearEnergyFeedback: true,
       clearActualDurationMinutes: true,
@@ -506,7 +784,21 @@ class AppController extends ChangeNotifier {
       clearEnergyAfterTask: true,
     ),
     message: 'La tarea volvió a pendientes.',
-  );
+    );
+    if (result.ok && task.statsRecorded) {
+      try {
+        await _saveHistory(CategoryMemory.recordOutcome(
+          _profile.history,
+          task,
+          graceMinutes: _profile.graceMinutes,
+          undo: true,
+        ));
+      } catch (error) {
+        debugPrint('No se pudo actualizar la memoria: $error');
+      }
+    }
+    return result;
+  }
 
   /// Aplica una propuesta confirmada por el usuario. Si una escritura falla se
   /// informa cuántos cambios quedaron aplicados; no se pierde ninguna tarea.
@@ -519,9 +811,9 @@ class AppController extends ChangeNotifier {
       final task = taskById(change.taskId);
       if (task == null) continue;
       final result = await updateTask(
-        task
+        _countScheduleChange(task, task
             .withoutSchedule()
-            .scheduledAt(change.newSlot.start)
+            .scheduledAt(change.newSlot.start))
             .copyWith(
               generatedByAlgorithm: true,
               aiReason: change.reason,

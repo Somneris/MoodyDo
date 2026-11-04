@@ -6,12 +6,13 @@ import '../models/user_profile.dart';
 
 class SlotScoringWeights {
   SlotScoringWeights({
-    this.priority = 0.25,
-    this.energyCompatibility = 0.20,
+    this.priority = 0.22,
+    this.energyCompatibility = 0.18,
     this.urgency = 0.18,
-    this.satisfaction = 0.12,
+    this.satisfaction = 0.10,
     this.preferences = 0.10,
-    this.temporalIntent = 0.15,
+    this.temporalIntent = 0.14,
+    this.categoryBalance = 0.08,
   }) {
     final weights = [
       priority,
@@ -20,6 +21,7 @@ class SlotScoringWeights {
       satisfaction,
       preferences,
       temporalIntent,
+      categoryBalance,
     ];
     if (weights.any((weight) => !weight.isFinite || weight < 0) ||
         (weights.reduce((sum, weight) => sum + weight) - 1).abs() > 1e-9) {
@@ -33,9 +35,16 @@ class SlotScoringWeights {
   final double satisfaction;
   final double preferences;
   final double temporalIntent;
+  final double categoryBalance;
 
   double get sum =>
-      priority + energyCompatibility + urgency + satisfaction + preferences + temporalIntent;
+      priority +
+      energyCompatibility +
+      urgency +
+      satisfaction +
+      preferences +
+      temporalIntent +
+      categoryBalance;
 }
 
 class SlotScoringConfig {
@@ -72,6 +81,8 @@ class SlotScoreBreakdown {
     required this.satisfaction,
     required this.preferences,
     required this.temporalIntent,
+    required this.categoryBalance,
+    required this.categoryBalanceContribution,
     required this.priorityContribution,
     required this.energyContribution,
     required this.urgencyContribution,
@@ -94,6 +105,10 @@ class SlotScoreBreakdown {
   final double satisfaction;
   final double preferences;
   final double temporalIntent;
+
+  /// Qué tanto ayuda la tarea a acercarse a la distribución deseada (0–100).
+  final double categoryBalance;
+  final double categoryBalanceContribution;
   final double priorityContribution;
   final double energyContribution;
   final double urgencyContribution;
@@ -157,11 +172,21 @@ class SlotScorer {
       profile: profile,
       agenda: agendaTasks,
       neutralizedInputs: neutralizedInputs,
-      extraValues: [?learnedFit, ?perceivedEnergyFit],
+      extraValues: [?learnedFit, ?perceivedEnergyFit, ?_productiveFit(task, slot, profile)],
     );
     final temporalIntent = _temporalIntentScore(
       task: task,
       slot: slot,
+      now: now,
+      priority: priority,
+      urgency: urgency,
+      neutralizedInputs: neutralizedInputs,
+    );
+    final categoryBalance = _categoryBalanceScore(
+      task: task,
+      slot: slot,
+      profile: profile,
+      agenda: agendaTasks,
       neutralizedInputs: neutralizedInputs,
     );
     final weights = config.weights;
@@ -171,13 +196,15 @@ class SlotScorer {
     final satisfactionContribution = satisfaction * weights.satisfaction;
     final preferencesContribution = preferences * weights.preferences;
     final temporalIntentContribution = temporalIntent * weights.temporalIntent;
+    final categoryBalanceContribution = categoryBalance * weights.categoryBalance;
     final weightedScore =
         (priorityContribution +
                 energyContribution +
                 urgencyContribution +
                 satisfactionContribution +
                 preferencesContribution +
-                temporalIntentContribution)
+                temporalIntentContribution +
+                categoryBalanceContribution)
             .clamp(0, 100)
             .toDouble();
 
@@ -189,6 +216,8 @@ class SlotScorer {
       satisfaction: satisfaction,
       preferences: preferences,
       temporalIntent: temporalIntent,
+      categoryBalance: categoryBalance,
+      categoryBalanceContribution: categoryBalanceContribution,
       priorityContribution: priorityContribution,
       energyContribution: energyContribution,
       urgencyContribution: urgencyContribution,
@@ -256,6 +285,67 @@ class SlotScorer {
     final highOverlap = high.isEmpty ? 0 : _rangeOverlapScore(slot.start, end, high);
     final lowOverlap = low.isEmpty ? 0 : _rangeOverlapScore(slot.start, end, low);
     return (50 + (highOverlap - lowOverlap) / 2).clamp(0, 100).toDouble();
+  }
+
+  /// Franjas productivas declaradas. Pesan más en las tareas exigentes y son
+  /// una preferencia: no impiden usar otras horas.
+  double? _productiveFit(Task task, AvailableSlot slot, UserProfile profile) {
+    if (profile.productivePeriods.isEmpty) return null;
+    final inPeriod = profile.productivePeriods.contains(
+      ProductivePeriod.ofHour(slot.start.hour),
+    );
+    final demanding = (task.complexity ?? 0) >= 4;
+    if (inPeriod) return 100;
+    return demanding ? 20 : 45;
+  }
+
+  /// Compara el porcentaje deseado de la categoría con el tiempo que realmente
+  /// recibe en los 14 días que terminan el día de la franja. Es neutral si la
+  /// tarea no tiene categoría activa o aún no hay tiempo registrado.
+  double _categoryBalanceScore({
+    required Task task,
+    required AvailableSlot slot,
+    required UserProfile profile,
+    required List<Task> agenda,
+    required List<String> neutralizedInputs,
+  }) {
+    final key = task.category?.trim().toLowerCase();
+    double? desired;
+    for (final category in profile.categories) {
+      if (!category.archived && category.name.trim().toLowerCase() == key) {
+        desired = category.sharePercent.toDouble();
+      }
+    }
+    if (desired == null) {
+      neutralizedInputs.add('task.category.share');
+      return neutralScore;
+    }
+    final lastDay = DateTime(slot.start.year, slot.start.month, slot.start.day);
+    final firstDay = DateTime(lastDay.year, lastDay.month, lastDay.day - 13);
+    var total = 0.0;
+    var mine = 0.0;
+    for (final other in agenda) {
+      final date = other.scheduledDate;
+      final name = other.category?.trim().toLowerCase();
+      if (date == null ||
+          name == null ||
+          name.isEmpty ||
+          other.isNote ||
+          other.resolution != null ||
+          _isSameTask(task, other) ||
+          date.isBefore(firstDay) ||
+          date.isAfter(lastDay)) {
+        continue;
+      }
+      final minutes = (other.actualDurationMinutes ?? other.durationMinutes ?? 0).toDouble();
+      total += minutes;
+      if (name == key) mine += minutes;
+    }
+    if (total <= 0) {
+      neutralizedInputs.add('category.minutes');
+      return neutralScore;
+    }
+    return (neutralScore + 2 * (desired - mine / total * 100)).clamp(0, 100).toDouble();
   }
 
   double _priorityScore(int? importance, List<String> neutralizedInputs) {
@@ -434,12 +524,25 @@ class SlotScorer {
   double _temporalIntentScore({
     required Task task,
     required AvailableSlot slot,
+    required DateTime now,
+    required double priority,
+    required double urgency,
     required List<String> neutralizedInputs,
   }) {
     final preferredStart = task.preferredStartAt;
     if (preferredStart == null) {
       neutralizedInputs.add('task.preferredStartAt');
-      return neutralScore;
+      // Sin hora pedida, lo importante o urgente tiende a ubicarse antes. La
+      // prioridad y la urgencia son iguales en todas las franjas de una tarea;
+      // sin esto no influirían en cuál se elige.
+      final pressure = [
+        (priority - neutralScore) / neutralScore * 0.6,
+        (urgency - neutralScore) / neutralScore,
+      ].reduce((a, b) => a > b ? a : b).clamp(0.0, 1.0);
+      if (pressure == 0) return neutralScore;
+      final hoursAhead = slot.start.difference(now).inMinutes / 60;
+      final closeness = (1 - hoursAhead / (14 * 24)).clamp(0.0, 1.0);
+      return neutralScore + neutralScore * pressure * closeness;
     }
 
     final diffMinutes = slot.start.difference(preferredStart).inMinutes.abs();

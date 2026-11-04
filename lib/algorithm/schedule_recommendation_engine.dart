@@ -86,6 +86,8 @@ class ScheduleRecommendationEngine {
     required Iterable<Task> agenda,
     required DateTime now,
     EnergyState? energyState,
+    int bufferMinutes = 0,
+    DateTime? onlyOnDate,
   }) {
     final agendaTasks = agenda.toList(growable: false);
     final freeWindows = slotGenerator.generate(
@@ -105,9 +107,15 @@ class ScheduleRecommendationEngine {
     for (final freeWindow in freeWindows) {
       for (
         var start = freeWindow.start;
-        !start.add(Duration(minutes: durationMinutes)).isAfter(freeWindow.end);
+        !start.add(Duration(minutes: durationMinutes + bufferMinutes)).isAfter(freeWindow.end);
         start = start.add(candidateStep)
       ) {
+        if (onlyOnDate != null &&
+            (start.year != onlyOnDate.year ||
+                start.month != onlyOnDate.month ||
+                start.day != onlyOnDate.day)) {
+          continue;
+        }
         if (!seenStarts.add(start)) continue;
         final candidateSlot = AvailableSlot(
           start: start,

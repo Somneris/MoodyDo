@@ -1,0 +1,756 @@
+// Qué hace: es la entrada única del algoritmo al planificar. Revisa lo pedido
+//   contra la agenda, la carga del día, la energía y la memoria, y devuelve una
+//   decisión con avisos breves y hasta tres opciones viables.
+// Usado por: state/app_controller.dart, widgets/recommendation_panel.dart
+// Depende de: algorithm/available_slot_generator.dart, algorithm/slot_scorer.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/category_memory.dart,
+//   algorithm/agenda_replanner.dart, models/task.dart, models/user_profile.dart,
+//   models/energy_state.dart
+// Notas: Dart puro y determinista. Nunca aplica cambios: el usuario elige. Nunca
+//   propone mover un compromiso fijo.
+import 'agenda_replanner.dart';
+import 'available_slot_generator.dart';
+import 'category_memory.dart';
+import 'schedule_recommendation_engine.dart';
+import 'slot_scorer.dart';
+import '../models/energy_state.dart';
+import '../models/task.dart';
+import '../models/user_profile.dart';
+
+enum PlanStatus {
+  /// No hace falta elegir hora o lo pedido está libre.
+  free,
+
+  /// Lo pedido choca con algo que se puede mover.
+  conflictFlexible,
+
+  /// Lo pedido choca con un compromiso fijo.
+  conflictFixed,
+
+  /// No se puede planificar: hora pasada o no hay espacio.
+  noRoom,
+
+  /// Falta la duración y no se inventa.
+  needsDuration,
+}
+
+enum PlanOptionKind {
+  /// El horario pedido por el usuario.
+  requested,
+
+  /// Elegido por el algoritmo.
+  recommended,
+
+  /// Cerca de lo pedido, el mismo día.
+  nearby,
+
+  /// A la misma hora, otro día.
+  otherDay,
+
+  /// Conserva lo pedido y mueve la actividad flexible que estorba.
+  moveFlexible,
+
+  /// Guardar en su fecha, sin hora.
+  dateOnly,
+}
+
+class PlanOption {
+  const PlanOption({
+    required this.kind,
+    required this.label,
+    required this.reason,
+    this.slot,
+    this.date,
+    this.moves = const [],
+    this.score,
+  });
+
+  final PlanOptionKind kind;
+  final String label;
+  final String reason;
+
+  /// Horario resultante; `null` en [PlanOptionKind.dateOnly].
+  final AvailableSlot? slot;
+  final DateTime? date;
+
+  /// Movimientos que el usuario autoriza al elegir esta opción.
+  final List<ReplanningChange> moves;
+  final double? score;
+}
+
+class PlanDecision {
+  const PlanDecision({
+    required this.status,
+    required this.message,
+    this.notices = const [],
+    this.options = const [],
+    this.conflicts = const [],
+    this.previous,
+    this.next,
+    this.marginMinutes = 0,
+    this.suggestedDuration,
+    this.overloaded = false,
+  });
+
+  final PlanStatus status;
+
+  /// Mensaje breve de la esfera.
+  final String message;
+
+  /// Observaciones que el usuario debería considerar. Ninguna lo bloquea.
+  final List<String> notices;
+  final List<PlanOption> options;
+  final List<Task> conflicts;
+  final Task? previous;
+  final Task? next;
+  final int marginMinutes;
+
+  /// Duración sugerida por el historial; el usuario debe confirmarla.
+  final int? suggestedDuration;
+  final bool overloaded;
+}
+
+/// Propuesta para aprovechar un espacio que quedó libre.
+class FreedSlotSuggestion {
+  const FreedSlotSuggestion({required this.task, required this.slot, required this.message});
+
+  final Task task;
+  final AvailableSlot slot;
+  final String message;
+}
+
+class PlanAdvisor {
+  PlanAdvisor({
+    AvailableSlotGenerator? slotGenerator,
+    ScheduleRecommendationEngine? engine,
+    SlotScorer? scorer,
+  }) : slotGenerator = slotGenerator ?? const AvailableSlotGenerator(),
+       engine = engine ?? ScheduleRecommendationEngine(),
+       scorer = scorer ?? SlotScorer();
+
+  /// Proporción del día disponible a partir de la cual se considera cargado.
+  static const overloadRatio = 0.85;
+
+  /// Costo de energía acumulado que se considera un día exigente.
+  static const heavyDemandCost = 60.0;
+
+  /// Energía proyectada bajo la que se advierte en tareas exigentes.
+  static const lowEnergyWarning = 30.0;
+
+  static const _nearbyStep = Duration(minutes: 15);
+  static const _maxOptions = 3;
+
+  final AvailableSlotGenerator slotGenerator;
+  final ScheduleRecommendationEngine engine;
+  final SlotScorer scorer;
+
+  /// Analiza [draft]. Su horario, o `preferredStartAt`, es lo que pide el usuario.
+  PlanDecision evaluate({
+    required Task draft,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final others = agenda.where((task) => task.id != draft.id && task.isActive).toList();
+    final memory = CategoryMemory(profile);
+    final margin = memory.marginFor(draft.category);
+
+    if (draft.isEvent && draft.allDay) {
+      return _evaluateAllDay(draft, others, profile);
+    }
+    if (!draft.hasKnownDuration) {
+      final suggested = memory.suggestedDuration(draft.category);
+      return PlanDecision(
+        status: PlanStatus.needsDuration,
+        message: suggested == null
+            ? '¿Cuánto crees que te tomará?'
+            : 'Tareas así suelen tomarte unos $suggested min. ¿Te sirve?',
+        suggestedDuration: suggested,
+        marginMinutes: margin,
+        options: [
+          if (draft.scheduledDate != null)
+            PlanOption(
+              kind: PlanOptionKind.dateOnly,
+              label: 'Dejarla ese día, sin hora',
+              reason: 'Sin duración no puedo reservarle un horario.',
+              date: draft.scheduledDate,
+            ),
+        ],
+      );
+    }
+
+    final requested = draft.preferredStartAt ?? draft.scheduledStart;
+    return requested == null
+        ? _withoutTime(draft, others, profile, now, energyState, margin, memory)
+        : _withTime(draft, requested, others, profile, now, energyState, margin, memory);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sin hora pedida: el algoritmo propone
+  // ---------------------------------------------------------------------------
+
+  PlanDecision _withoutTime(
+    Task draft,
+    List<Task> others,
+    UserProfile profile,
+    DateTime now,
+    EnergyState? energy,
+    int margin,
+    CategoryMemory memory,
+  ) {
+    final onDate = draft.scheduledDate;
+    final base = draft.withoutSchedule();
+    var found = _recommend(base, others, profile, now, energy, margin, onlyOnDate: onDate);
+    final notices = <String>[?_patternNotice(draft, memory), ?_reagendaNotice(draft), ?_marginNotice(draft, memory)];
+    if (onDate != null && found.isEmpty) {
+      found = _recommend(base, others, profile, now, energy, margin);
+      notices.insert(0, 'Ese día no le cabe; mira estas otras opciones.');
+    }
+    final options = <PlanOption>[
+      for (final option in found.take(_maxOptions))
+        PlanOption(
+          kind: PlanOptionKind.recommended,
+          label: _formatSlot(option.slot),
+          reason: option.explanation,
+          slot: option.slot,
+          score: option.breakdown.score,
+        ),
+      if (onDate != null)
+        PlanOption(
+          kind: PlanOptionKind.dateOnly,
+          label: 'Dejarla ese día, sin hora',
+          reason: 'La haces cuando puedas ese día.',
+          date: onDate,
+        ),
+    ];
+    if (options.isEmpty) {
+      return PlanDecision(
+        status: PlanStatus.noRoom,
+        message: draft.deadline != null && !draft.deadline!.isAfter(now)
+            ? 'Su fecha límite ya pasó. Cámbiala para buscarle un horario.'
+            : 'No encuentro un espacio donde quepa.',
+        notices: notices,
+        marginMinutes: margin,
+      );
+    }
+    return PlanDecision(
+      status: PlanStatus.free,
+      message: 'Estos horarios te funcionan.',
+      notices: notices,
+      options: options,
+      marginMinutes: margin,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Con hora pedida
+  // ---------------------------------------------------------------------------
+
+  PlanDecision _withTime(
+    Task draft,
+    DateTime requested,
+    List<Task> others,
+    UserProfile profile,
+    DateTime now,
+    EnergyState? energy,
+    int margin,
+    CategoryMemory memory,
+  ) {
+    final duration = Duration(minutes: draft.durationMinutes!);
+    final slot = AvailableSlot(start: requested, end: requested.add(duration));
+    final base = draft.withoutSchedule();
+    final windows = slotGenerator.generate(task: base, profile: profile, agenda: others, now: now);
+
+    if (requested.isBefore(now)) {
+      return PlanDecision(
+        status: PlanStatus.noRoom,
+        message: 'Esa hora ya pasó. Te propongo otras.',
+        options: _alternatives(base, requested, windows, others, profile, now, energy, margin, const {}),
+        marginMinutes: margin,
+      );
+    }
+
+    final conflicts = others.where((task) => _overlaps(task, slot)).toList();
+    final routine = _routineAt(profile, slot);
+    final fixed = conflicts.where((task) => task.isFixed || task.allDay).toList();
+    final flexible = conflicts.where((task) => !task.isFixed && !task.allDay).toList();
+    final neighbours = _neighbours(others, slot, profile.defaultMarginMinutes);
+    final load = _dayLoad(draft, others, profile, requested);
+    final notices = <String>[
+      ?_previousNotice(neighbours.previous, slot, memory),
+      ?_nextNotice(draft, neighbours.next, slot, margin),
+      if (load.overloaded) 'Ese día ya está bastante cargado.',
+      ?_deadlineNotice(draft, slot),
+      ?_outOfHoursNotice(draft, profile, slot),
+      ?_energyNotice(draft, slot, energy),
+      ?_displacedNotice(draft, slot, others, profile, now),
+      ?_patternNotice(draft, memory),
+      ?_reagendaNotice(draft),
+    ];
+
+    if (routine != null || fixed.isNotEmpty) {
+      final blocker = fixed.isNotEmpty ? fixed.first.title : routine!;
+      final options = _alternatives(base, requested, windows, others, profile, now, energy, margin, const {});
+      return PlanDecision(
+        status: options.isEmpty ? PlanStatus.noRoom : PlanStatus.conflictFixed,
+        message: options.isEmpty
+            ? 'A esa hora tienes $blocker y no veo otro espacio.'
+            : 'A esa hora tienes $blocker, que no se puede mover.',
+        options: options,
+        conflicts: conflicts,
+        previous: neighbours.previous,
+        next: neighbours.next,
+        marginMinutes: margin,
+        overloaded: load.overloaded,
+      );
+    }
+
+    if (flexible.isNotEmpty) {
+      final move = _moveOption(base, slot, flexible, others, profile, now);
+      final alternatives = _alternatives(base, requested, windows, others, profile, now, energy, margin, const {});
+      final options = [?move, ...alternatives].take(_maxOptions).toList();
+      return PlanDecision(
+        status: options.isEmpty ? PlanStatus.noRoom : PlanStatus.conflictFlexible,
+        message: 'A esa hora tienes ${flexible.first.title}, que sí se puede mover.',
+        options: options,
+        conflicts: conflicts,
+        previous: neighbours.previous,
+        next: neighbours.next,
+        marginMinutes: margin,
+        overloaded: load.overloaded,
+      );
+    }
+
+    final requestedOption = PlanOption(
+      kind: PlanOptionKind.requested,
+      label: _formatSlot(slot),
+      reason: 'La hora que pediste está libre.',
+      slot: slot,
+    );
+    if (notices.isEmpty) {
+      return PlanDecision(
+        status: PlanStatus.free,
+        message: 'Está libre. ¿Lo confirmo?',
+        options: [requestedOption],
+        previous: neighbours.previous,
+        next: neighbours.next,
+        marginMinutes: margin,
+      );
+    }
+    final alternatives = _alternatives(
+      base,
+      requested,
+      windows,
+      others,
+      profile,
+      now,
+      energy,
+      margin,
+      {slot.start},
+    );
+    return PlanDecision(
+      status: PlanStatus.free,
+      message: 'Está libre, pero revisa esto.',
+      notices: notices,
+      options: [requestedOption, ...alternatives].take(_maxOptions).toList(),
+      previous: neighbours.previous,
+      next: neighbours.next,
+      marginMinutes: margin,
+      overloaded: load.overloaded,
+    );
+  }
+
+  PlanDecision _evaluateAllDay(Task draft, List<Task> others, UserProfile profile) {
+    final date = draft.scheduledDate!;
+    final sameDay = others.where((task) => _sameDate(task.scheduledDate, date)).toList();
+    final timed = sameDay.where((task) => task.scheduledStart != null).toList();
+    return PlanDecision(
+      status: PlanStatus.free,
+      message: timed.isEmpty ? 'Ese día está libre. ¿Lo confirmo?' : 'Revisa lo que ya tienes ese día.',
+      notices: [
+        if (timed.isNotEmpty)
+          'Ese día ya tienes ${timed.length} ${timed.length == 1 ? 'actividad' : 'actividades'}: '
+              '${timed.take(2).map((task) => task.title).join(', ')}.',
+      ],
+      options: [
+        PlanOption(
+          kind: PlanOptionKind.dateOnly,
+          label: 'Todo el día',
+          reason: 'Ocupa el día completo.',
+          date: date,
+        ),
+      ],
+      conflicts: timed,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Opciones
+  // ---------------------------------------------------------------------------
+
+  List<ScheduleRecommendation> _recommend(
+    Task base,
+    List<Task> others,
+    UserProfile profile,
+    DateTime now,
+    EnergyState? energy,
+    int margin, {
+    DateTime? onlyOnDate,
+  }) {
+    final found = engine.recommend(
+      task: base,
+      profile: profile,
+      agenda: others,
+      now: now,
+      energyState: energy,
+      bufferMinutes: margin,
+      onlyOnDate: onlyOnDate,
+    );
+    if (found.isNotEmpty || margin == 0) return found;
+    // Sin espacio con margen, se ofrecen los que caben justos.
+    return engine.recommend(
+      task: base,
+      profile: profile,
+      agenda: others,
+      now: now,
+      energyState: energy,
+      onlyOnDate: onlyOnDate,
+    );
+  }
+
+  /// Hasta tres alternativas reales: cerca el mismo día, la misma hora otro día
+  /// y la mejor según el puntaje. Solo incluye espacios que caben.
+  List<PlanOption> _alternatives(
+    Task base,
+    DateTime requested,
+    List<AvailableSlot> windows,
+    List<Task> others,
+    UserProfile profile,
+    DateTime now,
+    EnergyState? energy,
+    int margin,
+    Set<DateTime> exclude,
+  ) {
+    final minutes = base.durationMinutes!;
+    final used = {...exclude};
+    final options = <PlanOption>[];
+
+    final nearby = _nearestSameDay(requested, minutes, margin, windows);
+    if (nearby != null && used.add(nearby)) {
+      options.add(PlanOption(
+        kind: PlanOptionKind.nearby,
+        label: _formatSlot(_slotAt(nearby, minutes)),
+        reason: 'Lo más cerca posible, ese mismo día.',
+        slot: _slotAt(nearby, minutes),
+      ));
+    }
+
+    final otherDay = _sameTimeOtherDay(requested, minutes, margin, windows);
+    if (otherDay != null && used.add(otherDay)) {
+      options.add(PlanOption(
+        kind: PlanOptionKind.otherDay,
+        label: _formatSlot(_slotAt(otherDay, minutes)),
+        reason: 'A la misma hora, otro día.',
+        slot: _slotAt(otherDay, minutes),
+      ));
+    }
+
+    for (final option in _recommend(base, others, profile, now, energy, margin)) {
+      if (options.length + exclude.length >= _maxOptions) break;
+      if (!used.add(option.slot.start)) continue;
+      options.add(PlanOption(
+        kind: PlanOptionKind.recommended,
+        label: _formatSlot(option.slot),
+        reason: option.explanation,
+        slot: option.slot,
+        score: option.breakdown.score,
+      ));
+    }
+    return options.take(_maxOptions).toList();
+  }
+
+  DateTime? _nearestSameDay(DateTime requested, int minutes, int margin, List<AvailableSlot> windows) {
+    DateTime? best;
+    for (final window in windows) {
+      if (!_sameDate(window.start, requested)) continue;
+      for (var start = window.start; _fits(start, minutes, margin, window); start = start.add(_nearbyStep)) {
+        if (best == null || start.difference(requested).abs() < best.difference(requested).abs()) {
+          best = start;
+        }
+      }
+    }
+    return best;
+  }
+
+  DateTime? _sameTimeOtherDay(DateTime requested, int minutes, int margin, List<AvailableSlot> windows) {
+    final candidates = <DateTime>[];
+    for (var offset = 1; offset <= slotGenerator.horizonDays; offset++) {
+      candidates.add(DateTime(
+        requested.year,
+        requested.month,
+        requested.day + offset,
+        requested.hour,
+        requested.minute,
+      ));
+    }
+    for (final start in candidates) {
+      if (windows.any((window) => !start.isBefore(window.start) && _fits(start, minutes, margin, window))) {
+        return start;
+      }
+    }
+    return null;
+  }
+
+  static bool _fits(DateTime start, int minutes, int margin, AvailableSlot window) =>
+      !start.add(Duration(minutes: minutes + margin)).isAfter(window.end);
+
+  static AvailableSlot _slotAt(DateTime start, int minutes) =>
+      AvailableSlot(start: start, end: start.add(Duration(minutes: minutes)));
+
+  /// Ubica cada actividad flexible que estorba. Si alguna no tiene adónde ir no
+  /// se ofrece la opción: mover nunca debe dejar otra actividad sin lugar.
+  PlanOption? _moveOption(
+    Task base,
+    AvailableSlot slot,
+    List<Task> flexible,
+    List<Task> others,
+    UserProfile profile,
+    DateTime now,
+  ) {
+    final placed = base.scheduledAt(slot.start);
+    final occupied = [
+      placed.id == null ? placed.copyWith(id: '__nueva__') : placed,
+      ...others.where((task) => !flexible.contains(task)),
+    ];
+    final moves = <ReplanningChange>[];
+    for (final task in flexible) {
+      if (!task.hasKnownDuration || task.scheduledStart == null) return null;
+      final found = engine.recommend(
+        task: task.withoutSchedule(),
+        profile: profile,
+        agenda: occupied,
+        now: now,
+      );
+      if (found.isEmpty) return null;
+      final target = found.first.slot;
+      moves.add(ReplanningChange(
+        taskId: task.id!,
+        taskTitle: task.title,
+        oldSlot: AvailableSlot(start: task.scheduledStart!, end: task.scheduledEnd!),
+        newSlot: target,
+        reason: 'Movida para dejar libre el horario que pediste.',
+      ));
+      occupied.add(task.withoutSchedule().scheduledAt(target.start));
+    }
+    final names = flexible.map((task) => task.title).join(', ');
+    return PlanOption(
+      kind: PlanOptionKind.moveFlexible,
+      label: _formatSlot(slot),
+      reason: 'Mover $names a ${moves.map((move) => move.formattedNew).join(', ')}.',
+      slot: slot,
+      moves: moves,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Espacio liberado
+  // ---------------------------------------------------------------------------
+
+  /// Busca una tarea que aproveche el espacio de [freed]. Propone como máximo
+  /// una y no encadena cambios: aceptarla no vuelve a llamar a este método.
+  FreedSlotSuggestion? freedSlotSuggestion({
+    required AvailableSlot freed,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    if (!freed.end.isAfter(now)) return null;
+    final start = freed.start.isBefore(now) ? now : freed.start;
+    final available = freed.end.difference(start).inMinutes;
+    final all = agenda.where((task) => task.isActive).toList();
+    FreedSlotSuggestion? best;
+    double bestScore = -1;
+    for (final task in all) {
+      if (task.isEvent || task.isFixed || !task.hasKnownDuration) continue;
+      final current = task.scheduledStart;
+      if (current != null && !current.isAfter(freed.start)) continue;
+      if ((task.importance ?? 1) < 2 && task.deadline == null) continue;
+      final minutes = task.durationMinutes!;
+      if (minutes > available) continue;
+      final slot = _slotAt(start, minutes);
+      if (task.deadline != null && slot.end.isAfter(task.deadline!)) continue;
+      final others = all.where((other) => other.id != task.id).toList();
+      if (others.any((other) => _overlaps(other, slot))) continue;
+      final breakdown = scorer.score(
+        task: task.withoutSchedule(),
+        slot: slot,
+        profile: profile,
+        agenda: others,
+        now: now,
+        energyState: energyState,
+      );
+      if (!breakdown.isTemporallyValid || breakdown.score <= bestScore) continue;
+      bestScore = breakdown.score;
+      best = FreedSlotSuggestion(
+        task: task,
+        slot: slot,
+        message: 'Ahora tienes libre ${_formatSlot(freed)}. ¿Quieres adelantar «${task.title}»?',
+      );
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Revisión del contexto
+  // ---------------------------------------------------------------------------
+
+  static bool _overlaps(Task task, AvailableSlot slot) {
+    if (task.isEvent && task.allDay) return _sameDate(task.scheduledDate, slot.start);
+    final start = task.scheduledStart;
+    if (start == null || !task.hasKnownDuration) return false;
+    return start.isBefore(slot.end) && task.scheduledEnd!.isAfter(slot.start);
+  }
+
+  static String? _routineAt(UserProfile profile, AvailableSlot slot) {
+    final weekday = Weekday.values[slot.start.weekday - 1];
+    final from = slot.start.hour * 60 + slot.start.minute;
+    final to = from + slot.end.difference(slot.start).inMinutes;
+    for (final routine in profile.fixedRoutines) {
+      final range = routine.timeRange;
+      if (range.weekdays.contains(weekday) &&
+          from < range.endMinuteOfDay &&
+          range.startMinuteOfDay < to) {
+        return routine.name;
+      }
+    }
+    return null;
+  }
+
+  ({Task? previous, Task? next}) _neighbours(List<Task> others, AvailableSlot slot, int _) {
+    Task? previous;
+    Task? next;
+    for (final task in others) {
+      final start = task.scheduledStart;
+      if (start == null || !_sameDate(start, slot.start) || !task.hasKnownDuration) continue;
+      if (!task.scheduledEnd!.isAfter(slot.start)) {
+        if (previous == null || task.scheduledEnd!.isAfter(previous.scheduledEnd!)) previous = task;
+      } else if (!start.isBefore(slot.end)) {
+        if (next == null || start.isBefore(next.scheduledStart!)) next = task;
+      }
+    }
+    return (previous: previous, next: next);
+  }
+
+  String? _previousNotice(Task? previous, AvailableSlot slot, CategoryMemory memory) {
+    if (previous == null) return null;
+    final gap = slot.start.difference(previous.scheduledEnd!).inMinutes;
+    if (gap >= memory.marginFor(previous.category)) return null;
+    return (previous.importance ?? 0) >= 3
+        ? 'Antes tienes «${previous.title}». ¿Crees que terminas a tiempo?'
+        : 'Justo antes tienes «${previous.title}»; quedarían $gap min.';
+  }
+
+  String? _nextNotice(Task draft, Task? next, AvailableSlot slot, int margin) {
+    if (next == null) return null;
+    final gap = next.scheduledStart!.difference(slot.end).inMinutes;
+    if (gap >= margin) return null;
+    return 'Después tienes «${next.title}»; te conviene dejar unos $margin min y quedarían $gap.';
+  }
+
+  ({bool overloaded}) _dayLoad(Task draft, List<Task> others, UserProfile profile, DateTime day) {
+    final weekday = Weekday.values[day.weekday - 1];
+    var available = 0;
+    for (final range in profile.usualAvailability) {
+      if (range.weekdays.contains(weekday)) {
+        available += range.endMinuteOfDay - range.startMinuteOfDay;
+      }
+    }
+    final sameDay = others.where((task) => _sameDate(task.scheduledDate, day)).toList();
+    final minutes = draft.durationMinutes! +
+        sameDay.fold<int>(0, (sum, task) => sum + (task.durationMinutes ?? 0));
+    final demand = [draft, ...sameDay].fold<double>(
+      0,
+      (sum, task) => sum + scorer.energyCalculator.estimateTaskCost(task),
+    );
+    final tooLong = available > 0 && minutes >= available * overloadRatio;
+    return (overloaded: tooLong || demand >= heavyDemandCost);
+  }
+
+  String? _deadlineNotice(Task draft, AvailableSlot slot) {
+    final deadline = draft.deadline;
+    if (deadline == null || !slot.end.isAfter(deadline)) return null;
+    return 'Terminaría después de su fecha límite.';
+  }
+
+  String? _outOfHoursNotice(Task draft, UserProfile profile, AvailableSlot slot) {
+    if (profile.usualAvailability.isEmpty) return null;
+    final weekday = Weekday.values[slot.start.weekday - 1];
+    final from = slot.start.hour * 60 + slot.start.minute;
+    final to = from + slot.end.difference(slot.start).inMinutes;
+    final inside = profile.usualAvailability.any(
+      (range) =>
+          range.weekdays.contains(weekday) &&
+          range.startMinuteOfDay <= from &&
+          to <= range.endMinuteOfDay,
+    );
+    return inside ? null : 'Está fuera de tu horario habitual.';
+  }
+
+  String? _energyNotice(Task draft, AvailableSlot slot, EnergyState? energy) {
+    if (energy == null || (draft.complexity ?? 0) < 4 || slot.start.isBefore(energy.updatedAt)) return null;
+    final projected = scorer.energyCalculator.update(state: energy, at: slot.start).energyAfter;
+    return projected < lowEnergyWarning ? 'Es exigente y tu energía estimada estaría baja.' : null;
+  }
+
+  /// Una tarea importante con plazo se quedaría sin espacio si se usa este
+  /// horario. Se comprueba: solo avisa si hoy cabe y dejaría de caber.
+  String? _displacedNotice(Task draft, AvailableSlot slot, List<Task> others, UserProfile profile, DateTime now) {
+    final placed = draft.withoutSchedule().scheduledAt(slot.start);
+    final withDraft = [placed.id == null ? placed.copyWith(id: '__nueva__') : placed, ...others];
+    for (final task in others) {
+      if (task.isEvent ||
+          task.scheduledDate != null ||
+          (task.importance ?? 0) < 3 ||
+          task.deadline == null ||
+          !task.hasKnownDuration) {
+        continue;
+      }
+      final before = slotGenerator.generate(task: task, profile: profile, agenda: others, now: now);
+      final after = slotGenerator.generate(task: task, profile: profile, agenda: withDraft, now: now);
+      if (before.isNotEmpty && after.isEmpty) {
+        return '«${task.title}» se quedaría sin espacio antes de su fecha límite.';
+      }
+    }
+    return null;
+  }
+
+  String? _patternNotice(Task draft, CategoryMemory memory) {
+    if (!memory.hasReschedulePattern(draft.category)) return null;
+    return 'He notado que sueles mover tus tareas de ${draft.category!.toLowerCase()}. ¿Este horario te conviene?';
+  }
+
+  String? _reagendaNotice(Task draft) => draft.reagendaCount > 0
+      ? 'La vez anterior no se pudo. Elige un momento realista.'
+      : null;
+
+  String? _marginNotice(Task draft, CategoryMemory memory) {
+    final stats = memory.statsFor(draft.category);
+    if (stats == null || stats.durationSamples < CategoryMemory.minDurationSamples) return null;
+    final mean = stats.meanErrorMinutes!;
+    return mean >= 10
+        ? 'En ${draft.category!.toLowerCase()} sueles tardar unos ${mean.round()} min más; dejé margen.'
+        : null;
+  }
+
+  static bool _sameDate(DateTime? date, DateTime other) =>
+      date != null && date.year == other.year && date.month == other.month && date.day == other.day;
+
+  static String _formatSlot(AvailableSlot slot) {
+    const days = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    String time(DateTime value) =>
+        '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+    return '${days[slot.start.weekday - 1]} ${slot.start.day} · ${time(slot.start)}–${time(slot.end)}';
+  }
+}

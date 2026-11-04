@@ -350,6 +350,19 @@ class Task {
     return null;
   }
 
+  /// Ya pasó su horario o su límite más el margen de cortesía y sigue abierta.
+  /// Una tarea con fecha pero sin hora se revisa al terminar ese día. No cambia
+  /// su estado: el usuario confirma qué ocurrió.
+  bool isPastDueAt(DateTime now, int graceMinutes) {
+    if (!isActive) return false;
+    final date = scheduledDate;
+    final DateTime? planned = scheduledEnd ??
+        (date == null ? null : DateTime(date.year, date.month, date.day + 1));
+    final limits = [?planned, ?deadline];
+    final grace = Duration(minutes: graceMinutes);
+    return limits.any((limit) => limit.add(grace).isBefore(now));
+  }
+
   /// Datos que faltan para entrar a la planificación; `null` si está completa.
   /// La duración de una tarea puede ser desconocida ("No lo sé"); un evento la
   /// obtiene de su intervalo, salvo que sea de todo el día.

@@ -255,7 +255,8 @@ void main() {
         result.urgency * weights.urgency +
         result.satisfaction * weights.satisfaction +
         result.preferences * weights.preferences +
-        result.temporalIntent * weights.temporalIntent;
+        result.temporalIntent * weights.temporalIntent +
+        result.categoryBalance * weights.categoryBalance;
 
     expect(result.score, closeTo(expected, 1e-9));
     expect(result.priorityContribution, result.priority * weights.priority);
@@ -315,7 +316,7 @@ void main() {
       );
 
       expect(result.temporalIntent, 100);
-      expect(result.temporalIntentContribution, closeTo(15, 1e-9)); // 100 * 0.15
+      expect(result.temporalIntentContribution, closeTo(14, 1e-9)); // 100 * 0.14
     });
 
     test('within 15 minutes gives high score', () {
