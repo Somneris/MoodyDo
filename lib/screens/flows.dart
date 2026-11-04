@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../algorithm/agenda_replanner.dart';
 import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
+import '../services/sound_service.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
 import '../widgets/availability_setup_sheet.dart';
+import '../widgets/daily_check_in.dart';
+import '../widgets/moody_dialogs.dart';
 import '../widgets/recommendation_panel.dart';
 import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
@@ -65,6 +67,7 @@ class AppFlows {
     if (choice == null || !context.mounted) return false;
     final outcome = choice.outcome;
     showResult(context, outcome);
+    unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
     final task = outcome.task;
     if (task != null) await _flyToDestination(context, targets, task, choice.from);
     final freed = outcome.freed;
@@ -171,14 +174,47 @@ class AppFlows {
     return result.ok && !controller.needsAvailability;
   }
 
-  static Future<void> reportEnergy(BuildContext context) async {
+  /// Panel de energía: decir cómo se siente o registrar un descanso.
+  static Future<void> openEnergy(BuildContext context) async {
     final controller = _controller(context);
-    final level = await showMoodySheet<double>(
-      context,
-      builder: (_) => EnergySheet(initial: controller.displayedEnergy),
-    );
-    if (level == null) return;
-    await controller.reportEnergy(level);
+    final choice = await showEnergyPanel(context, controller.displayedEnergy);
+    if (!context.mounted) return;
+    if (choice == EnergyPanelAction.report) {
+      await showDailyCheckIn(context, editing: true);
+    } else if (choice is RestChoice) {
+      await controller.registerRest(choice.kind, choice.minutes);
+      if (context.mounted) showResult(context, const ActionResult('Descanso registrado.'));
+    }
+  }
+
+  /// Pregunta por energía baja, una sola vez por día.
+  static Future<void> maybeAskLowEnergy(BuildContext context) async {
+    final controller = _controller(context);
+    if (!controller.needsLowEnergyCheck) return;
+    unawaited(Sounds.play(AppSound.notice));
+    final answer = await showLowEnergyDialog(context);
+    if (!context.mounted) return;
+    await controller.answerLowEnergy(answer ?? TaskEnergyFeedback.normal);
+    if (answer == TaskEnergyFeedback.tired && context.mounted) await _offerSlowDown(context);
+  }
+
+  /// Con cansancio y tareas exigentes por delante, ofrece descansar o moverlas.
+  /// Nunca bloquea ni mueve nada por su cuenta.
+  static Future<void> _offerSlowDown(BuildContext context) async {
+    final controller = _controller(context);
+    final demanding = controller.demandingPendingToday;
+    if (demanding.isEmpty) return;
+    final next = demanding.first;
+    final choice = await showSlowDownDialog(context, next);
+    if (!context.mounted) return;
+    switch (choice) {
+      case SlowDownChoice.rest:
+        await openEnergy(context);
+      case SlowDownChoice.reorganize:
+        await plan(context, next.withoutSchedule());
+      case null:
+        break;
+    }
   }
 
   /// Completar (o reabrir) desde el control circular.
@@ -190,38 +226,55 @@ class AppFlows {
     if (context.mounted) showResult(context, result);
   }
 
-  /// Retroalimentación breve; si se pospone o interrumpe, propone un horario
-  /// nuevo que solo se aplica con confirmación.
+  /// Completar responde al instante; después pregunta cómo se siente. Una tarea
+  /// vencida primero aclara qué ocurrió con ella.
   static Future<void> complete(BuildContext context, Task task) async {
-    final feedback = await showMoodySheet<FeedbackResult>(
-      context,
-      builder: (_) => FeedbackSheet(task: task),
-    );
-    if (feedback == null || !context.mounted) return;
-    final result = await _controller(context).recordAttempt(
-      task,
-      feedback: feedback.feedback,
-      actualDurationMinutes: feedback.actualDurationMinutes,
-      actualSatisfaction: feedback.actualSatisfaction,
-      outcome: feedback.outcome,
+    final controller = _controller(context);
+    if (controller.isPastDue(task)) {
+      await _resolveOverdue(context, task);
+      return;
+    }
+    final done = await controller.markDone(task);
+    if (!context.mounted) return;
+    if (!done.ok) {
+      showResult(context, done);
+      return;
+    }
+    Haptics.success();
+    unawaited(Sounds.play(AppSound.complete));
+    final current = controller.taskById(task.id) ?? task;
+    final feeling = await showFeelingDialog(context, current);
+    if (!context.mounted) return;
+    // Cerrar el diálogo equivale a "igual": no cambia la energía.
+    final feedback = feeling?.feedback ?? TaskEnergyFeedback.normal;
+    final result = await controller.recordAttempt(
+      controller.taskById(task.id) ?? current,
+      feedback: feedback,
+      actualDurationMinutes: feeling?.actualMinutes,
     );
     if (!context.mounted) return;
-    if (result.ok && feedback.outcome == TaskAttemptOutcome.completed) {
-      Haptics.success();
+    if (!result.ok) showResult(context, result);
+    if (feedback == TaskEnergyFeedback.tired) {
+      await _offerSlowDown(context);
+    } else {
+      await maybeAskLowEnergy(context);
     }
-    showResult(context, result);
-    final proposal = result.replanning;
-    if (proposal != null) await _confirmReplanning(context, proposal);
   }
 
-  static Future<void> _confirmReplanning(BuildContext context, ReplanningProposal proposal) async {
-    final confirmed = await showMoodySheet<bool>(
-      context,
-      builder: (_) => ReplanningSheet(proposal: proposal),
-    );
-    if (confirmed != true || !context.mounted) return;
-    final result = await _controller(context).applyReplanning(proposal);
-    if (context.mounted) showResult(context, result);
+  static Future<void> _resolveOverdue(BuildContext context, Task task) async {
+    final controller = _controller(context);
+    final answer = await showOverdueDialog(context, task);
+    if (answer == null || !context.mounted) return;
+    final result = await controller.resolveOverdue(task, answer);
+    if (!context.mounted) return;
+    showResult(context, result);
+    if (!result.ok) return;
+    if (answer == OverdueAnswer.done) {
+      Haptics.success();
+      unawaited(Sounds.play(AppSound.complete));
+    } else if (answer == OverdueAnswer.notDone) {
+      await plan(context, controller.taskById(task.id) ?? task, askWhen: true);
+    }
   }
 
   /// Abre el detalle de una tarea y ejecuta la acción elegida.

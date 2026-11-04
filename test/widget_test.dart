@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:moodydo/main.dart';
+import 'package:moodydo/models/category.dart';
 import 'package:moodydo/models/daily_log.dart';
+import 'package:moodydo/models/energy_state.dart';
 import 'package:moodydo/models/task.dart';
 import 'package:moodydo/models/user_profile.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
 import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/scoped_storage.dart';
+import 'package:moodydo/services/sound_service.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/device_preferences.dart';
@@ -156,6 +159,12 @@ Future<void> _pressOrb(WidgetTester tester) async {
 }
 
 void main() {
+  // Sin audio real en las pruebas; cada prueba puede observar lo que sonaría.
+  setUp(() {
+    Sounds.enabled = true;
+    Sounds.player = (_) async {};
+  });
+
   testWidgets('29. home answers the question of the day with its timeline', (tester) async {
     final harness = _Harness();
     await harness.ready(availability: true);
@@ -235,6 +244,8 @@ void main() {
     await _pumpApp(tester, harness);
 
     await tester.tap(find.byKey(const ValueKey('energy-input')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('energy-report')));
     await tester.pumpAndSettle();
     expect(find.text('Tu energía de hoy'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('check-in-save')));
@@ -617,59 +628,166 @@ void main() {
     });
   });
 
-  testWidgets('completing asks for brief feedback and can be undone', (tester) async {
-    final harness = _Harness();
-    await harness.ready();
-    await harness.addScheduled();
-    await _pumpApp(tester, harness);
+  group('completar', () {
+    testWidgets('responds at once, plays its sound, asks how you feel and can be undone', (tester) async {
+      final played = <AppSound>[];
+      Sounds.player = (sound) async => played.add(sound);
+      addTearDown(() => Sounds.player = (_) async {});
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled();
+      await harness.settings.save(AppSettings(energyState: EnergyState(currentEnergy: 60, updatedAt: harness.now)));
+      await _pumpApp(tester, harness);
 
-    await tester.tap(find.text('Escribir informe'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Completar'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Completar tarea'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cómo te sientes para continuar?'), findsOneWidget);
+      expect(played, [AppSound.complete]);
+      expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue, reason: 'ya está completada');
 
-    expect(find.text('¿Cómo te sentiste haciendo esta tarea?'), findsOneWidget);
-    await tester.tap(find.text('Bien'));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('feedback-save')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('actual-75')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('feeling-good')));
+      await tester.pumpAndSettle();
 
-    var task = (await harness.tasks.loadTasks()).single;
-    expect(task.isCompleted, isTrue);
-    expect(task.energyFeedback, TaskEnergyFeedback.good);
-    expect(find.text('1 de 1 listas'), findsOneWidget);
+      var task = (await harness.tasks.loadTasks()).single;
+      expect(task.energyFeedback, TaskEnergyFeedback.good);
+      expect(task.actualDurationMinutes, 75);
+      expect(task.statsRecorded, isTrue);
+      expect(find.text('1 de 1 listas'), findsOneWidget);
+      var stats = (await harness.profiles.loadProfile())!.history.categoryStats.single;
+      expect(stats.completed, 1);
+      expect(stats.sumError, 15);
 
-    await tester.tap(find.byTooltip('Marcar como pendiente'));
-    await tester.pumpAndSettle();
-    task = (await harness.tasks.loadTasks()).single;
-    expect(task.isCompleted, isFalse);
-    expect(task.energyFeedback, isNull);
+      await tester.tap(find.byTooltip('Marcar como pendiente'));
+      await tester.pumpAndSettle();
+      task = (await harness.tasks.loadTasks()).single;
+      expect(task.isCompleted, isFalse);
+      expect(task.energyFeedback, isNull);
+      stats = (await harness.profiles.loadProfile())!.history.categoryStats.single;
+      expect(stats.completed, 0);
+    });
+
+    testWidgets('silenced sounds do not play', (tester) async {
+      final played = <AppSound>[];
+      Sounds.player = (sound) async => played.add(sound);
+      addTearDown(() => Sounds.player = (_) async {});
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled();
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+      final sounds = find.byKey(const ValueKey('sounds-switch'));
+      await tester.scrollUntilVisible(sounds, 200, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
+      await tester.tap(sounds);
+      await tester.pumpAndSettle();
+      expect(Sounds.enabled, isFalse);
+      await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Completar tarea'));
+      await tester.pumpAndSettle();
+      expect(played, isEmpty);
+      Sounds.enabled = true;
+    });
+
+    testWidgets('tired with demanding tasks left offers a break or another time', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.addScheduled(title: 'Fácil', hour: 9);
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Exigente',
+        category: 'Estudio',
+        importance: 3,
+        satisfaction: 3,
+        complexity: 5,
+        durationMinutes: 60,
+        scheduledDate: DateTime(2026, 10, 19),
+        scheduledHour: 15,
+        schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
+      ));
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.byTooltip('Completar tarea').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('feeling-tired')));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Bajamos el ritmo?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('slow-continue')));
+      await tester.pumpAndSettle();
+      final exigente = (await harness.tasks.loadTasks()).firstWhere((t) => t.title == 'Exigente');
+      expect(exigente.scheduledHour, 15, reason: 'nada se mueve sin consentimiento');
+    });
+
+    testWidgets('25. an overdue task asks what happened and each answer gives its state', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Vencida',
+        category: 'Estudio',
+        importance: 2,
+        satisfaction: 3,
+        durationMinutes: 30,
+        deadline: DateTime(2026, 10, 17, 18),
+        schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
+      ));
+      await _pumpApp(tester, harness);
+
+      await tester.scrollUntilVisible(find.text('Por resolver'), 200, scrollable: _homeScrollable());
+      await tester.drag(_homeScrollable(), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Completar tarea'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Llegaste a realizarla?'), findsOneWidget);
+      expect((await harness.tasks.loadTasks()).single.isClosed, isFalse);
+      await tester.tap(find.byKey(const ValueKey('overdue-cancel')));
+      await tester.pumpAndSettle();
+      final task = (await harness.tasks.loadTasks()).single;
+      expect(task.status, TaskStatus.cancelled);
+      expect(find.text('Vencida'), findsNothing);
+    });
   });
 
-  testWidgets('postponing proposes a replanning applied only after confirmation', (tester) async {
-    final harness = _Harness();
-    await harness.withAvailability();
-    await harness.addScheduled(flexibility: TaskSchedulingFlexibility.reprogrammable);
-    await _pumpApp(tester, harness);
+  group('energía', () {
+    testWidgets('the panel registers a rest and the estimate goes up', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.settings.save(AppSettings(energyState: EnergyState(currentEnergy: 40, updatedAt: harness.now)));
+      await _pumpApp(tester, harness);
 
-    await tester.tap(find.text('Escribir informe'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Completar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Posponer'));
-    await tester.tap(find.text('Normal'));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('feedback-save')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('energy-input')));
+      await tester.pumpAndSettle();
+      expect(find.text('Energía estimada: 40 %'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rest-nap')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rest-minutes-30')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Replanificación propuesta'), findsOneWidget);
-    expect((await harness.tasks.loadTasks()).single.scheduledHour, 10);
-    await tester.tap(find.text('Aplicar cambios'));
-    await tester.pumpAndSettle();
+      expect((await harness.settings.load()).energyState!.currentEnergy, greaterThan(40));
+      final rest = (await harness.profiles.loadProfile())!.history.restStats.single;
+      expect(rest.kind, RestKind.nap);
+      expect(rest.totalMinutes, 30);
+    });
 
-    final moved = (await harness.tasks.loadTasks()).single;
-    expect(moved.scheduledStart!.isBefore(DateTime(2026, 10, 19, 11)), isFalse);
-    expect(moved.generatedByAlgorithm, isTrue);
+    testWidgets('low energy is asked once a day and never blocks', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.settings.save(AppSettings(energyState: EnergyState(currentEnergy: 15, updatedAt: harness.now)));
+      await _pumpApp(tester, harness);
+
+      expect(find.textContaining('Tu energía estimada parece baja'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('low-good')));
+      await tester.pumpAndSettle();
+      expect((await harness.settings.load()).energyState!.currentEnergy, greaterThanOrEqualTo(50), reason: 'el reporte manda');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tu energía estimada parece baja'), findsNothing);
+    });
   });
 
   testWidgets('a task can be deleted from its detail after confirmation', (tester) async {

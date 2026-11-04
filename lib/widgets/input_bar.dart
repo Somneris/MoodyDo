@@ -380,7 +380,7 @@ class InputBarState extends State<InputBar> {
                   onChanged: (_) => setState(() => _message = null),
                   style: AppText.body.copyWith(color: moody.textPrimary),
                   decoration: InputDecoration(
-                    hintText: 'Cuéntame qué quieres hacer',
+                    hintText: '¿Qué quieres hacer?',
                     hintStyle: AppText.body.copyWith(color: moody.textMuted),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -397,7 +397,7 @@ class InputBarState extends State<InputBar> {
           Tooltip(
             message: 'Planificar con MoodyDo',
             child: Opacity(
-              opacity: _expanded ? 1 : 0.55,
+              opacity: _expanded ? 1 : 0.8,
               child: Semantics(
                 button: true,
                 label: 'Planificar con MoodyDo',

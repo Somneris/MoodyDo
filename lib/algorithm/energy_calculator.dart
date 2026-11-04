@@ -38,7 +38,13 @@ class EnergyCalculator {
       Mood.tired || Mood.stressed => rules.negativeMoodCostMultiplier,
       Mood.neutral || null => rules.neutralMoodCostMultiplier,
     };
-    return complexity * rules.taskCostPerComplexityPoint * moodMultiplier;
+    // Una tarea larga cuesta más que una corta de la misma dificultad; la
+    // referencia es una hora, con límites para no exagerar en los extremos.
+    final duration = task.durationMinutes;
+    final durationFactor = duration == null || duration <= 0
+        ? 1.0
+        : (duration / 60).clamp(0.5, 2.0).toDouble();
+    return complexity * rules.taskCostPerComplexityPoint * moodMultiplier * durationFactor;
   }
 
   EnergyUpdate update({

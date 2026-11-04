@@ -7,11 +7,13 @@ import '../algorithm/available_slot_generator.dart';
 import '../algorithm/category_memory.dart';
 import '../algorithm/category_rules.dart';
 import '../algorithm/energy_calculator.dart';
+import '../algorithm/energy_estimator.dart';
 import '../algorithm/greeting_engine.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
 import '../algorithm/streak_calculator.dart';
+import '../models/category.dart';
 import '../models/daily_log.dart';
 import '../models/energy_state.dart';
 import '../models/task.dart';
@@ -80,6 +82,7 @@ class AppController extends ChangeNotifier {
     AgendaReplanner? replanner,
     PlanAdvisor? planAdvisor,
     this.energyCalculator = const EnergyCalculator(),
+    this.energyEstimator = const EnergyEstimator(),
     this.profileLearning = const ProfileLearning(),
     this.streakCalculator = const StreakCalculator(),
     this.sync,
@@ -128,6 +131,7 @@ class AppController extends ChangeNotifier {
   final AgendaReplanner replanner;
   final PlanAdvisor planAdvisor;
   final EnergyCalculator energyCalculator;
+  final EnergyEstimator energyEstimator;
   final ProfileLearning profileLearning;
   final StreakCalculator streakCalculator;
   final DateTime Function() clock;
@@ -673,6 +677,21 @@ class AppController extends ChangeNotifier {
   // Retroalimentación y replanificación (pieza 7)
   // ---------------------------------------------------------------------------
 
+  /// Marca la tarea como completada de inmediato, antes de preguntar cómo se
+  /// siente. Lo suma a la memoria [recordAttempt] o, si la app se cierra antes,
+  /// la siguiente carga.
+  Future<ActionResult> markDone(Task task) async {
+    final result = await updateTask(
+      task.copyWith(isCompleted: true, completedAt: now, confirmedAt: now, statsRecorded: false),
+      message: 'Completada.',
+    );
+    if (result.ok) {
+      _celebration++;
+      notifyListeners();
+    }
+    return result;
+  }
+
   Future<AttemptResult> recordAttempt(
     Task task, {
     required TaskEnergyFeedback feedback,
@@ -716,7 +735,19 @@ class AppController extends ChangeNotifier {
     if (!saved.ok) return AttemptResult.error(saved.message);
 
     if (energyUpdate != null) {
-      _settings = _settings.copyWith(energyState: energyUpdate.state);
+      final delta = completed
+          ? energyEstimator.responseDelta(
+              feedback,
+              task: task,
+              stats: CategoryMemory(_profile).statsFor(task.category),
+            )
+          : 0.0;
+      _settings = _settings.copyWith(
+        energyState: EnergyState(
+          currentEnergy: (energyUpdate.state.currentEnergy + delta).clamp(0, 100),
+          updatedAt: at,
+        ),
+      );
       await _saveSettingsQuietly();
     }
 
@@ -955,6 +986,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> reportEnergy(double level) async {
+    await _learnFromRest(level);
     _settings = _settings.copyWith(
       energyState: EnergyState(currentEnergy: level, updatedAt: now),
     );
@@ -963,12 +995,93 @@ class AppController extends ChangeNotifier {
   }
 
   /// Energía mostrada: la informada, con el desgaste del tiempo transcurrido.
-  double? get displayedEnergy {
-    final state = energyState;
-    if (state == null) return null;
-    final at = now;
-    if (at.isBefore(state.updatedAt)) return state.currentEnergy;
-    return energyCalculator.update(state: state, at: at).energyAfter;
+  double? get displayedEnergy =>
+      energyEstimator.estimate(profile: _profile, state: energyState, now: now);
+
+  /// La estimación está baja y hoy aún no se ha preguntado.
+  bool get needsLowEnergyCheck {
+    final energy = displayedEnergy;
+    return isLoaded &&
+        energy != null &&
+        energy < EnergyEstimator.lowEnergy &&
+        _settings.lowEnergyAskedOn != DailyLog.keyFor(now);
+  }
+
+  /// Tareas exigentes que quedan hoy.
+  List<Task> get demandingPendingToday => pendingToday
+      .where((task) => !task.isEvent && !task.isFixed && (task.complexity ?? 0) >= 4)
+      .toList();
+
+  /// Respuesta a la pregunta de energía baja. Se registra una vez por día.
+  Future<void> answerLowEnergy(TaskEnergyFeedback answer) async {
+    final current = displayedEnergy ?? EnergyEstimator.lowEnergy;
+    final level = switch (answer) {
+      // "Estoy bien" contradice la estimación: el reporte manda.
+      TaskEnergyFeedback.good => current < 50 ? 50.0 : current,
+      TaskEnergyFeedback.normal => current,
+      _ => (current + EnergyEstimator.tiredResponse).clamp(0, 100).toDouble(),
+    };
+    _settings = _settings.copyWith(
+      energyState: EnergyState(currentEnergy: level, updatedAt: now),
+      lowEnergyAskedOn: DailyLog.keyFor(now),
+    );
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  /// Registra un descanso: sube la estimación y queda en la memoria.
+  Future<void> registerRest(RestKind kind, int minutes) async {
+    final before = displayedEnergy ?? 50;
+    final stats = _restStats(kind);
+    final gain = energyEstimator.recoveryFor(kind, minutes, stats);
+    _settings = _settings.copyWith(
+      energyState: EnergyState(currentEnergy: (before + gain).clamp(0, 100), updatedAt: now),
+      pendingRest: PendingRest(kind: kind, minutes: minutes, energyBefore: before, at: now),
+    );
+    final current = stats ?? RestStats(kind: kind);
+    final updated = current.copyWith(count: current.count + 1, totalMinutes: current.totalMinutes + minutes);
+    try {
+      await _saveHistory(_profile.history.copyWith(restStats: _withRest(updated)));
+    } catch (error) {
+      debugPrint('No se pudo guardar el descanso: $error');
+    }
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  RestStats? _restStats(RestKind kind) {
+    for (final entry in _profile.history.restStats) {
+      if (entry.kind == kind) return entry;
+    }
+    return null;
+  }
+
+  List<RestStats> _withRest(RestStats updated) => [
+    ..._profile.history.restStats.where((entry) => entry.kind != updated.kind),
+    updated,
+  ];
+
+  /// Un reporte poco después de un descanso enseña cuánto recupera ese tipo.
+  Future<void> _learnFromRest(double reported) async {
+    final rest = _settings.pendingRest;
+    if (rest == null) return;
+    _settings = _settings.copyWith(clearPendingRest: true);
+    if (now.difference(rest.at) > const Duration(hours: 6)) return;
+    final current = _restStats(rest.kind) ?? RestStats(kind: rest.kind);
+    final observed = energyEstimator.observedRecoveryPerHour(
+      before: rest.energyBefore,
+      reported: reported,
+      minutes: rest.minutes,
+    );
+    final updated = current.copyWith(
+      observedSamples: current.observedSamples + 1,
+      sumRecoveryPerHour: current.sumRecoveryPerHour + observed,
+    );
+    try {
+      await _saveHistory(_profile.history.copyWith(restStats: _withRest(updated)));
+    } catch (error) {
+      debugPrint('No se pudo guardar lo aprendido del descanso: $error');
+    }
   }
 
   /// Nombre visible. Vive en el perfil para sincronizarse con la cuenta;

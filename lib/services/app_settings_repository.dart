@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart' show ThemeMode;
 
+import '../models/category.dart';
 import '../models/energy_state.dart';
 import 'task_repository.dart';
 
@@ -13,7 +14,15 @@ class AppSettings {
     this.hapticsEnabled = true,
     this.displayName,
     this.energyState,
+    this.lowEnergyAskedOn,
+    this.pendingRest,
   });
+
+  /// Día en que ya se preguntó por energía baja, para no repetirlo.
+  final String? lowEnergyAskedOn;
+
+  /// Último descanso, para aprender cuánto recuperó con el siguiente reporte.
+  final PendingRest? pendingRest;
 
   final ThemeMode themeMode;
   final bool hapticsEnabled;
@@ -25,8 +34,13 @@ class AppSettings {
     bool? hapticsEnabled,
     String? displayName,
     EnergyState? energyState,
+    String? lowEnergyAskedOn,
+    PendingRest? pendingRest,
+    bool clearPendingRest = false,
     bool clearDisplayName = false,
   }) => AppSettings(
+    lowEnergyAskedOn: lowEnergyAskedOn ?? this.lowEnergyAskedOn,
+    pendingRest: clearPendingRest ? null : pendingRest ?? this.pendingRest,
     themeMode: themeMode ?? this.themeMode,
     hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
     displayName: clearDisplayName ? null : displayName ?? this.displayName,
@@ -38,6 +52,8 @@ class AppSettings {
     'hapticsEnabled': hapticsEnabled,
     'displayName': displayName,
     'energyState': energyState?.toJson(),
+    'lowEnergyAskedOn': lowEnergyAskedOn,
+    'pendingRest': pendingRest?.toJson(),
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -48,7 +64,45 @@ class AppSettings {
     hapticsEnabled: json['hapticsEnabled'] as bool? ?? true,
     displayName: json['displayName'] as String?,
     energyState: EnergyState.fromJson(json['energyState']),
+    lowEnergyAskedOn: json['lowEnergyAskedOn'] as String?,
+    pendingRest: PendingRest.fromJson(json['pendingRest']),
   );
+}
+
+/// Descanso registrado que aún no se ha comparado con un reporte de energía.
+class PendingRest {
+  const PendingRest({
+    required this.kind,
+    required this.minutes,
+    required this.energyBefore,
+    required this.at,
+  });
+
+  final RestKind kind;
+  final int minutes;
+  final double energyBefore;
+  final DateTime at;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'minutes': minutes,
+    'energyBefore': energyBefore,
+    'at': at.toIso8601String(),
+  };
+
+  static PendingRest? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final at = DateTime.tryParse(json['at'] as String? ?? '');
+    final minutes = json['minutes'];
+    final before = json['energyBefore'];
+    if (at == null || minutes is! num || before is! num) return null;
+    for (final kind in RestKind.values) {
+      if (kind.name == json['kind']) {
+        return PendingRest(kind: kind, minutes: minutes.toInt(), energyBefore: before.toDouble(), at: at);
+      }
+    }
+    return null;
+  }
 }
 
 class AppSettingsRepository {

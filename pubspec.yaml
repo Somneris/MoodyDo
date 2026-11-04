@@ -42,6 +42,7 @@ dependencies:
   cloud_firestore: ^7.0.0
   flutter_local_notifications: ^22.3.3
   timezone: ^0.11.2
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +70,9 @@ flutter:
   shaders:
     - shaders/orb.frag
     - shaders/ambient.frag
+
+  assets:
+    - assets/sounds/
 
   # Nunito va incluida en la app (licencia OFL, assets/fonts/OFL.txt) para que
   # la tipografía funcione sin conexión.

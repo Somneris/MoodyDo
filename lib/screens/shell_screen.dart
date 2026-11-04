@@ -72,6 +72,7 @@ class _ShellScreenState extends State<ShellScreen> {
       if (!mounted) return;
     }
     if (controller.needsDailyCheckIn) await showDailyCheckIn(context);
+    if (mounted) await AppFlows.maybeAskLowEnergy(context);
   }
 
   Future<void> _offerMigration(
@@ -269,7 +270,7 @@ class _ShellScreenState extends State<ShellScreen> {
           streakDays: controller.streak.currentStreak,
           energy: controller.displayedEnergy,
           onStreak: () => _showStreakInfo(controller),
-          onEnergy: () => showDailyCheckIn(context, editing: true),
+          onEnergy: () => AppFlows.openEnergy(context),
           onNotifications: () => showNotificationsPanel(context),
           notificationBadge: notificationBadge,
         ),

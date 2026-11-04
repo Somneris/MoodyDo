@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../motion/completion_burst.dart';
 import '../theme/app_theme.dart';
 import 'ui_kit.dart';
 
@@ -136,7 +137,10 @@ class CompleteControl extends StatelessWidget {
       message: done ? 'Marcar como pendiente' : 'Completar tarea',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTapUp: (details) {
+          if (!done) showCompletionBurst(context, details.globalPosition);
+          onTap();
+        },
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: AnimatedContainer(

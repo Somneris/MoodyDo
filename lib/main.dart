@@ -7,6 +7,7 @@ import 'screens/session_gate.dart';
 import 'services/haptics.dart';
 import 'services/memory_storage.dart';
 import 'services/notification_service.dart';
+import 'services/sound_service.dart';
 import 'services/task_repository.dart';
 import 'state/app_controller.dart';
 import 'state/device_preferences.dart';
@@ -82,6 +83,7 @@ class MoodyDo extends StatelessWidget {
         child: Consumer2<DevicePreferences, SessionController>(
           builder: (context, prefs, session, _) {
             Haptics.enabled = prefs.hapticsEnabled;
+            Sounds.enabled = prefs.soundsEnabled;
             // El controlador se inserta sobre el Navigator (por encima de las
             // rutas y diálogos) y se recrea al cambiar de ámbito, así los
             // datos nunca se mezclan. La GlobalKey conserva el Navigator.

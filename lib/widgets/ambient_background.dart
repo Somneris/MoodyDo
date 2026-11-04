@@ -120,7 +120,7 @@ class _ShaderAmbientPainter extends CustomPainter {
     for (final c in palette) {
       color(c);
     }
-    shader.setFloat(i++, colors.isDark ? 0.78 : 0.7);
+    shader.setFloat(i++, colors.isDark ? 0.78 : 0.42);
     shader.setFloat(i++, colors.isDark ? 1 : 0); // viñeta solo en oscuro
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
@@ -165,7 +165,7 @@ class _FallbackAmbientPainter extends CustomPainter {
       );
     }
 
-    final k = colors.isDark ? 1.0 : 0.7;
+    final k = colors.isDark ? 1.0 : 0.42;
     glow(palette[2], 0.5 + 0.22 * math.sin(t * 0.05), 0.16 + 0.05 * math.sin(t * 0.07), 0.95, 0.45 * k);
     glow(palette[3], 0.15 + 0.18 * math.sin(t * 0.037 + 2), 0.55 + 0.12 * math.cos(t * 0.041), 0.8, 0.22 * k);
     glow(palette[2], 0.85 + 0.12 * math.cos(t * 0.029), 0.86 + 0.06 * math.sin(t * 0.053), 0.9, 0.22 * k);

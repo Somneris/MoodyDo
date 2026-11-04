@@ -244,6 +244,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   value: prefs.hapticsEnabled,
                   onChanged: prefs.setHapticsEnabled,
                 ),
+                SwitchListTile(
+                  key: const ValueKey('sounds-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Sonidos', style: AppText.body.copyWith(color: moody.textPrimary)),
+                  value: prefs.soundsEnabled,
+                  onChanged: prefs.setSoundsEnabled,
+                ),
               ], icon: Icons.palette_rounded),
               const SyncSection(),
               const SizedBox(height: 14),

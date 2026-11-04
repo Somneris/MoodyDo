@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         value: value,
                         minHeight: 6,
                         color: AppColors.leaf,
-                        backgroundColor: moody.surfaceSunken,
+                        backgroundColor: moody.stroke,
                       ),
                     ),
                   ),

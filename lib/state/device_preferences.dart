@@ -15,9 +15,11 @@ class DevicePreferences extends ChangeNotifier {
   final TaskStorage _storage;
   ThemeMode _themeMode = ThemeMode.light;
   bool _hapticsEnabled = true;
+  bool _soundsEnabled = true;
 
   ThemeMode get themeMode => _themeMode;
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get soundsEnabled => _soundsEnabled;
 
   Future<void> load() async {
     try {
@@ -29,6 +31,7 @@ class DevicePreferences extends ChangeNotifier {
         orElse: () => ThemeMode.light,
       );
       _hapticsEnabled = json['hapticsEnabled'] as bool? ?? true;
+      _soundsEnabled = json['soundsEnabled'] as bool? ?? true;
       notifyListeners();
     } catch (error) {
       debugPrint('Preferencias del dispositivo ilegibles: $error');
@@ -47,11 +50,21 @@ class DevicePreferences extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> setSoundsEnabled(bool enabled) async {
+    _soundsEnabled = enabled;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> _save() async {
     try {
       await _storage.write(
         storageKey,
-        jsonEncode({'themeMode': _themeMode.name, 'hapticsEnabled': _hapticsEnabled}),
+        jsonEncode({
+          'themeMode': _themeMode.name,
+          'hapticsEnabled': _hapticsEnabled,
+          'soundsEnabled': _soundsEnabled,
+        }),
       );
     } catch (error) {
       debugPrint('No se pudieron guardar las preferencias: $error');
