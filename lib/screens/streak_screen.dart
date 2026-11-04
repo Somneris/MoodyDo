@@ -25,6 +25,17 @@ class StreakScreen extends StatelessWidget {
     final completionRate = attempts == 0 ? null : (behavior!.completedTaskCount / attempts * 100).round();
     final durations = history.durationHistory.where((d) => d.sampleCount > 0).toList();
 
+    final rule = Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas; '
+        'descansar un día solo reinicia el contador.',
+        key: const ValueKey('streak-rule'),
+        textAlign: TextAlign.center,
+        style: AppText.caption.copyWith(color: moody.textSecondary),
+      ),
+    );
+
     final hero = MoodyCard(
       color: moody.isDark ? const Color(0xFF1B2A44) : moody.surface,
       padding: const EdgeInsets.all(20),
@@ -156,6 +167,7 @@ class StreakScreen extends StatelessWidget {
       stats,
       const SizedBox(height: 14),
       heatmap,
+      rule,
       if (durationCard != null) ...[const SizedBox(height: 14), durationCard],
     ];
 

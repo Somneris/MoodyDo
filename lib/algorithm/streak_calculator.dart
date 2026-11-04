@@ -1,3 +1,10 @@
+// Qué hace: calcula la racha de constancia y los logros a partir de lo completado.
+//   Regla: un día cuenta si se completó al menos una actividad; la racha sigue viva
+//   si la última fue ayer. Mide constancia, no cantidad ni horas.
+// Usado por: state/app_controller.dart, screens/streak_screen.dart
+// Depende de: models/task.dart
+// Notas: Dart puro. No se persiste: se deriva de las tareas y de los días archivados
+//   por la retención.
 import '../models/task.dart';
 
 /// Resumen de constancia derivado del historial de tareas completadas.
@@ -47,11 +54,20 @@ class Achievement {
 class StreakCalculator {
   const StreakCalculator();
 
-  StreakSummary summarize(Iterable<Task> tasks, DateTime now) {
+  StreakSummary summarize(
+    Iterable<Task> tasks,
+    DateTime now, {
+    List<String> archivedDays = const [],
+    int archivedCompleted = 0,
+  }) {
     final completed = tasks
         .where((task) => task.isCompleted && task.completedAt != null)
         .toList();
-    final days = completed.map((task) => _day(task.completedAt!)).toSet();
+    final days = {
+      ...completed.map((task) => _day(task.completedAt!)),
+      for (final key in archivedDays)
+        if (DateTime.tryParse(key) case final parsed?) _day(parsed),
+    };
     final today = _day(now);
     final activeToday = days.contains(today);
 
@@ -80,24 +96,39 @@ class StreakCalculator {
       currentStreak: current,
       bestStreak: best,
       activeDays: Set.unmodifiable(days),
-      completedTasks: completed.length,
+      completedTasks: completed.length + archivedCompleted,
       completedThisWeek: completedThisWeek,
       activeToday: activeToday,
     );
   }
 
-  List<Achievement> achievements(Iterable<Task> tasks, DateTime now) {
-    final summary = summarize(tasks, now);
+  /// Logros de hábitos reales. Ninguno premia hacer más a cualquier costo.
+  List<Achievement> achievements(
+    Iterable<Task> tasks,
+    DateTime now, {
+    List<String> archivedDays = const [],
+    int archivedCompleted = 0,
+  }) {
+    final summary = summarize(tasks, now, archivedDays: archivedDays, archivedCompleted: archivedCompleted);
     final all = tasks.toList();
-    final followedRecommendations = all
-        .where((task) => task.isCompleted && task.generatedByAlgorithm)
+    final done = all.where((task) => task.isCompleted);
+    final followedPlan = done
+        .where((task) => task.generatedByAlgorithm && task.rescheduleCount == 0)
+        .length;
+    final goodEstimates = done.where((task) {
+      final estimated = task.durationMinutes;
+      final actual = task.actualDurationMinutes;
+      return estimated != null && estimated > 0 && actual != null && (actual - estimated).abs() / estimated <= 0.15;
+    }).length;
+    final withoutMoves = done
+        .where((task) => task.scheduledStart != null && task.rescheduleCount == 0 && task.reagendaCount == 0)
         .length;
     final feedbackCount = all.where((task) => task.energyFeedback != null).length;
     return [
       Achievement(
         id: 'first-task',
         title: 'Primer paso',
-        description: 'Completa tu primera tarea.',
+        description: 'Completa tu primera actividad.',
         progress: summary.completedTasks,
         goal: 1,
       ),
@@ -116,25 +147,32 @@ class StreakCalculator {
         goal: 7,
       ),
       Achievement(
-        id: 'recommended-5',
-        title: 'Buen consejo',
-        description: 'Completa 5 tareas agendadas con una recomendación.',
-        progress: followedRecommendations,
+        id: 'plan-5',
+        title: 'Buen plan',
+        description: 'Cumple 5 horarios recomendados sin moverlos.',
+        progress: followedPlan,
         goal: 5,
+      ),
+      Achievement(
+        id: 'estimate-5',
+        title: 'Buen ojo',
+        description: 'Estima bien la duración de 5 actividades.',
+        progress: goodEstimates,
+        goal: 5,
+      ),
+      Achievement(
+        id: 'steady-10',
+        title: 'Sin vueltas',
+        description: 'Completa 10 actividades en el horario que elegiste.',
+        progress: withoutMoves,
+        goal: 10,
       ),
       Achievement(
         id: 'feedback-10',
         title: 'Autoconocimiento',
-        description: 'Comparte cómo te sentiste en 10 tareas.',
+        description: 'Cuenta cómo te sentiste en 10 actividades.',
         progress: feedbackCount,
         goal: 10,
-      ),
-      Achievement(
-        id: 'tasks-25',
-        title: 'Imparable',
-        description: 'Completa 25 tareas.',
-        progress: summary.completedTasks,
-        goal: 25,
       ),
     ];
   }

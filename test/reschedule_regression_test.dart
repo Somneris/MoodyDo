@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/algorithm/category_rules.dart';
 import 'package:moodydo/main.dart';
 import 'package:moodydo/models/daily_log.dart';
 import 'package:moodydo/models/task.dart';
@@ -21,6 +22,7 @@ void main() {
     final scoped = ScopedStorage(storage, const DataScope.guest());
     await UserProfileRepository(storage: scoped, clock: () => now).saveProfile(UserProfile(
       onboardingCompletedAt: DateTime(2026, 10, 1),
+      categories: CategoryRules.defaults(),
       usualAvailability: [WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: 540, endMinuteOfDay: 1080)],
     ));
     await DailyLogRepository(storage: scoped, clock: () => now).save(DailyLog(dateKey: DailyLog.keyFor(now), skipped: true, updatedAt: now));

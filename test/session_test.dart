@@ -1,3 +1,4 @@
+import 'package:moodydo/algorithm/category_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demo/demo_seeder.dart';
 import 'package:moodydo/models/daily_log.dart';
@@ -14,6 +15,7 @@ import 'support/fakes.dart';
 import 'support/memory_storage.dart';
 
 UserProfile _onboarded() => UserProfile(
+  categories: CategoryRules.defaults(),
   usualAvailability: [
     WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: 9 * 60, endMinuteOfDay: 18 * 60),
   ],

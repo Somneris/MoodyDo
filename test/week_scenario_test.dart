@@ -1,5 +1,5 @@
 // Validación del algoritmo con el escenario reproducible de la semana
-// (2–8 nov 2026). Son pruebas de lógica: verifican restricciones y
+// (9–15 nov 2026). Son pruebas de lógica: verifican restricciones y
 // propiedades, no recomendaciones exactas. La navegación semanal/mensual se
 // prueba en widget_test.dart y el funcionamiento sin conexión en
 // sync_service_test.dart; aquí se cubre la persistencia local sin red.
@@ -20,8 +20,8 @@ import 'package:moodydo/state/app_controller.dart';
 import 'support/memory_storage.dart';
 
 void main() {
-  // Lunes 2 de noviembre, 07:00: inicio de la semana del escenario.
-  final now = DateTime(2026, 11, 2, 7);
+  // Lunes 9 de noviembre, 07:00: inicio de la semana del escenario.
+  final now = WeekScenario.start;
   final profile = WeekScenario.profile();
   final agenda = WeekScenario.all();
   final engine = ScheduleRecommendationEngine();
@@ -78,7 +78,7 @@ void main() {
   });
 
   test('1. prioridad: a igual franja, más importancia puntúa más', () {
-    final start = DateTime(2026, 11, 2, 10);
+    final start = DateTime(2026, 11, 9, 11);
     final high = scoreAt(byId('lectura-fisica').copyWith(importance: 3), start);
     final low = scoreAt(byId('lectura-fisica').copyWith(importance: 1), start);
     expect(high.priority, greaterThan(low.priority));
@@ -86,7 +86,7 @@ void main() {
   });
 
   test('2. urgencia: la fecha límite cercana pesa más y nunca se supera', () {
-    final start = DateTime(2026, 11, 2, 10);
+    final start = DateTime(2026, 11, 9, 11);
     final urgent = scoreAt(byId('proyecto-final'), start);
     final relaxed = scoreAt(byId('proyecto-final').copyWith(clearDeadline: true), start);
     expect(urgent.urgency, greaterThan(relaxed.urgency));
@@ -138,7 +138,7 @@ void main() {
   });
 
   test('5. la energía cambia la compatibilidad de una tarea exigente', () {
-    final start = DateTime(2026, 11, 2, 10);
+    final start = DateTime(2026, 11, 9, 11);
     final hard = byId('proyecto-final');
     final energetic = scoreAt(hard, start, energy: energyFor(5));
     // Con 35 % la compatibilidad ya puede saturar a 100; se compara con agotamiento.
@@ -151,7 +151,7 @@ void main() {
   });
 
   test('6. la satisfacción esperada interviene en la puntuación', () {
-    final start = DateTime(2026, 11, 2, 10);
+    final start = DateTime(2026, 11, 9, 11);
     final task = byId('escritorio');
     final joyful = scoreAt(task.copyWith(satisfaction: 5), start);
     final annoying = scoreAt(task.copyWith(satisfaction: 1), start);
@@ -165,7 +165,7 @@ void main() {
     expect(recommend(call), isEmpty);
     // Sin duración no ocupa espacio: el sábado sigue teniendo horas libres.
     final saturday = recommend(byId('escritorio').copyWith(
-      deadline: DateTime(2026, 11, 8),
+      deadline: DateTime(2026, 11, 15),
     ));
     expect(saturday, isNotEmpty);
   });
@@ -173,7 +173,7 @@ void main() {
   test('8. una tarea sin hora no bloquea huecos ni cuenta como vencida', () {
     final notebook = byId('cuaderno');
     expect(notebook.scheduledHour, isNull);
-    expect(notebook.isOverdueAt(DateTime(2026, 11, 3, 9)), isFalse);
+    expect(notebook.isOverdueAt(DateTime(2026, 11, 10, 9)), isFalse);
     final withoutIt = recommend(byId('lectura-fisica'), on: agenda.where((t) => t.id != notebook.id));
     final withIt = recommend(byId('lectura-fisica'));
     expect(withIt.map((o) => o.slot.start), withoutIt.map((o) => o.slot.start));
@@ -187,7 +187,7 @@ void main() {
           id: 'full-$d',
           title: 'Ocupado',
           type: TaskType.event,
-          scheduledDate: DateTime(2026, 11, 2 + d),
+          scheduledDate: DateTime(2026, 11, 9 + d),
           scheduledHour: 0,
           scheduledMinute: 0,
           durationMinutes: 24 * 60 - 1,

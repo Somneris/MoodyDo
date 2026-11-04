@@ -1,3 +1,4 @@
+import '../algorithm/category_rules.dart';
 import 'dart:math';
 
 import '../algorithm/available_slot_generator.dart';
@@ -104,6 +105,7 @@ class MonthScenario {
     };
     return UserProfile(
       context: UserContext.studentAndWorker,
+      categories: CategoryRules.defaults(),
       usualAvailability: [
         range(weekdays, 7, 21),
         range({Weekday.saturday}, 9, 14),

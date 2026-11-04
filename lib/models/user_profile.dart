@@ -354,7 +354,10 @@ class UserProfileHistory {
     List<CategoryStats> categoryStats = const [],
     List<RestStats> restStats = const [],
     this.preferenceChanges = 0,
-  }) : categoryStats = List.unmodifiable(categoryStats),
+    List<String> archivedActiveDays = const [],
+    this.archivedCompleted = 0,
+  }) : archivedActiveDays = List.unmodifiable(archivedActiveDays),
+       categoryStats = List.unmodifiable(categoryStats),
        restStats = List.unmodifiable(restStats),
        hourlyEnergyPatterns = List.unmodifiable(hourlyEnergyPatterns),
        taskTimeCompatibility = List.unmodifiable(taskTimeCompatibility),
@@ -376,6 +379,11 @@ class UserProfileHistory {
   /// Veces que el usuario cambió sus preferencias de planificación.
   final int preferenceChanges;
 
+  /// Días con actividad y completadas de registros ya borrados, para que la
+  /// racha no los pierda al aplicar la retención.
+  final List<String> archivedActiveDays;
+  final int archivedCompleted;
+
     UserProfileHistory copyWith({
     List<HourlyEnergyPattern>? hourlyEnergyPatterns,
     List<TaskTimeCompatibility>? taskTimeCompatibility,
@@ -386,6 +394,8 @@ class UserProfileHistory {
     List<CategoryStats>? categoryStats,
     List<RestStats>? restStats,
     int? preferenceChanges,
+    List<String>? archivedActiveDays,
+    int? archivedCompleted,
     }) =>
       UserProfileHistory(
       hourlyEnergyPatterns:
@@ -401,6 +411,8 @@ class UserProfileHistory {
       categoryStats: categoryStats ?? this.categoryStats,
       restStats: restStats ?? this.restStats,
       preferenceChanges: preferenceChanges ?? this.preferenceChanges,
+      archivedActiveDays: archivedActiveDays ?? this.archivedActiveDays,
+      archivedCompleted: archivedCompleted ?? this.archivedCompleted,
       );
 
   Map<String, Object?> toJson() => {
@@ -419,6 +431,8 @@ class UserProfileHistory {
     'categoryStats': categoryStats.map((entry) => entry.toJson()).toList(),
     'restStats': restStats.map((entry) => entry.toJson()).toList(),
     'preferenceChanges': preferenceChanges,
+    'archivedActiveDays': archivedActiveDays,
+    'archivedCompleted': archivedCompleted,
   };
 
   factory UserProfileHistory.fromJson(Map<String, dynamic> json) =>
@@ -450,6 +464,10 @@ class UserProfileHistory {
           json['restStats'],
         ).map(RestStats.fromJson).whereType<RestStats>().toList(),
         preferenceChanges: (json['preferenceChanges'] as num?)?.toInt() ?? 0,
+        archivedActiveDays: json['archivedActiveDays'] is List
+            ? (json['archivedActiveDays'] as List).whereType<String>().toList()
+            : const [],
+        archivedCompleted: (json['archivedCompleted'] as num?)?.toInt() ?? 0,
       );
 }
 

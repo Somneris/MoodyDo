@@ -17,6 +17,15 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kWeekDemo) {
+    final clock = testClock()!;
+    runApp(MoodyDo(
+      deviceStorage: MemoryKeyValueStorage(),
+      clock: clock,
+      controller: createWeekDemoController(clock),
+    ));
+    return;
+  }
   if (kDemoMode) {
     // El modo demo nunca toca Firebase ni el almacenamiento real.
     runApp(MoodyDo(
@@ -31,6 +40,7 @@ Future<void> main() async {
     deviceStorage: SharedPreferencesTaskStorage(),
     backend: backend,
     notificationScheduler: notifications,
+    clock: testClock(),
   ));
 }
 

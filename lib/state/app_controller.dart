@@ -21,6 +21,7 @@ import '../models/user_profile.dart';
 import '../services/app_settings_repository.dart';
 import '../services/daily_log_repository.dart';
 import '../services/notification_service.dart';
+import '../services/retention_service.dart';
 import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
@@ -83,6 +84,7 @@ class AppController extends ChangeNotifier {
     PlanAdvisor? planAdvisor,
     this.energyCalculator = const EnergyCalculator(),
     this.energyEstimator = const EnergyEstimator(),
+    this.retention = const RetentionService(),
     this.profileLearning = const ProfileLearning(),
     this.streakCalculator = const StreakCalculator(),
     this.sync,
@@ -132,6 +134,7 @@ class AppController extends ChangeNotifier {
   final PlanAdvisor planAdvisor;
   final EnergyCalculator energyCalculator;
   final EnergyEstimator energyEstimator;
+  final RetentionService retention;
   final ProfileLearning profileLearning;
   final StreakCalculator streakCalculator;
   final DateTime Function() clock;
@@ -200,7 +203,10 @@ class AppController extends ChangeNotifier {
         debugPrint('No se pudo guardar el nombre en el perfil: $error');
       }
     }
-    if (errors.isEmpty) await _backfillMemory();
+    if (errors.isEmpty) {
+      await _backfillMemory();
+      await _applyRetention();
+    }
     notifyListeners();
     final sync = this.sync;
     if (sync != null && !_syncStarted) {
@@ -229,6 +235,33 @@ class AppController extends ChangeNotifier {
     } catch (error) {
       debugPrint('No se pudo actualizar la memoria: $error');
     }
+  }
+
+  /// Borra una vez al día los registros que superaron el período de conservación,
+  /// en local y en Firebase. La memoria agregada y la racha no se pierden.
+  Future<void> _applyRetention() async {
+    final today = DailyLog.keyFor(now);
+    if (_settings.lastRetentionOn == today) return;
+    final expired = retention.expired(_tasks, now);
+    if (expired.isNotEmpty) {
+      try {
+        final history = _profile.history;
+        await _saveHistory(history.copyWith(
+          archivedActiveDays: retention.archivedDays(history.archivedActiveDays, expired),
+          archivedCompleted: history.archivedCompleted + expired.where((task) => task.isCompleted).length,
+        ));
+        for (final task in expired) {
+          await taskRepository.deleteTask(task.id!);
+        }
+        final removed = expired.map((task) => task.id).toSet();
+        _tasks = _tasks.where((task) => !removed.contains(task.id)).toList();
+      } catch (error) {
+        debugPrint('No se pudo aplicar la retención: $error');
+        return;
+      }
+    }
+    _settings = _settings.copyWith(lastRetentionOn: today);
+    await _saveSettingsQuietly();
   }
 
   Future<void> _saveHistory(UserProfileHistory history) async {
@@ -296,10 +329,19 @@ class AppController extends ChangeNotifier {
     return total == 0 ? 0 : completedToday.length / total;
   }
 
-  StreakSummary get streak => streakCalculator.summarize(_tasks, now);
+  StreakSummary get streak => streakCalculator.summarize(
+    _tasks,
+    now,
+    archivedDays: _profile.history.archivedActiveDays,
+    archivedCompleted: _profile.history.archivedCompleted,
+  );
 
-  List<Achievement> get achievements =>
-      streakCalculator.achievements(_tasks, now);
+  List<Achievement> get achievements => streakCalculator.achievements(
+    _tasks,
+    now,
+    archivedDays: _profile.history.archivedActiveDays,
+    archivedCompleted: _profile.history.archivedCompleted,
+  );
 
   DayContext get dayContext => DayContext(
     pendingToday: pendingToday.length,
@@ -548,6 +590,51 @@ class AppController extends ChangeNotifier {
           statsRecorded: false,
         )
       : after.copyWith(rescheduleCount: before.rescheduleCount + 1);
+
+  /// Guarda preferencias de planificación. El historial no se borra y la memoria
+  /// registra que cambiaron.
+  Future<ActionResult> savePlanningPreferences(UserProfile updated) => saveProfile(
+    updated.copyWith(
+      history: updated.history.copyWith(preferenceChanges: updated.history.preferenceChanges + 1),
+    ),
+    message: 'Guardado. Las próximas recomendaciones lo tendrán en cuenta.',
+  );
+
+  /// Renombra una categoría en sus tareas, su memoria y el perfil.
+  Future<ActionResult> renameCategory(String from, String to) async {
+    final name = to.trim();
+    if (name.isEmpty) return const ActionResult.error('Escribe un nombre.');
+    final key = from.trim().toLowerCase();
+    final taken = _profile.categories.any(
+      (category) => category.name.trim().toLowerCase() == name.toLowerCase() && category.name != from,
+    );
+    if (taken) return const ActionResult.error('Ya tienes una categoría con ese nombre.');
+    try {
+      for (final task in _tasks.where((task) => task.category?.trim().toLowerCase() == key).toList()) {
+        await taskRepository.updateTask(task.copyWith(category: name));
+      }
+      _tasks = await taskRepository.loadTasks();
+      final history = _profile.history;
+      final updated = _profile.copyWith(
+        categories: [
+          for (final category in _profile.categories)
+            category.name == from ? category.copyWith(name: name) : category,
+        ],
+        history: history.copyWith(
+          categoryStats: [
+            for (final stats in history.categoryStats)
+              stats.category.trim().toLowerCase() == key ? stats.copyWith(category: name) : stats,
+          ],
+        ),
+      );
+      await profileRepository.saveProfile(updated);
+      _profile = updated;
+      notifyListeners();
+      return const ActionResult('Categoría renombrada.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo renombrar la categoría.');
+    }
+  }
 
   /// Respuesta a "¿Llegaste a realizarla?" para una actividad vencida. Solo este
   /// paso cambia su estado; el vencimiento por sí solo no lo hace.
@@ -880,7 +967,10 @@ class AppController extends ChangeNotifier {
   // Cuestionario inicial y registro diario
   // ---------------------------------------------------------------------------
 
-  bool get needsOnboarding => _profileLoaded && !_profile.hasCompletedOnboarding;
+  /// Falta el cuestionario, o un perfil anterior debe responder las preguntas
+  /// nuevas (su historial no se toca).
+  bool get needsOnboarding =>
+      _profileLoaded && (!_profile.hasCompletedOnboarding || _profile.needsPlanningPreferences);
 
   DailyLog? get todayLog {
     final key = DailyLog.keyFor(now);

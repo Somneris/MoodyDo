@@ -1,13 +1,23 @@
+// Qué hace: cuestionario inicial, con solo lo que el algoritmo usa: categorías y
+//   porcentajes, sueño, franjas productivas, disponibilidad y bloques fijos.
+// Usado por: screens/session_gate.dart, screens/profile_screen.dart
+// Depende de: algorithm/category_rules.dart, models/category.dart,
+//   models/user_profile.dart, state/app_controller.dart,
+//   widgets/category_share_editor.dart, widgets/moody_orb.dart
+// Notas: al repetirlo se conservan el historial y la memoria.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/category_rules.dart';
+import '../models/category.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
+import '../widgets/category_share_editor.dart';
 import '../widgets/moody_orb.dart';
 import '../widgets/ui_kit.dart';
 
@@ -23,24 +33,14 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-/// Franjas del día usadas por las preguntas de energía.
-enum DayPeriod {
-  morning('Mañana', '6:00–12:00', 6, 12, Icons.wb_twilight_rounded),
-  afternoon('Tarde', '12:00–18:00', 12, 18, Icons.wb_sunny_rounded),
-  evening('Noche', '18:00–23:00', 18, 23, Icons.nightlight_round);
-
-  const DayPeriod(this.label, this.hours, this.startHour, this.endHour, this.icon);
-
-  final String label;
-  final String hours;
-  final int startHour;
-  final int endHour;
-  final IconData icon;
-}
-
 /// Respuestas del cuestionario y su conversión al perfil.
 class OnboardingAnswers {
-  UserContext? context;
+  List<CategoryPreference> categories = CategoryRules.defaults();
+
+  /// Franja en que se acuesta; pasar de 24 significa después de medianoche.
+  RangeValues bedtime = const RangeValues(22, 25);
+  RangeValues wake = const RangeValues(6, 9);
+  Set<ProductivePeriod> productive = {};
   Set<Weekday> days = {
     Weekday.monday,
     Weekday.tuesday,
@@ -49,11 +49,6 @@ class OnboardingAnswers {
     Weekday.friday,
   };
   RangeValues hours = const RangeValues(8, 20);
-  Set<DayPeriod> highEnergy = {};
-  Set<DayPeriod> lowEnergy = {};
-  int? focusMinutes;
-  bool? spreadTasks;
-  int? breakMinutes;
   bool lunch = false;
   bool fixedBlock = false;
   RangeValues fixedBlockHours = const RangeValues(8, 12);
@@ -62,24 +57,23 @@ class OnboardingAnswers {
 
   /// Precarga desde un perfil existente (repetir el cuestionario).
   factory OnboardingAnswers.fromProfile(UserProfile profile) {
-    final answers = OnboardingAnswers()..context = profile.context;
+    final answers = OnboardingAnswers();
+    if (profile.categories.isNotEmpty) answers.categories = profile.categories;
+    final sleep = profile.sleepWindow;
+    if (sleep != null) {
+      double bedHour(int minutes) => minutes / 60 < 12 ? minutes / 60 + 24 : minutes / 60;
+      answers
+        ..bedtime = RangeValues(bedHour(sleep.bedtimeEarliest), bedHour(sleep.bedtimeLatest))
+        ..wake = RangeValues(sleep.wakeEarliest / 60, sleep.wakeLatest / 60);
+    }
+    answers.productive = {...profile.productivePeriods};
     if (profile.usualAvailability.isNotEmpty) {
       final first = profile.usualAvailability.first;
       answers
         ..days = {...first.weekdays}
         ..hours = RangeValues(first.startMinuteOfDay / 60, first.endMinuteOfDay / 60);
     }
-    Set<DayPeriod> periods(List<WeeklyTimeRange> ranges) => {
-      for (final period in DayPeriod.values)
-        if (ranges.any((r) => r.startMinuteOfDay == period.startHour * 60)) period,
-    };
-    answers
-      ..highEnergy = periods(profile.perceivedHighEnergyPeriods)
-      ..lowEnergy = periods(profile.perceivedLowEnergyPeriods)
-      ..focusMinutes = profile.preferredFocusMinutes
-      ..spreadTasks = profile.taskDistributionPreferences.spreadTasksAcrossDay
-      ..breakMinutes = profile.taskDistributionPreferences.preferredBreakMinutes
-      ..lunch = profile.fixedRoutines.any((r) => r.name == 'Almuerzo');
+    answers.lunch = profile.fixedRoutines.any((r) => r.name == 'Almuerzo');
     for (final routine in profile.fixedRoutines) {
       if (routine.name == 'Clases / trabajo') {
         answers
@@ -94,7 +88,7 @@ class OnboardingAnswers {
   }
 
   static String hourLabel(double value) {
-    final hour = value.round();
+    final hour = value.round() % 24;
     return '${hour.toString().padLeft(2, '0')}:00';
   }
 
@@ -115,33 +109,25 @@ class OnboardingAnswers {
           timeRange: range(fixedBlockHours.start.round(), fixedBlockHours.end.round()),
         ),
     ];
-    final distribution = base.taskDistributionPreferences;
+    int minutes(double hour) => (hour.round() % 24) * 60;
     return base.copyWith(
-      context: context,
-      usualAvailability: [range(hours.start.round(), hours.end.round())],
-      perceivedHighEnergyPeriods: [for (final p in highEnergy) range(p.startHour, p.endHour)],
-      perceivedLowEnergyPeriods: [for (final p in lowEnergy) range(p.startHour, p.endHour)],
-      fixedRoutines: routines,
-      preferredFocusMinutes: focusMinutes,
-      taskDistributionPreferences: TaskDistributionPreferences(
-        spreadTasksAcrossDay: spreadTasks,
-        groupSimilarTasks: spreadTasks == null ? distribution.groupSimilarTasks : !spreadTasks!,
-        alternateHighAndLowEffort: distribution.alternateHighAndLowEffort,
-        preferredBreakMinutes: breakMinutes,
-        maximumConsecutiveHighEffortTasks: distribution.maximumConsecutiveHighEffortTasks,
+      categories: categories,
+      sleepWindow: SleepWindow(
+        bedtimeEarliest: minutes(bedtime.start),
+        bedtimeLatest: minutes(bedtime.end),
+        wakeEarliest: minutes(wake.start),
+        wakeLatest: minutes(wake.end),
       ),
+      productivePeriods: productive,
+      usualAvailability: [range(hours.start.round(), hours.end.round())],
+      fixedRoutines: routines,
       questionnaire: {
+        'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
+        'acuesta': '${hourLabel(bedtime.start)}–${hourLabel(bedtime.end)}',
+        'levanta': '${hourLabel(wake.start)}–${hourLabel(wake.end)}',
+        'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
         'dias': Weekday.values.where(days.contains).map((d) => TaskLabels.weekdaysShort[d.index]).join(', '),
         'horario': '${hourLabel(hours.start)}–${hourLabel(hours.end)}',
-        'energia_alta': highEnergy.isEmpty ? 'Sin responder' : highEnergy.map((p) => p.label).join(', '),
-        'energia_baja': lowEnergy.isEmpty ? 'Sin responder' : lowEnergy.map((p) => p.label).join(', '),
-        'concentracion': focusMinutes == null ? 'Sin responder' : '$focusMinutes min',
-        'organizacion': switch (spreadTasks) {
-          true => 'Repartir en el día',
-          false => 'Agrupar en bloques',
-          null => 'Sin preferencia',
-        },
-        'pausa': breakMinutes == null ? 'Sin preferencia' : '$breakMinutes min',
         'rutinas': [
           if (lunch) 'Almuerzo 12:00–13:00',
           if (fixedBlock) 'Clases / trabajo ${hourLabel(fixedBlockHours.start)}–${hourLabel(fixedBlockHours.end)}',
@@ -151,6 +137,8 @@ class OnboardingAnswers {
   }
 
   String? get validationError {
+    final categoryError = CategoryRules.validate(categories);
+    if (categoryError != null) return categoryError;
     if (days.isEmpty) return 'Elige al menos un día disponible.';
     if (hours.end - hours.start < 1) return 'Tu horario debe durar al menos una hora.';
     if (fixedBlock && fixedBlockHours.end - fixedBlockHours.start < 1) {
@@ -165,10 +153,10 @@ extension on String {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _questions = 6;
-  late final OnboardingAnswers _answers = widget.editing
-      ? OnboardingAnswers.fromProfile(context.read<AppController>().profile)
-      : OnboardingAnswers();
+  static const _questions = 5;
+  late final OnboardingAnswers _answers = OnboardingAnswers.fromProfile(
+    context.read<AppController>().profile,
+  );
   int _step = 0; // 0 = intro, 1.._questions = preguntas, _questions+1 = cierre
   int _pulse = 0;
   bool _forward = true;
@@ -288,7 +276,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     size: _step == 0 || _step > _questions ? 170 : 110,
                     thinking: _preparing && _prepStage < 3,
                     pulseToken: _pulse,
-                    energy: _answers.highEnergy.isEmpty ? null : 0.8,
                   ),
                   Expanded(
                     child: AnimatedSwitcher(
@@ -326,17 +313,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
     return switch (_step) {
       0 => _Question(
-        title: widget.editing ? 'Actualicemos tu perfil' : 'Preparemos tu perfil',
-        subtitle:
-            'Seis preguntas rápidas para que MoodyDo sepa cuándo puedes trabajar y cómo te gusta organizarte. Podrás cambiarlas en Perfil.',
+        title: widget.editing || context.read<AppController>().profile.hasCompletedOnboarding
+            ? 'Actualicemos tu perfil'
+            : 'Preparemos tu perfil',
+        subtitle: 'Cinco preguntas rápidas para planificar a tu medida. Podrás cambiarlas cuando quieras.',
         primaryLabel: 'Empezar',
         onPrimary: () => _go(1),
         children: const [],
       ),
       1 => _Question(
-        title: '¿Qué días sueles tener tiempo para tus tareas?',
-        subtitle: 'Las recomendaciones solo usarán estos días.',
-        onPrimary: a.days.isEmpty ? null : () => _go(2),
+        title: '¿Cómo quieres repartir tu tiempo?',
+        subtitle: 'Es una preferencia, no una obligación.',
+        onPrimary: CategoryRules.validate(a.categories) == null ? () => _go(2) : null,
+        children: [
+          CategoryShareEditor(
+            categories: a.categories,
+            onChanged: (next) => update(() => a.categories = next),
+          ),
+        ],
+      ),
+      2 => _Question(
+        title: '¿Cómo es tu descanso habitual?',
+        subtitle: 'Solo nos da un punto de partida; tus reportes lo corrigen.',
+        onPrimary: () => _go(3),
+        children: [
+          Text('Me acuesto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
+          const SizedBox(height: 6),
+          _RangeCard(
+            label: '${OnboardingAnswers.hourLabel(a.bedtime.start)} – ${OnboardingAnswers.hourLabel(a.bedtime.end)}',
+            values: a.bedtime,
+            min: 19,
+            max: 30,
+            onChanged: (values) => update(() => a.bedtime = values),
+          ),
+          const SizedBox(height: 12),
+          Text('Me levanto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
+          const SizedBox(height: 6),
+          _RangeCard(
+            label: '${OnboardingAnswers.hourLabel(a.wake.start)} – ${OnboardingAnswers.hourLabel(a.wake.end)}',
+            values: a.wake,
+            min: 3,
+            max: 14,
+            onChanged: (values) => update(() => a.wake = values),
+          ),
+        ],
+      ),
+      3 => _Question(
+        title: '¿Cuándo sueles rendir más?',
+        subtitle: 'Elige hasta ${UserProfile.maxProductivePeriods} franjas.',
+        onPrimary: () => _go(4),
+        children: [
+          for (final period in ProductivePeriod.values)
+            _Option(
+              label: period.label,
+              icon: switch (period) {
+                ProductivePeriod.earlyMorning => Icons.wb_twilight_rounded,
+                ProductivePeriod.morning => Icons.light_mode_rounded,
+                ProductivePeriod.afterNoon => Icons.wb_sunny_rounded,
+                ProductivePeriod.afternoon => Icons.sunny_snowing,
+                ProductivePeriod.night => Icons.nightlight_round,
+                ProductivePeriod.lateNight => Icons.bedtime_rounded,
+              },
+              selected: a.productive.contains(period),
+              onTap: () => update(() {
+                if (a.productive.contains(period)) {
+                  a.productive.remove(period);
+                } else if (a.productive.length < UserProfile.maxProductivePeriods) {
+                  a.productive.add(period);
+                }
+              }),
+            ),
+        ],
+      ),
+      4 => _Question(
+        title: '¿Cuándo puedes dedicarte a tus actividades?',
+        subtitle: 'Las recomendaciones usarán estos días y horas.',
+        onPrimary: a.days.isEmpty ? null : () => _go(5),
         children: [
           Wrap(
             alignment: WrapAlignment.center,
@@ -352,13 +404,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
             ],
           ),
-        ],
-      ),
-      2 => _Question(
-        title: '¿En qué horario puedes dedicarte a ellas?',
-        subtitle: 'Tu disponibilidad habitual en esos días.',
-        onPrimary: () => _go(3),
-        children: [
+          const SizedBox(height: 14),
           _RangeCard(
             label: '${OnboardingAnswers.hourLabel(a.hours.start)} – ${OnboardingAnswers.hourLabel(a.hours.end)}',
             values: a.hours,
@@ -366,84 +412,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      3 => _Question(
-        title: '¿Cuándo sueles tener más energía?',
-        subtitle: 'Las tareas exigentes se recomendarán en esas franjas. Puedes elegir varias.',
-        onPrimary: () => _go(4),
-        children: [
-          for (final period in DayPeriod.values)
-            _Option(
-              label: '${period.label} · ${period.hours}',
-              icon: period.icon,
-              selected: a.highEnergy.contains(period),
-              onTap: () => update(() {
-                a.highEnergy.contains(period) ? a.highEnergy.remove(period) : a.highEnergy.add(period);
-                a.lowEnergy.remove(period);
-              }),
-            ),
-          const SizedBox(height: 10),
-          Text('¿Y cuándo menos?', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final period in DayPeriod.values)
-                FilterChip(
-                  label: Text(period.label),
-                  selected: a.lowEnergy.contains(period),
-                  showCheckmark: false,
-                  onSelected: (selected) => update(() {
-                    selected ? a.lowEnergy.add(period) : a.lowEnergy.remove(period);
-                    if (selected) a.highEnergy.remove(period);
-                  }),
-                ),
-            ],
-          ),
-        ],
-      ),
-      4 => _Question(
-        title: '¿Cuánto tiempo seguido te concentras bien?',
-        subtitle: 'Se sugerirá como duración cuando una tarea no tenga una estimada.',
-        onPrimary: () => _go(5),
-        children: [
-          for (final minutes in [25, 45, 60, 90])
-            _Option(
-              label: '$minutes minutos',
-              icon: Icons.timer_rounded,
-              selected: a.focusMinutes == minutes,
-              onTap: () => update(() => a.focusMinutes = minutes),
-            ),
-        ],
-      ),
       5 => _Question(
-        title: '¿Cómo prefieres organizar tu día?',
-        subtitle: 'Ajusta cómo se distribuyen las recomendaciones.',
+        title: '¿Tienes bloques fijos?',
+        subtitle: 'Nunca se usarán para recomendar. Es opcional.',
         onPrimary: () => _go(6),
-        children: [
-          _Option(label: 'Repartir las tareas a lo largo del día', icon: Icons.scatter_plot_rounded, selected: a.spreadTasks == true, onTap: () => update(() => a.spreadTasks = true)),
-          _Option(label: 'Agruparlas en bloques', icon: Icons.view_agenda_rounded, selected: a.spreadTasks == false, onTap: () => update(() => a.spreadTasks = false)),
-          const SizedBox(height: 10),
-          Text('Pausa entre tareas', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final minutes in [0, 10, 15, 30])
-                ChoiceChip(
-                  label: Text(minutes == 0 ? 'Sin pausa' : '$minutes min'),
-                  selected: a.breakMinutes == minutes,
-                  onSelected: (_) => update(() => a.breakMinutes = minutes),
-                ),
-            ],
-          ),
-        ],
-      ),
-      6 => _Question(
-        title: '¿Tienes bloques fijos que no deban usarse?',
-        subtitle: 'Nunca se recomendarán tareas en ellos. Es opcional.',
-        onPrimary: () => _go(7),
         children: [
           SwitchListTile(
             value: a.lunch,
@@ -471,16 +443,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final moody = context.moody;
     final answers = _answers.toProfile(UserProfile()).questionnaire;
     const labels = {
+      'categorias': 'Categorías',
+      'acuesta': 'Me acuesto',
+      'levanta': 'Me levanto',
+      'franjas': 'Rindo más',
       'dias': 'Días',
       'horario': 'Horario',
-      'energia_alta': 'Más energía',
-      'energia_baja': 'Menos energía',
-      'concentracion': 'Concentración',
-      'organizacion': 'Organización',
-      'pausa': 'Pausa',
       'rutinas': 'Bloques fijos',
     };
-    const stages = ['Guardando tu disponibilidad', 'Calibrando tu energía', 'Preparando tus recomendaciones'];
+    const stages = ['Guardando tus preferencias', 'Calibrando tu energía', 'Preparando tus recomendaciones'];
     return _Question(
       title: _preparing || _prepStage == 3 ? 'Preparando tu perfil' : 'Así quedó tu perfil',
       subtitle: _preparing || _prepStage == 3 ? null : 'Revisa tus respuestas antes de continuar.',
@@ -585,7 +556,7 @@ class _Question extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: onPrimary, child: Text(primaryLabel!)),
+              child: PrimaryButton(label: primaryLabel!, onPressed: onPrimary),
             ),
           ),
       ],
@@ -641,11 +612,19 @@ class _Option extends StatelessWidget {
 }
 
 class _RangeCard extends StatelessWidget {
-  const _RangeCard({required this.label, required this.values, required this.onChanged});
+  const _RangeCard({
+    required this.label,
+    required this.values,
+    required this.onChanged,
+    this.min = 5,
+    this.max = 24,
+  });
 
   final String label;
   final RangeValues values;
   final ValueChanged<RangeValues> onChanged;
+  final double min;
+  final double max;
 
   @override
   Widget build(BuildContext context) {
@@ -656,9 +635,9 @@ class _RangeCard extends StatelessWidget {
           Text(label, style: AppText.metric.copyWith(fontSize: 24, color: moody.textPrimary)),
           RangeSlider(
             values: values,
-            min: 5,
-            max: 24,
-            divisions: 19,
+            min: min,
+            max: max,
+            divisions: (max - min).round(),
             labels: RangeLabels(
               OnboardingAnswers.hourLabel(values.start),
               OnboardingAnswers.hourLabel(values.end),

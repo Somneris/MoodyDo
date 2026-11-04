@@ -1,21 +1,33 @@
+// Qué hace: reúne la información personal y lo que MoodyDo ha aprendido: racha,
+//   recomendaciones, categorías, descanso, energía, disponibilidad y preferencias.
+// Usado por: screens/shell_screen.dart
+// Depende de: algorithm/insights.dart, algorithm/category_rules.dart,
+//   algorithm/energy_estimator.dart, state/app_controller.dart,
+//   state/device_preferences.dart, widgets/category_share_editor.dart
+// Notas: los cambios se guardan juntos con "Guardar cambios"; el historial no se
+//   borra al modificarlos.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/category_rules.dart';
+import '../algorithm/insights.dart';
+import '../models/category.dart';
+import '../models/daily_log.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
 import '../widgets/availability_setup_sheet.dart';
+import '../widgets/category_share_editor.dart';
 import '../widgets/demo_seed_section.dart';
 import '../widgets/sync_section.dart';
 import '../widgets/ui_kit.dart';
+import 'category_detail_screen.dart';
 import 'flows.dart';
 import 'onboarding_screen.dart';
 import 'streak_screen.dart';
 
-/// Perfil y preferencias: identidad, apariencia, disponibilidad, rutinas,
-/// energía percibida, distribución de tareas y sincronización.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -27,8 +39,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late UserProfile _base;
   late List<EditableRange> _availability;
   late List<EditableRange> _routines;
-  late List<EditableRange> _high;
-  late List<EditableRange> _low;
+  late List<CategoryPreference> _categories;
+  late Set<ProductivePeriod> _productive;
+  SleepWindow? _sleep;
   late TaskDistributionPreferences _distribution;
   late final TextEditingController _name;
   bool _dirty = false;
@@ -48,8 +61,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _routines = profile.fixedRoutines
         .map((routine) => EditableRange.from(routine.timeRange, name: routine.name))
         .toList();
-    _high = profile.perceivedHighEnergyPeriods.map(EditableRange.from).toList();
-    _low = profile.perceivedLowEnergyPeriods.map(EditableRange.from).toList();
+    _categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
+    _productive = {...profile.productivePeriods};
+    _sleep = profile.sleepWindow;
     _distribution = profile.taskDistributionPreferences;
     _dirty = false;
   }
@@ -62,7 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _changed() => setState(() => _dirty = true);
 
-  List<EditableRange> get _all => [..._availability, ..._routines, ..._high, ..._low];
+  List<EditableRange> get _all => [..._availability, ..._routines];
 
   bool get _valid => _all.every((range) => range.error == null);
 
@@ -78,11 +92,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 timeRange: r.toRange(),
               ))
           .toList(),
-      perceivedHighEnergyPeriods: _high.map((r) => r.toRange()).toList(),
-      perceivedLowEnergyPeriods: _low.map((r) => r.toRange()).toList(),
+      categories: _categories,
+      productivePeriods: _productive,
+      sleepWindow: _sleep,
       taskDistributionPreferences: _distribution,
     );
-    final result = await controller.saveProfile(profile, message: 'Perfil guardado.');
+    final result = await controller.savePlanningPreferences(profile);
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -97,6 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final controller = context.watch<AppController>();
     final prefs = context.watch<DevicePreferences>();
     final moody = context.moody;
+    final insights = const InsightEngine().forProfile(controller.profile);
 
     Widget section(String title, String? subtitle, List<Widget> children, {IconData? icon}) =>
         Padding(
@@ -178,6 +194,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
+              section('Tú', controller.isGuest
+                  ? 'Se guarda solo en este dispositivo.'
+                  : 'Se sincroniza con tu cuenta.', [
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nombre (opcional)'),
+                  onSubmitted: controller.setDisplayName,
+                  onTapOutside: (_) {
+                    FocusScope.of(context).unfocus();
+                    controller.setDisplayName(_name.text);
+                  },
+                ),
+              ], icon: Icons.person_rounded),
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: MoodyCard(
@@ -209,20 +239,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              section('Tú', controller.isGuest
-                  ? 'Tu nombre aparece en el saludo. Como invitado se guarda solo en este dispositivo.'
-                  : 'Tu nombre aparece en el saludo y se sincroniza con tu cuenta.', [
-                TextField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre (opcional)'),
-                  onSubmitted: controller.setDisplayName,
-                  onTapOutside: (_) {
-                    FocusScope.of(context).unfocus();
-                    controller.setDisplayName(_name.text);
+              if (insights.isNotEmpty)
+                section('Recomendaciones', 'Salen de tus propios registros.', [
+                  for (final insight in insights)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(insight.text, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700)),
+                          Text(insight.evidence, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                        ],
+                      ),
+                    ),
+                ], icon: Icons.tips_and_updates_rounded),
+              section('Tus categorías', 'Cómo quieres repartir tu tiempo. Cambiarlo afecta las próximas recomendaciones; tu historial se conserva.', [
+                CategoryShareEditor(
+                  key: const ValueKey('profile-categories'),
+                  categories: _categories,
+                  onChanged: (next) {
+                    _categories = next;
+                    _changed();
                   },
+                  onOpen: (name) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: name)),
+                  ),
                 ),
-              ], icon: Icons.person_rounded),
+                for (final archived in _categories.where((category) => category.archived))
+                  ListTile(
+                    key: ValueKey('archived-${archived.name}'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(archived.name, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                    subtitle: const Text('Archivada · su historial se conserva'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: archived.name)),
+                    ),
+                  ),
+              ], icon: Icons.donut_large_rounded),
+              section('Cuándo rindes más', 'Hasta ${UserProfile.maxProductivePeriods} franjas. Favorecen las tareas exigentes.', [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final period in ProductivePeriod.values)
+                      FilterChip(
+                        key: ValueKey('productive-${period.name}'),
+                        showCheckmark: false,
+                        label: Text(period.label),
+                        selected: _productive.contains(period),
+                        onSelected: (selected) {
+                          if (selected && _productive.length >= UserProfile.maxProductivePeriods) return;
+                          selected ? _productive.add(period) : _productive.remove(period);
+                          _changed();
+                        },
+                      ),
+                  ],
+                ),
+              ], icon: Icons.insights_rounded),
+              section('Tu descanso', 'Punto de partida para estimar tu energía; tus reportes lo corrigen.', [
+                Text(
+                  _sleep == null
+                      ? 'Aún no lo has indicado. Repite el cuestionario para añadirlo.'
+                      : 'Te acuestas entre ${_clock(_sleep!.bedtimeEarliest)} y ${_clock(_sleep!.bedtimeLatest)}, '
+                            'y te levantas entre ${_clock(_sleep!.wakeEarliest)} y ${_clock(_sleep!.wakeLatest)}.',
+                  style: AppText.body.copyWith(color: moody.textPrimary),
+                ),
+              ], icon: Icons.bedtime_rounded),
+              section('Tu energía', 'Es una estimación para planificar, no una medición médica.', [
+                _EnergyHistory(logs: controller.dailyLogs),
+                const SizedBox(height: 8),
+                Text(
+                  'Parte de tu reporte del día o, si no hay, de tus horarios de sueño. Baja con el paso del tiempo y según la '
+                  'dificultad y duración de lo que haces. Sube con tus descansos y cambia con lo que respondes tras cada tarea. '
+                  'Si lo que dices contradice la estimación, manda lo que dices.',
+                  key: const ValueKey('energy-explanation'),
+                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                ),
+              ], icon: Icons.bolt_rounded),
+              section('Qué recuerda MoodyDo', 'Solo datos agregados de tu comportamiento, por categoría.', [
+                Text(
+                  'Tiempos estimados y reales, cumplimiento, puntualidad, reprogramaciones, tareas sin realizar, satisfacción esperada, '
+                  'respuestas de energía, franjas de cumplimiento, recomendaciones aceptadas y descansos. Con esto ajusta márgenes y '
+                  'horarios. Los registros individuales se borran a los 30 días; esta memoria se conserva.',
+                  key: const ValueKey('memory-explanation'),
+                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                ),
+              ], icon: Icons.memory_rounded),
               section('Apariencia y respuesta táctil', null, [
                 SegmentedButton<ThemeMode>(
                   segments: const [
@@ -319,13 +423,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   defaultEnd: const TimeOfDay(hour: 13, minute: 0),
                 ),
               ], icon: Icons.repeat_rounded),
-              section('Energía percibida', 'Cuándo sueles sentirte con más o menos energía. Influye en las preferencias del puntaje.', [
-                Text('Más energía', style: AppText.caption.copyWith(color: AppColors.leaf)),
-                RangeListEditor(ranges: _high, onChanged: _changed, addLabel: 'Añadir periodo', emptyLabel: 'Sin periodos.', defaultStart: const TimeOfDay(hour: 8, minute: 0), defaultEnd: const TimeOfDay(hour: 11, minute: 0)),
-                const SizedBox(height: 6),
-                Text('Menos energía', style: AppText.caption.copyWith(color: AppColors.amber)),
-                RangeListEditor(ranges: _low, onChanged: _changed, addLabel: 'Añadir periodo', emptyLabel: 'Sin periodos.', defaultStart: const TimeOfDay(hour: 14, minute: 0), defaultEnd: const TimeOfDay(hour: 16, minute: 0)),
-              ], icon: Icons.bolt_rounded),
               section('Distribución de tareas', '"—" significa sin preferencia.', [
                 toggle('Repartir tareas a lo largo del día', _distribution.spreadTasksAcrossDay, (v) {
                   _distribution = _copyDistribution(spread: () => v);
@@ -373,15 +470,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   static const _questionLabels = {
+    'categorias': 'Categorías',
+    'acuesta': 'Me acuesto',
+    'levanta': 'Me levanto',
+    'franjas': 'Rindo más',
     'dias': 'Días disponibles',
     'horario': 'Horario habitual',
-    'energia_alta': 'Más energía',
-    'energia_baja': 'Menos energía',
-    'concentracion': 'Concentración',
-    'organizacion': 'Organización',
-    'pausa': 'Pausa',
     'rutinas': 'Bloques fijos',
   };
+
+  static String _clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
   TaskDistributionPreferences _copyDistribution({
     bool? Function()? spread,
@@ -395,4 +494,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
     preferredBreakMinutes: breakMinutes == null ? _distribution.preferredBreakMinutes : breakMinutes(),
     maximumConsecutiveHighEffortTasks: _distribution.maximumConsecutiveHighEffortTasks,
   );
+}
+
+/// Evolución de la energía reportada: una barra por cada uno de los últimos días.
+class _EnergyHistory extends StatelessWidget {
+  const _EnergyHistory({required this.logs});
+
+  final List<DailyLog> logs;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final reported = logs.where((log) => log.energy != null).toList();
+    final recent = reported.length <= 14 ? reported : reported.sublist(reported.length - 14);
+    if (recent.isEmpty) {
+      return Text('Aún no hay reportes.', style: AppText.body.copyWith(color: moody.textMuted));
+    }
+    return SizedBox(
+      key: const ValueKey('energy-history'),
+      height: 56,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final log in recent)
+            Expanded(
+              child: Tooltip(
+                message: '${log.dateKey}: ${log.energy!.round()} %',
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  height: 6 + 50 * (log.energy! / 100),
+                  decoration: BoxDecoration(
+                    color: AppColors.leaf,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:moodydo/algorithm/category_rules.dart';
 import 'package:moodydo/main.dart';
 import 'package:moodydo/models/category.dart';
 import 'package:moodydo/models/daily_log.dart';
@@ -56,6 +57,7 @@ class _Harness {
     await profiles.saveProfile(
       UserProfile(
         onboardingCompletedAt: DateTime(2026, 10, 1),
+        categories: CategoryRules.defaults(),
         usualAvailability: availability
             ? [
                 WeeklyTimeRange(
@@ -681,6 +683,8 @@ void main() {
       await tester.pumpAndSettle();
       final sounds = find.byKey(const ValueKey('sounds-switch'));
       await tester.scrollUntilVisible(sounds, 200, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
+      await tester.ensureVisible(sounds);
+      await tester.pumpAndSettle();
       await tester.tap(sounds);
       await tester.pumpAndSettle();
       expect(Sounds.enabled, isFalse);
@@ -815,6 +819,8 @@ void main() {
     expect(Theme.of(context()).brightness, Brightness.light);
     await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Oscuro'), 300, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Oscuro'));
     await tester.pumpAndSettle();
     final prefs = DevicePreferences(harness.storage);
@@ -885,17 +891,24 @@ void main() {
     expect(find.text('Preparemos tu perfil'), findsOneWidget);
     await tester.tap(find.text('Empezar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar')); // días (L-V por defecto)
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar')); // horario 08-20
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mañana · 6:00–12:00'));
+    // Categorías: los porcentajes iniciales ya suman 100.
+    expect(find.byKey(const ValueKey('share-bar')), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('45 minutos'));
+    // Sueño: rangos propuestos.
+    expect(find.text('Me acuesto entre'), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Repartir las tareas a lo largo del día'));
+    // Franjas productivas: como máximo dos.
+    await tester.tap(find.text('Durante la mañana'));
+    await tester.pump();
+    await tester.tap(find.text('Durante la noche'));
+    await tester.pump();
+    await tester.tap(find.text('Durante la tarde'));
+    await tester.pump();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    // Días y horario.
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Almuerzo de 12:00 a 13:00'));
@@ -910,6 +923,10 @@ void main() {
     expect(profile.hasCompletedOnboarding, isTrue);
     expect(profile.usualAvailability.single.startMinuteOfDay, 8 * 60);
     expect(profile.fixedRoutines.single.name, 'Almuerzo');
+    expect(profile.categories, hasLength(4));
+    expect(profile.sleepWindow, isNotNull);
+    expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
+    expect(profile.perceivedLowEnergyPeriods, isEmpty, reason: 'no se pregunta lo que el algoritmo no necesita');
 
     // Primera apertura del día: registro de energía, que se puede omitir.
     expect(find.text('¡Buen día! ¿Cómo empiezas?'), findsOneWidget);
@@ -932,6 +949,137 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('check-in-save')));
     await tester.pumpAndSettle();
     expect((await harness.logs.loadAll()).length, 2);
+  });
+
+  group('perfil', () {
+    Finder scroll() => find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first;
+
+    Future<_Harness> openProfile(WidgetTester tester, {UserProfile? profile}) async {
+      final harness = _Harness();
+      await harness.ready();
+      if (profile != null) await harness.profiles.saveProfile(profile);
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+      return harness;
+    }
+
+    testWidgets('30. a profile from before the new questions answers them without losing history', (tester) async {
+      final harness = _Harness();
+      await harness.profiles.saveProfile(UserProfile(
+        onboardingCompletedAt: DateTime(2026, 1, 1),
+        history: UserProfileHistory(processedFeedbackIds: const ['a']),
+      ));
+      await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(harness.now), skipped: true, updatedAt: harness.now));
+      await _pumpApp(tester, harness);
+      expect(find.text('Actualicemos tu perfil'), findsOneWidget);
+      expect((await harness.profiles.loadProfile())!.history.processedFeedbackIds, ['a']);
+    });
+
+    testWidgets('changing a percentage keeps the total at 100 and saves', (tester) async {
+      final harness = await openProfile(tester);
+      final slider = find.byKey(const ValueKey('share-slider-Estudio'));
+      await tester.scrollUntilVisible(slider, 200, scrollable: scroll());
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(slider).onChanged!(60);
+      await tester.pumpAndSettle();
+      expect(find.text('60 %'), findsOneWidget);
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+
+      final saved = (await harness.profiles.loadProfile())!;
+      expect(saved.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 60);
+      expect(saved.categories.fold<int>(0, (sum, c) => sum + c.sharePercent), 100);
+      expect(saved.history.preferenceChanges, 1);
+    });
+
+    testWidgets('archiving keeps the category and respects the minimum of three', (tester) async {
+      final harness = await openProfile(tester);
+      final archive = find.byKey(const ValueKey('archive-Trabajo'));
+      await tester.scrollUntilVisible(archive, 200, scrollable: scroll());
+      await tester.pumpAndSettle();
+      await tester.tap(archive);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('archive-Estudio')), findsNothing, reason: 'con 3 ya no se puede');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      final trabajo = (await harness.profiles.loadProfile())!.categories.firstWhere((c) => c.name == 'Trabajo');
+      expect(trabajo.archived, isTrue);
+    });
+
+    testWidgets('recommendations show their source data and the category detail its metrics', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      final base = (await harness.profiles.loadProfile())!;
+      await harness.profiles.saveProfile(base.copyWith(
+        history: UserProfileHistory(categoryStats: const [
+          CategoryStats(
+            category: 'Estudio',
+            durationSamples: 6,
+            sumEstimatedMinutes: 360,
+            sumActualMinutes: 540,
+            sumError: 180,
+            sumSquaredError: 5400,
+            investedMinutes: 540,
+            completed: 6,
+            rescheduled: 1,
+            notDone: 1,
+          ),
+        ]),
+      ));
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Entrega reciente',
+        category: 'Estudio',
+        isCompleted: true,
+        completedAt: DateTime(2026, 10, 16),
+        statsRecorded: true,
+      ));
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+
+      final insight = find.text('Tus tareas de estudio suelen necesitar más tiempo del que estimas.');
+      await tester.scrollUntilVisible(insight, 200, scrollable: scroll());
+      expect(find.textContaining('6 tareas: estimas 60 min y tardas 90 min'), findsOneWidget);
+
+      final open = find.byKey(const ValueKey('category-open-Estudio'));
+      await tester.scrollUntilVisible(open, 200, scrollable: scroll());
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text('+30 min'), findsOneWidget, reason: 'error promedio');
+      expect(find.text('86 %'), findsOneWidget, reason: 'cumplimiento');
+      expect(find.byKey(const ValueKey('retention-notice')), findsOneWidget);
+      final detail = find.descendant(of: find.byKey(const ValueKey('category-detail')), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('week-all')), 200, scrollable: detail);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Entrega reciente', findRichText: true), findsOneWidget);
+
+      // Esta semana no la muestra; la anterior y "Todas" sí.
+      await tester.tap(find.byKey(const ValueKey('week-previous')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Entrega reciente', findRichText: true), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('week-previous')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Entrega reciente', findRichText: true), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('week-all')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Entrega reciente', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('explains how energy and memory work, and the streak rule', (tester) async {
+      await openProfile(tester);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('energy-explanation')), 200, scrollable: scroll());
+      expect(find.textContaining('no una medición médica'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('memory-explanation')), 200, scrollable: scroll());
+      await tester.drag(scroll(), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('profile-streak')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('streak-rule')), 200);
+      expect(find.textContaining('Mide constancia'), findsOneWidget);
+    });
   });
 
   testWidgets('the detail panel edits in place', (tester) async {

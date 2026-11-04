@@ -16,7 +16,11 @@ class AppSettings {
     this.energyState,
     this.lowEnergyAskedOn,
     this.pendingRest,
+    this.lastRetentionOn,
   });
+
+  /// Día en que ya se aplicó la retención, para no repetirla.
+  final String? lastRetentionOn;
 
   /// Día en que ya se preguntó por energía baja, para no repetirlo.
   final String? lowEnergyAskedOn;
@@ -36,10 +40,12 @@ class AppSettings {
     EnergyState? energyState,
     String? lowEnergyAskedOn,
     PendingRest? pendingRest,
+    String? lastRetentionOn,
     bool clearPendingRest = false,
     bool clearDisplayName = false,
   }) => AppSettings(
     lowEnergyAskedOn: lowEnergyAskedOn ?? this.lowEnergyAskedOn,
+    lastRetentionOn: lastRetentionOn ?? this.lastRetentionOn,
     pendingRest: clearPendingRest ? null : pendingRest ?? this.pendingRest,
     themeMode: themeMode ?? this.themeMode,
     hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
@@ -54,6 +60,7 @@ class AppSettings {
     'energyState': energyState?.toJson(),
     'lowEnergyAskedOn': lowEnergyAskedOn,
     'pendingRest': pendingRest?.toJson(),
+    'lastRetentionOn': lastRetentionOn,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -66,6 +73,7 @@ class AppSettings {
     energyState: EnergyState.fromJson(json['energyState']),
     lowEnergyAskedOn: json['lowEnergyAskedOn'] as String?,
     pendingRest: PendingRest.fromJson(json['pendingRest']),
+    lastRetentionOn: json['lastRetentionOn'] as String?,
   );
 }
 
