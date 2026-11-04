@@ -35,6 +35,20 @@ class CategoryDetailScreen extends StatefulWidget {
 class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   /// Semanas hacia atrás; `null` muestra todos los registros conservados.
   int? _weekOffset;
+  late String _name = widget.category;
+
+  Future<void> _rename() async {
+    final controller = context.read<AppController>();
+    final next = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(name: _name),
+    );
+    if (next == null || !mounted) return;
+    final result = await controller.renameCategory(_name, next);
+    if (!mounted) return;
+    if (result.ok) setState(() => _name = next.trim());
+    AppFlows.showResult(context, result);
+  }
 
   static String _hours(double minutes) {
     if (minutes < 60) return '${minutes.round()} min';
@@ -55,7 +69,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final moody = context.moody;
-    final name = widget.category;
+    final name = _name;
     final stats = CategoryMemory(controller.profile).statsFor(name) ?? CategoryStats(category: name);
     final totalInvested = controller.profile.history.categoryStats.fold<double>(
       0,
@@ -112,7 +126,16 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
         backgroundColor: moody.background,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: Text(name, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
+        title: Text(_name, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
+        actions: [
+          if (preference != null)
+            IconButton(
+              key: const ValueKey('category-rename'),
+              tooltip: 'Renombrar',
+              onPressed: _rename,
+              icon: const Icon(Icons.edit_rounded),
+            ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -223,4 +246,44 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       ),
     );
   }
+}
+
+/// El diálogo es dueño de su controlador: lo libera al terminar su animación de
+/// salida, no al cerrarse.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _field = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Renombrar categoría'),
+    content: TextField(
+      key: const ValueKey('category-rename-field'),
+      controller: _field,
+      autofocus: true,
+      textCapitalization: TextCapitalization.sentences,
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      FilledButton(
+        key: const ValueKey('category-rename-save'),
+        onPressed: () => Navigator.pop(context, _field.text),
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
 }

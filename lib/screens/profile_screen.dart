@@ -47,6 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late List<EditableRange> _routines;
   late List<CategoryPreference> _categories;
   late Set<ProductivePeriod> _productive;
+  late int _grace;
+  late int _margin;
   SleepWindow? _sleep;
   late TaskDistributionPreferences _distribution;
   late final TextEditingController _name;
@@ -69,6 +71,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .toList();
     _categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
     _productive = {...profile.productivePeriods};
+    _grace = profile.graceMinutes;
+    _margin = profile.defaultMarginMinutes;
     _sleep = profile.sleepWindow;
     _distribution = profile.taskDistributionPreferences;
     _dirty = false;
@@ -101,6 +105,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       categories: _categories,
       productivePeriods: _productive,
       sleepWindow: _sleep,
+      graceMinutes: _grace,
+      defaultMarginMinutes: _margin,
       taskDistributionPreferences: _distribution,
     );
     final result = await controller.savePlanningPreferences(profile);
@@ -304,6 +310,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ], icon: Icons.insights_rounded),
+              section('Márgenes', 'Tu historial los ajusta por categoría cuando hay suficientes datos.', [
+                Text('Entre actividades, mientras no hay historial', style: AppText.caption.copyWith(color: moody.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final minutes in const [0, 5, 10, 15, 30])
+                      ChoiceChip(
+                        key: ValueKey('margin-$minutes'),
+                        showCheckmark: false,
+                        label: Text('$minutes min'),
+                        selected: _margin == minutes,
+                        onSelected: (_) {
+                          _margin = minutes;
+                          _changed();
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text('Cortesía antes de preguntar por una actividad vencida', style: AppText.caption.copyWith(color: moody.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final minutes in const [60, 120])
+                      ChoiceChip(
+                        key: ValueKey('grace-$minutes'),
+                        showCheckmark: false,
+                        label: Text('${minutes ~/ 60} h'),
+                        selected: _grace == minutes,
+                        onSelected: (_) {
+                          _grace = minutes;
+                          _changed();
+                        },
+                      ),
+                  ],
+                ),
+              ], icon: Icons.timelapse_rounded),
               section('Tu descanso', 'Punto de partida para estimar tu energía; tus reportes lo corrigen.', [
                 Text(
                   _sleep == null

@@ -24,6 +24,7 @@ import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/moody_orb.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
+import 'package:moodydo/widgets/task_sheets.dart';
 
 import 'support/memory_storage.dart';
 
@@ -308,6 +309,24 @@ void main() {
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.isNote, isFalse);
       expect(task.scheduledStart, isNotNull);
+    });
+
+    testWidgets('2. converting an incomplete note asks for what is missing', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.tasks.addTask(Task(id: null, title: 'Idea suelta', isNote: true));
+      await _pumpApp(tester, harness);
+
+      await tester.scrollUntilVisible(find.text('Idea suelta'), 200, scrollable: _homeScrollable());
+      await tester.drag(_homeScrollable(), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Idea suelta'));
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'detail-plan');
+      expect(find.text('Elige una categoría.'), findsOneWidget);
+      final descendant = find.descendant(of: find.byType(TaskDetailPanel), matching: find.byKey(const ValueKey('category-search')));
+      expect(descendant, findsOneWidget, reason: 'abre el control del dato que falta');
+      expect((await harness.tasks.loadTasks()).single.isNote, isTrue);
     });
 
     testWidgets('3. a task with a date and no time can stay on that day', (tester) async {
@@ -1068,6 +1087,35 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('week-all')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Entrega reciente', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('a category can be renamed from its detail', (tester) async {
+      final harness = await openProfile(tester);
+      final open = find.byKey(const ValueKey('category-open-Estudio'));
+      await tester.scrollUntilVisible(open, 200, scrollable: scroll());
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-rename')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('category-rename-field')), 'Universidad');
+      await tester.tap(find.byKey(const ValueKey('category-rename-save')));
+      await tester.pumpAndSettle();
+      final names = (await harness.profiles.loadProfile())!.categories.map((c) => c.name);
+      expect(names, contains('Universidad'));
+      expect(names, isNot(contains('Estudio')));
+    });
+
+    testWidgets('margins can be configured', (tester) async {
+      final harness = await openProfile(tester);
+      final grace = find.byKey(const ValueKey('grace-120'));
+      await tester.scrollUntilVisible(grace, 200, scrollable: scroll());
+      await tester.pumpAndSettle();
+      await tester.tap(grace);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect((await harness.profiles.loadProfile())!.graceMinutes, 120);
     });
 
     testWidgets('explains how energy and memory work, and the streak rule', (tester) async {

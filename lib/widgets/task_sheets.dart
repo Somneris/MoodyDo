@@ -64,10 +64,25 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     );
   }
 
+  /// Grupo de controles del dato que falta para planificar.
+  FieldGroup? _missingGroup(Task task) {
+    if (task.category == null) return FieldGroup.category;
+    if (task.importance == null) return FieldGroup.priority;
+    if (task.satisfaction == null) return FieldGroup.satisfaction;
+    return FieldGroup.time;
+  }
+
   bool get _edited => _current.toJson().toString() != widget.task.toJson().toString();
 
   void _finish(TaskDetailAction action) {
     final task = _current;
+    if (action == TaskDetailAction.plan || action == TaskDetailAction.reschedule) {
+      final missing = task.copyWith(isNote: false).validateForPlanning();
+      if (missing != null) {
+        setState(() => _error = missing);
+        return;
+      }
+    }
     final invalid = task.validate();
     if (invalid != null && (_edited || action == TaskDetailAction.save) && action != TaskDetailAction.delete) {
       setState(() => _error = invalid);
@@ -158,11 +173,13 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           decoration: const InputDecoration(isDense: true, hintText: 'Título'),
         ),
         const SizedBox(height: 10),
-        if (!task.isNote) ...[
+        ...[
           TaskFieldsEditor(
             task: _draft,
             now: widget.now,
             categories: widget.categories,
+            openGroup: _error == null ? null : _missingGroup(task),
+            openRequest: _error == null ? 0 : 1,
             onChanged: (field, updated) => setState(() {
               _draft = applyTaskField(_draft, updated, field);
               if (field == TaskField.time) _draft = applyTaskField(_draft, updated, TaskField.date);
