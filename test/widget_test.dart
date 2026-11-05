@@ -23,6 +23,7 @@ import 'package:moodydo/state/device_preferences.dart';
 import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
+import 'package:moodydo/widgets/day_timeline.dart';
 import 'package:moodydo/widgets/moody_orb.dart';
 import 'package:moodydo/widgets/profile_charts.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
@@ -1608,6 +1609,63 @@ void main() {
   });
 
   group('calendario', () {
+    testWidgets('untimed activities show two thin cards and a bubble that takes the grid space', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      for (var i = 1; i <= 6; i++) {
+        await harness.tasks.addTask(Task(
+          id: null,
+          title: 'Sin hora $i',
+          category: 'Estudio',
+          scheduledDate: DateTime(harness.now.year, harness.now.month, harness.now.day),
+          durationMinutes: 30,
+        ));
+      }
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Sin hora'), findsNWidgets(2));
+      expect(find.text('+4 actividades sin horario'), findsOneWidget);
+      expect(find.byType(DayGrid), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('untimed-more')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DayGrid), findsNothing, reason: 'ocupa su sitio temporalmente');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('untimed-list')), matching: find.text('Sin hora 6')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('untimed-close')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DayGrid), findsOneWidget, reason: 'la rejilla vuelve y sigue funcionando');
+      expect(find.textContaining('Sin hora'), findsNWidgets(2));
+
+      await tester.tap(find.byKey(const ValueKey('untimed-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Semana siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DayGrid), findsOneWidget, reason: 'cambiar de día la cierra');
+    });
+
+    testWidgets('with two or fewer untimed activities there is no bubble', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Sin hora',
+        category: 'Estudio',
+        scheduledDate: DateTime(harness.now.year, harness.now.month, harness.now.day),
+        durationMinutes: 30,
+      ));
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('untimed-more')), findsNothing);
+      expect(find.text('Sin hora'), findsOneWidget);
+    });
+
     testWidgets('expands from week to month and selects any date', (tester) async {
       final harness = _Harness();
       await harness.ready();

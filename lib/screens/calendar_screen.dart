@@ -40,6 +40,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
   bool _pendingMode = false;
   bool _monthExpanded = false;
 
+  /// La lista completa sin horario ocupa temporalmente el sitio de la rejilla.
+  bool _untimedOpen = false;
+
+  /// Tarjetas sin horario visibles sobre la rejilla.
+  static const _untimedVisible = 2;
+
   /// Empieza mostrando desde las 7, sin obligar a recorrer la madrugada.
   final _gridScroll = ScrollController(initialScrollOffset: 7 * DayGrid.hourHeight);
 
@@ -66,6 +72,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       dismissKeyboard();
       setState(() {
         _selected = _day(day);
+        _untimedOpen = false;
         if (collapse) _monthExpanded = false;
       });
     }
@@ -81,12 +88,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
 
     final weekCard = MoodyCard(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+      depth: 2,
       child: Column(
         children: [
           Row(
             children: [
               IconButton(
+                visualDensity: VisualDensity.compact,
                 tooltip: _monthExpanded ? 'Mes anterior' : 'Semana anterior',
                 onPressed: () => select(
                   _monthExpanded
@@ -104,7 +113,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     setState(() => _monthExpanded = !_monthExpanded);
                   },
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -112,20 +121,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Text(
                             monthLabel(selected),
                             textAlign: TextAlign.center,
-                            style: AppText.cardTitle.copyWith(color: moody.textPrimary),
+                            style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14),
                           ),
                         ),
                         AnimatedRotation(
                           turns: _monthExpanded ? 0.5 : 0,
                           duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                          child: Icon(Icons.expand_more_rounded, color: moody.textSecondary),
+                          child: Icon(Icons.expand_more_rounded, size: 20, color: moody.textSecondary),
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
+              if (selected != today)
+                TextButton(
+                  key: const ValueKey('calendar-today'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 32),
+                    textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => select(today),
+                  child: const Text('Hoy'),
+                ),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 tooltip: _monthExpanded ? 'Mes siguiente' : 'Semana siguiente',
                 onPressed: () => select(
                   _monthExpanded
@@ -136,7 +158,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
           AnimatedSize(
             duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
             curve: Curves.easeOutCubic,
@@ -195,11 +216,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ],
                   ),
           ),
-          if (selected != today)
-            TextButton(
-              onPressed: () => select(today),
-              child: const Text('Volver a hoy'),
-            ),
         ],
       ),
     );
@@ -244,16 +260,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
       group('Programadas', 'Con fecha asignada.', groups.scheduled, AppColors.electricBlue),
     ];
     final modeSwitch = Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: SegmentedButton<bool>(
         key: const ValueKey('calendar-mode'),
         showSelectedIcon: false,
+        style: const ButtonStyle(
+          visualDensity: VisualDensity(horizontal: -2, vertical: -3),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         segments: [
-          const ButtonSegment(value: false, label: Text('Día'), icon: Icon(Icons.today_rounded)),
+          const ButtonSegment(value: false, label: Text('Día')),
           ButtonSegment(
             value: true,
             label: Text('Pendientes (${groups.overdue.length + groups.unscheduled.length + groups.scheduled.length})'),
-            icon: const Icon(Icons.checklist_rounded),
           ),
         ],
         selected: {_pendingMode},
@@ -265,7 +284,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
 
     // Lo que no ocupa una hora concreta va sobre la rejilla.
-    final untimed = dayTasks.where((task) => task.scheduledStart == null).toList();
+    final untimed = dayTasks.where((task) => task.scheduledStart == null).toList()
+      ..sort((a, b) => (a.isActive ? 0 : 1).compareTo(b.isActive ? 0 : 1));
+    final hiddenUntimed = untimed.length - _untimedVisible;
 
     final Widget body;
     if (_pendingMode) {
@@ -283,35 +304,84 @@ class _CalendarScreenState extends State<CalendarScreen> {
       body = Column(
         children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: weekCard),
-          for (final task in untimed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: TaskTile(
-                task: task,
-                onOpen: () => AppFlows.openTask(context, task),
-                onToggleComplete: () => AppFlows.toggleComplete(context, task),
-              ),
-            ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: ListView(
-              key: const ValueKey('page-title-Calendario'),
-              controller: _gridScroll,
-              padding: const EdgeInsets.fromLTRB(12, 8, 16, kFloatingBarClearance),
-              children: [
-                ValueListenableBuilder<DateTime?>(
-                  valueListenable: widget.creatingAt ?? const _NoSlot(),
-                  builder: (context, creatingAt, _) => DayGrid(
-                    day: selected,
-                    tasks: dayTasks,
-                    now: controller.now,
-                    routines: controller.routinesOn(selected),
-                    creatingAt: creatingAt,
-                    onOpen: (task) => AppFlows.openTask(context, task),
-                    onCreateAt: widget.onCreateAt,
-                  ),
+          if (!_untimedOpen || hiddenUntimed <= 0) ...[
+            for (final task in untimed.take(_untimedVisible))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: _UntimedTile(
+                  task: task,
+                  onOpen: () => AppFlows.openTask(context, task),
+                  onToggle: () => AppFlows.toggleComplete(context, task),
                 ),
-              ],
+              ),
+            if (hiddenUntimed > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: ActionChip(
+                  key: const ValueKey('untimed-more'),
+                  visualDensity: VisualDensity.compact,
+                  label: Text('+$hiddenUntimed ${hiddenUntimed == 1 ? 'actividad' : 'actividades'} sin horario'),
+                  onPressed: () {
+                    Haptics.selection();
+                    setState(() => _untimedOpen = true);
+                  },
+                ),
+              ),
+          ],
+          const SizedBox(height: 2),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+              child: _untimedOpen && hiddenUntimed > 0
+                  ? ListView(
+                      key: const ValueKey('untimed-list'),
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingBarClearance),
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Sin horario · ${untimed.length}',
+                                style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15),
+                              ),
+                            ),
+                            TextButton(
+                              key: const ValueKey('untimed-close'),
+                              onPressed: () => setState(() => _untimedOpen = false),
+                              child: const Text('Cerrar'),
+                            ),
+                          ],
+                        ),
+                        for (final task in untimed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: _UntimedTile(
+                              task: task,
+                              onOpen: () => AppFlows.openTask(context, task),
+                              onToggle: () => AppFlows.toggleComplete(context, task),
+                            ),
+                          ),
+                      ],
+                    )
+                  : ListView(
+                      key: const ValueKey('page-title-Calendario'),
+                      controller: _gridScroll,
+                      padding: const EdgeInsets.fromLTRB(12, 6, 16, kFloatingBarClearance),
+                      children: [
+                        ValueListenableBuilder<DateTime?>(
+                          valueListenable: widget.creatingAt ?? const _NoSlot(),
+                          builder: (context, creatingAt, _) => DayGrid(
+                            day: selected,
+                            tasks: dayTasks,
+                            now: controller.now,
+                            routines: controller.routinesOn(selected),
+                            creatingAt: creatingAt,
+                            onOpen: (task) => AppFlows.openTask(context, task),
+                            onCreateAt: widget.onCreateAt,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],
@@ -326,6 +396,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
           children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: modeSwitch),
             Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta delgada de una actividad sin hora, para no quitarle sitio a la rejilla.
+class _UntimedTile extends StatelessWidget {
+  const _UntimedTile({required this.task, required this.onOpen, required this.onToggle});
+
+  final Task task;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final color = TaskLabels.categoryColor(task.category);
+    return MoodyCard(
+      key: ValueKey('untimed-${task.id}'),
+      depth: 0,
+      color: moody.surfaceSunken,
+      padding: EdgeInsets.zero,
+      onTap: onOpen,
+      child: SizedBox(
+        height: 36,
+        child: Row(
+          children: [
+            const SizedBox(width: 10),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                task.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body.copyWith(
+                  color: task.isCompleted ? moody.textMuted : moody.textPrimary,
+                  fontSize: 13.5,
+                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+            if (!task.isEvent)
+              IconButton(
+                key: ValueKey('untimed-check-${task.id}'),
+                tooltip: task.isCompleted ? 'Marcar como pendiente' : 'Completar',
+                visualDensity: VisualDensity.compact,
+                onPressed: onToggle,
+                icon: Icon(
+                  task.isCompleted ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: task.isCompleted ? AppColors.leafDeep : moody.textMuted,
+                ),
+              ),
           ],
         ),
       ),
@@ -438,9 +564,9 @@ class _DayCell extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
           margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             color: selected ? AppColors.electricBlue : null,
             border: isToday && !selected ? Border.all(color: AppColors.electricBlue, width: 1.4) : null,
           ),
@@ -448,28 +574,27 @@ class _DayCell extends StatelessWidget {
             children: [
               Text(
                 TaskLabels.weekdaysShort[day.weekday - 1],
-                style: AppText.caption.copyWith(color: selected ? Colors.white : moody.textMuted),
+                style: AppText.caption.copyWith(color: selected ? Colors.white : moody.textMuted, fontSize: 11),
               ),
-              const SizedBox(height: 4),
               Text(
                 '${day.day}',
-                style: AppText.cardTitle.copyWith(color: selected ? Colors.white : moody.textPrimary),
+                style: AppText.cardTitle.copyWith(color: selected ? Colors.white : moody.textPrimary, fontSize: 15),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var i = 0; i < load.clamp(0, 3); i++)
                     Container(
-                      width: 5,
-                      height: 5,
+                      width: 4,
+                      height: 4,
                       margin: const EdgeInsets.symmetric(horizontal: 1.5),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: selected ? Colors.white : AppColors.electricBlue,
                       ),
                     ),
-                  if (load == 0) const SizedBox(height: 5),
+                  if (load == 0) const SizedBox(height: 4),
                 ],
               ),
             ],
