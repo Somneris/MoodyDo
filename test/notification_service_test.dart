@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/models/task.dart';
 import 'package:moodydo/services/notification_service.dart';
+import 'package:moodydo/services/time_format.dart';
 
 import 'support/memory_storage.dart';
 
@@ -73,6 +74,19 @@ void main() {
       reason: 'un evento próximo avisa antes de empezar',
     );
     expect(notifications.upcomingCount, 2);
+  });
+
+  test('changing the time format rewrites pending alerts without duplicating them', () async {
+    final scheduler = FakeScheduler();
+    final notifications = service(scheduler, MemoryStorage());
+    final agenda = [task('a', hour: 15)];
+    await notifications.reconcile(agenda);
+    addTearDown(() => TimeFormat.use24Hours = true);
+    TimeFormat.use24Hours = false;
+    await notifications.refreshTexts(agenda);
+    expect(scheduler.scheduled.length, 1);
+    expect(notifications.upcomingCount, 1);
+    expect(notifications.history.where((r) => r.status == NotificationStatus.scheduled), hasLength(1));
   });
 
   test('notes, all-day events and closed activities do not schedule an alert', () async {

@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import '../motion/fly_to_target.dart';
 import '../services/haptics.dart';
+import '../services/keyboard_guard.dart';
 import '../state/app_controller.dart';
 import '../state/session_controller.dart';
 import '../sync/guest_migration.dart';
@@ -203,6 +204,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   void _goTo(int index) {
     if (!_pageController.hasClients) return;
+    dismissKeyboard();
     if (_selected.value != index) Haptics.selection();
     _selected.value = index;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -231,6 +233,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   void _onPageChanged(int index) {
     if (_programmaticJumps > 0) return;
+    dismissKeyboard();
     if (_selected.value != index) Haptics.selection();
     _selected.value = index;
   }

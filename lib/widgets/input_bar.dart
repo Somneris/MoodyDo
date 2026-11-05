@@ -63,8 +63,20 @@ class InputBarState extends State<InputBar> {
   /// Valores elegidos a mano; tienen prioridad sobre lo interpretado del texto.
   final Map<TaskField, Task> _overrides = {};
 
+  double _lastKeyboard = 0;
+
   bool get _hasText => _controller.text.trim().isNotEmpty;
   bool get _expanded => _hasText || _overrides.isNotEmpty;
+
+  /// Si el usuario cierra el teclado (botón atrás), el campo suelta el foco. Si
+  /// lo conservara, el teclado reaparecería solo al cerrar cualquier panel.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (_lastKeyboard > 0 && keyboard == 0 && _focusNode.hasFocus) _focusNode.unfocus();
+    _lastKeyboard = keyboard;
+  }
 
   /// Abre la creación con una fecha y hora ya puestas (calendario).
   void startAt(DateTime start) {
@@ -139,7 +151,6 @@ class InputBarState extends State<InputBar> {
   bool _validate(Task draft) {
     if (draft.title.trim().isEmpty) {
       setState(() => _message = 'Cuéntame qué quieres hacer.');
-      _focusNode.requestFocus();
       return false;
     }
     if (draft.category == null) {
@@ -376,6 +387,7 @@ class InputBarState extends State<InputBar> {
                   textInputAction: TextInputAction.done,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _plan(),
+                  onTapOutside: (_) => _focusNode.unfocus(),
                   onChanged: (_) => setState(() => _message = null),
                   style: AppText.body.copyWith(color: moody.textPrimary),
                   decoration: InputDecoration(

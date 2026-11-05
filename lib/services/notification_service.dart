@@ -16,6 +16,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/task.dart';
 import 'task_repository.dart';
+import 'time_format.dart';
 
 /// Acceso al sistema de notificaciones del dispositivo.
 abstract interface class NotificationScheduler {
@@ -233,6 +234,21 @@ class NotificationService extends ChangeNotifier {
     return _queue;
   }
 
+  /// Los avisos ya programados llevan la hora escrita en su texto: al cambiar el
+  /// formato se cancelan y se vuelven a crear con el texto nuevo.
+  Future<void> refreshTexts(List<Task> tasks) {
+    _queue = _queue.then((_) async {
+      for (final record in _history.where((r) => r.status == NotificationStatus.scheduled).toList()) {
+        await scheduler.cancel(record.notificationId);
+      }
+      _history = _history.where((r) => r.status != NotificationStatus.scheduled).toList();
+      await _reconcile(tasks);
+    }).catchError((Object error) {
+      debugPrint('No se pudieron actualizar las notificaciones: $error');
+    });
+    return _queue;
+  }
+
   Future<void> _reconcile(List<Task> tasks) async {
     final now = _clock();
     if (!_started) {
@@ -327,7 +343,7 @@ class NotificationService extends ChangeNotifier {
   }
 
   static String _body(Task task, DateTime start) {
-    final time = '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+    final time = TimeFormat.clock(start);
     final duration = task.hasKnownDuration ? ' · ${task.durationMinutes} min' : '';
     return 'Empieza a las $time$duration';
   }

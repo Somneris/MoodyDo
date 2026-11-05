@@ -8,6 +8,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 import 'ui_kit.dart';
 
@@ -179,6 +180,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
   FieldGroup? _open;
   TimeTab _tab = TimeTab.date;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   Task get task => widget.task;
 
@@ -203,6 +205,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -214,10 +217,13 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
   });
 
   void _pickCategory(String name) {
+    final wasTyping = _searchFocus.hasFocus;
     _set(TaskField.category, task.copyWith(category: name));
     _search.clear();
     setState(() => _open = null);
-    widget.onCategoryPicked?.call();
+    // Si escribía en la búsqueda, sigue escribiendo en el texto principal. Si solo
+    // tocó una opción, el teclado queda como estaba.
+    if (wasTyping) widget.onCategoryPicked?.call();
   }
 
   @override
@@ -399,7 +405,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
         TextField(
           key: const ValueKey('category-search'),
           controller: _search,
-          autofocus: false,
+          focusNode: _searchFocus,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) {
             if (matches.isNotEmpty) _pickCategory(matches.first);
@@ -738,29 +744,53 @@ class _TimeWheelState extends State<_TimeWheel> {
   Widget build(BuildContext context) {
     final moody = context.moody;
     TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 18);
+    final use24 = TimeFormat.use24Hours;
     return Column(
       children: [
         SizedBox(
-          height: 110,
+          height: 96,
           child: Row(
             children: [
               Expanded(
-                child: CupertinoPicker(
-                  itemExtent: 34,
-                  scrollController: FixedExtentScrollController(initialItem: _hour),
-                  onSelectedItemChanged: (value) => _hour = value,
-                  children: [for (var h = 0; h < 24; h++) Center(child: Text(h.toString().padLeft(2, '0'), style: style()))],
-                ),
+                child: use24
+                    ? CupertinoPicker(
+                        itemExtent: 32,
+                        scrollController: FixedExtentScrollController(initialItem: _hour),
+                        onSelectedItemChanged: (value) => _hour = value,
+                        children: [for (var h = 0; h < 24; h++) Center(child: Text(h.toString().padLeft(2, '0'), style: style()))],
+                      )
+                    : CupertinoPicker(
+                        key: const ValueKey('wheel-hour-12'),
+                        itemExtent: 32,
+                        scrollController: FixedExtentScrollController(initialItem: TimeFormat.hour12(_hour) - 1),
+                        onSelectedItemChanged: (value) =>
+                            _hour = TimeFormat.to24(value + 1, pm: TimeFormat.isPm(_hour)),
+                        children: [for (var h = 1; h <= 12; h++) Center(child: Text('$h', style: style()))],
+                      ),
               ),
               Text(':', style: style()),
               Expanded(
                 child: CupertinoPicker(
-                  itemExtent: 34,
+                  itemExtent: 32,
                   scrollController: FixedExtentScrollController(initialItem: _minute ~/ 5),
                   onSelectedItemChanged: (value) => _minute = value * 5,
                   children: [for (var m = 0; m < 60; m += 5) Center(child: Text(m.toString().padLeft(2, '0'), style: style()))],
                 ),
               ),
+              if (!use24)
+                Expanded(
+                  child: CupertinoPicker(
+                    key: const ValueKey('wheel-ampm'),
+                    itemExtent: 32,
+                    scrollController: FixedExtentScrollController(initialItem: TimeFormat.isPm(_hour) ? 1 : 0),
+                    onSelectedItemChanged: (value) =>
+                        _hour = TimeFormat.to24(TimeFormat.hour12(_hour), pm: value == 1),
+                    children: [
+                      Center(child: Text('a. m.', style: style())),
+                      Center(child: Text('p. m.', style: style())),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),

@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 
 /// Tarjeta base de MoodyDo: simple, con sombra suave y, si es interactiva, un
@@ -447,8 +448,7 @@ class TaskLabels {
     return palette[key.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % palette.length];
   }
 
-  static String time(DateTime value) =>
-      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  static String time(DateTime value) => TimeFormat.clock(value);
 
   static const weekdaysShort = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   static const months = [

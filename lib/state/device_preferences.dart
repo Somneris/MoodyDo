@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/task_repository.dart';
+import '../services/time_format.dart';
 
 /// Preferencias del dispositivo, comunes a todas las sesiones: tema y
 /// vibración. Se aplican también en la pantalla de bienvenida, antes de
@@ -20,7 +21,9 @@ class DevicePreferences extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   bool _hapticsEnabled = true;
   bool _soundsEnabled = true;
+  bool _use24Hours = true;
 
+  bool get use24Hours => _use24Hours;
   ThemeMode get themeMode => _themeMode;
   bool get hapticsEnabled => _hapticsEnabled;
   bool get soundsEnabled => _soundsEnabled;
@@ -36,6 +39,7 @@ class DevicePreferences extends ChangeNotifier {
       );
       _hapticsEnabled = json['hapticsEnabled'] as bool? ?? true;
       _soundsEnabled = json['soundsEnabled'] as bool? ?? true;
+      _use24Hours = json['use24Hours'] as bool? ?? true;
       notifyListeners();
     } catch (error) {
       debugPrint('Preferencias del dispositivo ilegibles: $error');
@@ -54,6 +58,13 @@ class DevicePreferences extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> setUse24Hours(bool value) async {
+    _use24Hours = value;
+    TimeFormat.use24Hours = value;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> setSoundsEnabled(bool enabled) async {
     _soundsEnabled = enabled;
     notifyListeners();
@@ -68,6 +79,7 @@ class DevicePreferences extends ChangeNotifier {
           'themeMode': _themeMode.name,
           'hapticsEnabled': _hapticsEnabled,
           'soundsEnabled': _soundsEnabled,
+          'use24Hours': _use24Hours,
         }),
       );
     } catch (error) {

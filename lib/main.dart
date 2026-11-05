@@ -15,10 +15,12 @@ import 'demo/demo_mode.dart';
 import 'motion/motion.dart';
 import 'screens/session_gate.dart';
 import 'services/haptics.dart';
+import 'services/keyboard_guard.dart';
 import 'services/memory_storage.dart';
 import 'services/notification_service.dart';
 import 'services/sound_service.dart';
 import 'services/task_repository.dart';
+import 'services/time_format.dart';
 import 'state/app_controller.dart';
 import 'state/device_preferences.dart';
 import 'state/session_controller.dart';
@@ -56,6 +58,7 @@ Future<void> main() async {
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
+final _keyboardGuard = KeyboardGuardObserver();
 
 class MoodyDo extends StatelessWidget {
   const MoodyDo({
@@ -105,6 +108,7 @@ class MoodyDo extends StatelessWidget {
           builder: (context, prefs, session, _) {
             Haptics.enabled = prefs.hapticsEnabled;
             Sounds.enabled = prefs.soundsEnabled;
+            TimeFormat.use24Hours = prefs.use24Hours;
             TaskLabels.clock = clock ?? DateTime.now;
             // El controlador se inserta sobre el Navigator (por encima de las
             // rutas y diálogos) y se recrea al cambiar de ámbito, así los
@@ -113,12 +117,17 @@ class MoodyDo extends StatelessWidget {
               title: 'MoodyDo',
               debugShowCheckedModeBanner: false,
               navigatorKey: _navigatorKey,
+              navigatorObservers: [_keyboardGuard],
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),
               themeMode: prefs.themeMode,
               home: SessionGate(demo: controller != null),
               builder: (context, child) {
-                final navigator = child ?? const SizedBox.shrink();
+                // Los selectores de hora del sistema siguen la misma preferencia.
+                final navigator = MediaQuery(
+                  data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: prefs.use24Hours),
+                  child: child ?? const SizedBox.shrink(),
+                );
                 final demo = controller;
                 if (demo != null) {
                   return ChangeNotifierProvider<AppController>.value(value: demo, child: navigator);

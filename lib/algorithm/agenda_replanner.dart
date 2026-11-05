@@ -10,6 +10,7 @@ import 'schedule_recommendation_engine.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../models/energy_state.dart';
+import '../services/time_format.dart';
 
 /// Motivo que origina una replanificación.
 enum ReplanningTrigger {
@@ -79,8 +80,7 @@ class ReplanningChange {
     return '$day · ${_formatTime(slot.start)}–${_formatTime(slot.end)}';
   }
 
-  static String _formatTime(DateTime dt) =>
-      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  static String _formatTime(DateTime dt) => TimeFormat.clock(dt);
 }
 
 /// Replanificador heurístico de la agenda.

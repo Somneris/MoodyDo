@@ -21,6 +21,7 @@ import '../models/category.dart';
 import '../models/daily_log.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
+import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
@@ -399,6 +400,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   value: prefs.hapticsEnabled,
                   onChanged: prefs.setHapticsEnabled,
                 ),
+                Row(
+                  children: [
+                    Expanded(child: Text('Formato de hora', style: AppText.body.copyWith(color: moody.textPrimary))),
+                    SegmentedButton<bool>(
+                      key: const ValueKey('time-format'),
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('24 h')),
+                        ButtonSegment(value: false, label: Text('12 h')),
+                      ],
+                      selected: {prefs.use24Hours},
+                      onSelectionChanged: (value) async {
+                        await prefs.setUse24Hours(value.first);
+                        await controller.notifications?.refreshTexts(controller.tasks);
+                      },
+                    ),
+                  ],
+                ),
                 SwitchListTile(
                   key: const ValueKey('sounds-switch'),
                   contentPadding: EdgeInsets.zero,
@@ -530,8 +550,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'rutinas': 'Bloques fijos',
   };
 
-  static String _clock(int minutes) =>
-      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+  static String _clock(int minutes) => TimeFormat.clockMinutes(minutes);
 
   TaskDistributionPreferences _copyDistribution({
     bool? Function()? spread,

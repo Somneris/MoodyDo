@@ -8,6 +8,7 @@
 // Depende de: theme/app_theme.dart, widgets/ui_kit.dart
 import 'package:flutter/material.dart';
 
+import '../services/keyboard_guard.dart';
 import '../theme/app_theme.dart';
 import 'ui_kit.dart';
 
@@ -17,7 +18,9 @@ Future<T?> showMoodySheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool isDismissible = true,
-}) => showModalBottomSheet<T>(
+}) {
+  dismissKeyboard();
+  return showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -33,6 +36,7 @@ Future<T?> showMoodySheet<T>(
     ),
   ),
 );
+}
 
 /// Panel flotante centrado (no ocupa toda la pantalla): superficie de
 /// MoodyDo con un borde de luz tenue, que entra con escala y desvanecimiento.
@@ -41,7 +45,9 @@ Future<T?> showMoodyDialog<T>(
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   double maxWidth = 520,
-}) => showGeneralDialog<T>(
+}) {
+  dismissKeyboard();
+  return showGeneralDialog<T>(
   context: context,
   barrierDismissible: barrierDismissible,
   barrierLabel: 'Cerrar',
@@ -85,6 +91,7 @@ Future<T?> showMoodyDialog<T>(
     );
   },
 );
+}
 
 /// Estructura común de las hojas: título, cuerpo desplazable y acciones.
 class SheetScaffold extends StatelessWidget {

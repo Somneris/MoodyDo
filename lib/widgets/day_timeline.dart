@@ -8,10 +8,14 @@
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 import 'home_components.dart';
 import 'task_fields.dart' show formatDuration;
 import 'ui_kit.dart';
+
+/// Ancho de la columna de horas; "10:30 p. m." ocupa más que "22:30".
+double get _timeColumn => TimeFormat.use24Hours ? 50 : 70;
 
 /// Bloque de una rutina fija de ese día, en minutos desde medianoche.
 class RoutineBlock {
@@ -126,7 +130,7 @@ class _TimedRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(
-            width: 50,
+            width: _timeColumn,
             child: Text(
               TaskLabels.time(task.scheduledStart!),
               style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800),
@@ -149,13 +153,13 @@ class _RoutineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    String clock(int minutes) => TaskLabels.time(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
+    String clock(int minutes) => TimeFormat.clockMinutes(minutes);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           SizedBox(
-            width: 50,
+            width: _timeColumn,
             child: Text(clock(routine.start), style: AppText.caption.copyWith(color: moody.textMuted)),
           ),
           Expanded(
@@ -189,7 +193,7 @@ class _FreeRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 50,
+            width: _timeColumn,
             child: Text(TaskLabels.time(start), style: AppText.caption.copyWith(color: moody.textMuted)),
           ),
           Expanded(
@@ -238,7 +242,7 @@ class DayGrid extends StatelessWidget {
   });
 
   static const hourHeight = 60.0;
-  static const _labelWidth = 44.0;
+  static double get _labelWidth => TimeFormat.use24Hours ? 44.0 : 50.0;
   static const _minimumBlock = 28.0;
 
   final DateTime day;
@@ -283,7 +287,7 @@ class DayGrid extends StatelessWidget {
                     child: hour == 0
                         ? const SizedBox.shrink()
                         : Text(
-                            '${hour.toString().padLeft(2, '0')}:00',
+                            TimeFormat.hour(hour),
                             textAlign: TextAlign.right,
                             style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
                           ),

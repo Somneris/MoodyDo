@@ -274,7 +274,6 @@ class _RenameDialogState extends State<_RenameDialog> {
     content: TextField(
       key: const ValueKey('category-rename-field'),
       controller: _field,
-      autofocus: true,
       textCapitalization: TextCapitalization.sentences,
     ),
     actions: [

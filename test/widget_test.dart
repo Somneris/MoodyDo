@@ -16,6 +16,7 @@ import 'package:moodydo/services/app_settings_repository.dart';
 import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/scoped_storage.dart';
 import 'package:moodydo/services/sound_service.dart';
+import 'package:moodydo/services/time_format.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/device_preferences.dart';
@@ -164,6 +165,8 @@ Future<void> _pressOrb(WidgetTester tester) async {
 }
 
 void main() {
+  setUp(() => TimeFormat.use24Hours = true);
+
   // Sin audio real en las pruebas; cada prueba puede observar lo que sonaría.
   setUp(() {
     Sounds.enabled = true;
@@ -259,6 +262,186 @@ void main() {
     expect(find.text('60'), findsOneWidget);
     expect((await harness.settings.load()).energyState!.currentEnergy, 60);
     expect((await harness.logs.loadAll()).single.energy, 60, reason: 'reemplaza el registro de hoy');
+  });
+
+  group('teclado', () {
+    bool visible(WidgetTester tester) => tester.testTextInput.isVisible;
+
+    Future<void> focusBarAndCloseKeyboard(WidgetTester tester) async {
+      await tester.tap(_mainField());
+      await tester.pumpAndSettle();
+      expect(visible(tester), isTrue);
+      // Botón atrás del sistema: se oculta el teclado sin soltar el foco.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+      await tester.pump();
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      tester.testTextInput.hide();
+      await tester.pump();
+    }
+
+    testWidgets('opening an existing task and closing it does not open it', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled();
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.text('Escribir informe'));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+    });
+
+    testWidgets('a task opened from the calendar does not open it', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled(title: 'Clase', hour: 10);
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clase'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('detail-title')), findsOneWidget);
+      expect(visible(tester), isFalse);
+    });
+
+    testWidgets('energy, notifications, dates and navigation do not open it', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.byKey(const ValueKey('energy-input')));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+      await tester.tap(find.byKey(const ValueKey('energy-report')));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+      await tester.tap(find.byKey(const ValueKey('check-in-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Notificaciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Semana siguiente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+    });
+
+    testWidgets('regression: a panel does not bring it back after it was closed with the back button', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+
+      await focusBarAndCloseKeyboard(tester);
+      expect(_mainFieldWidget(tester).focusNode!.hasFocus, isFalse, reason: 'el campo suelta el foco');
+      await tester.tap(find.byKey(const ValueKey('energy-input')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cerrar').evaluate().isEmpty ? find.text('Decir cómo me siento') : find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(visible(tester), isFalse);
+    });
+
+    testWidgets('regression: closing a panel does not return the focus to the bar', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled();
+      await _pumpApp(tester, harness);
+
+      await tester.tap(_mainField());
+      await tester.pumpAndSettle();
+      expect(visible(tester), isTrue);
+      await tester.tap(find.byTooltip('Notificaciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(_mainFieldWidget(tester).focusNode!.hasFocus, isFalse);
+    });
+
+    testWidgets('rescheduling asks when without opening it until the field is tapped', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.addScheduled(title: 'Lectura', hour: 15, flexibility: TaskSchedulingFlexibility.reprogrammable);
+      await _pumpApp(tester, harness);
+
+      await tester.tap(find.text('Lectura'));
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'detail-reschedule');
+      expect(find.byKey(const ValueKey('plan-when')), findsOneWidget);
+      expect(visible(tester), isFalse);
+      await tester.tap(find.byKey(const ValueKey('plan-when')));
+      await tester.pump();
+      expect(visible(tester), isTrue);
+    });
+
+    testWidgets('it opens when tapping the field and when creating from an empty space', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await _pumpApp(tester, harness);
+
+      await _tapKey(tester, 'free-09:00');
+      expect(visible(tester), isTrue, reason: 'tocar un espacio es querer escribir');
+    });
+  });
+
+  group('formato de hora', () {
+    Future<void> use12Hours(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+      final selector = find.text('12 h');
+      await tester.scrollUntilVisible(selector, 300, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
+      await tester.pumpAndSettle();
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('applies across screens and persists after reopening', (tester) async {
+      final harness = _Harness();
+      await harness.ready(availability: true);
+      await harness.addScheduled(hour: 15);
+      await _pumpApp(tester, harness);
+      expect(find.text('15:00'), findsOneWidget);
+
+      await use12Hours(tester);
+      expect(find.text('3:00 p. m.'), findsOneWidget);
+      expect(find.text('15:00'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+      expect(find.text('2 p. m.'), findsOneWidget, reason: 'eje de la rejilla');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      final prefs = DevicePreferences(harness.storage);
+      await prefs.load();
+      expect(prefs.use24Hours, isFalse);
+      expect(find.text('3:00 p. m.'), findsOneWidget);
+    });
+
+    testWidgets('the messages of the algorithm follow it', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.addScheduled(title: 'Reunión', hour: 15);
+      await _pumpApp(tester, harness);
+      await use12Hours(tester);
+
+      await _type(tester, 'Llamar al banco hoy a las 15:00');
+      await _setDuration(tester, 30);
+      await _fillRequired(tester, category: 'Deberes personales');
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      final panel = find.byType(RecommendationPanel);
+      expect(find.descendant(of: panel, matching: find.textContaining('p. m.')), findsWidgets);
+      expect(find.textContaining(RegExp(r'\b\d{2}:\d{2}\b')), findsNothing);
+    });
   });
 
   group('captura', () {

@@ -16,6 +16,7 @@ import '../algorithm/category_rules.dart';
 import '../models/category.dart';
 import '../models/user_profile.dart';
 import '../services/haptics.dart';
+import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
@@ -90,8 +91,7 @@ class OnboardingAnswers {
   }
 
   static String hourLabel(double value) {
-    final hour = value.round() % 24;
-    return '${hour.toString().padLeft(2, '0')}:00';
+    return TimeFormat.hour(value.round());
   }
 
   /// Construye el perfil. Conserva lo que el cuestionario no pregunta

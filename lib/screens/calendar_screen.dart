@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../models/task.dart';
 import '../services/haptics.dart';
+import '../services/keyboard_guard.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/day_timeline.dart';
@@ -58,6 +59,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     void select(DateTime day, {bool collapse = false}) {
       Haptics.selection();
+      dismissKeyboard();
       setState(() {
         _selected = _day(day);
         if (collapse) _monthExpanded = false;

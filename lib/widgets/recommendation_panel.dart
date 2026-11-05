@@ -257,7 +257,6 @@ class _RecommendationPanelState extends State<RecommendationPanel> {
             TextField(
               key: const ValueKey('plan-when'),
               controller: _when,
-              autofocus: true,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.sentences,
               onSubmitted: (_) => _submitWhen(),

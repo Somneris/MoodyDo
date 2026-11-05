@@ -17,6 +17,7 @@ import 'slot_scorer.dart';
 import '../models/energy_state.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
+import '../services/time_format.dart';
 
 enum PlanStatus {
   /// No hace falta elegir hora o lo pedido está libre.
@@ -751,8 +752,6 @@ class PlanAdvisor {
 
   static String _formatSlot(AvailableSlot slot) {
     const days = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-    String time(DateTime value) =>
-        '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-    return '${days[slot.start.weekday - 1]} ${slot.start.day} · ${time(slot.start)}–${time(slot.end)}';
+    return '${days[slot.start.weekday - 1]} ${slot.start.day} · ${TimeFormat.clock(slot.start)}–${TimeFormat.clock(slot.end)}';
   }
 }
