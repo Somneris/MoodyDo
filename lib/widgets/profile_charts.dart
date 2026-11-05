@@ -170,11 +170,11 @@ class ColumnChart extends StatelessWidget {
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: FractionallySizedBox(
-                            heightFactor: math.max(0.03, (ratio ?? 0) * progress),
+                            heightFactor: (ratio ?? 0) * progress,
                             child: Container(
                               width: 22,
                               decoration: BoxDecoration(
-                                color: ratio == null ? moody.stroke : AppColors.electricBlue,
+                                color: AppColors.electricBlue,
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                               ),
                             ),
@@ -318,7 +318,7 @@ class CompareBars extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Container(
                 height: 8,
-                width: math.max(2, constraints.maxWidth * ratio.clamp(0.0, 1.0) * progress),
+                width: constraints.maxWidth * ratio.clamp(0.0, 1.0) * progress,
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
               ),
             ),

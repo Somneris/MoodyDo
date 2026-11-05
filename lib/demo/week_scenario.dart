@@ -351,6 +351,7 @@ class WeekScenario {
       id: '${idPrefix}nota-regalo',
       title: 'Ideas para el regalo de mamá',
       isNote: true,
+      createdAt: seededAt,
       schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
       updatedAt: seededAt,
     ),
@@ -388,7 +389,7 @@ class WeekScenario {
       for (var i = 0; i < 5; i++)
         done('ocio-$i', 'Salida con amigos', 'Ocio y recreación', 1 + i * 2, 19, 60, 100, TaskEnergyFeedback.good),
       for (var i = 0; i < 5; i++)
-        done('trabajo-$i', 'Reporte del turno', 'Trabajo', 2 + i * 2, 18, 45, 47, TaskEnergyFeedback.normal),
+        done('trabajo-$i', 'Reporte del turno', 'Trabajo', 2 + i * 2, 9, 45, 47, TaskEnergyFeedback.normal),
     ];
   }
 

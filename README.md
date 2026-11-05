@@ -4,23 +4,24 @@ MoodyDo es una aplicación Flutter de planificación personal: la persona escrib
 
 Es el proyecto de Trabajo de Grado *"Algoritmo de recomendación para planificar agendas personales según prioridades, energía, satisfacción y tiempo disponible"* (Universidad del Valle).
 
-Este documento es el **informe de continuidad** del proyecto y describe el estado verificado al **4 de noviembre de 2026**, al cerrar el paso 11.
+Este documento es el **informe de continuidad** del proyecto y describe el estado verificado al **5 de noviembre de 2026**, al cerrar el paso 12.
 
 **Contenido**
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
-4. [El algoritmo a fondo](#el-algoritmo-a-fondo)
-5. [Modelo de datos](#modelo-de-datos)
-6. [Mapa del código](#mapa-del-código)
-7. [Persistencia, sincronización y seguridad](#persistencia-sincronización-y-seguridad)
-8. [Notificaciones y sonidos](#notificaciones-y-sonidos)
-9. [Escenario de prueba y cuenta](#escenario-de-prueba-y-cuenta)
-10. [Pruebas](#pruebas)
-11. [Pendientes y limitaciones](#pendientes-y-limitaciones)
-12. [Requisitos del anteproyecto](#requisitos-del-anteproyecto-y-estado-de-cumplimiento)
-13. Registros históricos de los pasos anteriores
+3. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
+4. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
+5. [El algoritmo a fondo](#el-algoritmo-a-fondo)
+6. [Modelo de datos](#modelo-de-datos)
+7. [Mapa del código](#mapa-del-código)
+8. [Persistencia, sincronización y seguridad](#persistencia-sincronización-y-seguridad)
+9. [Notificaciones y sonidos](#notificaciones-y-sonidos)
+10. [Escenario de prueba y cuenta](#escenario-de-prueba-y-cuenta)
+11. [Pruebas](#pruebas)
+12. [Pendientes y limitaciones](#pendientes-y-limitaciones)
+13. [Requisitos del anteproyecto](#requisitos-del-anteproyecto-y-estado-de-cumplimiento)
+14. Registros históricos de los pasos anteriores
 
 ## MoodyDo explicado fácil
 
@@ -56,6 +57,85 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte de cambios del paso 12
+
+**Por qué se hizo.** La app ya funcionaba, pero costaba usarla: el teclado aparecía sin pedirlo, el formulario quedaba muy expandido y el Perfil era un formulario largo en vez de un lugar para consultar estadísticas. Este paso mejora la interacción y la presentación sin reconstruir nada. El algoritmo solo cambia en lo acordado: la distribución de tareas sale del puntaje.
+
+### Qué cambió
+
+| Área | Por qué | Antes | Ahora |
+| --- | --- | --- | --- |
+| **Teclado** | Se abría al abrir tareas, cerrar paneles o navegar | El campo conservaba el foco y Flutter lo devolvía al cerrar un panel; había `autofocus` en dos sitios | Solo aparece al tocar un campo o un espacio del calendario (ver auditoría) |
+| **Formato de hora** | Cada persona prefiere uno | Siempre 24 h | 12 h o 24 h en Ajustes, guardado en el dispositivo. Se aplica a calendario, tareas, rutinas, perfil, selectores, mensajes del algoritmo y notificaciones pendientes |
+| **Formulario** | Ocupaba media pantalla | Selectores siempre abiertos, esfera como botón de envío | Elegir un valor deja una píldora con su X; quitarla no afecta a las demás. Botón de envío atenuado mientras faltan datos, y el mensaje nombra lo que falta: «Todavía necesitas indicar la categoría, la prioridad y la satisfacción.» |
+| **Categoría detectada** | Evita elegirla a mano | Una sola sugerencia, por palabras fijas | Busca por primera palabra, palabras del nombre, raíz común y temas, sin distinguir tildes. Pueden salir varias. Es solo una sugerencia: nunca se asigna sola ni cambia el texto |
+| **Distribución de tareas** | Decisión del usuario | Repartir, agrupar y alternar influían en el puntaje | Sale del puntaje y de Perfil. **Los valores guardados no se borran**: se ignoran |
+| **Registro diario de energía** | Decisión del usuario | Pregunta diaria | Se conserva igual |
+| **Rutinas y disponibilidad** | Horas preasignadas y mucho espacio | Almuerzo y bloque fijo con horas por defecto | Tarjetas compactas; al tocarlas se abre un panel con nombre, horas, días, Guardar y Eliminar. Sin horas preasignadas. Siguen siendo restricciones del algoritmo |
+| **Registro** | El nombre y el cuestionario aparecían a destiempo | El cuestionario podía salir al iniciar sesión en un dispositivo nuevo | «¿Cómo quieres que te llame?» al crear la cuenta. Una cuenta que inicia sesión espera su primera descarga (máximo 8 s). El cuestionario aparece solo si es una cuenta nueva sin configurar |
+| **Fin del cuestionario** | Terminaba de golpe | Salto directo a Home | Guarda primero y luego muestra lo guardado, «Listo, ya estoy conociéndote mejor. Empecemos a planificar» y pasa a Home. Si falla, lo dice. No simula cálculos |
+| **Perfil** | Era un formulario largo | Todo editable, con una barra global «Guardar cambios» | Modo consulta: nombre y cierre de sesión arriba, estadísticas, recomendaciones y lo configurado. Cada sección se edita sola con su lápiz. Ajustes va en un desplegable |
+| **«Márgenes» y «Cortesía»** | Nombres poco claros | Sin explicación | «Tiempo entre actividades» y «Espera antes de preguntar por una vencida», con una línea que explica cada uno. Función intacta |
+| **Sueño** | Solo se cambiaba repitiendo el cuestionario | Solo lectura | Editable en su sección |
+| **Notas** | Quitaban sitio a la planificación | En Home y Calendario | En Perfil → «Mis notas»: contenido y fecha de creación. Las antiguas no tienen ese dato y muestran «Modificada» con su última modificación |
+| **Home** | Mucho espacio arriba | Esfera de 92 px; el tiempo libre como tarjeta | Esfera de 64 px; el tiempo libre es una línea fina que sigue siendo tocable |
+| **Calendario** | Las actividades sin hora se comían la rejilla | Todas en tarjetas grandes | Dos tarjetas finas y «+N actividades sin horario». Al tocarla, la lista ocupa el sitio de la rejilla hasta «Cerrar» o hasta cambiar de día. Cabecera más baja; «Volver a hoy» pasa a «Hoy» junto a las flechas |
+| **Satisfacción al terminar** | Desde el paso 11 no recibía datos | No se preguntaba | Fila opcional «¿Te gustó hacerla?» al completar (Sí 5, Más o menos 3, No 1) |
+
+### Cómo se calculan las estadísticas
+
+Si no hay datos suficientes, cada bloque explica qué falta. Ninguna cifra se rellena.
+
+| Dato | Fuente | Se muestra con |
+| --- | --- | --- |
+| Completadas, cumplimiento, tiempo total y promedio | Memoria por categoría, que sobrevive a la retención | Al menos un resultado |
+| Evolución semanal (4 semanas) | Tareas individuales | Dos semanas con resultados |
+| Tiempo por categoría frente al deseado | Memoria y porcentajes elegidos | Algún tiempo registrado |
+| Categorías por debajo de lo deseado | Lo anterior | 3 completadas y 10 puntos o más de diferencia |
+| Jornadas (mañana 6–12, tarde 12–18, noche 18–24, madrugada 0–6) | **`completedAt`**: cuándo se hizo, no cuándo estaba planificada | 3 completadas en 30 días |
+| Evolución de energía | Registros diarios (últimos 14) | 3 días |
+| Completadas según energía (alta ≥ 66, media ≥ 33, baja) | Registros diarios y tareas | 2 días en al menos dos niveles |
+| Satisfacción al terminar | `actualSatisfaction`, solo respuestas reales | 3 respuestas |
+
+**Dos precisiones.** «Mes» significa **últimos 30 días**, porque los registros individuales se borran a los 30 días. Y `CategoryMemory` ahora asigna las completadas a la franja en que se terminaron: se aplica a los registros nuevos, sin reescribir los contadores históricos.
+
+**Recomendaciones nuevas** (`insights.dart`), con su dato de origen: una categoría 15 puntos por encima o por debajo de lo previsto en 7 días (con al menos 2 h registradas), una categoría con 60 % o más del tiempo y una franja con 40 % o más de incumplimiento. Se muestran 3, con «Ver todas».
+
+### Auditoría del teclado
+
+| Componente | Resultado |
+| --- | --- |
+| `InputBar` | Suelta el foco si el teclado se cierra con Atrás y al tocar fuera. No lo pide al validar |
+| Paneles y diálogos (`showMoodyDialog`, `showMoodySheet`) | Cierran el teclado al abrir |
+| Rutas y `showDialog` (`KeyboardGuardObserver`) | Sueltan el foco al cerrar, sin devolverlo |
+| Navegación y selector de fecha | Sueltan el foco |
+| `recommendation_panel`, renombrar categoría | Se quitó `autofocus` |
+| Nombre en Perfil | Antes era un campo a la vista; ahora es un diálogo que se abre al tocarlo, sin `autofocus` |
+
+Solo quedan dos peticiones de foco en `lib/`, ambas con intención explícita: tocar un espacio libre para crear (`startAt`) y volver al texto si ya se escribía en la búsqueda de categorías. **La causa original es la más probable según el código, no está confirmada en un teléfono.** Las pruebas lo verifican con `testTextInput.isVisible`.
+
+### Decisiones que se apartan de la especificación
+
+- **Sugerencia de categoría:** la especificación pedía «una X para seleccionarla». Seleccionar es tocar el chip y la X descarta, porque en el resto del formulario la X siempre quita.
+- **Jornadas:** en vez del selector Semana/30 días del plan, ambos periodos se ven a la vez, lo que facilita compararlos.
+- **«Reportes a lo largo del día»:** no se encontró como agrupación independiente en el código. Lo cercano era la distribución de tareas, ya retirada, y el registro de energía, que se conserva por decisión del usuario.
+- **«Esta semana» en las recomendaciones** se calcula con los últimos 7 días, no con la semana de calendario, para que no quede vacía los lunes. Su dato de origen lo indica.
+
+### Efecto en las métricas del escenario de un mes
+
+Son sintéticas. Las diferencias aparecieron en el commit que quitó la distribución del puntaje, el único de este paso que cambia cómo se puntúa. No prueban que el cambio sea mejor ni peor: el escenario es una sola simulación y cada decisión distinta altera las siguientes.
+
+| Métrica | Antes | Ahora |
+| --- | ---: | ---: |
+| Tareas creadas / con recomendación | 61 / 58 | 63 / 60 |
+| Intentos | 75 | 76 |
+| Completadas · pospuestas · interrumpidas | 62 · 10 · 3 | 59 · 15 · 2 |
+| Tasa de completado | 82,7 % | 77,6 % |
+| Error absoluto medio de duración | 5,6 min | 6,1 min |
+| Satisfacción media | 3,94 | 3,97 |
+| Conflictos detectados | 10 | 6 |
+| Tareas fijas movidas sin autorización | 0 | 0 |
 
 ## Reporte de cambios del paso 11
 
@@ -174,7 +254,7 @@ Cada inicio posible recibe de 0 a 100:
 | Urgencia | 0,18 | Cercanía de la fecha límite (7 días) |
 | Hora deseada | 0,14 | Distancia a lo pedido; sin hora pedida, lo importante o urgente tiende a ubicarse antes |
 | Satisfacción | 0,10 | Cuánto la disfruta |
-| Preferencias | 0,10 | Franjas productivas, horas evitadas, reparto, pausas e historial por franja |
+| Preferencias | 0,10 | Franjas productivas, horas preferidas y evitadas, energía percibida e historial por franja. Desde el paso 12 no usa la distribución de tareas |
 | Balance de categorías | 0,08 | Si esa categoría recibe menos o más tiempo del deseado |
 
 **Ponderación de categorías.** `balance = 50 + 2 × (deseado% − real%)`, acotado a 0–100, donde *real* es la parte de los minutos de esa categoría en los 14 días que terminan el día de la franja. Es una preferencia: con peso 0,08 nunca supera a un vencimiento. No se confunde con la prioridad de cada tarea.
@@ -239,7 +319,7 @@ Una actividad se considera vencida al pasar su horario o límite más el margen 
 
 ### 9. Recomendaciones del perfil (`insights.dart`)
 
-Solo aparecen con 5 o más registros y siempre muestran sus datos de origen. Describen lo observado sin afirmar causas: *«Tus tareas de estudio suelen necesitar más tiempo del que estimas. 6 tareas: estimas 60 min y tardas 90 min»*. Si la conducta contradice las franjas declaradas, sugiere revisarlas, pero **nunca cambia el perfil sola**.
+Solo aparecen con 5 o más registros y siempre muestran sus datos de origen. Describen lo observado sin afirmar causas: *«Tus tareas de estudio suelen necesitar más tiempo del que estimas. 6 tareas: estimas 60 min y tardas 90 min»*. Si la conducta contradice las franjas declaradas, sugiere revisarlas, pero **nunca cambia el perfil sola**. Desde el paso 12 también comparan el tiempo real con el deseado y señalan las franjas donde cuesta cumplir (ver el reporte del paso 12).
 
 ### 10. Retención (`retention_service.dart`)
 
@@ -261,13 +341,13 @@ Un día cuenta si se completó al menos una actividad, y la racha sigue viva si 
 | Por defecto | — | Reprogramable | Fija |
 | Algoritmo | No interviene | Se planifica | Es una restricción |
 
-**Campos añadidos a `Task`** (todos opcionales; los datos antiguos se siguen leyendo): `isNote`, `allDay`, `resolution` (`notDone`, `cancelled`), `resolvedAt`, `confirmedAt`, `rescheduleCount`, `reagendaCount`, `statsRecorded`. El estado es un valor derivado (`Task.status`). Un evento sigue guardando `durationMinutes`, calculado de su intervalo. La fecha límite y el horario son campos distintos.
+**Campos añadidos a `Task`** (todos opcionales; los datos antiguos se siguen leyendo): `isNote`, `allDay`, `resolution` (`notDone`, `cancelled`), `resolvedAt`, `confirmedAt`, `rescheduleCount`, `reagendaCount`, `statsRecorded`, `createdAt`. El estado es un valor derivado (`Task.status`). Un evento sigue guardando `durationMinutes`, calculado de su intervalo. La fecha límite y el horario son campos distintos.
 
 **Correspondencias:** prioridad = `importance` (1 a 3); demanda de energía = `complexity` (poca 1, media 3, mucha 5); satisfacción = `satisfaction` y `mood` (me entusiasma 5/`happy`, me da igual 3/`neutral`, me cuesta 1/`tired`).
 
 **Añadido a `UserProfile`:** `categories`, `sleepWindow`, `productivePeriods`, `graceMinutes`, `defaultMarginMinutes` y, en `history`, `categoryStats`, `restStats`, `preferenceChanges`, `archivedActiveDays`, `archivedCompleted`.
 
-**Migración:** ninguna clave existente cambió. Un perfil anterior responde una sola vez las preguntas nuevas sin perder su historial, y las tareas cerradas antiguas se suman una vez a la memoria al cargar.
+**Migración:** ninguna clave existente cambió. Un perfil anterior entra a Home con categorías iniciales y ve en Perfil una tarjeta discreta para completar lo que falta, sin perder su historial. Las tareas cerradas antiguas se suman una vez a la memoria al cargar. `taskDistributionPreferences` se conserva en los datos, pero el puntaje ya no lo lee.
 
 ## Mapa del código
 
@@ -365,19 +445,31 @@ flutter test
 cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 ```
 
-**Resultados del 4-nov-2026:**
+**Resultados del 5-nov-2026:**
 
 | Verificación | Resultado |
 | --- | --- |
 | `flutter analyze` | Sin incidencias |
-| `flutter test` | **296 de 296** |
+| `flutter test` | **328 de 328** |
 | Reglas en el emulador | 9 de 9 |
-| Carga de la semana en emuladores | Correcta, sin duplicar |
-| `flutter build web --release` | Correcto |
+| Carga de la semana en emuladores | Correcta, sin duplicar (verificada el 4-nov; no se repitió porque el formato de carga no cambió) |
+| `flutter build web --release` | Correcto (con la semana de prueba) |
 | `flutter build apk --debug` | Correcto (`build/app/outputs/flutter-apk/app-debug.apk`). Aviso no bloqueante: `firebase_auth` y `firebase_core` aplican un plugin de Kotlin que futuras versiones de Flutter dejarán de admitir |
-| Capturas a 390×844 | Home, creación, panel de la esfera, Calendario y Perfil revisados en Edge |
+| Capturas a 390×844 | Home, Calendario con la burbuja abierta y cerrada, y Perfil en consulta y en edición, revisados en Edge. La burbuja se revisó con datos temporales que no quedaron en el código. En modo claro: el oscuro no se revisó en capturas |
 
-**Los 35 escenarios de la especificación:**
+**Escenarios del paso 12:**
+
+| Escenario | Dónde |
+| --- | --- |
+| Teclado | `widget_test`, grupo teclado (`testTextInput.isVisible`) |
+| Formato horario | `widget_test`, grupo formato de hora |
+| Formulario | `widget_test`, grupo captura; `input_interpreter_service_test` |
+| Perfil y notas | `widget_test`, grupo perfil; `profile_stats_test` |
+| Rutinas | `widget_test`, grupo perfil; `week_scenario_test` para la restricción |
+| Calendario | `widget_test`, grupo calendario |
+| Registro y cuestionario | `session_test`, `widget_test` |
+
+**Los 35 escenarios del paso 11:**
 
 | Casos | Dónde | Tipo |
 | --- | --- | --- |
@@ -403,7 +495,7 @@ cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 
 **No verificado en un teléfono**
 
-- Entrega real de notificaciones, audio y háptica, fluidez y safe areas. El APK compila, pero no se ha instalado.
+- Comportamiento real del teclado, entrega de notificaciones, audio y háptica, fluidez y safe areas. El APK compila, pero no se ha instalado.
 
 **Limitaciones conocidas**
 
@@ -411,8 +503,9 @@ cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 - **Sugerencia de categoría:** usa el nombre y palabras frecuentes de las cuatro categorías iniciales, no el historial; las categorías nuevas solo se sugieren si el texto las nombra.
 - **Conflictos en dos dispositivos:** la memoria vive en el documento del perfil y gana la escritura más reciente, de modo que dos dispositivos sin conexión pueden perder algún conteo.
 - **Lápidas:** el borrado elimina el contenido en Firestore, pero queda un documento mínimo para avisar a otros dispositivos.
-- **Recomendaciones no implementadas:** comparar la energía de la tarde con los reportes y comparar por dificultad de la tarea. Las actuales son por categoría y por franjas declaradas.
-- **Sueño en Perfil:** se muestra ahí, pero se cambia repitiendo el cuestionario.
+- **Recomendaciones no implementadas:** comparar la energía de la tarde con los reportes y comparar por dificultad de la tarea.
+- **Notas antiguas:** no tienen fecha de creación; muestran su última modificación e indican que es eso.
+- **Franjas históricas:** los contadores anteriores al paso 12 pueden seguir atribuidos a la hora planificada.
 - **Eventos de todo el día:** siempre bloquean el día, incluso un cumpleaños que no impida hacer otras cosas.
 - **Validación con usuarios reales:** pendiente (fase 4 del anteproyecto). Las métricas actuales son sintéticas.
 
@@ -435,9 +528,9 @@ Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
 | CRUD de tareas y eventos | A (fase 3.3) | Implementado | Hojas de detalle y edición, `widget_test` | Eventos con fecha y hora obligatorias (P). |
 | Vistas de calendario y perfil | A (fase 3.4) | Implementado | `calendar_screen.dart`, `profile_screen.dart` | Se añadió la vista de pendientes (P). |
 | Base de datos local | A (fase 3.2: Room/SQLite) | Implementado (otra tecnología) | Repositorios con `SharedPreferences` | D: el volumen de datos personales es pequeño y JSON por ámbito basta; migrar a SQLite no aporta al objetivo. |
-| Reporte de métricas | A (§4.1) | Parcial | Perfil y detalle por categoría (tiempos, cumplimiento, reprogramaciones), informe del escenario | Falta exportar métricas para el informe de validación con usuarios. |
+| Reporte de métricas | A (§4.1) | Parcial | Perfil con estadísticas (`profile_stats.dart`) y detalle por categoría, informe del escenario | Falta exportar métricas para el informe de validación con usuarios. |
 | Interfaz minimalista de dos secciones (planificación y reportes) | A (§4.2.3) | Implementado con ajustes | Inicio y Calendario (planificación) y Perfil (reportes) | D: la sección Calendario se separó del inicio por usabilidad. |
-| Prototipo Android (APK) | A (obj. 3) | Compila (debug) | `flutter build apk --debug`, 4-nov-2026 | Falta probarlo en un dispositivo y firmar el release. |
+| Prototipo Android (APK) | A (obj. 3) | Compila (debug) | `flutter build apk --debug`, 5-nov-2026 | Falta probarlo en un dispositivo y firmar el release. |
 | Validación con usuarios reales (SUS, cumplimiento, satisfacción, adaptabilidad) | A (obj. 4, fase 4) | Pendiente | Solo hay métricas sintéticas | Etapa de validación del trabajo de grado; no se puede simular. |
 | Evaluación comparativa frente a planificación manual | A (§4.1) | Pendiente | — | Diseñar el protocolo en la fase 4. |
 | SRS, diseño (UML, base de datos) e informe | A (§4.3) | Fuera del código | — | Documentos académicos; este README sirve de insumo. |
@@ -462,14 +555,14 @@ Fuente: `Algoritmo_de_Planificación.pdf`. La columna *Origen* distingue:
 
 | Métrica | Valor |
 | --- | ---: |
-| Tareas creadas / agendadas con recomendación | 61 / 58 |
+| Tareas creadas / agendadas con recomendación | 63 / 60 |
 | Sin espacio viable | 3 |
-| Intentos: completadas · pospuestas · interrumpidas | 62 · 10 · 3 (82.7 % completadas) |
-| Error absoluto medio de duración | 5.6 min |
-| Satisfacción media | 3.94 / 5 |
-| Replanificaciones propuestas / aplicadas | 23 / 22 |
+| Intentos: completadas · pospuestas · interrumpidas | 59 · 15 · 2 (77,6 % completadas) |
+| Error absoluto medio de duración | 6,1 min |
+| Satisfacción media | 3,97 / 5 |
+| Replanificaciones propuestas / aplicadas | 22 / 21 |
 | Tareas fijas movidas sin autorización | 0 |
-| Propuestas del usuario evaluadas / respetadas tal cual | 16 / 7 |
+| Propuestas del usuario evaluadas / respetadas tal cual | 14 / 6 |
 
 > Las secciones siguientes son el registro histórico de pasos anteriores. Describen el proyecto tal como estaba en su momento; lo vigente está arriba.
 

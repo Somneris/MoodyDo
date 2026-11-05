@@ -49,13 +49,13 @@ class InsightEngine {
       if (difference >= 15) {
         result.add(Insight(
           text: 'Has dedicado a $lower más tiempo del que habías previsto esta semana.',
-          evidence: '${share.realPercent.round()} % de tu tiempo; querías ${desired.round()} %.',
+          evidence: '${share.realPercent.round()} % de tu tiempo en 7 días; querías ${desired.round()} %.',
           category: share.name,
         ));
       } else if (difference <= -15) {
         result.add(Insight(
           text: 'Esta semana $lower ha recibido menos tiempo del que querías.',
-          evidence: '${share.realPercent.round()} % de tu tiempo; querías ${desired.round()} %.',
+          evidence: '${share.realPercent.round()} % de tu tiempo en 7 días; querías ${desired.round()} %.',
           category: share.name,
         ));
       }

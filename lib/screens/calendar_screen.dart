@@ -320,6 +320,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: ActionChip(
                   key: const ValueKey('untimed-more'),
                   visualDensity: VisualDensity.compact,
+                  labelStyle: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
                   label: Text('+$hiddenUntimed ${hiddenUntimed == 1 ? 'actividad' : 'actividades'} sin horario'),
                   onPressed: () {
                     Haptics.selection();

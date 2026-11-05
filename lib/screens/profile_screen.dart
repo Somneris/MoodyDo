@@ -248,10 +248,13 @@ class _CompletePreferences extends StatelessWidget {
 // Lo aprendido
 // -----------------------------------------------------------------------------
 
+/// Decimal con coma, como se escribe en español.
+String _decimal(double value) => value.toStringAsFixed(1).replaceAll('.', ',');
+
 String _hours(double minutes) {
   if (minutes < 60) return '${minutes.round()} min';
   final hours = minutes / 60;
-  return '${hours.toStringAsFixed(hours >= 10 || hours % 1 == 0 ? 0 : 1)} h';
+  return hours >= 10 || hours % 1 == 0 ? '${hours.toStringAsFixed(0)} h' : '${_decimal(hours)} h';
 }
 
 class _Performance extends StatelessWidget {
@@ -293,7 +296,7 @@ class _Performance extends StatelessWidget {
               StatTile(
                 key: const ValueKey('stat-best'),
                 value: stats.bestPeriodRate == null ? '—' : '${(stats.bestPeriodRate! * 100).round()} %',
-                label: stats.bestPeriod == null ? 'mejor franja' : ProfileStats.periodLabel(stats.bestPeriod),
+                label: stats.bestPeriod == null ? 'mejor franja' : 'mejor franja: ${ProfileStats.periodLabel(stats.bestPeriod).toLowerCase()}',
               ),
             ],
           ),
@@ -395,7 +398,7 @@ class _DayParts extends StatelessWidget {
               children: [
                 ChartLegend(
                   items: [
-                    (const Size(14, 8), AppColors.electricBlue, 'Esta semana'),
+                    (const Size(14, 8), AppColors.electricBlue, 'Últimos 7 días'),
                     (const Size(14, 8), moody.textMuted, 'Últimos 30 días'),
                   ],
                 ),
@@ -414,10 +417,12 @@ class _DayParts extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  [
-                    if (week != null) 'Esta semana tu jornada más activa es la ${week.label.toLowerCase()}.',
-                    if (month != null) 'En 30 días, la ${month.label.toLowerCase()}.',
-                  ].join(' '),
+                  week != null && week == month
+                      ? 'Tu jornada más activa es la ${week.label.toLowerCase()}, tanto en 7 como en 30 días.'
+                      : [
+                          if (week != null) 'En los últimos 7 días tu jornada más activa es la ${week.label.toLowerCase()}.',
+                          if (month != null) 'En 30 días, la ${month.label.toLowerCase()}.',
+                        ].join(' '),
                   key: const ValueKey('parts-summary'),
                   style: AppText.caption.copyWith(color: moody.textPrimary),
                 ),
@@ -451,7 +456,7 @@ class _EnergySatisfaction extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Energía que reportaste', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+          Text('Energía que reportaste, de 0 a 100', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
           const SizedBox(height: 6),
           if (stats.hasEnergy)
             TrendLine(
@@ -469,7 +474,7 @@ class _EnergySatisfaction extends StatelessWidget {
               height: 56,
               columns: [
                 for (final band in bands)
-                  (band.label, band.days == 0 ? null : band.averagePerDay / maxPerDay, band.days == 0 ? '—' : band.averagePerDay.toStringAsFixed(1)),
+                  (band.label, band.days == 0 ? null : band.averagePerDay / maxPerDay, band.days == 0 ? '—' : _decimal(band.averagePerDay)),
               ],
             )
           else
@@ -477,8 +482,8 @@ class _EnergySatisfaction extends StatelessWidget {
           const ChartTitle('Satisfacción al terminar'),
           if (stats.hasSatisfaction)
             Text(
-              '${stats.averageSatisfaction!.toStringAsFixed(1)} de 5 en ${stats.satisfactionSamples} actividades'
-              '${stats.averageExpected == null ? '' : ' (esperabas ${stats.averageExpected!.toStringAsFixed(1)})'}.',
+              '${_decimal(stats.averageSatisfaction!)} de 5 en ${stats.satisfactionSamples} actividades'
+              '${stats.averageExpected == null ? '' : ' (esperabas ${_decimal(stats.averageExpected!)})'}.',
               key: const ValueKey('satisfaction-summary'),
               style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14),
             )

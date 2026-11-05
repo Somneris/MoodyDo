@@ -1525,7 +1525,7 @@ void main() {
         reason: 'cuenta cuándo se hizo, no cuándo estaba planificada',
       );
       await _scrollProfileTo(tester, find.byKey(const ValueKey('satisfaction-summary')));
-      expect(find.textContaining('5.0 de 5 en 4'), findsOneWidget);
+      expect(find.textContaining('5,0 de 5 en 4'), findsOneWidget);
       await _scrollProfileTo(tester, find.text('Configurado por ti'));
     });
 
