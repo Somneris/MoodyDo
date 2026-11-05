@@ -3,7 +3,7 @@
 // Usado por: algorithm/plan_advisor.dart, state/app_controller.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/schedule_recommendation_engine.dart, models/energy_state.dart,
-//   models/task.dart, models/user_profile.dart
+//   models/task.dart, models/user_profile.dart, services/time_format.dart
 // Notas: Dart puro. Nunca aplica cambios: el usuario confirma.
 import 'available_slot_generator.dart';
 import 'schedule_recommendation_engine.dart';

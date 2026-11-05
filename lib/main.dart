@@ -2,9 +2,10 @@
 //   con su tema y sus preferencias.
 // Usado por: punto de entrada
 // Depende de: demo/demo_mode.dart, motion/motion.dart, screens/session_gate.dart,
-//   services/haptics.dart, services/memory_storage.dart,
-//   services/notification_service.dart, services/sound_service.dart,
-//   services/task_repository.dart, state/app_controller.dart,
+//   services/haptics.dart, services/keyboard_guard.dart,
+//   services/memory_storage.dart, services/notification_service.dart,
+//   services/sound_service.dart, services/task_repository.dart,
+//   services/time_format.dart, state/app_controller.dart,
 //   state/device_preferences.dart, state/session_controller.dart,
 //   sync/firebase_bootstrap.dart, theme/app_theme.dart, widgets/ui_kit.dart,
 //   paquete provider

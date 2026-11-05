@@ -1,9 +1,8 @@
 // Qué hace: Respuesta táctil escasa e intencional, que se puede desactivar.
 // Usado por: main.dart, screens/calendar_screen.dart, screens/flows.dart,
 //   screens/home_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, screens/shell_screen.dart,
-//   screens/welcome_screen.dart, widgets/daily_check_in.dart,
-//   widgets/recommendation_panel.dart
+//   screens/shell_screen.dart, screens/welcome_screen.dart,
+//   widgets/daily_check_in.dart, widgets/recommendation_panel.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

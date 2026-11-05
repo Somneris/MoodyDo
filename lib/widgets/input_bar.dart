@@ -3,7 +3,7 @@
 // Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
 //   screens/shell_screen.dart
 // Depende de: models/task.dart, services/input_interpreter_service.dart,
-//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/task_fields.dart
+//   theme/app_theme.dart, widgets/task_fields.dart
 // Notas: La única salida sin analizar es "Guardar como nota". Tocar los controles
 //   no cierra el teclado ni borra el texto.
 import 'package:flutter/material.dart';

@@ -2,8 +2,8 @@
 //   y las confirmaciones.
 // Usado por: screens/home_screen.dart, screens/onboarding_screen.dart,
 //   screens/session_gate.dart, screens/welcome_screen.dart,
-//   widgets/daily_check_in.dart, widgets/input_bar.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart
+//   widgets/daily_check_in.dart, widgets/moody_dialogs.dart,
+//   widgets/recommendation_panel.dart
 // Depende de: motion/motion.dart, theme/app_theme.dart
 // Notas: Usa un shader, con un pintor de respaldo si no carga.
 import 'dart:math' as math;

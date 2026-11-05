@@ -1,3 +1,11 @@
+// Qué hace: Tarjetas compactas de rutinas y disponibilidad, con su panel de
+//   edición.
+// Usado por: screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   widgets/availability_setup_sheet.dart
+// Depende de: models/user_profile.dart, services/time_format.dart,
+//   theme/app_theme.dart, widgets/sheets.dart, widgets/task_fields.dart,
+//   widgets/ui_kit.dart
+// Notas: Sin horas preasignadas: hay que elegirlas para poder guardar.
 import 'package:flutter/material.dart';
 
 import '../models/user_profile.dart';

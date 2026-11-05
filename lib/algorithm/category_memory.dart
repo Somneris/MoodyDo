@@ -201,9 +201,9 @@ class CategoryMemory {
     );
   }
 
-  /// Franja de la actividad: su horario o, si no tenía, cuándo se terminó.
+  /// Franja en que se hizo de verdad; si no se hizo, la que tenía planificada.
   static String? _periodOf(Task task) {
-    final moment = task.scheduledStart ?? task.completedAt;
+    final moment = task.completedAt ?? task.scheduledStart;
     return moment == null ? null : ProductivePeriod.ofHour(moment.hour).name;
   }
 

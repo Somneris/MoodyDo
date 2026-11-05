@@ -376,6 +376,7 @@ class WeekScenario {
         completedAt: DateTime(date.year, date.month, date.day, hour, 0).add(Duration(minutes: actual)),
         confirmedAt: DateTime(date.year, date.month, date.day, hour, 0).add(Duration(minutes: actual)),
         actualDurationMinutes: actual,
+        actualSatisfaction: feedback == TaskEnergyFeedback.good ? 5 : 3,
         energyFeedback: feedback,
         lastAttemptOutcome: TaskAttemptOutcome.completed,
         schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,

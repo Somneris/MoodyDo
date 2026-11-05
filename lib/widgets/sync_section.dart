@@ -1,4 +1,5 @@
-// Qué hace: Sección de Perfil con el estado de la cuenta y de la sincronización.
+// Qué hace: Estado de la cuenta y de la sincronización, y acciones de iniciar y
+//   cerrar sesión.
 // Usado por: screens/profile_screen.dart
 // Depende de: screens/welcome_screen.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
@@ -77,9 +78,7 @@ class SyncSection extends StatelessWidget {
     final String detail;
     if (controller.isGuest) {
       title = 'Modo invitado';
-      detail =
-          'Tus tareas, tu perfil y tus registros se guardan solo en este dispositivo y no se envían a la nube. '
-          'Si creas una cuenta o inicias sesión podrás llevarlos contigo.';
+      detail = 'Tus datos se guardan solo en este dispositivo. Con una cuenta puedes llevarlos contigo.';
     } else {
       title = session.email ?? 'Cuenta';
       detail = switch (state?.phase) {
@@ -93,66 +92,38 @@ class SyncSection extends StatelessWidget {
 
     return MoodyCard(
       key: const ValueKey('sync-section'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      depth: 2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              IconBubble(icon: controller.isGuest ? Icons.person_outline_rounded : Icons.verified_user_rounded, color: color),
-              const SizedBox(width: 12),
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(icon, size: 14, color: color),
-                        const SizedBox(width: 4),
-                        Flexible(child: Text(label, style: AppText.caption.copyWith(color: color))),
-                      ],
-                    ),
-                  ],
-                ),
+                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14)),
               ),
+              Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 13)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: controller.isGuest
-                ? [
-                    FilledButton(
-                      onPressed: () => _auth(context, register: true),
-                      child: const Text('Crear cuenta'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => _auth(context, register: false),
-                      child: const Text('Iniciar sesión'),
-                    ),
-                  ]
-                : [
-                    OutlinedButton.icon(
-                      onPressed: state?.phase == SyncPhase.syncing ? null : controller.sync?.syncNow,
-                      icon: const Icon(Icons.sync_rounded, size: 18),
-                      label: const Text('Sincronizar ahora'),
-                    ),
-                    TextButton(
-                      onPressed: () => _confirmSignOut(context),
-                      child: const Text('Cerrar sesión'),
-                    ),
-                  ],
-          ),
+          const SizedBox(height: 4),
+          Text(detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+          if (!controller.isGuest)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: state?.phase == SyncPhase.syncing ? null : controller.sync?.syncNow,
+                icon: const Icon(Icons.sync_rounded, size: 16),
+                label: const Text('Sincronizar ahora'),
+              ),
+            ),
           if (controller.isGuest && !session.firebaseConfigured)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Esta compilación no tiene Firebase configurado.',
-                style: AppText.caption.copyWith(color: moody.textMuted),
+                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
               ),
             ),
         ],
@@ -160,7 +131,7 @@ class SyncSection extends StatelessWidget {
     );
   }
 
-  static Future<void> _auth(BuildContext context, {required bool register}) async {
+  static Future<void> openAuth(BuildContext context, {required bool register}) async {
     final navigator = Navigator.of(context);
     final session = context.read<SessionController>();
     await showMoodyDialog<void>(context, builder: (_) => AuthPanel(register: register));
@@ -171,7 +142,7 @@ class SyncSection extends StatelessWidget {
     }
   }
 
-  static Future<void> _confirmSignOut(BuildContext context) async {
+  static Future<void> confirmSignOut(BuildContext context) async {
     final session = context.read<SessionController>();
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(

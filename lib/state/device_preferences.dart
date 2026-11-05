@@ -1,7 +1,7 @@
 // Qué hace: Preferencias del dispositivo, comunes a todas las sesiones: tema,
 //   vibración y sonidos.
 // Usado por: main.dart, screens/profile_screen.dart
-// Depende de: services/task_repository.dart
+// Depende de: services/task_repository.dart, services/time_format.dart
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

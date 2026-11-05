@@ -2,9 +2,10 @@
 //   porcentajes, sueño, franjas productivas, disponibilidad y bloques fijos.
 // Usado por: screens/profile_screen.dart, screens/session_gate.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
-//   models/user_profile.dart, services/haptics.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/ambient_background.dart,
-//   widgets/category_share_editor.dart, widgets/moody_orb.dart,
+//   models/user_profile.dart, services/haptics.dart, services/time_format.dart,
+//   state/app_controller.dart, theme/app_theme.dart,
+//   widgets/ambient_background.dart, widgets/category_share_editor.dart,
+//   widgets/moody_orb.dart, widgets/routine_editor.dart, widgets/sleep_editor.dart,
 //   widgets/ui_kit.dart, paquete provider
 // Notas: Al repetirlo se conservan el historial y la memoria.
 import 'dart:async';
@@ -23,6 +24,7 @@ import '../widgets/ambient_background.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/moody_orb.dart';
 import '../widgets/routine_editor.dart';
+import '../widgets/sleep_editor.dart';
 import '../widgets/ui_kit.dart';
 
 /// Cuestionario inicial. Cada pregunta alimenta una variable concreta del
@@ -65,9 +67,8 @@ class OnboardingAnswers {
     if (profile.categories.isNotEmpty) answers.categories = profile.categories;
     final sleep = profile.sleepWindow;
     if (sleep != null) {
-      double bedHour(int minutes) => minutes / 60 < 12 ? minutes / 60 + 24 : minutes / 60;
       answers
-        ..bedtime = RangeValues(bedHour(sleep.bedtimeEarliest), bedHour(sleep.bedtimeLatest))
+        ..bedtime = RangeValues(SleepEditor.bedHour(sleep.bedtimeEarliest), SleepEditor.bedHour(sleep.bedtimeLatest))
         ..wake = RangeValues(sleep.wakeEarliest / 60, sleep.wakeLatest / 60);
     }
     answers.productive = {...profile.productivePeriods};
@@ -389,8 +390,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           Text('Me acuesto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
           const SizedBox(height: 6),
-          _RangeCard(
-            label: '${OnboardingAnswers.hourLabel(a.bedtime.start)} – ${OnboardingAnswers.hourLabel(a.bedtime.end)}',
+          HourRangeCard(
             values: a.bedtime,
             min: 19,
             max: 30,
@@ -399,8 +399,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 12),
           Text('Me levanto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
           const SizedBox(height: 6),
-          _RangeCard(
-            label: '${OnboardingAnswers.hourLabel(a.wake.start)} – ${OnboardingAnswers.hourLabel(a.wake.end)}',
+          HourRangeCard(
             values: a.wake,
             min: 3,
             max: 14,
@@ -455,8 +454,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          _RangeCard(
-            label: '${OnboardingAnswers.hourLabel(a.hours.start)} – ${OnboardingAnswers.hourLabel(a.hours.end)}',
+          HourRangeCard(
             values: a.hours,
             onChanged: (values) => update(() => a.hours = values),
           ),
@@ -742,45 +740,6 @@ class _Option extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _RangeCard extends StatelessWidget {
-  const _RangeCard({
-    required this.label,
-    required this.values,
-    required this.onChanged,
-    this.min = 5,
-    this.max = 24,
-  });
-
-  final String label;
-  final RangeValues values;
-  final ValueChanged<RangeValues> onChanged;
-  final double min;
-  final double max;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return MoodyCard(
-      child: Column(
-        children: [
-          Text(label, style: AppText.metric.copyWith(fontSize: 24, color: moody.textPrimary)),
-          RangeSlider(
-            values: values,
-            min: min,
-            max: max,
-            divisions: (max - min).round(),
-            labels: RangeLabels(
-              OnboardingAnswers.hourLabel(values.start),
-              OnboardingAnswers.hourLabel(values.end),
-            ),
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }

@@ -90,7 +90,8 @@ class TaskRepository {
 
   Future<Task> addTask(Task draft) async {
     final tasks = List<Task>.of(await loadTasks());
-    final task = draft.copyWith(id: _generateId(), updatedAt: _stamp());
+    final stamp = _stamp();
+    final task = draft.copyWith(id: _generateId(), updatedAt: stamp, createdAt: draft.createdAt ?? stamp);
     tasks.add(task);
     await saveTasks(tasks);
     listener?.onTaskSaved(task);

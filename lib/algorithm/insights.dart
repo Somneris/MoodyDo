@@ -1,13 +1,14 @@
 // Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
 //   con los datos de los que sale.
 // Usado por: screens/category_detail_screen.dart, screens/profile_screen.dart
-// Depende de: algorithm/category_memory.dart, models/category.dart,
-//   models/user_profile.dart
+// Depende de: algorithm/category_memory.dart, algorithm/profile_stats.dart,
+//   models/category.dart, models/user_profile.dart
 // Notas: Dart puro. Describe lo observado sin afirmar causas y calla si la muestra
 //   es insuficiente.
 import 'category_memory.dart';
 import '../models/category.dart';
 import '../models/user_profile.dart';
+import 'profile_stats.dart';
 
 class Insight {
   const Insight({required this.text, required this.evidence, this.category});
@@ -29,10 +30,74 @@ class InsightEngine {
   static const accurateRatio = 0.10;
   static const underestimateRatio = 0.15;
 
-  List<Insight> forProfile(UserProfile profile) => [
+  List<Insight> forProfile(UserProfile profile, {ProfileStats? stats}) => [
+    if (stats != null) ...forStats(stats),
     for (final stats in profile.history.categoryStats) ...forCategory(stats),
+    ?_hardPeriod(profile),
     ?_productiveMismatch(profile),
   ];
+
+  /// Observaciones sobre el reparto del tiempo, con datos de esta semana y del
+  /// histórico.
+  List<Insight> forStats(ProfileStats stats) {
+    final result = <Insight>[];
+    for (final share in stats.weekShares) {
+      final desired = share.desiredPercent;
+      if (desired == null) continue;
+      final difference = share.realPercent - desired;
+      final lower = share.name.toLowerCase();
+      if (difference >= 15) {
+        result.add(Insight(
+          text: 'Has dedicado a $lower más tiempo del que habías previsto esta semana.',
+          evidence: '${share.realPercent.round()} % de tu tiempo; querías ${desired.round()} %.',
+          category: share.name,
+        ));
+      } else if (difference <= -15) {
+        result.add(Insight(
+          text: 'Esta semana $lower ha recibido menos tiempo del que querías.',
+          evidence: '${share.realPercent.round()} % de tu tiempo; querías ${desired.round()} %.',
+          category: share.name,
+        ));
+      }
+    }
+    if (stats.completed >= minSamples && stats.shares.isNotEmpty && stats.shares.first.realPercent >= 60) {
+      final top = stats.shares.first;
+      result.add(Insight(
+        text: 'Tu distribución de tiempo está favoreciendo a ${top.name.toLowerCase()} sobre las demás.',
+        evidence: '${top.realPercent.round()} % de tu tiempo registrado.',
+        category: top.name,
+      ));
+    }
+    return result;
+  }
+
+  /// Una franja donde se incumple con frecuencia, sumando todas las categorías.
+  Insight? _hardPeriod(UserProfile profile) {
+    final completed = <String, int>{};
+    final missed = <String, int>{};
+    for (final stats in profile.history.categoryStats) {
+      stats.completedByPeriod.forEach((period, count) => completed[period] = (completed[period] ?? 0) + count);
+      stats.missedByPeriod.forEach((period, count) => missed[period] = (missed[period] ?? 0) + count);
+    }
+    String? worst;
+    var worstRate = 0.0;
+    var worstTotal = 0;
+    missed.forEach((period, count) {
+      final total = count + (completed[period] ?? 0);
+      if (total < minSamples) return;
+      final rate = count / total;
+      if (rate >= 0.4 && rate > worstRate) {
+        worst = period;
+        worstRate = rate;
+        worstTotal = total;
+      }
+    });
+    if (worst == null) return null;
+    return Insight(
+      text: 'Te ha costado cumplir lo planificado ${_periodPhrase(worst!)}.',
+      evidence: '${missed[worst]} sin hacer de $worstTotal en esa franja.',
+    );
+  }
 
   List<Insight> forCategory(CategoryStats stats) {
     final name = stats.category;

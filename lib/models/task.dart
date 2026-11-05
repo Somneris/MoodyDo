@@ -4,11 +4,11 @@
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/energy_calculator.dart, algorithm/energy_estimator.dart,
 //   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
-//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
-//   algorithm/streak_calculator.dart, demo/month_scenario.dart,
-//   demo/week_scenario.dart, motion/fly_to_target.dart,
+//   algorithm/profile_stats.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/slot_scorer.dart, algorithm/streak_calculator.dart,
+//   demo/month_scenario.dart, demo/week_scenario.dart, motion/fly_to_target.dart,
 //   screens/calendar_screen.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/home_screen.dart,
+//   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
 //   services/input_interpreter_service.dart, services/notification_service.dart,
 //   services/retention_service.dart, services/task_repository.dart,
 //   state/app_controller.dart, sync/sync_service.dart, widgets/day_timeline.dart,
@@ -139,6 +139,9 @@ class Task {
   /// veces y permite borrar la tarea sin perder sus datos.
   final bool statsRecorded;
 
+  /// Cuándo se creó. Las notas lo muestran; los datos antiguos no lo tienen.
+  final DateTime? createdAt;
+
   Task({
     required this.id,
     required this.title,
@@ -177,6 +180,7 @@ class Task {
     this.rescheduleCount = 0,
     this.reagendaCount = 0,
     this.statsRecorded = false,
+    this.createdAt,
   });
 
   Task copyWith({
@@ -217,6 +221,7 @@ class Task {
     int? rescheduleCount,
     int? reagendaCount,
     bool? statsRecorded,
+    DateTime? createdAt,
     bool clearResolution = false,
     bool clearConfirmedAt = false,
     bool clearScheduledDate = false,
@@ -298,6 +303,7 @@ class Task {
       rescheduleCount: rescheduleCount ?? this.rescheduleCount,
       reagendaCount: reagendaCount ?? this.reagendaCount,
       statsRecorded: statsRecorded ?? this.statsRecorded,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 
@@ -442,6 +448,7 @@ class Task {
     'rescheduleCount': rescheduleCount,
     'reagendaCount': reagendaCount,
     'statsRecorded': statsRecorded,
+    'createdAt': createdAt?.toUtc().toIso8601String(),
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -493,6 +500,7 @@ class Task {
     rescheduleCount: (json['rescheduleCount'] as num?)?.toInt() ?? 0,
     reagendaCount: (json['reagendaCount'] as num?)?.toInt() ?? 0,
     statsRecorded: json['statsRecorded'] as bool? ?? false,
+    createdAt: _dateTimeValue(json['createdAt'])?.toLocal(),
   );
 
   static DateTime? _dateTimeValue(Object? value) =>

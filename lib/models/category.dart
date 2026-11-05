@@ -2,11 +2,11 @@
 //   por tipo de descanso.
 // Usado por: algorithm/category_memory.dart, algorithm/category_rules.dart,
 //   algorithm/energy_estimator.dart, algorithm/insights.dart,
-//   demo/week_scenario.dart, models/user_profile.dart,
-//   screens/category_detail_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, services/app_settings_repository.dart,
-//   state/app_controller.dart, widgets/category_share_editor.dart,
-//   widgets/moody_dialogs.dart
+//   algorithm/profile_stats.dart, demo/week_scenario.dart,
+//   models/user_profile.dart, screens/category_detail_screen.dart,
+//   screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   services/app_settings_repository.dart, state/app_controller.dart,
+//   widgets/category_share_editor.dart, widgets/moody_dialogs.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Son agregados que sobreviven al borrado de los registros individuales.
 //   Task.category guarda el nombre de la categoría.

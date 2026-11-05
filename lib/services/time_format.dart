@@ -1,7 +1,12 @@
-/// Escribe las horas según la preferencia del usuario (12 o 24 horas).
-///
-/// Es estático para que también lo use el algoritmo, que redacta mensajes con
-/// horas y no conoce la interfaz. Lo actualiza `DevicePreferences`.
+// Qué hace: Formatea horas en 12 o 24 horas según la preferencia del usuario.
+// Usado por: algorithm/agenda_replanner.dart, algorithm/plan_advisor.dart,
+//   main.dart, screens/notes_screen.dart, screens/onboarding_screen.dart,
+//   screens/profile_screen.dart, services/notification_service.dart,
+//   state/device_preferences.dart, widgets/day_timeline.dart,
+//   widgets/routine_editor.dart, widgets/sleep_editor.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
+// Notas: Dart puro. Toda hora visible pasa por aquí.
 class TimeFormat {
   TimeFormat._();
 

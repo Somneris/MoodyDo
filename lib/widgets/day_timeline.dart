@@ -2,8 +2,8 @@
 //   24 horas del Calendario.
 // Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
 //   state/app_controller.dart
-// Depende de: models/task.dart, theme/app_theme.dart, widgets/home_components.dart,
-//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
+//   widgets/home_components.dart, widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Solo presenta; crear, abrir y completar llegan como funciones.
 import 'package:flutter/material.dart';
 

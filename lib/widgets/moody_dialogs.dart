@@ -89,7 +89,10 @@ class _ChoiceButton extends StatelessWidget {
 
 /// Respuesta a "¿Cómo te sientes para continuar?".
 class FeelingResult {
-  const FeelingResult(this.feedback, {this.actualMinutes});
+  const FeelingResult(this.feedback, {this.actualMinutes, this.actualSatisfaction});
+
+  /// Si le gustó hacerla (escala 1–5); es opcional.
+  final int? actualSatisfaction;
 
   final TaskEnergyFeedback feedback;
 
@@ -108,6 +111,7 @@ class _FeelingDialog extends StatefulWidget {
 
 class _FeelingDialogState extends State<_FeelingDialog> {
   int? _minutes;
+  int? _liked;
 
   List<int> get _choices {
     final estimated = widget.task.durationMinutes;
@@ -122,7 +126,7 @@ class _FeelingDialogState extends State<_FeelingDialog> {
   }
 
   void _answer(TaskEnergyFeedback feedback) =>
-      Navigator.pop(context, FeelingResult(feedback, actualMinutes: _minutes));
+      Navigator.pop(context, FeelingResult(feedback, actualMinutes: _minutes, actualSatisfaction: _liked));
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +157,28 @@ class _FeelingDialogState extends State<_FeelingDialog> {
           onTap: () => _answer(TaskEnergyFeedback.tired),
         ),
         const SizedBox(height: 6),
+        Text(
+          'Si quieres, ¿te gustó hacerla?',
+          textAlign: TextAlign.center,
+          style: AppText.caption.copyWith(color: moody.textSecondary),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          children: [
+            for (final (score, label) in const [(5, 'Sí'), (3, 'Más o menos'), (1, 'No')])
+              ChoiceChip(
+                key: ValueKey('liked-$score'),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                label: Text(label),
+                selected: _liked == score,
+                onSelected: (selected) => setState(() => _liked = selected ? score : null),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Text(
           'Si quieres, ¿cuánto te tomó?',
           textAlign: TextAlign.center,

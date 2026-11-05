@@ -75,7 +75,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final unscheduled = controller.unscheduledTasks
         .where((task) => !pastDue.contains(task))
         .toList();
-    final notes = controller.notes;
 
     void open(Task task) => AppFlows.openTask(context, task);
     void toggle(Task task) => AppFlows.toggleComplete(context, task);
@@ -197,28 +196,6 @@ class _HomeScreenState extends State<HomeScreen> {
             if (unscheduled.isNotEmpty) ...[
               _SectionTitle(key: widget.pendingListKey, title: 'Pendientes'),
               ...unscheduled.take(3).map(tile),
-            ],
-            if (notes.isNotEmpty) ...[
-              const _SectionTitle(title: 'Notas'),
-              for (final note in notes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: MoodyCard(
-                    key: ValueKey('note-${note.id}'),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    depth: 2,
-                    onTap: () => open(note),
-                    child: Row(
-                      children: [
-                        Icon(Icons.sticky_note_2_outlined, size: 17, color: moody.textMuted),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(note.title, style: AppText.body.copyWith(color: moody.textPrimary)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ],
         ),

@@ -24,6 +24,7 @@ import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/moody_orb.dart';
+import 'package:moodydo/widgets/profile_charts.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
 import 'package:moodydo/widgets/task_sheets.dart';
 
@@ -160,8 +161,26 @@ Future<void> _setDuration(WidgetTester tester, int minutes) async {
   await _tapKey(tester, 'duration-apply');
 }
 
-Future<void> _saveProfileEdits(WidgetTester tester) async {
-  await tester.tap(find.text('Guardar cambios'));
+Finder _profileScroll() => find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first;
+
+Future<void> _scrollProfileTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 250, scrollable: _profileScroll());
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSettings(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('settings-toggle'));
+  await _scrollProfileTo(tester, toggle);
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openNotes(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+  await tester.pumpAndSettle();
+  final entry = find.byKey(const ValueKey('open-notes'));
+  await _scrollProfileTo(tester, entry);
+  await tester.tap(entry);
   await tester.pumpAndSettle();
 }
 
@@ -397,10 +416,8 @@ void main() {
     Future<void> use12Hours(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
       await tester.pumpAndSettle();
-      final selector = find.text('12 h');
-      await tester.scrollUntilVisible(selector, 300, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
-      await tester.pumpAndSettle();
-      await tester.tap(selector);
+      await _openSettings(tester);
+      await tester.tap(find.text('12 h'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
       await tester.pumpAndSettle();
@@ -462,8 +479,12 @@ void main() {
       expect(note.category, isNull);
       expect(note.scheduledDate, isNull);
       expect(_mainFieldWidget(tester).controller!.text, isEmpty);
-      await tester.scrollUntilVisible(find.text('Notas'), 200, scrollable: _homeScrollable());
+      expect(find.text('Comprar un cuaderno'), findsNothing, reason: 'el Home es para planificar');
+      await _openNotes(tester);
       expect(find.text('Comprar un cuaderno'), findsOneWidget);
+      final date = tester.widget<Text>(find.byKey(ValueKey('note-date-${note.id}'))).data!;
+      expect(date, contains('Creada'));
+      expect(date, contains('08:00'));
     });
 
     testWidgets('2. a note becomes a planned task through the algorithm', (tester) async {
@@ -481,9 +502,7 @@ void main() {
       ));
       await _pumpApp(tester, harness);
 
-      await tester.scrollUntilVisible(find.text('Comprar cuaderno'), 200, scrollable: _homeScrollable());
-      await tester.drag(_homeScrollable(), const Offset(0, -200));
-      await tester.pumpAndSettle();
+      await _openNotes(tester);
       await tester.tap(find.text('Comprar cuaderno'));
       await tester.pumpAndSettle();
       await _tapKey(tester, 'detail-plan');
@@ -503,9 +522,7 @@ void main() {
       await harness.tasks.addTask(Task(id: null, title: 'Idea suelta', isNote: true));
       await _pumpApp(tester, harness);
 
-      await tester.scrollUntilVisible(find.text('Idea suelta'), 200, scrollable: _homeScrollable());
-      await tester.drag(_homeScrollable(), const Offset(0, -200));
-      await tester.pumpAndSettle();
+      await _openNotes(tester);
       await tester.tap(find.text('Idea suelta'));
       await tester.pumpAndSettle();
       await _tapKey(tester, 'detail-plan');
@@ -925,12 +942,15 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('actual-75')));
       await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('liked-5')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('feeling-good')));
       await tester.pumpAndSettle();
 
       var task = (await harness.tasks.loadTasks()).single;
       expect(task.energyFeedback, TaskEnergyFeedback.good);
       expect(task.actualDurationMinutes, 75);
+      expect(task.actualSatisfaction, 5);
       expect(task.statsRecorded, isTrue);
       expect(find.text('1 de 1 listas'), findsOneWidget);
       var stats = (await harness.profiles.loadProfile())!.history.categoryStats.single;
@@ -957,8 +977,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
       await tester.pumpAndSettle();
+      await _openSettings(tester);
       final sounds = find.byKey(const ValueKey('sounds-switch'));
-      await tester.scrollUntilVisible(sounds, 200, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
       await tester.ensureVisible(sounds);
       await tester.pumpAndSettle();
       await tester.tap(sounds);
@@ -1095,8 +1115,7 @@ void main() {
     expect(Theme.of(context()).brightness, Brightness.light);
     await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Oscuro'), 300, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
-    await tester.pumpAndSettle();
+    await _openSettings(tester);
     await tester.tap(find.text('Oscuro'));
     await tester.pumpAndSettle();
     final prefs = DevicePreferences(harness.storage);
@@ -1141,7 +1160,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('range-save')));
     await tester.pumpAndSettle();
     expect(find.text('Lun, Mié, Vie · 15:00 – 16:00'), findsOneWidget);
-    await _saveProfileEdits(tester);
     var saved = (await harness.profiles.loadProfile())!.fixedRoutines.single;
     expect(saved.name, 'Taller');
     expect(saved.timeRange.weekdays, contains(Weekday.friday));
@@ -1163,7 +1181,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('range-delete')));
     await tester.pumpAndSettle();
-    await _saveProfileEdits(tester);
     expect((await harness.profiles.loadProfile())!.fixedRoutines, isEmpty);
   });
 
@@ -1192,7 +1209,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('range-save')));
     await tester.pumpAndSettle();
-    await _saveProfileEdits(tester);
 
     expect((await harness.profiles.loadProfile())!.usualAvailability, hasLength(1));
   });
@@ -1358,14 +1374,23 @@ void main() {
 
     testWidgets('changing a percentage keeps the total at 100 and saves', (tester) async {
       final harness = await openProfile(tester);
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('edit-categories')));
+      expect(find.byType(Slider), findsNothing, reason: 'en consulta no hay formularios');
+      await tester.tap(find.byKey(const ValueKey('edit-categories')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('save-sleep')), findsNothing, reason: 'solo esa sección entra en edición');
       final slider = find.byKey(const ValueKey('share-slider-Estudio'));
-      await tester.scrollUntilVisible(slider, 200, scrollable: scroll());
+      await tester.ensureVisible(slider);
       await tester.pumpAndSettle();
       tester.widget<Slider>(slider).onChanged!(60);
       await tester.pumpAndSettle();
       expect(find.text('60 %'), findsOneWidget);
-      await tester.tap(find.text('Guardar cambios'));
+      final save = find.byKey(const ValueKey('save-categories'));
+      await tester.ensureVisible(save);
       await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsNothing, reason: 'vuelve a consulta');
 
       final saved = (await harness.profiles.loadProfile())!;
       expect(saved.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 60);
@@ -1375,13 +1400,19 @@ void main() {
 
     testWidgets('archiving keeps the category and respects the minimum of three', (tester) async {
       final harness = await openProfile(tester);
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('edit-categories')));
+      await tester.tap(find.byKey(const ValueKey('edit-categories')));
+      await tester.pumpAndSettle();
       final archive = find.byKey(const ValueKey('archive-Trabajo'));
-      await tester.scrollUntilVisible(archive, 200, scrollable: scroll());
+      await tester.ensureVisible(archive);
       await tester.pumpAndSettle();
       await tester.tap(archive);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('archive-Estudio')), findsNothing, reason: 'con 3 ya no se puede');
-      await tester.tap(find.text('Guardar cambios'));
+      final save = find.byKey(const ValueKey('save-categories'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
       await tester.pumpAndSettle();
       final trabajo = (await harness.profiles.loadProfile())!.categories.firstWhere((c) => c.name == 'Trabajo');
       expect(trabajo.archived, isTrue);
@@ -1448,6 +1479,63 @@ void main() {
       expect(find.textContaining('Entrega reciente', findRichText: true), findsOneWidget);
     });
 
+    testWidgets('shows useful empty states and invents nothing without data', (tester) async {
+      await openProfile(tester);
+      expect(tester.widget<StatTile>(find.byKey(const ValueKey('stat-rate'))).value, '—');
+      expect(tester.widget<StatTile>(find.byKey(const ValueKey('stat-time'))).value, '—');
+      await _scrollProfileTo(tester, find.textContaining('Hacen falta al menos 3 actividades'));
+      expect(find.byKey(const ValueKey('chart-parts')), findsNothing);
+      await _scrollProfileTo(tester, find.textContaining('Aparecerán cuando haya registros'));
+    });
+
+    testWidgets('statistics come from real data and separate learned from configured', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      for (var i = 0; i < 4; i++) {
+        await harness.tasks.addTask(Task(
+          id: null,
+          title: 'Hecha $i',
+          category: 'Estudio',
+          durationMinutes: 60,
+          actualDurationMinutes: 80,
+          actualSatisfaction: 5,
+          satisfaction: 3,
+          // Planificada de noche, pero terminada en la mañana.
+          scheduledDate: DateTime(2026, 10, 12 + i),
+          scheduledHour: 20,
+          isCompleted: true,
+          completedAt: DateTime(2026, 10, 12 + i, 9),
+        ));
+      }
+      for (var i = 0; i < 3; i++) {
+        await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(DateTime(2026, 10, 12 + i)), energy: 70, updatedAt: harness.now));
+      }
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aprendido'), findsOneWidget);
+      expect(tester.widget<StatTile>(find.byKey(const ValueKey('stat-completed'))).value, '4');
+      expect(tester.widget<StatTile>(find.byKey(const ValueKey('stat-rate'))).value, '100 %');
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('chart-parts')));
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('parts-summary'))).data,
+        contains('mañana'),
+        reason: 'cuenta cuándo se hizo, no cuándo estaba planificada',
+      );
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('satisfaction-summary')));
+      expect(find.textContaining('5.0 de 5 en 4'), findsOneWidget);
+      await _scrollProfileTo(tester, find.text('Configurado por ti'));
+    });
+
+    testWidgets('sign out sits under the name and settings stay collapsed', (tester) async {
+      await openProfile(tester);
+      expect(find.byKey(const ValueKey('profile-name')), findsOneWidget);
+      expect(find.byKey(const ValueKey('guest-register')), findsOneWidget);
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('settings-toggle')));
+      expect(find.byKey(const ValueKey('sounds-switch')), findsNothing);
+    });
+
     testWidgets('a category can be renamed from its detail', (tester) async {
       final harness = await openProfile(tester);
       final open = find.byKey(const ValueKey('category-open-Estudio'));
@@ -1467,21 +1555,31 @@ void main() {
 
     testWidgets('margins can be configured', (tester) async {
       final harness = await openProfile(tester);
+      await _scrollProfileTo(tester, find.byKey(const ValueKey('edit-times')));
+      expect(find.textContaining('Espera antes de preguntar'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('edit-times')));
+      await tester.pumpAndSettle();
       final grace = find.byKey(const ValueKey('grace-120'));
-      await tester.scrollUntilVisible(grace, 200, scrollable: scroll());
+      await tester.ensureVisible(grace);
       await tester.pumpAndSettle();
       await tester.tap(grace);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar cambios'));
+      final save = find.byKey(const ValueKey('save-times'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
       await tester.pumpAndSettle();
       expect((await harness.profiles.loadProfile())!.graceMinutes, 120);
     });
 
     testWidgets('explains how energy and memory work, and the streak rule', (tester) async {
       await openProfile(tester);
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('energy-explanation')), 200, scrollable: scroll());
+      final how = find.byKey(const ValueKey('how-it-works'));
+      await _scrollProfileTo(tester, how);
+      await tester.tap(how);
+      await tester.pumpAndSettle();
       expect(find.textContaining('no una medición médica'), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('memory-explanation')), 200, scrollable: scroll());
+      expect(find.byKey(const ValueKey('memory-explanation')), findsOneWidget);
       await tester.drag(scroll(), const Offset(0, 5000));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('profile-streak')));

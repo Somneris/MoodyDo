@@ -2,9 +2,9 @@
 //   Tocar un espacio vacío abre la creación a esa hora.
 // Usado por: screens/shell_screen.dart
 // Depende de: models/task.dart, screens/flows.dart, services/haptics.dart,
-//   state/app_controller.dart, theme/app_theme.dart, widgets/day_timeline.dart,
-//   widgets/home_components.dart, widgets/input_bar.dart, widgets/ui_kit.dart,
-//   paquete provider
+//   services/keyboard_guard.dart, state/app_controller.dart, theme/app_theme.dart,
+//   widgets/day_timeline.dart, widgets/home_components.dart,
+//   widgets/input_bar.dart, widgets/ui_kit.dart, paquete provider
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -238,12 +238,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
         const SizedBox(height: 10),
       ],
     );
-    final notes = controller.notes;
     final pending = <Widget>[
       group('Vencidas', 'Pasó su límite o su hora sin completarse.', groups.overdue, AppColors.red),
       group('Sin programar', 'Ábrelas para que Moody les busque un horario.', groups.unscheduled, AppColors.amber),
       group('Programadas', 'Con fecha asignada.', groups.scheduled, AppColors.electricBlue),
-      if (notes.isNotEmpty) group('Notas', 'No se planifican hasta que las conviertas.', notes, AppColors.moodNeutral),
     ];
     final modeSwitch = Padding(
       padding: const EdgeInsets.only(bottom: 8),

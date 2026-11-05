@@ -1,8 +1,10 @@
 // Qué hace: Controles rápidos de una tarea o evento: categoría con búsqueda y
 //   cuatro iconos (Tiempo, Energía, Prioridad, Satisfacción).
 // Usado por: widgets/day_timeline.dart, widgets/input_bar.dart,
-//   widgets/recommendation_panel.dart, widgets/task_sheets.dart
-// Depende de: models/task.dart, theme/app_theme.dart, widgets/ui_kit.dart
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/task_sheets.dart
+// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
+//   widgets/ui_kit.dart
 // Notas: Viven en la región del campo de texto: tocarlos no cierra el teclado.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';

@@ -2,8 +2,9 @@
 //   duplicados, con historial interno y aviso diario de atrasos.
 // Usado por: main.dart, state/app_controller.dart, state/session_controller.dart,
 //   widgets/notifications_panel.dart
-// Depende de: models/task.dart, services/task_repository.dart, paquete
-//   flutter_local_notifications, paquete timezone
+// Depende de: models/task.dart, services/task_repository.dart,
+//   services/time_format.dart, paquete flutter_local_notifications, paquete
+//   timezone
 // Notas: Funciona sin conexión y no depende de Firebase. Solo se entregan en
 //   Android.
 import 'dart:async';

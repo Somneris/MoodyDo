@@ -6,7 +6,8 @@
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
-//   models/energy_state.dart, models/task.dart, models/user_profile.dart
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart,
+//   services/time_format.dart
 // Notas: Dart puro y determinista. Nunca aplica cambios ni propone mover un
 //   compromiso fijo.
 import 'agenda_replanner.dart';

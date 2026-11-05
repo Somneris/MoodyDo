@@ -1,19 +1,20 @@
 // Qué hace: Sistema visual: colores, tipografía, superficies y tema claro y oscuro.
 // Usado por: main.dart, motion/completion_burst.dart, motion/fly_to_target.dart,
 //   screens/calendar_screen.dart, screens/category_detail_screen.dart,
-//   screens/home_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, screens/session_gate.dart,
-//   screens/shell_screen.dart, screens/streak_screen.dart,
-//   screens/welcome_screen.dart, widgets/ambient_background.dart,
-//   widgets/app_header.dart, widgets/availability_setup_sheet.dart,
+//   screens/home_screen.dart, screens/notes_screen.dart,
+//   screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   screens/session_gate.dart, screens/shell_screen.dart,
+//   screens/streak_screen.dart, screens/welcome_screen.dart,
+//   widgets/ambient_background.dart, widgets/app_header.dart,
 //   widgets/bottom_nav.dart, widgets/category_share_editor.dart,
 //   widgets/daily_check_in.dart, widgets/day_timeline.dart,
 //   widgets/demo_seed_section.dart, widgets/home_components.dart,
 //   widgets/input_bar.dart, widgets/leaf_logo.dart, widgets/moody_dialogs.dart,
 //   widgets/moody_orb.dart, widgets/notifications_panel.dart,
-//   widgets/recommendation_panel.dart, widgets/sheets.dart,
-//   widgets/sync_section.dart, widgets/task_fields.dart, widgets/task_sheets.dart,
-//   widgets/ui_kit.dart
+//   widgets/profile_charts.dart, widgets/profile_section.dart,
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/sheets.dart, widgets/sleep_editor.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/material.dart';
 
