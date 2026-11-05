@@ -22,6 +22,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/moody_orb.dart';
+import '../widgets/routine_editor.dart';
 import '../widgets/ui_kit.dart';
 
 /// Cuestionario inicial. Cada pregunta alimenta una variable concreta del
@@ -52,9 +53,9 @@ class OnboardingAnswers {
     Weekday.friday,
   };
   RangeValues hours = const RangeValues(8, 20);
-  bool lunch = false;
-  bool fixedBlock = false;
-  RangeValues fixedBlockHours = const RangeValues(8, 12);
+
+  /// Actividades fijas. Sin horas impuestas: las escribe el usuario, o las omite.
+  List<EditableRange> routines = [];
 
   OnboardingAnswers();
 
@@ -76,17 +77,9 @@ class OnboardingAnswers {
         ..days = {...first.weekdays}
         ..hours = RangeValues(first.startMinuteOfDay / 60, first.endMinuteOfDay / 60);
     }
-    answers.lunch = profile.fixedRoutines.any((r) => r.name == 'Almuerzo');
-    for (final routine in profile.fixedRoutines) {
-      if (routine.name == 'Clases / trabajo') {
-        answers
-          ..fixedBlock = true
-          ..fixedBlockHours = RangeValues(
-            routine.timeRange.startMinuteOfDay / 60,
-            routine.timeRange.endMinuteOfDay / 60,
-          );
-      }
-    }
+    answers.routines = [
+      for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name),
+    ];
     return answers;
   }
 
@@ -102,15 +95,6 @@ class OnboardingAnswers {
       startMinuteOfDay: startHour * 60,
       endMinuteOfDay: endHour * 60,
     );
-    final routines = [
-      ...base.fixedRoutines.where((r) => r.name != 'Almuerzo' && r.name != 'Clases / trabajo'),
-      if (lunch) FixedRoutine(name: 'Almuerzo', timeRange: range(12, 13)),
-      if (fixedBlock)
-        FixedRoutine(
-          name: 'Clases / trabajo',
-          timeRange: range(fixedBlockHours.start.round(), fixedBlockHours.end.round()),
-        ),
-    ];
     int minutes(double hour) => (hour.round() % 24) * 60;
     return base.copyWith(
       categories: categories,
@@ -122,7 +106,9 @@ class OnboardingAnswers {
       ),
       productivePeriods: productive,
       usualAvailability: [range(hours.start.round(), hours.end.round())],
-      fixedRoutines: routines,
+      fixedRoutines: [
+        for (final routine in routines) FixedRoutine(name: routine.name, timeRange: routine.toRange()),
+      ],
       questionnaire: {
         'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
         'acuesta': '${hourLabel(bedtime.start)}–${hourLabel(bedtime.end)}',
@@ -130,10 +116,9 @@ class OnboardingAnswers {
         'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
         'dias': Weekday.values.where(days.contains).map((d) => TaskLabels.weekdaysShort[d.index]).join(', '),
         'horario': '${hourLabel(hours.start)}–${hourLabel(hours.end)}',
-        'rutinas': [
-          if (lunch) 'Almuerzo 12:00–13:00',
-          if (fixedBlock) 'Clases / trabajo ${hourLabel(fixedBlockHours.start)}–${hourLabel(fixedBlockHours.end)}',
-        ].join(', ').ifEmpty('Ninguna'),
+        'rutinas': routines.isEmpty
+            ? 'Ninguna'
+            : routines.map((r) => '${r.name} (${r.daysLabel}, ${r.hoursLabel})').join('; '),
       },
     );
   }
@@ -143,15 +128,8 @@ class OnboardingAnswers {
     if (categoryError != null) return categoryError;
     if (days.isEmpty) return 'Elige al menos un día disponible.';
     if (hours.end - hours.start < 1) return 'Tu horario debe durar al menos una hora.';
-    if (fixedBlock && fixedBlockHours.end - fixedBlockHours.start < 1) {
-      return 'El bloque fijo debe durar al menos una hora.';
-    }
     return null;
   }
-}
-
-extension on String {
-  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
@@ -160,12 +138,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     context.read<AppController>().profile,
   );
   int _step = 0; // 0 = intro, 1.._questions = preguntas, _questions+1 = cierre
+  final _nameField = TextEditingController();
+
+  /// Una cuenta nueva ya dio su nombre al registrarse.
+  late final bool _askName = context.read<AppController>().displayName == null;
+
+  @override
+  void dispose() {
+    _nameField.dispose();
+    super.dispose();
+  }
   int _pulse = 0;
   bool _forward = true;
 
-  // Secuencia final ligada al guardado real.
+  // Secuencia final: muestra lo que realmente se acaba de guardar.
   bool _preparing = false;
-  int _prepStage = 0;
+  bool _saved = false;
+  int _revealed = 0;
+  bool _understood = false;
+  bool _configured = false;
   String? _prepError;
 
   void _go(int step) {
@@ -175,6 +166,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _step = step;
       _pulse++;
     });
+  }
+
+  /// Lo guardado, en orden, para confirmarlo uno a uno.
+  List<(IconData, String, String)> _savedItems() {
+    final answers = _answers;
+    return [
+      (
+        Icons.donut_large_rounded,
+        'Tu tiempo',
+        CategoryRules.active(answers.categories).map((c) => '${c.name} ${c.sharePercent} %').join(' · '),
+      ),
+      (
+        Icons.bedtime_rounded,
+        'Tu descanso',
+        'Te acuestas ${OnboardingAnswers.hourLabel(answers.bedtime.start)}–${OnboardingAnswers.hourLabel(answers.bedtime.end)}',
+      ),
+      (
+        Icons.insights_rounded,
+        'Cuándo rindes más',
+        answers.productive.isEmpty ? 'Lo iré viendo contigo' : answers.productive.map((p) => p.label).join(' · '),
+      ),
+      (
+        Icons.event_available_rounded,
+        'Tu disponibilidad',
+        '${describeDays(answers.days)}, ${OnboardingAnswers.hourLabel(answers.hours.start)}–${OnboardingAnswers.hourLabel(answers.hours.end)}',
+      ),
+      (
+        Icons.repeat_rounded,
+        'Tus rutinas',
+        answers.routines.isEmpty ? 'Ninguna por ahora' : answers.routines.map((r) => r.name).join(' · '),
+      ),
+    ];
   }
 
   Future<void> _prepare() async {
@@ -187,39 +210,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final navigator = Navigator.of(context);
     setState(() {
       _preparing = true;
-      _prepStage = 0;
+      _saved = false;
+      _revealed = 0;
       _prepError = null;
     });
-    final animate = !MediaQuery.disableAnimationsOf(context);
-    final stages = animate
-        ? () async {
-            for (var i = 1; i <= 2; i++) {
-              await Future<void>.delayed(const Duration(milliseconds: 650));
-              if (!mounted) return;
-              setState(() => _prepStage = i);
-            }
-          }()
-        : Future<void>.value();
-    final save = controller.completeOnboarding(_answers.toProfile(controller.profile));
-    final results = await Future.wait([save, stages]);
+    // Se guarda primero: lo que aparece después ya está guardado de verdad.
+    controller.beginOnboardingFinish();
+    final name = _nameField.text.trim();
+    if (name.isNotEmpty) await controller.setDisplayName(name);
+    final result = await controller.completeOnboarding(_answers.toProfile(controller.profile));
     if (!mounted) return;
-    final result = results.first as ActionResult;
     if (!result.ok) {
+      controller.endOnboardingFinish();
       setState(() {
         _preparing = false;
         _prepError = '${result.message} Revisa el almacenamiento del dispositivo e inténtalo de nuevo.';
       });
       return;
     }
-    Haptics.success();
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    Future<void> wait(int milliseconds) => animate ? Future<void>.delayed(Duration(milliseconds: milliseconds)) : Future<void>.value();
+    setState(() => _saved = true);
+    final total = _savedItems().length;
+    for (var i = 1; i <= total; i++) {
+      await wait(380);
+      if (!mounted) return;
+      Haptics.selection();
+      setState(() {
+        _revealed = i;
+        _pulse++;
+      });
+    }
+    await wait(450);
+    if (!mounted) return;
     setState(() {
-      _prepStage = 3;
+      _understood = true;
       _pulse++;
     });
-    if (animate) await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (widget.editing && mounted && navigator.canPop()) navigator.pop();
-    // Si no se está editando, la compuerta muestra el inicio al detectar el
-    // perfil completo.
+    await wait(1100);
+    if (!mounted) return;
+    Haptics.success();
+    setState(() {
+      _configured = true;
+      _pulse++;
+    });
+    await wait(750);
+    if (!mounted) return;
+    controller.endOnboardingFinish();
+    // Al repetirlo desde Perfil se cierra; si no, la compuerta pasa a Home.
+    if (widget.editing && navigator.canPop()) navigator.pop();
   }
 
   @override
@@ -275,8 +314,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   MoodyOrb(
-                    size: _step == 0 || _step > _questions ? 170 : 110,
-                    thinking: _preparing && _prepStage < 3,
+                    size: _preparing ? 120 : (_step == 0 || _step > _questions ? 150 : 96),
+                    thinking: _preparing && !_saved,
                     pulseToken: _pulse,
                   ),
                   Expanded(
@@ -321,7 +360,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         subtitle: 'Cinco preguntas rápidas para planificar a tu medida. Podrás cambiarlas cuando quieras.',
         primaryLabel: 'Empezar',
         onPrimary: () => _go(1),
-        children: const [],
+        children: [
+          if (_askName)
+            TextField(
+              key: const ValueKey('onboarding-name'),
+              controller: _nameField,
+              textCapitalization: TextCapitalization.words,
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(hintText: '¿Cómo quieres que te llame?'),
+            ),
+        ],
       ),
       1 => _Question(
         title: '¿Cómo quieres repartir tu tiempo?',
@@ -415,26 +463,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       5 => _Question(
-        title: '¿Tienes bloques fijos?',
-        subtitle: 'Nunca se usarán para recomendar. Es opcional.',
+        title: '¿Tienes actividades fijas?',
+        subtitle: 'Almuerzo, clases, trabajo… Nunca se usarán para recomendar. Puedes omitirlo.',
+        primaryLabel: a.routines.isEmpty ? 'Omitir' : 'Continuar',
         onPrimary: () => _go(6),
         children: [
-          SwitchListTile(
-            value: a.lunch,
-            title: const Text('Almuerzo de 12:00 a 13:00'),
-            onChanged: (value) => update(() => a.lunch = value),
+          RangeListEditor(
+            ranges: a.routines,
+            withName: true,
+            addLabel: a.routines.isEmpty ? 'Añadir una actividad' : 'Añadir otra',
+            emptyLabel: 'Aún no hay ninguna.',
+            onChanged: () => update(() {}),
           ),
-          SwitchListTile(
-            value: a.fixedBlock,
-            title: const Text('Clases o trabajo en un horario fijo'),
-            onChanged: (value) => update(() => a.fixedBlock = value),
-          ),
-          if (a.fixedBlock)
-            _RangeCard(
-              label: '${OnboardingAnswers.hourLabel(a.fixedBlockHours.start)} – ${OnboardingAnswers.hourLabel(a.fixedBlockHours.end)}',
-              values: a.fixedBlockHours,
-              onChanged: (values) => update(() => a.fixedBlockHours = values),
-            ),
         ],
       ),
       _ => _summary(context),
@@ -453,62 +493,156 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'horario': 'Horario',
       'rutinas': 'Bloques fijos',
     };
-    const stages = ['Guardando tus preferencias', 'Calibrando tu energía', 'Preparando tus recomendaciones'];
+    if (_preparing) return _finishSequence(context, moody);
     return _Question(
-      title: _preparing || _prepStage == 3 ? 'Preparando tu perfil' : 'Así quedó tu perfil',
-      subtitle: _preparing || _prepStage == 3 ? null : 'Revisa tus respuestas antes de continuar.',
-      primaryLabel: _preparing ? null : 'Preparar mi perfil',
-      onPrimary: _preparing || _prepStage == 3 ? null : _prepare,
+      title: 'Así quedó tu perfil',
+      subtitle: 'Revisa tus respuestas antes de continuar.',
+      primaryLabel: 'Preparar mi perfil',
+      onPrimary: _prepare,
       children: [
-        if (_preparing || _prepStage == 3)
-          for (var i = 0; i < stages.length; i++)
-            AnimatedOpacity(
-              duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
-              opacity: i <= _prepStage ? 1 : 0.35,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Icon(
-                      i < _prepStage || _prepStage == 3 ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      color: i < _prepStage || _prepStage == 3 ? AppColors.leaf : moody.textMuted,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(stages[i], style: AppText.body.copyWith(color: moody.textPrimary))),
-                  ],
-                ),
-              ),
-            )
-        else
-          MoodyCard(
-            child: Column(
-              children: [
-                for (final entry in labels.entries)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 112,
-                          child: Text(entry.value, style: AppText.caption.copyWith(color: moody.textSecondary)),
-                        ),
-                        Expanded(
-                          child: Text(answers[entry.key] ?? '—', style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 13.5)),
-                        ),
-                      ],
-                    ),
+        MoodyCard(
+          child: Column(
+            children: [
+              for (final entry in labels.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 112,
+                        child: Text(entry.value, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                      ),
+                      Expanded(
+                        child: Text(answers[entry.key] ?? '—', style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 13.5)),
+                      ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
+        ),
         if (_prepError != null) ...[
           const SizedBox(height: 10),
           Text(_prepError!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-          if (!_preparing)
-            TextButton(onPressed: _prepare, child: const Text('Reintentar')),
         ],
       ],
+    );
+  }
+
+  /// Confirma una a una las preferencias ya guardadas y da paso a Home.
+  Widget _finishSequence(BuildContext context, MoodyColors moody) {
+    final items = _savedItems();
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 360));
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+      child: Column(
+        children: [
+          AnimatedSwitcher(
+            duration: duration,
+            child: Text(
+              !_saved ? 'Guardando tus preferencias…' : (_understood ? '¡Ya te tengo presente!' : 'Tomando nota de lo que me contaste'),
+              key: ValueKey('$_saved$_understood'),
+              textAlign: TextAlign.center,
+              style: AppText.sectionTitle.copyWith(color: moody.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < items.length; i++)
+            if (i < _revealed)
+              _RevealedItem(key: ValueKey('saved-$i'), icon: items[i].$1, title: items[i].$2, detail: items[i].$3),
+          AnimatedSize(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: _understood
+                ? _PopIn(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        'Listo, ya estoy conociéndote mejor. Empecemos a planificar.',
+                        key: const ValueKey('onboarding-understood'),
+                        textAlign: TextAlign.center,
+                        style: AppText.cardTitle.copyWith(color: AppColors.electricBlue, fontSize: 17),
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          AnimatedSize(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: _configured
+                ? _PopIn(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        key: const ValueKey('onboarding-configured'),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, color: AppColors.leaf),
+                          const SizedBox(width: 6),
+                          Text('Todo configurado', style: AppText.pill.copyWith(color: AppColors.leafDeep)),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aparece con un desvanecimiento y un pequeño rebote.
+class _PopIn extends StatelessWidget {
+  const _PopIn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
+    curve: Curves.easeOutBack,
+    builder: (context, value, child) => Opacity(
+      opacity: value.clamp(0, 1),
+      child: Transform.translate(offset: Offset(0, 12 * (1 - value)), child: child),
+    ),
+    child: child,
+  );
+}
+
+class _RevealedItem extends StatelessWidget {
+  const _RevealedItem({super.key, required this.icon, required this.title, required this.detail});
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return _PopIn(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.electricBlue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
+                  Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                ],
+              ),
+            ),
+            const Icon(Icons.check_rounded, size: 18, color: AppColors.leaf),
+          ],
+        ),
+      ),
     );
   }
 }

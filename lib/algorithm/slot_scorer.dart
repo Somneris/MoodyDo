@@ -179,7 +179,6 @@ class SlotScorer {
       task: task,
       slot: slot,
       profile: profile,
-      agenda: agendaTasks,
       neutralizedInputs: neutralizedInputs,
       extraValues: [?learnedFit, ?perceivedEnergyFit, ?_productiveFit(task, slot, profile)],
     );
@@ -423,7 +422,6 @@ class SlotScorer {
     required Task task,
     required AvailableSlot slot,
     required UserProfile profile,
-    required List<Task> agenda,
     required List<String> neutralizedInputs,
     List<double> extraValues = const [],
   }) {
@@ -445,82 +443,6 @@ class SlotScorer {
         100 -
             _rangeOverlapScore(slot.start, taskEnd, profile.avoidedTimeRanges),
       );
-    }
-
-    final dayTasks = agenda
-        .where(
-          (other) =>
-              !_isSameTask(task, other) &&
-              _sameDate(other.scheduledDate, slot.start) &&
-              other.isActive,
-        )
-        .toList();
-    final distribution = profile.taskDistributionPreferences;
-
-    if (distribution.spreadTasksAcrossDay != null) {
-      final spreadScore = 100 / (dayTasks.length + 1);
-      values.add(
-        distribution.spreadTasksAcrossDay! ? spreadScore : 100 - spreadScore,
-      );
-    }
-
-    if (distribution.groupSimilarTasks != null) {
-      final category = task.category?.trim();
-      if (category == null || category.isEmpty) {
-        neutralizedInputs.add('task.category');
-        values.add(neutralScore);
-      } else {
-        final hasSimilarTask = dayTasks.any(
-          (other) =>
-              other.category?.trim().toLowerCase() == category.toLowerCase(),
-        );
-        final shouldGroup = distribution.groupSimilarTasks!;
-        values.add(hasSimilarTask == shouldGroup ? 100 : 0);
-      }
-    }
-
-    if (distribution.alternateHighAndLowEffort != null) {
-      final previousTask = _previousTask(slot.start, dayTasks);
-      if (task.complexity == null || previousTask?.complexity == null) {
-        neutralizedInputs.add('task.complexity/previousTask.complexity');
-        values.add(neutralScore);
-      } else {
-        final complexityDiffers = task.complexity != previousTask!.complexity;
-        values.add(
-          complexityDiffers == distribution.alternateHighAndLowEffort ? 100 : 0,
-        );
-      }
-    }
-
-    final preferredBreakMinutes = distribution.preferredBreakMinutes;
-    if (preferredBreakMinutes != null) {
-      final previousTask = _previousTask(slot.start, dayTasks);
-      final previousEnd = previousTask == null
-          ? null
-          : _scheduledTaskEnd(previousTask);
-      if (preferredBreakMinutes < 0) {
-        neutralizedInputs.add('preferredBreakMinutes');
-        values.add(neutralScore);
-      } else if (previousEnd == null || slot.start.isBefore(previousEnd)) {
-        neutralizedInputs.add('preferredBreakMinutes.previousTask');
-        values.add(neutralScore);
-      } else if (preferredBreakMinutes == 0) {
-        values.add(100);
-      } else {
-        values.add(
-          (slot.start.difference(previousEnd).inMicroseconds /
-                  Duration.microsecondsPerMinute /
-                  preferredBreakMinutes *
-                  100)
-              .clamp(0, 100)
-              .toDouble(),
-        );
-      }
-    }
-
-    if (distribution.maximumConsecutiveHighEffortTasks != null) {
-      neutralizedInputs.add('maximumConsecutiveHighEffortTasks');
-      values.add(neutralScore);
     }
 
     if (values.isEmpty) {
@@ -659,66 +581,8 @@ class SlotScorer {
     return null;
   }
 
-  static bool _sameDate(DateTime? date, DateTime other) =>
-      date != null &&
-      date.year == other.year &&
-      date.month == other.month &&
-      date.day == other.day;
-
   static bool _isSameTask(Task task, Task other) =>
       identical(task, other) || (task.id != null && task.id == other.id);
-
-  static Task? _previousTask(DateTime start, List<Task> dayTasks) {
-    final scheduled =
-        dayTasks.where((task) {
-          final date = task.scheduledDate;
-          final hour = task.scheduledHour;
-          if (date == null || hour == null) return false;
-          final taskStart = DateTime(
-            date.year,
-            date.month,
-            date.day,
-            hour,
-            task.scheduledMinute ?? 0,
-          );
-          return taskStart.isBefore(start);
-        }).toList()..sort((a, b) {
-          final aDate = a.scheduledDate!;
-          final bDate = b.scheduledDate!;
-          final aStart = DateTime(
-            aDate.year,
-            aDate.month,
-            aDate.day,
-            a.scheduledHour!,
-            a.scheduledMinute ?? 0,
-          );
-          final bStart = DateTime(
-            bDate.year,
-            bDate.month,
-            bDate.day,
-            b.scheduledHour!,
-            b.scheduledMinute ?? 0,
-          );
-          return bStart.compareTo(aStart);
-        });
-    return scheduled.isEmpty ? null : scheduled.first;
-  }
-
-  static DateTime? _scheduledTaskEnd(Task task) {
-    final date = task.scheduledDate;
-    final hour = task.scheduledHour;
-    final duration = task.durationMinutes;
-    if (date == null || hour == null || duration == null || duration <= 0) {
-      return null;
-    }
-    return DateTime(
-      date.year,
-      date.month,
-      date.day,
-      hour,
-      task.scheduledMinute ?? 0,
-    ).add(Duration(minutes: duration));
-  }
 
   static List<_TimeInterval> _mergeIntervals(List<_TimeInterval> intervals) {
     if (intervals.isEmpty) return const [];

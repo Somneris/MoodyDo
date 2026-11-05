@@ -643,7 +643,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
           ],
         );
       case TimeTab.start:
-        return _TimeWheel(
+        return TimeWheel(
           key: const ValueKey('wheel-start'),
           hour: task.scheduledHour,
           minute: task.scheduledMinute,
@@ -670,7 +670,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
           );
         }
         final end = task.hasKnownDuration ? task.scheduledEnd! : null;
-        return _TimeWheel(
+        return TimeWheel(
           key: const ValueKey('wheel-end'),
           hour: end?.hour ?? (start.hour + 1) % 24,
           minute: end?.minute ?? start.minute,
@@ -931,8 +931,8 @@ class _SwitchRow extends StatelessWidget {
   );
 }
 
-class _TimeWheel extends StatefulWidget {
-  const _TimeWheel({super.key, required this.hour, required this.minute, required this.allowNone, required this.onChanged});
+class TimeWheel extends StatefulWidget {
+  const TimeWheel({super.key, required this.hour, required this.minute, required this.allowNone, required this.onChanged});
 
   final int? hour;
   final int? minute;
@@ -940,10 +940,10 @@ class _TimeWheel extends StatefulWidget {
   final ValueChanged<TimeOfDay?> onChanged;
 
   @override
-  State<_TimeWheel> createState() => _TimeWheelState();
+  State<TimeWheel> createState() => TimeWheelState();
 }
 
-class _TimeWheelState extends State<_TimeWheel> {
+class TimeWheelState extends State<TimeWheel> {
   late int _hour = widget.hour ?? 9;
   late int _minute = ((widget.minute ?? 0) ~/ 5) * 5;
 

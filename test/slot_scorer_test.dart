@@ -162,61 +162,25 @@ void main() {
     expect(avoided.score, greaterThan(0));
   });
 
-  test('scores distribution preferences from the assigned agenda', () {
-    final profile = UserProfile(
-      taskDistributionPreferences: const TaskDistributionPreferences(
-        spreadTasksAcrossDay: true,
-        groupSimilarTasks: true,
-      ),
-    );
+  test('saved distribution preferences no longer affect the score', () {
     final agenda = [
-      _task(
-        id: 'same-category',
-        category: 'Estudio',
-        scheduledDate: DateTime(2026, 10, 19),
-        scheduledHour: 7,
-      ),
-      _task(
-        id: 'other-category',
-        category: 'Trabajo',
-        scheduledDate: DateTime(2026, 10, 19),
-        scheduledHour: 8,
-      ),
+      _task(id: 'same', category: 'Estudio', scheduledDate: DateTime(2026, 10, 19), scheduledHour: 7, durationMinutes: 60),
     ];
-    final result = evaluate(
+    final plain = evaluate(task: _task(category: 'Estudio'), profile: UserProfile(), agenda: agenda);
+    final withOldData = evaluate(
       task: _task(category: 'Estudio'),
-      profile: profile,
+      profile: UserProfile(
+        taskDistributionPreferences: const TaskDistributionPreferences(
+          spreadTasksAcrossDay: true,
+          groupSimilarTasks: true,
+          alternateHighAndLowEffort: true,
+          preferredBreakMinutes: 30,
+        ),
+      ),
       agenda: agenda,
     );
-
-    expect(result.preferences, closeTo((100 / 3 + 100) / 2, 0.001));
-  });
-
-  test('scores preferred break time from the previous task end', () {
-    final profile = UserProfile(
-      taskDistributionPreferences: const TaskDistributionPreferences(
-        preferredBreakMinutes: 30,
-      ),
-    );
-    final previousTask = _task(
-      id: 'previous',
-      scheduledDate: DateTime(2026, 10, 19),
-      scheduledHour: 8,
-      durationMinutes: 60,
-    );
-    final onPreference = evaluate(
-      profile: profile,
-      agenda: [previousTask],
-      slot: _slot(start: DateTime(2026, 10, 19, 9, 30)),
-    );
-    final shorterBreak = evaluate(
-      profile: profile,
-      agenda: [previousTask],
-      slot: _slot(start: DateTime(2026, 10, 19, 9, 15)),
-    );
-
-    expect(onPreference.preferences, 100);
-    expect(shorterBreak.preferences, 50);
+    expect(withOldData.preferences, plain.preferences);
+    expect(withOldData.score, plain.score);
   });
 
   test('returns neutral preferences when the profile has no preferences', () {

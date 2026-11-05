@@ -160,6 +160,11 @@ Future<void> _setDuration(WidgetTester tester, int minutes) async {
   await _tapKey(tester, 'duration-apply');
 }
 
+Future<void> _saveProfileEdits(WidgetTester tester) async {
+  await tester.tap(find.text('Guardar cambios'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pressOrb(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('plan-send')));
   await tester.pumpAndSettle();
@@ -1108,6 +1113,60 @@ void main() {
     expect(find.text('Notificaciones'), findsWidgets);
   });
 
+  testWidgets('routines are compact cards edited in a panel and the algorithm respects them', (tester) async {
+    final harness = _Harness();
+    await harness.withAvailability();
+    final base = (await harness.profiles.loadProfile())!;
+    await harness.profiles.saveProfile(base.copyWith(fixedRoutines: [
+      FixedRoutine(
+        name: 'Clases',
+        timeRange: WeeklyTimeRange(weekdays: const {Weekday.monday, Weekday.wednesday}, startMinuteOfDay: 15 * 60, endMinuteOfDay: 16 * 60),
+      ),
+    ]));
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('range-Clases'));
+    await tester.scrollUntilVisible(card, 300, scrollable: find.descendant(of: find.byKey(const ValueKey('profile-scroll')), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Lun, Mié · 15:00 – 16:00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('range-name')), findsNothing, reason: 'sin formularios desplegados');
+
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('range-name')), 'Taller');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('range-day-friday')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lun, Mié, Vie · 15:00 – 16:00'), findsOneWidget);
+    await _saveProfileEdits(tester);
+    var saved = (await harness.profiles.loadProfile())!.fixedRoutines.single;
+    expect(saved.name, 'Taller');
+    expect(saved.timeRange.weekdays, contains(Weekday.friday));
+
+    await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+    await tester.pumpAndSettle();
+    await _type(tester, 'Llamar al banco hoy a las 15:00');
+    await _setDuration(tester, 30);
+    await _fillRequired(tester, category: 'Deberes personales');
+    await _pressOrb(tester);
+    await _settlePlanning(tester);
+    expect(find.textContaining('A esa hora tienes Taller'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-Taller')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-delete')));
+    await tester.pumpAndSettle();
+    await _saveProfileEdits(tester);
+    expect((await harness.profiles.loadProfile())!.fixedRoutines, isEmpty);
+  });
+
   testWidgets('profile screen edits availability ranges', (tester) async {
     final harness = _Harness();
     await harness.ready();
@@ -1121,8 +1180,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Añadir horario').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar cambios'));
+    await tester.tap(find.byKey(const ValueKey('range-start')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('time-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('time-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-day-monday')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-save')));
+    await tester.pumpAndSettle();
+    await _saveProfileEdits(tester);
 
     expect((await harness.profiles.loadProfile())!.usualAvailability, hasLength(1));
   });
@@ -1182,18 +1252,56 @@ void main() {
     // Días y horario.
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Almuerzo de 12:00 a 13:00'));
+    // Actividades fijas: sin horas impuestas, se pueden omitir o añadir.
+    expect(find.text('Almuerzo de 12:00 a 13:00'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('range-add')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('range-save'))).onPressed, isNull, reason: 'faltan datos');
+    await tester.tap(find.byKey(const ValueKey('range-name-Almuerzo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('time-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('time-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-day-monday')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('range-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Almuerzo'), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('Así quedó tu perfil'), findsOneWidget);
     await tester.tap(find.text('Preparar mi perfil'));
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    // La secuencia final sigue en pantalla aunque el perfil ya esté guardado.
+    expect((await harness.profiles.loadProfile())?.hasCompletedOnboarding, isTrue);
+    expect(find.text('Así quedó tu perfil'), findsNothing);
+    expect(find.byKey(const ValueKey('home-question')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('saved-0')), findsOneWidget);
+    for (var i = 0; i < 30 && find.byKey(const ValueKey('onboarding-understood')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Listo, ya estoy conociéndote mejor. Empecemos a planificar.'), findsOneWidget);
+    for (var i = 0; i < 30 && find.byKey(const ValueKey('onboarding-configured')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Todo configurado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     final profile = (await harness.profiles.loadProfile())!;
     expect(profile.hasCompletedOnboarding, isTrue);
     expect(profile.usualAvailability.single.startMinuteOfDay, 8 * 60);
-    expect(profile.fixedRoutines.single.name, 'Almuerzo');
+    final lunch = profile.fixedRoutines.single;
+    expect(lunch.name, 'Almuerzo');
+    expect(lunch.timeRange.weekdays, {Weekday.monday});
+    expect(lunch.timeRange.startMinuteOfDay, 9 * 60);
+    expect(lunch.timeRange.endMinuteOfDay, 10 * 60);
     expect(profile.categories, hasLength(4));
     expect(profile.sleepWindow, isNotNull);
     expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
@@ -1235,7 +1343,7 @@ void main() {
       return harness;
     }
 
-    testWidgets('30. a profile from before the new questions answers them without losing history', (tester) async {
+    testWidgets('3.2. a profile from before the new questions goes straight to Home', (tester) async {
       final harness = _Harness();
       await harness.profiles.saveProfile(UserProfile(
         onboardingCompletedAt: DateTime(2026, 1, 1),
@@ -1243,7 +1351,8 @@ void main() {
       ));
       await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(harness.now), skipped: true, updatedAt: harness.now));
       await _pumpApp(tester, harness);
-      expect(find.text('Actualicemos tu perfil'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-question')), findsOneWidget);
+      expect(find.text('Actualicemos tu perfil'), findsNothing);
       expect((await harness.profiles.loadProfile())!.history.processedFeedbackIds, ['a']);
     });
 

@@ -102,6 +102,7 @@ class AppController extends ChangeNotifier {
     DailyLogRepository? dailyLogRepository,
     this.scope = const DataScope.guest(),
     this.initialDisplayName,
+    this.isNewAccount = false,
     this.notifications,
     ScheduleRecommendationEngine? recommendationEngine,
     AgendaReplanner? replanner,
@@ -137,6 +138,9 @@ class AppController extends ChangeNotifier {
 
   /// Nombre pedido al registrarse; se guarda en el perfil al cargar.
   final String? initialDisplayName;
+
+  /// La cuenta se acaba de crear: el cuestionario no espera a ninguna descarga.
+  final bool isNewAccount;
 
   /// Notificaciones locales de la agenda (opcional; local y sin conexión).
   final NotificationService? notifications;
@@ -237,7 +241,7 @@ class AppController extends ChangeNotifier {
       _syncStarted = true;
       sync.onRemoteChanges = reloadFromRepositories;
       sync.addListener(notifyListeners);
-      unawaited(sync.start());
+      unawaited(_startSync(sync));
     }
   }
 
@@ -295,6 +299,24 @@ class AppController extends ChangeNotifier {
   }
 
   bool _syncStarted = false;
+  bool _firstSyncDone = false;
+  bool _firstSyncSucceeded = false;
+
+  /// Espera la primera sincronización para saber si la cuenta ya tenía perfil. Si
+  /// tarda demasiado se sigue adelante: la descarga terminará por su cuenta.
+  Future<void> _startSync(SyncService sync) async {
+    try {
+      await sync.start().timeout(const Duration(seconds: 8));
+      _firstSyncSucceeded = sync.state.phase == SyncPhase.synced;
+    } catch (error) {
+      debugPrint('La primera sincronización no terminó: $error');
+    }
+    if (_disposed) return;
+    await reloadFromRepositories();
+    if (_disposed) return;
+    _firstSyncDone = true;
+    notifyListeners();
+  }
 
   SyncState? get syncState => sync?.state;
 
@@ -305,14 +327,18 @@ class AppController extends ChangeNotifier {
       _tasks = await taskRepository.loadTasks();
       _profile = await profileRepository.loadProfile() ?? _profile;
       _dailyLogs = await dailyLogRepository.loadAll();
+      if (_disposed) return;
       notifyListeners();
     } catch (error) {
       debugPrint('No se pudieron recargar los datos sincronizados: $error');
     }
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     sync?.removeListener(notifyListeners);
     sync?.dispose();
     super.dispose();
@@ -991,10 +1017,34 @@ class AppController extends ChangeNotifier {
   // Cuestionario inicial y registro diario
   // ---------------------------------------------------------------------------
 
-  /// Falta el cuestionario, o un perfil anterior debe responder las preguntas
-  /// nuevas (su historial no se toca).
-  bool get needsOnboarding =>
-      _profileLoaded && (!_profile.hasCompletedOnboarding || _profile.needsPlanningPreferences);
+  /// El cuestionario solo aparece si de verdad no hay configuración. Una cuenta
+  /// que inicia sesión en un dispositivo nuevo aún no tiene su perfil en local:
+  /// primero se descarga, y sin conexión no se le vuelve a preguntar.
+  bool get needsOnboarding {
+    if (!_profileLoaded || _profile.hasCompletedOnboarding) return false;
+    if (sync == null || isNewAccount) return true;
+    return _firstSyncDone && _firstSyncSucceeded;
+  }
+
+  /// Se espera la primera descarga antes de decidir qué mostrar.
+  bool get awaitingAccountData =>
+      _profileLoaded && !_profile.hasCompletedOnboarding && sync != null && !isNewAccount && !_firstSyncDone;
+
+  /// Faltan las preguntas añadidas después de crear este perfil. No se fuerza:
+  /// Perfil ofrece completarlas.
+  bool get canCompletePreferences => _profile.needsPlanningPreferences;
+
+  /// La secuencia final del cuestionario sigue en pantalla aunque el perfil ya
+  /// se haya guardado.
+  bool get showingOnboardingFinish => _showingOnboardingFinish;
+  bool _showingOnboardingFinish = false;
+
+  void beginOnboardingFinish() => _showingOnboardingFinish = true;
+
+  void endOnboardingFinish() {
+    _showingOnboardingFinish = false;
+    notifyListeners();
+  }
 
   DailyLog? get todayLog {
     final key = DailyLog.keyFor(now);

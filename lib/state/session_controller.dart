@@ -55,6 +55,9 @@ class SessionController extends ChangeNotifier {
   bool _pendingMigration = false;
   String? _pendingName;
 
+  /// La cuenta se acaba de crear: no hay nada que descargar y toca configurarla.
+  bool _justRegistered = false;
+
   SessionPhase get phase => _phase;
   DataScope get scope => _scope;
   bool get isGuest => _scope.isGuest;
@@ -123,6 +126,7 @@ class SessionController extends ChangeNotifier {
   Future<void> register(String email, String password, {String? name}) async {
     final user = await _requireIdentity().register(email, password);
     _pendingName = name?.trim();
+    _justRegistered = true;
     await _activateUser(user);
   }
 
@@ -181,6 +185,7 @@ class SessionController extends ChangeNotifier {
       dailyLogRepository: logs,
       scope: _scope,
       initialDisplayName: _takePendingName(),
+      isNewAccount: _takeJustRegistered(),
       notifications: notificationScheduler == null
           ? null
           : NotificationService(scheduler: notificationScheduler!, storage: storage, clock: clock),
@@ -197,6 +202,12 @@ class SessionController extends ChangeNotifier {
               clock: clock,
             ),
     );
+  }
+
+  bool _takeJustRegistered() {
+    final value = _justRegistered;
+    _justRegistered = false;
+    return value;
   }
 
   String? _takePendingName() {

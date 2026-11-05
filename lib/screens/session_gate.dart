@@ -51,9 +51,9 @@ class _AppGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final Widget child = !controller.isLoaded
+    final Widget child = !controller.isLoaded || controller.awaitingAccountData
         ? const SplashView(key: ValueKey('loading-data'))
-        : controller.needsOnboarding
+        : controller.needsOnboarding || controller.showingOnboardingFinish
         ? const OnboardingScreen(key: ValueKey('onboarding'))
         : const ShellScreen(key: ValueKey('shell'));
     return AnimatedSwitcher(

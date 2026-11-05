@@ -279,7 +279,7 @@ class _AuthPanelState extends State<AuthPanel> {
             controller: _name,
             textCapitalization: TextCapitalization.words,
             autofillHints: const [AutofillHints.name],
-            decoration: const InputDecoration(labelText: 'Tu nombre'),
+            decoration: const InputDecoration(labelText: '¿Cómo quieres que te llame?'),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 10),

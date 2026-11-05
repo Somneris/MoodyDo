@@ -25,7 +25,7 @@ import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
-import '../widgets/availability_setup_sheet.dart';
+import '../widgets/routine_editor.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/demo_seed_section.dart';
 import '../widgets/sync_section.dart';
@@ -490,8 +490,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   withName: true,
                   addLabel: 'Añadir rutina',
                   emptyLabel: 'Sin rutinas.',
-                  defaultStart: const TimeOfDay(hour: 12, minute: 0),
-                  defaultEnd: const TimeOfDay(hour: 13, minute: 0),
                 ),
               ], icon: Icons.repeat_rounded),
               section('Distribución de tareas', '"—" significa sin preferencia.', [

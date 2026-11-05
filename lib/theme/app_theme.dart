@@ -387,6 +387,8 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: moody.stroke, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        // Por encima de la barra de creación y de la navegación: no las tapa.
+        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: AppText.body.copyWith(
           color: scheme.onInverseSurface,
