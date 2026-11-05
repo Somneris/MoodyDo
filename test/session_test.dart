@@ -134,6 +134,78 @@ void main() {
       controller.dispose();
     });
 
+    group('cuándo aparece el cuestionario', () {
+      Future<void> settle(AppController controller) async {
+        for (var i = 0; i < 100 && controller.awaitingAccountData; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      }
+
+      /// Cuenta ya configurada en otro dispositivo, con la sesión cerrada.
+      Future<(FakeRemote, FakeIdentity)> configuredAccount() async {
+        final remote = FakeRemote();
+        final identity = FakeIdentity();
+        final first = SessionController(device: MemoryStorage(), backend: fakeBackend(remote, identity), clock: () => clock);
+        await first.init();
+        await first.register('c@prueba.co', 'secreto1');
+        final controller = first.buildController();
+        await controller.load();
+        await controller.completeOnboarding(_onboarded());
+        await controller.sync!.flush();
+        controller.dispose();
+        await first.signOut();
+        return (remote, identity);
+      }
+
+      test('a new account goes straight to it, without waiting for a download', () async {
+        final session = SessionController(device: MemoryStorage(), backend: fakeBackend(FakeRemote(), FakeIdentity()), clock: () => clock);
+        await session.init();
+        await session.register('nueva@prueba.co', 'secreto1');
+        final controller = session.buildController();
+        await controller.load();
+        expect(controller.awaitingAccountData, isFalse);
+        expect(controller.needsOnboarding, isTrue);
+        controller.dispose();
+      });
+
+      test('signing in on a new device waits for the data and goes Home', () async {
+        final (remote, identity) = await configuredAccount();
+        final session = SessionController(device: MemoryStorage(), backend: fakeBackend(remote, identity), clock: () => clock);
+        await session.init();
+        await session.signIn('c@prueba.co', 'secreto1');
+        final controller = session.buildController();
+        await controller.load();
+        expect(controller.needsOnboarding, isFalse, reason: 'nunca se pregunta mientras se descarga');
+        await settle(controller);
+        expect(controller.awaitingAccountData, isFalse);
+        expect(controller.profile.hasCompletedOnboarding, isTrue);
+        expect(controller.needsOnboarding, isFalse);
+        controller.dispose();
+      });
+
+      test('signing in without connection does not ask for what may already exist', () async {
+        final (remote, identity) = await configuredAccount();
+        final session = SessionController(device: MemoryStorage(), backend: fakeBackend(remote, identity), clock: () => clock);
+        await session.init();
+        await session.signIn('c@prueba.co', 'secreto1');
+        remote.offline = true;
+        final controller = session.buildController();
+        await controller.load();
+        await settle(controller);
+        expect(controller.awaitingAccountData, isFalse);
+        expect(controller.needsOnboarding, isFalse);
+        controller.dispose();
+      });
+
+      test('an old profile without the new answers is not forced through it', () async {
+        final (_, controller) = await start(MemoryStorage());
+        await controller.completeOnboarding(UserProfile(onboardingCompletedAt: DateTime(2026, 1, 1)));
+        expect(controller.needsOnboarding, isFalse);
+        expect(controller.canCompletePreferences, isTrue, reason: 'Perfil lo ofrece sin obligar');
+        controller.dispose();
+      });
+    });
+
     test('wrong password and password reset report clear results', () async {
       final identity = FakeIdentity();
       final session = SessionController(

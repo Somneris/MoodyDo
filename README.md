@@ -450,7 +450,7 @@ cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 | Verificación | Resultado |
 | --- | --- |
 | `flutter analyze` | Sin incidencias |
-| `flutter test` | **328 de 328** |
+| `flutter test` | **333 de 333** |
 | Reglas en el emulador | 9 de 9 |
 | Carga de la semana en emuladores | Correcta, sin duplicar (verificada el 4-nov; no se repitió porque el formato de carga no cambió) |
 | `flutter build web --release` | Correcto (con la semana de prueba) |
@@ -465,7 +465,7 @@ cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 | Formato horario | `widget_test`, grupo formato de hora |
 | Formulario | `widget_test`, grupo captura; `input_interpreter_service_test` |
 | Perfil y notas | `widget_test`, grupo perfil; `profile_stats_test` |
-| Rutinas | `widget_test`, grupo perfil; `week_scenario_test` para la restricción |
+| Rutinas | `widget_test`, grupo perfil; `available_slot_generator_test` para la restricción |
 | Calendario | `widget_test`, grupo calendario |
 | Registro y cuestionario | `session_test`, `widget_test` |
 

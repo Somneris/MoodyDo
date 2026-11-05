@@ -21,6 +21,8 @@ import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/device_preferences.dart';
 import 'package:moodydo/state/session_controller.dart';
+import 'package:moodydo/screens/welcome_screen.dart';
+import 'package:moodydo/theme/app_theme.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
@@ -1606,6 +1608,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('detail-save')));
     await tester.pumpAndSettle();
     expect((await harness.tasks.loadTasks()).single.title, 'Con título nuevo');
+  });
+
+  testWidgets('registration asks how to address the person; signing in does not', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: const Scaffold(body: AuthPanel(register: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cómo quieres que te llame?'), findsOneWidget);
+    await tester.tap(find.text('Ya tengo cuenta'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('auth-name')), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse, reason: 'abrir el panel no abre el teclado');
   });
 
   group('calendario', () {
