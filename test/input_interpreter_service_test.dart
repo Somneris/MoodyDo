@@ -112,6 +112,23 @@ void main() {
       expect(interpreter.suggestCategory('', categories), isNull);
     });
 
+    test('detecta por primera palabra, por palabras del nombre y por tema', () {
+      const custom = ['Trabajo', 'Estudio', 'Ocio, recreación y redes'];
+      expect(interpreter.suggestCategories('Tra', custom), ['Trabajo']);
+      expect(interpreter.suggestCategories('Trabajo de campo', custom), ['Trabajo']);
+      expect(interpreter.suggestCategories('Tiempo de ocio', custom), ['Ocio, recreación y redes']);
+      expect(interpreter.suggestCategories('Jugar videojuegos un rato', custom), ['Ocio, recreación y redes']);
+      expect(interpreter.suggestCategories('Revisar redes', custom), ['Ocio, recreación y redes']);
+      expect(interpreter.suggestCategories('Estudiar', custom), ['Estudio'], reason: 'misma raíz');
+      expect(interpreter.suggestCategories('RECREACIÓN', custom), ['Ocio, recreación y redes'], reason: 'sin distinguir mayúsculas ni tildes');
+      expect(interpreter.suggestCategories('Llamar a Pedro', custom), isEmpty);
+    });
+
+    test('ofrece todas las coincidencias', () {
+      const custom = ['Trabajo', 'Trabajo social', 'Ocio'];
+      expect(interpreter.suggestCategories('Trabajo', custom), ['Trabajo', 'Trabajo social']);
+    });
+
     test('solo sugiere categorías que existen', () {
       expect(interpreter.suggestCategory('Comprar pan', const ['Trabajo', 'Estudio', 'Salud']), isNull);
     });

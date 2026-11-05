@@ -42,6 +42,7 @@ class DayTimeline extends StatelessWidget {
     required this.onOpen,
     required this.onToggle,
     this.routines = const [],
+    this.creatingAt,
     required this.onCreateAt,
   });
 
@@ -55,6 +56,9 @@ class DayTimeline extends StatelessWidget {
   final ValueChanged<Task> onOpen;
   final ValueChanged<Task> onToggle;
   final ValueChanged<DateTime> onCreateAt;
+
+  /// Hora en la que el usuario está creando una actividad.
+  final DateTime? creatingAt;
 
   /// Rutinas fijas: ocupan tiempo, así que no cuentan como espacio libre.
   final List<RoutineBlock> routines;
@@ -79,7 +83,12 @@ class DayTimeline extends StatelessWidget {
 
     void addGap(DateTime? start, DateTime? end) {
       if (start == null || end == null || end.difference(start) < _minimumGap) return;
-      rows.add(_FreeRow(start: start, end: end, onTap: () => onCreateAt(start)));
+      rows.add(_FreeRow(
+        start: start,
+        end: end,
+        creating: creatingAt != null && !creatingAt!.isBefore(start) && creatingAt!.isBefore(end),
+        onTap: () => onCreateAt(start),
+      ));
     }
 
     // Actividades y rutinas en orden; una rutina nunca se presenta como libre.
@@ -155,20 +164,22 @@ class _RoutineRow extends StatelessWidget {
     final moody = context.moody;
     String clock(int minutes) => TimeFormat.clockMinutes(minutes);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
           SizedBox(
             width: _timeColumn,
-            child: Text(clock(routine.start), style: AppText.caption.copyWith(color: moody.textMuted)),
+            child: Text(clock(routine.start), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12)),
           ),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: AppSurfaces.sunken(context, radius: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: AppSurfaces.sunken(context, radius: 10),
               child: Text(
                 '${routine.name} · hasta ${clock(routine.end)}',
-                style: AppText.caption.copyWith(color: moody.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
               ),
             ),
           ),
@@ -178,51 +189,48 @@ class _RoutineRow extends StatelessWidget {
   }
 }
 
+/// Espacio libre: visible y tocable, pero sin el peso de una actividad.
 class _FreeRow extends StatelessWidget {
-  const _FreeRow({required this.start, required this.end, required this.onTap});
+  const _FreeRow({required this.start, required this.end, required this.onTap, this.creating = false});
 
   final DateTime start;
   final DateTime end;
   final VoidCallback onTap;
+  final bool creating;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
+    final color = creating ? AppColors.electricBlue : moody.textMuted;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: _timeColumn,
-            child: Text(TaskLabels.time(start), style: AppText.caption.copyWith(color: moody.textMuted)),
-          ),
-          Expanded(
-            child: InkWell(
-              key: ValueKey('free-${TaskLabels.time(start)}'),
-              borderRadius: BorderRadius.circular(14),
-              onTap: onTap,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                  color: AppColors.leaf.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.add_rounded, size: 17, color: AppColors.leafDeep),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Libre · ${formatDuration(end.difference(start).inMinutes)}',
-                        style: AppText.caption.copyWith(color: AppColors.leafDeep),
-                      ),
-                    ),
-                  ],
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        key: ValueKey('free-${TaskLabels.time(start)}'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          height: 26,
+          child: Row(
+            children: [
+              SizedBox(
+                width: _timeColumn,
+                child: Text(TaskLabels.time(start), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12)),
+              ),
+              Icon(Icons.add_rounded, size: 14, color: color),
+              const SizedBox(width: 4),
+              Text(
+                creating ? 'Nueva actividad aquí' : 'Libre · ${formatDuration(end.difference(start).inMinutes)}',
+                style: AppText.caption.copyWith(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: creating ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(child: Container(height: 1, color: creating ? AppColors.electricBlue : moody.stroke)),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -239,7 +247,11 @@ class DayGrid extends StatelessWidget {
     required this.onOpen,
     required this.onCreateAt,
     this.routines = const [],
+    this.creatingAt,
   });
+
+  /// Hora en la que el usuario está creando una actividad.
+  final DateTime? creatingAt;
 
   static const hourHeight = 60.0;
   static double get _labelWidth => TimeFormat.use24Hours ? 44.0 : 50.0;
@@ -333,6 +345,17 @@ class DayGrid extends StatelessWidget {
                       child: _GridBlock(task: task, onTap: () => onOpen(task)),
                     );
                   }(),
+                if (creatingAt != null &&
+                    creatingAt!.year == day.year &&
+                    creatingAt!.month == day.month &&
+                    creatingAt!.day == day.day)
+                  Positioned(
+                    top: _top(creatingAt!, midnight) + 1,
+                    left: _labelWidth + 2,
+                    right: 2,
+                    height: hourHeight / 2 - 2,
+                    child: const IgnorePointer(child: _CreatingBlock()),
+                  ),
                 if (sameDay)
                   Positioned(
                     top: _top(now, midnight),
@@ -392,6 +415,37 @@ class DayGrid extends StatelessWidget {
     }
     flush();
     return result;
+  }
+}
+
+/// Señala en la rejilla dónde se está creando la actividad.
+class _CreatingBlock extends StatelessWidget {
+  const _CreatingBlock();
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      key: const ValueKey('creating-block'),
+      tween: Tween(begin: 0.6, end: 1),
+      duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+      curve: Curves.easeOutBack,
+      builder: (context, value, child) => Transform.scale(scale: value.clamp(0.6, 1.05), child: child),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: AppColors.electricBlue.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.electricBlue, width: 1.4),
+        ),
+        child: Text(
+          'Nueva actividad',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.caption.copyWith(color: AppColors.electricBlue, fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
   }
 }
 

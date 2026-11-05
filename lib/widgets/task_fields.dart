@@ -117,24 +117,6 @@ String formatDuration(int minutes) {
   return m == 0 ? '$h h' : '$h h $m min';
 }
 
-/// Resumen breve de lo reconocido, para la previsualización.
-String fieldsSummary(Task task, DateTime? now) {
-  final date = task.scheduledDate;
-  return [
-    if (date != null) TaskLabels.day(date, today: now),
-    if (task.allDay)
-      'Todo el día'
-    else if (task.scheduledStart != null)
-      task.hasKnownDuration && task.isEvent ? TaskLabels.range(task) : TaskLabels.time(task.scheduledStart!),
-    if (task.hasKnownDuration) formatDuration(task.durationMinutes!),
-    if (task.deadline != null) 'Límite ${TaskLabels.day(task.deadline!, today: now)}',
-    if (task.importance != null) 'Prioridad ${TaskLabels.priority(task.importance).toLowerCase()}',
-    if (EnergyDemand.of(task) != null) 'Energía ${EnergyDemand.of(task)!.label.toLowerCase()}',
-    if (SatisfactionLevel.of(task) != null) SatisfactionLevel.of(task)!.label,
-    task.isFixed ? 'Fija' : 'Reprogramable',
-  ].join(' · ');
-}
-
 class TaskFieldsEditor extends StatefulWidget {
   const TaskFieldsEditor({
     super.key,
@@ -142,8 +124,12 @@ class TaskFieldsEditor extends StatefulWidget {
     required this.onChanged,
     required this.categories,
     this.now,
-    this.suggestedCategory,
+    this.suggestedCategories = const [],
+    this.onDismissSuggestion,
     this.suggestedDuration,
+    this.durationUnknown = false,
+    this.onDurationUnknown,
+    this.missing = const {},
     this.openGroup,
     this.openTab,
     this.openRequest = 0,
@@ -157,11 +143,21 @@ class TaskFieldsEditor extends StatefulWidget {
   final List<String> categories;
   final DateTime? now;
 
-  /// Categoría que el texto parece indicar. Nunca se asigna sola.
-  final String? suggestedCategory;
+  /// Categorías que el texto parece indicar. Nunca se asignan solas.
+  final List<String> suggestedCategories;
+
+  /// El usuario descartó una sugerencia.
+  final ValueChanged<String>? onDismissSuggestion;
 
   /// Duración sugerida por el historial, que el usuario confirma.
   final int? suggestedDuration;
+
+  /// Eligió "No lo sé": es distinto de no haber respondido.
+  final bool durationUnknown;
+  final ValueChanged<bool>? onDurationUnknown;
+
+  /// Grupos con datos obligatorios pendientes; se resaltan.
+  final Set<FieldGroup> missing;
 
   /// Grupo que se debe abrir, por ejemplo el del dato que falta. Se aplica
   /// cuando cambia [openRequest].
@@ -169,7 +165,7 @@ class TaskFieldsEditor extends StatefulWidget {
   final TimeTab? openTab;
   final int openRequest;
 
-  /// Tras elegir categoría, para devolver el foco al texto principal.
+  /// Tras elegir categoría escribiendo en su búsqueda, para seguir en el texto.
   final VoidCallback? onCategoryPicked;
 
   @override
@@ -209,97 +205,230 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
     super.dispose();
   }
 
+  /// Cambia un valor sin tocar el selector abierto.
   void _set(TaskField field, Task updated) => widget.onChanged(field, updated);
+
+  /// Elige un valor y contrae el selector: queda solo la píldora con lo elegido.
+  void _choose(TaskField field, Task updated) {
+    _set(field, updated);
+    setState(() => _open = null);
+  }
 
   void _toggle(FieldGroup group) => setState(() {
     _open = _open == group ? null : group;
     _search.clear();
+    if (group == FieldGroup.time) _tab = _firstEmptyTab();
   });
+
+  void _openTab(TimeTab tab) => setState(() {
+    _open = FieldGroup.time;
+    _tab = tab;
+  });
+
+  /// Al abrir Tiempo se muestra lo primero que falta por responder.
+  TimeTab _firstEmptyTab() {
+    if (task.isEvent) {
+      if (task.scheduledDate == null) return TimeTab.date;
+      if (task.scheduledHour == null) return TimeTab.start;
+      return task.hasKnownDuration ? TimeTab.date : TimeTab.end;
+    }
+    // En una tarea, la fecha y la hora son opcionales; la duración hay que decidirla.
+    if (!task.hasKnownDuration && !widget.durationUnknown) return TimeTab.duration;
+    return TimeTab.date;
+  }
 
   void _pickCategory(String name) {
     final wasTyping = _searchFocus.hasFocus;
-    _set(TaskField.category, task.copyWith(category: name));
+    _choose(TaskField.category, task.copyWith(category: name));
     _search.clear();
-    setState(() => _open = null);
     // Si escribía en la búsqueda, sigue escribiendo en el texto principal. Si solo
     // tocó una opción, el teclado queda como estaba.
     if (wasTyping) widget.onCategoryPicked?.call();
   }
 
+  /// Valores elegidos, cada uno con su X. Quitar uno no despliega nada ni afecta
+  /// a los demás.
+  List<Widget> _valueChips(MoodyColors moody) {
+    final energy = EnergyDemand.of(task);
+    final satisfaction = SatisfactionLevel.of(task);
+    final priority = task.importance;
+    final start = task.scheduledStart;
+    return [
+      if (task.category != null)
+        _ValueChip(
+          id: 'category',
+          label: task.category!,
+          icon: Icons.sell_rounded,
+          color: TaskLabels.categoryColor(task.category),
+          onTap: () => _toggle(FieldGroup.category),
+          onClear: () => _set(TaskField.category, task.copyWith(clearCategory: true)),
+        ),
+      if (task.scheduledDate != null)
+        _ValueChip(
+          id: 'date',
+          label: TaskLabels.day(task.scheduledDate!, today: widget.now),
+          icon: Icons.event_rounded,
+          onTap: () => _openTab(TimeTab.date),
+          onClear: () => _set(TaskField.date, task.copyWith(clearScheduledDate: true)),
+        ),
+      if (task.allDay)
+        _ValueChip(
+          id: 'all-day',
+          label: 'Todo el día',
+          icon: Icons.wb_sunny_rounded,
+          onTap: () => _openTab(TimeTab.date),
+          onClear: () => _set(TaskField.allDay, task.copyWith(allDay: false)),
+        ),
+      if (start != null)
+        _ValueChip(
+          id: 'time',
+          label: TaskLabels.time(start),
+          icon: Icons.schedule_rounded,
+          onTap: () => _openTab(TimeTab.start),
+          onClear: () => _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true)),
+        ),
+      if (task.hasKnownDuration)
+        _ValueChip(
+          id: 'duration',
+          label: task.isEvent && start != null
+              ? 'Hasta ${TaskLabels.time(task.scheduledEnd!)}'
+              : formatDuration(task.durationMinutes!),
+          icon: Icons.timelapse_rounded,
+          onTap: () => _openTab(task.isEvent ? TimeTab.end : TimeTab.duration),
+          onClear: () => _set(TaskField.duration, task.copyWith(clearDurationMinutes: true)),
+        )
+      else if (widget.durationUnknown)
+        _ValueChip(
+          id: 'duration',
+          label: 'Duración: no lo sé',
+          icon: Icons.timelapse_rounded,
+          onTap: () => _openTab(TimeTab.duration),
+          onClear: () => widget.onDurationUnknown?.call(false),
+        ),
+      if (task.deadline != null)
+        _ValueChip(
+          id: 'deadline',
+          label: 'Límite ${TaskLabels.day(task.deadline!, today: widget.now)}',
+          icon: Icons.hourglass_bottom_rounded,
+          color: AppColors.flame,
+          onTap: () => _openTab(TimeTab.deadline),
+          onClear: () => _set(TaskField.deadline, task.copyWith(clearDeadline: true)),
+        ),
+      if (priority != null)
+        _ValueChip(
+          id: 'priority',
+          label: 'Prioridad ${TaskLabels.priority(priority).toLowerCase()}',
+          icon: Icons.flag_rounded,
+          color: AppColors.priority(priority),
+          onTap: () => _toggle(FieldGroup.priority),
+          onClear: () => _set(TaskField.priority, Task.fromJson({...task.toJson(), 'importance': null})),
+        ),
+      if (energy != null)
+        _ValueChip(
+          id: 'energy',
+          label: 'Energía ${energy.label.toLowerCase()}',
+          icon: Icons.bolt_rounded,
+          color: AppColors.amber,
+          onTap: () => _toggle(FieldGroup.energy),
+          onClear: () => _set(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': null})),
+        ),
+      if (satisfaction != null)
+        _ValueChip(
+          id: 'satisfaction',
+          label: satisfaction.label,
+          icon: satisfaction.icon,
+          color: satisfaction.color,
+          onTap: () => _toggle(FieldGroup.satisfaction),
+          onClear: () => _set(
+            TaskField.satisfaction,
+            Task.fromJson({...task.toJson(), 'satisfaction': null, 'mood': null}),
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final priority = task.importance;
-    final energy = EnergyDemand.of(task);
-    final satisfaction = SatisfactionLevel.of(task);
-    final hasTime = task.scheduledDate != null || task.hasKnownDuration || task.deadline != null;
+    final values = _valueChips(moody);
+    final suggestions = task.category == null ? widget.suggestedCategories : const <String>[];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // La categoría tiene su propia fila: los iconos no cambian de sitio.
-        Center(
-          child: _CategoryPill(
-            key: const ValueKey('field-category'),
-            category: task.category,
-            open: _open == FieldGroup.category,
-            onTap: () => _toggle(FieldGroup.category),
-            onClear: () => _set(TaskField.category, task.copyWith(clearCategory: true)),
+        if (suggestions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final name in suggestions)
+                  _SuggestionChip(
+                    name: name,
+                    onTap: () => _pickCategory(name),
+                    onDismiss: () => widget.onDismissSuggestion?.call(name),
+                  ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
+        if (values.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: values),
+          ),
+        // Solo se ve lo que falta por responder. Tiempo agrupa varios datos, así
+        // que siempre está disponible.
         Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
+          spacing: 8,
           runSpacing: 6,
           children: [
+            if (task.category == null)
+              _CategoryButton(
+                key: const ValueKey('field-category'),
+                open: _open == FieldGroup.category,
+                missing: widget.missing.contains(FieldGroup.category),
+                onTap: () => _toggle(FieldGroup.category),
+              ),
             _GroupIcon(
               key: const ValueKey('field-time'),
               tooltip: 'Tiempo',
               icon: Icons.schedule_rounded,
-              color: hasTime ? AppColors.electricBlue : null,
               open: _open == FieldGroup.time,
+              missing: widget.missing.contains(FieldGroup.time),
               onTap: () => _toggle(FieldGroup.time),
             ),
-            _GroupIcon(
-              key: const ValueKey('field-energy'),
-              tooltip: 'Energía',
-              icon: Icons.bolt_rounded,
-              color: energy == null ? null : AppColors.amber,
-              open: _open == FieldGroup.energy,
-              onTap: () => _toggle(FieldGroup.energy),
-            ),
-            _GroupIcon(
-              key: const ValueKey('field-priority'),
-              tooltip: 'Prioridad',
-              icon: priority == null ? Icons.outlined_flag_rounded : Icons.flag_rounded,
-              color: priority == null ? null : AppColors.priority(priority),
-              open: _open == FieldGroup.priority,
-              onTap: () => _toggle(FieldGroup.priority),
-            ),
-            _GroupIcon(
-              key: const ValueKey('field-satisfaction'),
-              tooltip: 'Satisfacción',
-              icon: satisfaction?.icon ?? Icons.sentiment_satisfied_rounded,
-              color: satisfaction?.color,
-              open: _open == FieldGroup.satisfaction,
-              onTap: () => _toggle(FieldGroup.satisfaction),
-            ),
+            if (EnergyDemand.of(task) == null)
+              _GroupIcon(
+                key: const ValueKey('field-energy'),
+                tooltip: 'Energía',
+                icon: Icons.bolt_rounded,
+                open: _open == FieldGroup.energy,
+                onTap: () => _toggle(FieldGroup.energy),
+              ),
+            if (task.importance == null)
+              _GroupIcon(
+                key: const ValueKey('field-priority'),
+                tooltip: 'Prioridad',
+                icon: Icons.outlined_flag_rounded,
+                open: _open == FieldGroup.priority,
+                missing: widget.missing.contains(FieldGroup.priority),
+                onTap: () => _toggle(FieldGroup.priority),
+              ),
+            if (SatisfactionLevel.of(task) == null)
+              _GroupIcon(
+                key: const ValueKey('field-satisfaction'),
+                tooltip: 'Satisfacción',
+                icon: Icons.sentiment_satisfied_rounded,
+                open: _open == FieldGroup.satisfaction,
+                missing: widget.missing.contains(FieldGroup.satisfaction),
+                onTap: () => _toggle(FieldGroup.satisfaction),
+              ),
           ],
         ),
-        if (widget.suggestedCategory != null && task.category == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Center(
-              child: TextButton.icon(
-                key: const ValueKey('category-suggestion'),
-                onPressed: () => _pickCategory(widget.suggestedCategory!),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                label: Text('¿${widget.suggestedCategory}?'),
-              ),
-            ),
-          ),
         AnimatedSize(
           duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
           curve: Curves.easeOutCubic,
@@ -329,8 +458,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
       label: (value) => value.label,
       selected: EnergyDemand.of(task),
       icon: (_) => Icons.bolt_rounded,
-      onSelect: (value) => _set(TaskField.energy, task.copyWith(complexity: value.complexity)),
-      onClear: () => _set(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': null})),
+      onSelect: (value) => _choose(TaskField.energy, task.copyWith(complexity: value.complexity)),
     ),
     FieldGroup.priority => _options<int>(
       title: 'Prioridad',
@@ -339,7 +467,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
       selected: task.importance,
       icon: (_) => Icons.flag_rounded,
       iconColor: AppColors.priority,
-      onSelect: (value) => _set(TaskField.priority, task.copyWith(importance: value)),
+      onSelect: (value) => _choose(TaskField.priority, task.copyWith(importance: value)),
     ),
     FieldGroup.satisfaction => _options<SatisfactionLevel>(
       title: '¿Cómo te hace sentir?',
@@ -348,7 +476,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
       selected: SatisfactionLevel.of(task),
       icon: (value) => value.icon,
       iconColor: (value) => value.color,
-      onSelect: (value) => _set(
+      onSelect: (value) => _choose(
         TaskField.satisfaction,
         task.copyWith(satisfaction: value.score, mood: value.mood),
       ),
@@ -363,7 +491,6 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
     required IconData Function(T) icon,
     required ValueChanged<T> onSelect,
     Color Function(T)? iconColor,
-    VoidCallback? onClear,
   }) => Column(
     children: [
       Text(title, style: AppText.caption.copyWith(color: context.moody.textSecondary)),
@@ -381,13 +508,6 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
               label: Text(label(value)),
               selected: selected == value,
               onSelected: (_) => onSelect(value),
-            ),
-          if (onClear != null && selected != null)
-            ActionChip(
-              key: const ValueKey('option-clear'),
-              avatar: const Icon(Icons.close_rounded, size: 16),
-              label: const Text('Quitar'),
-              onPressed: onClear,
             ),
         ],
       ),
@@ -456,13 +576,14 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
               ChoiceChip(
                 key: ValueKey('time-tab-${value.name}'),
                 showCheckmark: false,
+                visualDensity: VisualDensity.compact,
                 label: Text(_tabLabel(value)),
                 selected: tab == value,
                 onSelected: (_) => setState(() => _tab = value),
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         _timeBody(tab, moody),
         if (task.isEvent)
           _SwitchRow(
@@ -487,15 +608,11 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
   }
 
   String _tabLabel(TimeTab tab) => switch (tab) {
-    TimeTab.date => task.scheduledDate == null ? 'Fecha' : TaskLabels.day(task.scheduledDate!, today: widget.now),
-    TimeTab.start => task.scheduledHour == null
-        ? (task.isEvent ? 'Inicio' : 'Hora')
-        : TaskLabels.time(DateTime(2000, 1, 1, task.scheduledHour!, task.scheduledMinute ?? 0)),
-    TimeTab.end => task.isEvent && task.scheduledEnd != null && task.hasKnownDuration
-        ? 'Fin ${TaskLabels.time(task.scheduledEnd!)}'
-        : 'Fin',
-    TimeTab.duration => task.hasKnownDuration ? formatDuration(task.durationMinutes!) : 'Duración',
-    TimeTab.deadline => task.deadline == null ? 'Límite' : 'Límite ${TaskLabels.day(task.deadline!, today: widget.now)}',
+    TimeTab.date => 'Fecha',
+    TimeTab.start => task.isEvent ? 'Inicio' : 'Hora',
+    TimeTab.end => 'Fin',
+    TimeTab.duration => 'Duración',
+    TimeTab.deadline => 'Límite',
   };
 
   Widget _timeBody(TimeTab tab, MoodyColors moody) {
@@ -509,17 +626,11 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
               alignment: WrapAlignment.center,
               spacing: 6,
               children: [
-                ActionChip(label: const Text('Hoy'), onPressed: () => _set(TaskField.date, task.copyWith(scheduledDate: day))),
+                ActionChip(label: const Text('Hoy'), onPressed: () => _choose(TaskField.date, task.copyWith(scheduledDate: day))),
                 ActionChip(
                   label: const Text('Mañana'),
-                  onPressed: () => _set(TaskField.date, task.copyWith(scheduledDate: DateTime(day.year, day.month, day.day + 1))),
+                  onPressed: () => _choose(TaskField.date, task.copyWith(scheduledDate: DateTime(day.year, day.month, day.day + 1))),
                 ),
-                if (!task.isEvent && task.scheduledDate != null)
-                  ActionChip(
-                    avatar: const Icon(Icons.close_rounded, size: 16),
-                    label: const Text('Sin fecha'),
-                    onPressed: () => _set(TaskField.date, task.copyWith(clearScheduledDate: true)),
-                  ),
               ],
             ),
             CalendarDatePicker(
@@ -527,7 +638,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
               initialDate: task.scheduledDate != null && !task.scheduledDate!.isBefore(day) ? task.scheduledDate! : day,
               firstDate: day,
               lastDate: DateTime(day.year + 3, 12, 31),
-              onDateChanged: (value) => _set(TaskField.date, task.copyWith(scheduledDate: value)),
+              onDateChanged: (value) => _choose(TaskField.date, task.copyWith(scheduledDate: value)),
             ),
           ],
         );
@@ -536,17 +647,18 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
           key: const ValueKey('wheel-start'),
           hour: task.scheduledHour,
           minute: task.scheduledMinute,
-          allowNone: !task.isEvent,
-          onChanged: (time) => _set(
-            TaskField.time,
-            time == null
-                ? task.copyWith(clearScheduledHour: true, clearScheduledMinute: true)
-                : task.copyWith(
-                    scheduledHour: time.hour,
-                    scheduledMinute: time.minute,
-                    scheduledDate: task.scheduledDate ?? day,
-                  ),
-          ),
+          allowNone: false,
+          onChanged: (time) {
+            if (time == null) return;
+            _choose(
+              TaskField.time,
+              task.copyWith(
+                scheduledHour: time.hour,
+                scheduledMinute: time.minute,
+                scheduledDate: task.scheduledDate ?? day,
+              ),
+            );
+          },
         );
       case TimeTab.end:
         final start = task.scheduledStart;
@@ -568,7 +680,7 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
             var finish = DateTime(start.year, start.month, start.day, time.hour, time.minute);
             // Un fin anterior al inicio termina al día siguiente.
             if (!finish.isAfter(start)) finish = finish.add(const Duration(days: 1));
-            _set(TaskField.endTime, task.copyWith(durationMinutes: finish.difference(start).inMinutes));
+            _choose(TaskField.endTime, task.copyWith(durationMinutes: finish.difference(start).inMinutes));
           },
         );
       case TimeTab.duration:
@@ -582,89 +694,184 @@ class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
                   key: const ValueKey('duration-suggested'),
                   avatar: const Icon(Icons.auto_awesome_rounded, size: 15),
                   label: Text('Sueles tardar ${formatDuration(suggested)}'),
-                  onPressed: () => _set(TaskField.duration, task.copyWith(durationMinutes: suggested)),
+                  onPressed: () => _choose(TaskField.duration, task.copyWith(durationMinutes: suggested)),
                 ),
               ),
             DurationWheel(
               minutes: task.durationMinutes,
-              onChanged: (minutes) => _set(
-                TaskField.duration,
-                minutes == null ? task.copyWith(clearDurationMinutes: true) : task.copyWith(durationMinutes: minutes),
-              ),
+              onChanged: (minutes) {
+                if (minutes == null) {
+                  widget.onDurationUnknown?.call(true);
+                  _choose(TaskField.duration, task.copyWith(clearDurationMinutes: true));
+                } else {
+                  widget.onDurationUnknown?.call(false);
+                  _choose(TaskField.duration, task.copyWith(durationMinutes: minutes));
+                }
+              },
             ),
           ],
         );
       case TimeTab.deadline:
-        return Column(
-          children: [
-            if (task.deadline != null)
-              ActionChip(
-                avatar: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('Quitar límite'),
-                onPressed: () => _set(TaskField.deadline, task.copyWith(clearDeadline: true)),
-              ),
-            CalendarDatePicker(
-              key: ValueKey('deadline-${task.deadline}'),
-              initialDate: task.deadline != null && !task.deadline!.isBefore(day) ? task.deadline! : day,
-              firstDate: day,
-              lastDate: DateTime(day.year + 3, 12, 31),
-              onDateChanged: (value) => _set(TaskField.deadline, task.copyWith(deadline: DateTime(value.year, value.month, value.day, 23, 59))),
-            ),
-          ],
+        return CalendarDatePicker(
+          key: ValueKey('deadline-${task.deadline}'),
+          initialDate: task.deadline != null && !task.deadline!.isBefore(day) ? task.deadline! : day,
+          firstDate: day,
+          lastDate: DateTime(day.year + 3, 12, 31),
+          onDateChanged: (value) => _choose(TaskField.deadline, task.copyWith(deadline: DateTime(value.year, value.month, value.day, 23, 59))),
         );
     }
   }
 }
 
-class _CategoryPill extends StatelessWidget {
-  const _CategoryPill({
-    super.key,
-    required this.category,
-    required this.open,
+/// Valor elegido: tocarlo permite cambiarlo y la X lo retira.
+class _ValueChip extends StatelessWidget {
+  const _ValueChip({
+    required this.id,
+    required this.label,
+    required this.icon,
     required this.onTap,
     required this.onClear,
+    this.color,
   });
 
-  final String? category;
-  final bool open;
+  final String id;
+  final String label;
+  final IconData icon;
+  final Color? color;
   final VoidCallback onTap;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    final hasValue = category != null;
-    final color = hasValue ? TaskLabels.categoryColor(category) : moody.textSecondary;
+    final tint = color ?? AppColors.electricBlue;
     return Material(
-      color: hasValue ? color.withValues(alpha: 0.14) : moody.surfaceSunken,
+      color: tint.withValues(alpha: 0.13),
+      shape: const StadiumBorder(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: InkWell(
+              key: ValueKey('value-$id'),
+              customBorder: const StadiumBorder(),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 14, color: tint),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: context.moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          InkResponse(
+            key: ValueKey('clear-$id'),
+            onTap: onClear,
+            radius: 14,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(3, 6, 8, 6),
+              child: Icon(Icons.close_rounded, size: 14, color: context.moody.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Categoría sugerida por el texto. Tocarla la elige; la X la descarta.
+class _SuggestionChip extends StatelessWidget {
+  const _SuggestionChip({required this.name, required this.onTap, required this.onDismiss});
+
+  final String name;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = TaskLabels.categoryColor(name);
+    return Material(
+      shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.55))),
+      color: Colors.transparent,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: InkWell(
+              key: ValueKey('category-suggestion-$name'),
+              customBorder: const StadiumBorder(),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 5, 2, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 13, color: color),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: context.moody.textPrimary, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          InkResponse(
+            key: ValueKey('suggestion-dismiss-$name'),
+            onTap: onDismiss,
+            radius: 14,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(3, 5, 8, 5),
+              child: Icon(Icons.close_rounded, size: 13, color: context.moody.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryButton extends StatelessWidget {
+  const _CategoryButton({super.key, required this.open, required this.missing, required this.onTap});
+
+  final bool open;
+  final bool missing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final color = missing ? AppColors.amber : moody.textSecondary;
+    return Material(
+      color: missing ? AppColors.amber.withValues(alpha: 0.16) : moody.surfaceSunken,
       shape: StadiumBorder(side: open ? BorderSide(color: color, width: 1.4) : BorderSide.none),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 8, hasValue ? 4 : 12, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.sell_rounded, size: 15, color: color),
               const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  category ?? 'Categoría',
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(color: hasValue ? color : moody.textSecondary, fontWeight: FontWeight.w800),
-                ),
-              ),
-              if (hasValue)
-                InkResponse(
-                  key: const ValueKey('category-clear'),
-                  onTap: onClear,
-                  radius: 14,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Icon(Icons.close_rounded, size: 15, color: color),
-                  ),
-                ),
+              Text('Categoría', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
@@ -678,30 +885,30 @@ class _GroupIcon extends StatelessWidget {
     super.key,
     required this.tooltip,
     required this.icon,
-    required this.color,
     required this.open,
     required this.onTap,
+    this.missing = false,
   });
 
   final String tooltip;
   final IconData icon;
-  final Color? color;
   final bool open;
+  final bool missing;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final tint = color ?? moody.textSecondary;
+    final tint = missing ? AppColors.amber : moody.textSecondary;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: color == null ? moody.surfaceSunken : tint.withValues(alpha: 0.14),
+        color: missing ? AppColors.amber.withValues(alpha: 0.16) : moody.surfaceSunken,
         shape: CircleBorder(side: open ? BorderSide(color: tint, width: 1.4) : BorderSide.none),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox.square(dimension: 38, child: Icon(icon, size: 20, color: tint)),
+          child: SizedBox.square(dimension: 34, child: Icon(icon, size: 18, color: tint)),
         ),
       ),
     );
@@ -828,6 +1035,7 @@ class _DurationWheelState extends State<DurationWheel> {
   late int _hours = (widget.minutes ?? 0) ~/ 60;
   late int _minutes = (((widget.minutes ?? 0) % 60) ~/ 5) * 5;
   final _manual = TextEditingController();
+  bool _typing = false;
   String? _error;
 
   @override
@@ -838,7 +1046,7 @@ class _DurationWheelState extends State<DurationWheel> {
 
   void _apply() {
     final typed = _manual.text.trim();
-    if (typed.isNotEmpty) {
+    if (_typing && typed.isNotEmpty) {
       final value = int.tryParse(typed);
       if (value == null || value <= 0 || value > 24 * 60) {
         setState(() => _error = 'Escribe minutos entre 1 y 1440.');
@@ -858,57 +1066,75 @@ class _DurationWheelState extends State<DurationWheel> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 18);
+    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 17);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 110,
-          child: Row(
-            children: [
-              Expanded(
-                child: CupertinoPicker(
-                  key: const ValueKey('duration-hours'),
-                  itemExtent: 34,
-                  scrollController: FixedExtentScrollController(initialItem: _hours.clamp(0, 12)),
-                  onSelectedItemChanged: (value) => setState(() => _hours = value),
-                  children: [for (var h = 0; h <= 12; h++) Center(child: Text('$h h', style: style()))],
+        if (_typing)
+          TextField(
+            key: const ValueKey('duration-manual'),
+            controller: _manual,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(isDense: true, labelText: 'Minutos'),
+            onChanged: (_) => setState(() => _error = null),
+            onSubmitted: (_) => _apply(),
+          )
+        else
+          SizedBox(
+            height: 84,
+            child: Row(
+              children: [
+                Expanded(
+                  child: CupertinoPicker(
+                    key: const ValueKey('duration-hours'),
+                    itemExtent: 28,
+                    scrollController: FixedExtentScrollController(initialItem: _hours.clamp(0, 12)),
+                    onSelectedItemChanged: (value) => setState(() {
+                      _hours = value;
+                      _error = null;
+                    }),
+                    children: [for (var h = 0; h <= 12; h++) Center(child: Text('$h h', style: style()))],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: CupertinoPicker(
-                  key: const ValueKey('duration-minutes'),
-                  itemExtent: 34,
-                  scrollController: FixedExtentScrollController(initialItem: _minutes ~/ 5),
-                  onSelectedItemChanged: (value) => setState(() => _minutes = value * 5),
-                  children: [for (var m = 0; m < 60; m += 5) Center(child: Text('$m min', style: style()))],
+                Expanded(
+                  child: CupertinoPicker(
+                    key: const ValueKey('duration-minutes'),
+                    itemExtent: 28,
+                    scrollController: FixedExtentScrollController(initialItem: _minutes ~/ 5),
+                    onSelectedItemChanged: (value) => setState(() {
+                      _minutes = value * 5;
+                      _error = null;
+                    }),
+                    children: [for (var m = 0; m < 60; m += 5) Center(child: Text('$m min', style: style()))],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        TextField(
-          key: const ValueKey('duration-manual'),
-          controller: _manual,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            isDense: true,
-            labelText: 'O escribe los minutos',
-            errorText: _error,
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
           ),
-          onChanged: (_) => setState(() => _error = null),
-          onSubmitted: (_) => _apply(),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 2,
           children: [
             TextButton(key: const ValueKey('duration-unknown'), onPressed: () => widget.onChanged(null), child: const Text('No lo sé')),
+            TextButton(
+              key: const ValueKey('duration-type'),
+              onPressed: () => setState(() {
+                _typing = !_typing;
+                _error = null;
+              }),
+              child: Text(_typing ? 'Usar rueda' : 'Escribir'),
+            ),
             FilledButton.tonal(
               key: const ValueKey('duration-apply'),
               onPressed: _apply,
-              child: const Text('Usar duración'),
+              child: const Text('Listo'),
             ),
           ],
         ),

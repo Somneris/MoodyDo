@@ -7,6 +7,7 @@
 //   widgets/input_bar.dart, widgets/moody_orb.dart, widgets/ui_kit.dart, paquete
 //   provider
 // Notas: No contiene reglas; lee el estado derivado del controlador.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -28,7 +29,11 @@ class HomeScreen extends StatefulWidget {
     this.todayListKey,
     this.pendingListKey,
     required this.onCreateAt,
+    this.creatingAt,
   });
+
+  /// Hora en la que se está creando una actividad, para señalarla en el día.
+  final ValueListenable<DateTime?>? creatingAt;
 
   /// Destinos de la animación de "tarea programada".
   final GlobalKey? todayListKey;
@@ -91,11 +96,11 @@ class _HomeScreenState extends State<HomeScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
           key: const ValueKey('home-scroll-view'),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, kFloatingBarClearance),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
           children: [
             Center(
               child: MoodyOrb(
-                size: 92,
+                size: 64,
                 energy: energy == null ? null : energy / 100,
                 progress: controller.todayProgress,
                 pulseToken: controller.celebration + _orbTaps,
@@ -105,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             if (name != null && name.isNotEmpty)
               Text(
                 'Hola, $name',
@@ -116,9 +121,9 @@ class _HomeScreenState extends State<HomeScreen> {
               '¿Qué tengo que hacer hoy?',
               key: const ValueKey('home-question'),
               textAlign: TextAlign.center,
-              style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 24),
+              style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 22),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             if (today.isNotEmpty) ...[
               Center(
                 child: SizedBox(
@@ -146,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 textAlign: TextAlign.center,
                 style: AppText.caption.copyWith(color: moody.textSecondary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
             KeyedSubtree(
               key: widget.todayListKey,
@@ -169,16 +174,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppColors.leaf,
                       title: 'Tu día está libre',
                     )
-                  : DayTimeline(
-                      day: now,
-                      tasks: today,
-                      availableFrom: from,
-                      availableUntil: until,
-                      now: now,
-                      routines: controller.routinesOn(now),
-                      onOpen: open,
-                      onToggle: toggle,
-                      onCreateAt: widget.onCreateAt,
+                  : ValueListenableBuilder<DateTime?>(
+                      valueListenable: widget.creatingAt ?? ValueNotifier<DateTime?>(null),
+                      builder: (context, creatingAt, _) => DayTimeline(
+                        day: now,
+                        tasks: today,
+                        availableFrom: from,
+                        availableUntil: until,
+                        now: now,
+                        routines: controller.routinesOn(now),
+                        creatingAt: creatingAt,
+                        onOpen: open,
+                        onToggle: toggle,
+                        onCreateAt: widget.onCreateAt,
+                      ),
                     ),
             ),
             if (pastDue.isNotEmpty) ...[

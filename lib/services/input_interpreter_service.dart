@@ -119,34 +119,84 @@ class InputInterpreterService {
 
   // CATEGORÍAS
 
-  /// Palabras frecuentes de cada categoría inicial. Solo sirven para sugerir:
-  /// la categoría siempre la confirma el usuario.
+  /// Palabras frecuentes por tema. Una categoría las usa si alguna palabra de su
+  /// nombre coincide con el tema. Solo sirven para sugerir.
   static const _categoryHints = <String, List<String>>{
-    'trabajo': ['trabajo', 'oficina', 'reunión', 'reunion', 'cliente', 'turno', 'jefe'],
-    'estudio': ['estudiar', 'estudio', 'examen', 'parcial', 'clase', 'taller', 'tesis', 'universidad', 'leer', 'repasar'],
-    'ocio': ['comer con', 'cine', 'salir', 'fiesta', 'amigos', 'jugar', 'pasear', 'concierto', 'ejercicio', 'gimnasio'],
-    'deberes': ['comprar', 'limpiar', 'lavar', 'ordenar', 'pagar', 'cocinar', 'mercado', 'trámite', 'tramite'],
+    'trabajo': ['trabajar', 'oficina', 'reunion', 'cliente', 'turno', 'jefe', 'informe', 'proyecto'],
+    'estudio': ['estudiar', 'examen', 'parcial', 'clase', 'taller', 'tesis', 'universidad', 'leer', 'repasar', 'tarea', 'quiz'],
+    'ocio': ['comer con', 'cine', 'salir', 'fiesta', 'amigos', 'jugar', 'juego', 'juegos', 'videojuego', 'videojuegos', 'pasear', 'concierto', 'serie', 'series', 'pelicula'],
+    'recreacion': ['jugar', 'juego', 'juegos', 'videojuego', 'videojuegos', 'pasear', 'ejercicio', 'gimnasio', 'deporte'],
+    'redes': ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'whatsapp'],
+    'deberes': ['comprar', 'limpiar', 'lavar', 'ordenar', 'pagar', 'cocinar', 'mercado', 'tramite', 'banco', 'cita'],
+    'hogar': ['limpiar', 'lavar', 'ordenar', 'cocinar', 'mercado'],
+    'casa': ['limpiar', 'lavar', 'ordenar', 'cocinar', 'mercado'],
+    'salud': ['medico', 'gimnasio', 'ejercicio', 'correr', 'cita', 'dentista'],
   };
 
-  /// Sugiere una categoría activa si el texto la nombra o usa una palabra
-  /// frecuente suya. Devuelve `null` ante la duda.
-  String? suggestCategory(String input, List<String> categories) {
-    final text = input.toLowerCase();
-    if (text.trim().length < 3) return null;
-    for (final category in categories) {
-      final name = category.toLowerCase();
-      if (RegExp('\\b${RegExp.escape(name)}\\b').hasMatch(text)) return category;
+  static const _stopWords = {'de', 'del', 'la', 'el', 'y', 'e', 'o', 'u', 'a', 'en', 'con', 'para', 'por', 'los', 'las', 'mi', 'un', 'una'};
+
+  /// Letras comunes para considerar que dos palabras son la misma raíz.
+  static const _minimumStem = 5;
+
+  static String _plain(String text) {
+    const from = 'áéíóúüñ';
+    const to = 'aeiouun';
+    final buffer = StringBuffer();
+    for (final char in text.toLowerCase().split('')) {
+      final index = from.indexOf(char);
+      buffer.write(index == -1 ? char : to[index]);
     }
+    return buffer.toString();
+  }
+
+  static List<String> _words(String text) => _plain(text)
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((word) => word.isNotEmpty && !_stopWords.contains(word))
+      .toList();
+
+  static int _sharedPrefix(String a, String b) {
+    var i = 0;
+    while (i < a.length && i < b.length && a[i] == b[i]) {
+      i++;
+    }
+    return i;
+  }
+
+  /// Categorías activas que el texto parece indicar, de la más clara a la menos.
+  /// Considera la primera palabra (también a medio escribir), las palabras del
+  /// nombre, palabras de la misma raíz y términos frecuentes de cada tema. Nunca
+  /// asigna: la interfaz las ofrece y el usuario elige.
+  List<String> suggestCategories(String input, List<String> categories) {
+    final text = _plain(input);
+    final words = _words(input);
+    if (words.isEmpty) return const [];
+    final first = words.first;
+    final byName = <String>[];
+    final byHint = <String>[];
     for (final category in categories) {
-      final name = category.toLowerCase();
-      for (final entry in _categoryHints.entries) {
-        if (!name.contains(entry.key)) continue;
-        if (entry.value.any((hint) => RegExp('\\b${RegExp.escape(hint)}\\b').hasMatch(text))) {
-          return category;
-        }
+      final parts = _words(category);
+      final named = (first.length >= 3 && parts.any((part) => part.startsWith(first))) ||
+          words.any((word) => parts.any((part) {
+            if (word == part) return part.length >= 3;
+            final shared = _sharedPrefix(word, part);
+            return shared >= _minimumStem && shared >= (word.length < part.length ? word.length : part.length) - 2;
+          }));
+      if (named) {
+        byName.add(category);
+        continue;
       }
+      final hinted = parts.any((part) => (_categoryHints[part] ?? const <String>[]).any(
+        (hint) => RegExp('\\b${RegExp.escape(hint)}\\b').hasMatch(text),
+      ));
+      if (hinted) byHint.add(category);
     }
-    return null;
+    return [...byName, ...byHint];
+  }
+
+  /// La sugerencia más clara, o `null` si no hay indicios.
+  String? suggestCategory(String input, List<String> categories) {
+    final found = suggestCategories(input, categories);
+    return found.isEmpty ? null : found.first;
   }
 
   // HORAS Y DURACIONES ESCRITAS

@@ -186,12 +186,6 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               _error = null;
             }),
           ),
-          const SizedBox(height: 4),
-          Text(
-            fieldsSummary(_draft, widget.now),
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary),
-          ),
           const SizedBox(height: 10),
         ],
         TextField(

@@ -59,6 +59,9 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   final _pageController = PageController(initialPage: ShellScreen.homeIndex);
   final _selected = ValueNotifier<int>(ShellScreen.homeIndex);
+
+  /// Hora en la que se está creando una actividad desde un espacio del día.
+  final _creatingAt = ValueNotifier<DateTime?>(null);
   int _programmaticJumps = 0;
   final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
   final _homeNavKey = GlobalKey(debugLabel: 'home-nav');
@@ -199,6 +202,7 @@ class _ShellScreenState extends State<ShellScreen> {
   void dispose() {
     _pageController.dispose();
     _selected.dispose();
+    _creatingAt.dispose();
     super.dispose();
   }
 
@@ -261,12 +265,16 @@ class _ShellScreenState extends State<ShellScreen> {
       onPageChanged: _onPageChanged,
       children: [
         _KeepAlive(
-          child: CalendarScreen(onCreateAt: (start) => _inputBarKey.currentState?.startAt(start)),
+          child: CalendarScreen(
+            creatingAt: _creatingAt,
+            onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
+          ),
         ),
         _KeepAlive(
           child: HomeScreen(
             todayListKey: _todayListKey,
             pendingListKey: _pendingListKey,
+            creatingAt: _creatingAt,
             onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
           ),
         ),
@@ -310,6 +318,7 @@ class _ShellScreenState extends State<ShellScreen> {
             categories: controller.activeCategories,
             durationFor: controller.suggestedDurationFor,
             now: () => controller.now,
+            onCreatingAt: (start) => _creatingAt.value = start,
             onPlan: (draft) => AppFlows.plan(context, draft),
             onSaveNote: (title) => AppFlows.saveNote(context, title),
           ),

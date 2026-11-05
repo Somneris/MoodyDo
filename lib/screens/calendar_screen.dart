@@ -5,6 +5,7 @@
 //   state/app_controller.dart, theme/app_theme.dart, widgets/day_timeline.dart,
 //   widgets/home_components.dart, widgets/input_bar.dart, widgets/ui_kit.dart,
 //   paquete provider
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -22,7 +23,10 @@ import 'flows.dart';
 /// Calendario: semana o mes para elegir el día y la rejilla de 24 horas de ese
 /// día. Tocar un espacio vacío abre la creación a esa hora.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.onCreateAt});
+  const CalendarScreen({super.key, required this.onCreateAt, this.creatingAt});
+
+  /// Hora en la que se está creando una actividad, para señalarla en la rejilla.
+  final ValueListenable<DateTime?>? creatingAt;
 
   /// Abre la creación con esa fecha y hora.
   final ValueChanged<DateTime> onCreateAt;
@@ -297,13 +301,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
               controller: _gridScroll,
               padding: const EdgeInsets.fromLTRB(12, 8, 16, kFloatingBarClearance),
               children: [
-                DayGrid(
-                  day: selected,
-                  tasks: dayTasks,
-                  now: controller.now,
-                  routines: controller.routinesOn(selected),
-                  onOpen: (task) => AppFlows.openTask(context, task),
-                  onCreateAt: widget.onCreateAt,
+                ValueListenableBuilder<DateTime?>(
+                  valueListenable: widget.creatingAt ?? const _NoSlot(),
+                  builder: (context, creatingAt, _) => DayGrid(
+                    day: selected,
+                    tasks: dayTasks,
+                    now: controller.now,
+                    routines: controller.routinesOn(selected),
+                    creatingAt: creatingAt,
+                    onOpen: (task) => AppFlows.openTask(context, task),
+                    onCreateAt: widget.onCreateAt,
+                  ),
                 ),
               ],
             ),
@@ -325,6 +333,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
     );
   }
+}
+
+class _NoSlot extends ValueListenable<DateTime?> {
+  const _NoSlot();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+
+  @override
+  DateTime? get value => null;
 }
 
 /// Día de la vista mensual (más compacto que el de la tira semanal).

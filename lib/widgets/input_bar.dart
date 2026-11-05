@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import '../models/task.dart';
 import '../services/input_interpreter_service.dart';
 import '../theme/app_theme.dart';
-import 'moody_orb.dart';
 import 'task_fields.dart';
 
 /// Espacio inferior que dejan las listas para que la barra flotante no tape
@@ -27,7 +26,11 @@ class InputBar extends StatefulWidget {
     required this.categories,
     this.durationFor,
     this.now,
+    this.onCreatingAt,
   });
+
+  /// Hora en la que se está creando una actividad, para señalarla en el día.
+  final ValueChanged<DateTime?>? onCreatingAt;
 
   /// Envía el borrador al algoritmo. Devuelve `true` si quedó guardado.
   final Future<bool> Function(Task task) onPlan;
@@ -54,16 +57,28 @@ class InputBarState extends State<InputBar> {
   TaskType _type = TaskType.task;
   bool _saving = false;
 
-  /// Lo que la esfera le pide al usuario, por ejemplo el dato que falta.
+  /// Lo que falta por completar, tras intentar enviar.
   String? _message;
-  FieldGroup? _openGroup;
-  TimeTab? _openTab;
-  int _openRequest = 0;
+  bool _showMissing = false;
+
+  /// El usuario eligió "No lo sé" para la duración.
+  bool _durationUnknown = false;
+
+  /// Sugerencias de categoría que el usuario descartó para este texto.
+  final Set<String> _dismissedSuggestions = {};
 
   /// Valores elegidos a mano; tienen prioridad sobre lo interpretado del texto.
   final Map<TaskField, Task> _overrides = {};
 
   double _lastKeyboard = 0;
+
+  /// La creación empezó tocando un espacio del día.
+  bool _fromSlot = false;
+
+  void _publishSlot(DateTime? start) {
+    if (start == null) _fromSlot = false;
+    widget.onCreatingAt?.call(start);
+  }
 
   bool get _hasText => _controller.text.trim().isNotEmpty;
   bool get _expanded => _hasText || _overrides.isNotEmpty;
@@ -91,7 +106,9 @@ class InputBarState extends State<InputBar> {
       _overrides[TaskField.date] = placed;
       _overrides[TaskField.time] = placed;
       _message = null;
+      _fromSlot = true;
     });
+    _publishSlot(start);
     _focusNode.requestFocus();
   }
 
@@ -118,8 +135,7 @@ class InputBarState extends State<InputBar> {
   }
 
   /// La duración se escribió, se eligió o se marcó "No lo sé".
-  bool _durationDecided(Task draft) =>
-      draft.hasKnownDuration || _overrides.containsKey(TaskField.duration);
+  bool _durationDecided(Task draft) => draft.hasKnownDuration || _durationUnknown;
 
   @override
   void dispose() {
@@ -134,61 +150,48 @@ class InputBarState extends State<InputBar> {
       _overrides.clear();
       _type = TaskType.task;
       _message = null;
-      _openGroup = null;
-      _openTab = null;
+      _showMissing = false;
+      _durationUnknown = false;
+      _dismissedSuggestions.clear();
     });
+    _publishSlot(null);
   }
 
-  void _ask(String message, FieldGroup group, [TimeTab? tab]) => setState(() {
-    _message = message;
-    _openGroup = group;
-    _openTab = tab;
-    _openRequest++;
-  });
+  /// Datos obligatorios pendientes, nombrados para decírselos al usuario. Son los
+  /// mismos de `Task.validateForPlanning`, más decidir la duración de una tarea.
+  List<(String, FieldGroup?)> _missingFields(Task draft) => [
+    if (draft.title.trim().isEmpty) ('qué quieres hacer', null),
+    if (draft.category == null) ('la categoría', FieldGroup.category),
+    if (draft.importance == null) ('la prioridad', FieldGroup.priority),
+    if (draft.satisfaction == null) ('la satisfacción', FieldGroup.satisfaction),
+    if (draft.isEvent) ...[
+      if (draft.scheduledDate == null) ('la fecha', FieldGroup.time),
+      if (!draft.allDay && draft.scheduledHour == null) ('la hora de inicio', FieldGroup.time),
+      if (!draft.allDay && !draft.hasKnownDuration) ('la hora de fin', FieldGroup.time),
+    ] else if (!_durationDecided(draft))
+      ('la duración', FieldGroup.time),
+  ];
 
-  /// Revisa lo que falta y lo pregunta sin cerrar nada. Devuelve `true` si el
-  /// borrador se puede enviar al algoritmo.
-  bool _validate(Task draft) {
-    if (draft.title.trim().isEmpty) {
-      setState(() => _message = 'Cuéntame qué quieres hacer.');
-      return false;
-    }
-    if (draft.category == null) {
-      _ask('¿En qué categoría va?', FieldGroup.category);
-      return false;
-    }
-    if (draft.importance == null) {
-      _ask('¿Qué prioridad tiene?', FieldGroup.priority);
-      return false;
-    }
-    if (draft.satisfaction == null) {
-      _ask('¿Cómo te hace sentir?', FieldGroup.satisfaction);
-      return false;
-    }
-    if (draft.isEvent) {
-      if (draft.scheduledDate == null) {
-        _ask('¿Qué día es?', FieldGroup.time, TimeTab.date);
-        return false;
-      }
-      if (!draft.allDay && draft.scheduledHour == null) {
-        _ask('¿A qué hora empieza?', FieldGroup.time, TimeTab.start);
-        return false;
-      }
-      if (!draft.allDay && !draft.hasKnownDuration) {
-        _ask('¿A qué hora termina?', FieldGroup.time, TimeTab.end);
-        return false;
-      }
-    } else if (!_durationDecided(draft)) {
-      _ask('¿Cuánto te tomará? Puedes elegir «No lo sé».', FieldGroup.time, TimeTab.duration);
-      return false;
-    }
-    return true;
+  static String _pendingMessage(List<String> names) {
+    final list = names.length == 1
+        ? names.single
+        : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+    return names.first == 'qué quieres hacer' && names.length == 1
+        ? 'Cuéntame qué quieres hacer.'
+        : 'Todavía necesitas indicar $list.';
   }
 
   Future<void> _plan() async {
     if (_saving) return;
     final draft = _draft;
-    if (!_validate(draft)) return;
+    final missing = _missingFields(draft);
+    if (missing.isNotEmpty) {
+      setState(() {
+        _showMissing = true;
+        _message = _pendingMessage([for (final (name, _) in missing) name]);
+      });
+      return;
+    }
     _focusNode.unfocus();
     setState(() {
       _saving = true;
@@ -223,13 +226,17 @@ class InputBarState extends State<InputBar> {
     _overrides.remove(TaskField.flexibility);
     _overrides.remove(TaskField.allDay);
     _message = null;
+    _showMissing = false;
   });
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final draft = _draft;
-    final summary = fieldsSummary(draft, widget.now?.call());
+    final pending = _missingFields(draft);
+    final missingGroups = _showMissing
+        ? {for (final (_, group) in pending) ?group}
+        : const <FieldGroup>{};
     return Focus(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
@@ -267,42 +274,47 @@ class InputBarState extends State<InputBar> {
                                     _message!,
                                     key: const ValueKey('input-message'),
                                     textAlign: TextAlign.center,
-                                    style: AppText.cardTitle.copyWith(color: AppColors.electricBlue),
+                                    style: AppText.caption.copyWith(color: AppColors.flame, fontWeight: FontWeight.w800),
                                   ),
                                 ),
                               Text(
-                                draft.title.isEmpty ? '¿Qué quieres hacer?' : draft.title,
+                                draft.title.isEmpty ? 'Nueva actividad' : draft.title,
                                 key: const ValueKey('input-preview-title'),
                                 textAlign: TextAlign.center,
                                 style: AppText.cardTitle.copyWith(
                                   color: draft.title.isEmpty ? moody.textMuted : moody.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                summary,
-                                key: const ValueKey('input-preview-summary'),
-                                textAlign: TextAlign.center,
-                                style: AppText.caption.copyWith(color: moody.textSecondary),
-                              ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               TaskFieldsEditor(
                                 key: const ValueKey('input-fields'),
                                 task: draft,
                                 now: widget.now?.call(),
                                 categories: widget.categories,
-                                suggestedCategory: _interpreter.suggestCategory(_controller.text, widget.categories),
+                                suggestedCategories: [
+                                  for (final name in _interpreter.suggestCategories(_controller.text, widget.categories))
+                                    if (!_dismissedSuggestions.contains(name)) name,
+                                ],
+                                onDismissSuggestion: (name) => setState(() => _dismissedSuggestions.add(name)),
                                 suggestedDuration: widget.durationFor?.call(draft.category),
-                                openGroup: _openGroup,
-                                openTab: _openTab,
-                                openRequest: _openRequest,
-                                onCategoryPicked: _focusNode.requestFocus,
-                                onChanged: (field, updated) => setState(() {
-                                  _overrides[field] = updated;
-                                  // Elegir una hora también fija la fecha usada.
-                                  if (field == TaskField.time) _overrides[TaskField.date] = updated;
+                                durationUnknown: _durationUnknown,
+                                onDurationUnknown: (value) => setState(() {
+                                  _durationUnknown = value;
                                   _message = null;
                                 }),
+                                missing: missingGroups,
+                                onCategoryPicked: _focusNode.requestFocus,
+                                onChanged: (field, updated) {
+                                  setState(() {
+                                    _overrides[field] = updated;
+                                    // Elegir una hora también fija la fecha usada.
+                                    if (field == TaskField.time && updated.scheduledDate != null) {
+                                      _overrides[TaskField.date] = updated;
+                                    }
+                                    _message = null;
+                                  });
+                                  if (_fromSlot) _publishSlot(_draft.scheduledStart);
+                                },
                               ),
                               Wrap(
                                 alignment: WrapAlignment.center,
@@ -336,6 +348,7 @@ class InputBarState extends State<InputBar> {
 
   Widget _bar(BuildContext context, MoodyColors moody) {
     final isTask = _type == TaskType.task;
+    final ready = _missingFields(_draft).isEmpty;
     return Container(
       key: const ValueKey('task-input-bar'),
       decoration: AppSurfaces.raised(context, radius: 28, depth: 6),
@@ -406,19 +419,25 @@ class InputBarState extends State<InputBar> {
           ),
           const SizedBox(width: 6),
           Tooltip(
-            message: 'Planificar con MoodyDo',
-            child: Opacity(
-              opacity: _expanded ? 1 : 0.8,
-              child: Semantics(
-                button: true,
-                label: 'Planificar con MoodyDo',
-                child: GestureDetector(
-                  key: const ValueKey('plan-orb'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _plan,
-                  child: IgnorePointer(
-                    child: MoodyOrb(size: 44, thinking: _saving),
+            message: 'Crear actividad',
+            child: Semantics(
+              button: true,
+              enabled: ready,
+              label: 'Crear actividad',
+              child: GestureDetector(
+                key: const ValueKey('plan-send'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _plan,
+                child: AnimatedContainer(
+                  duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+                  width: 42,
+                  height: 42,
+                  // Atenuado mientras falten datos; tocarlo explica cuáles.
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: ready ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.28),
                   ),
+                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
                 ),
               ),
             ),
