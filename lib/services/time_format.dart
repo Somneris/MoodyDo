@@ -3,8 +3,8 @@
 //   main.dart, screens/notes_screen.dart, screens/onboarding_screen.dart,
 //   screens/profile_screen.dart, services/notification_service.dart,
 //   state/device_preferences.dart, widgets/day_timeline.dart,
-//   widgets/routine_editor.dart, widgets/sleep_editor.dart,
-//   widgets/task_fields.dart, widgets/ui_kit.dart
+//   widgets/input_bar.dart, widgets/routine_editor.dart, widgets/sleep_editor.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Dart puro. Toda hora visible pasa por aquí.
 class TimeFormat {

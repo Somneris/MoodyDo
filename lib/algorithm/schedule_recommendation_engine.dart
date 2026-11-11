@@ -357,7 +357,7 @@ class ScheduleRecommendationEngine {
     final weekday = _weekdayFromDateTime(preferredStart);
     final startMinutes = preferredStart.hour * 60 + preferredStart.minute;
     final endMinutes = startMinutes + durationMinutes;
-    final fitsInUsualAvailability = profile.usualAvailability.any(
+    final fitsInUsualAvailability = profile.planningAvailability.any(
       (range) =>
           range.weekdays.contains(weekday) &&
           startMinutes >= range.startMinuteOfDay &&

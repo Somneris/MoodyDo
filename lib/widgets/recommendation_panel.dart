@@ -3,7 +3,7 @@
 // Usado por: screens/flows.dart
 // Depende de: algorithm/plan_advisor.dart, models/task.dart, services/haptics.dart,
 //   services/input_interpreter_service.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/sheets.dart,
+//   theme/app_theme.dart, widgets/moody_leaf.dart, widgets/sheets.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Nada se guarda hasta que el usuario elige; si falla, permite reintentar.
 import 'dart:async';
@@ -16,7 +16,7 @@ import '../services/haptics.dart';
 import '../services/input_interpreter_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import 'moody_orb.dart';
+import 'moody_leaf.dart';
 import 'sheets.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
@@ -204,7 +204,7 @@ class _RecommendationPanelState extends State<RecommendationPanel> {
       title: _task.title,
       children: [
         Center(
-          child: MoodyOrb(
+          child: MoodyLeaf(
             size: _stage == _Stage.results ? 64 : 96,
             thinking: _stage == _Stage.planning,
             pulseToken: _stage.index + (_saving ? 10 : 0),

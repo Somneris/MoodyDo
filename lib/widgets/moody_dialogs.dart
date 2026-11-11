@@ -2,7 +2,7 @@
 //   con una vencida, energía baja y descansos.
 // Usado por: screens/flows.dart
 // Depende de: models/category.dart, models/task.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/moody_orb.dart, widgets/sheets.dart,
+//   theme/app_theme.dart, widgets/moody_leaf.dart, widgets/sheets.dart,
 //   widgets/ui_kit.dart
 // Notas: Solo preguntan; flows.dart aplica el resultado.
 import 'package:flutter/material.dart';
@@ -11,7 +11,7 @@ import '../models/category.dart';
 import '../models/task.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import 'moody_orb.dart';
+import 'moody_leaf.dart';
 import 'sheets.dart';
 import 'ui_kit.dart';
 
@@ -32,7 +32,7 @@ class _OrbDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: MoodyOrb(size: 64)),
+          const Center(child: MoodyLeaf(size: 64)),
           const SizedBox(height: 10),
           Text(
             message,

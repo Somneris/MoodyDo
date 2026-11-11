@@ -1,7 +1,7 @@
 // Qué hace: Panel del registro diario de energía y ánimo.
 // Usado por: screens/flows.dart, screens/shell_screen.dart
 // Depende de: models/daily_log.dart, services/haptics.dart,
-//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_orb.dart,
+//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_leaf.dart,
 //   widgets/sheets.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +10,7 @@ import '../models/daily_log.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import 'moody_orb.dart';
+import 'moody_leaf.dart';
 import 'sheets.dart';
 
 /// Registro de inicio del día: energía (obligatoria si se guarda) y ánimo
@@ -53,6 +53,7 @@ class _DailyCheckInPanelState extends State<DailyCheckInPanel> {
     DailyMood.neutral => (Icons.sentiment_neutral_rounded, 'Normal'),
     DailyMood.low => (Icons.sentiment_dissatisfied_rounded, 'Bajo'),
     DailyMood.stressed => (Icons.sentiment_very_dissatisfied_rounded, 'Estresado'),
+    DailyMood.tired => (Icons.bedtime_rounded, 'Cansado'),
   };
 
   Future<void> _save() async {
@@ -107,7 +108,7 @@ class _DailyCheckInPanelState extends State<DailyCheckInPanel> {
         ),
       ],
       children: [
-        Center(child: MoodyOrb(size: 120, energy: _energy / 100, pulseToken: (_energy / 10).round())),
+        Center(child: MoodyLeaf(size: 120, energy: _energy / 100, pulseToken: (_energy / 10).round())),
         Center(
           child: Text(
             '${_energy.round()}%',

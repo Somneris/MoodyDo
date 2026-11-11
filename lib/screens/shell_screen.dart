@@ -313,14 +313,17 @@ class _ShellScreenState extends State<ShellScreen> {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: InputBar(
-            key: _inputBarKey,
-            categories: controller.activeCategories,
-            durationFor: controller.suggestedDurationFor,
-            now: () => controller.now,
-            onCreatingAt: (start) => _creatingAt.value = start,
-            onPlan: (draft) => AppFlows.plan(context, draft),
-            onSaveNote: (title) => AppFlows.saveNote(context, title),
+          // Con un contexto bajo FlyTargets para poder navegar tras crear.
+          child: Builder(
+            builder: (context) => InputBar(
+              key: _inputBarKey,
+              categories: controller.activeCategories,
+              durationFor: controller.suggestedDurationFor,
+              now: () => controller.now,
+              onCreatingAt: (start) => _creatingAt.value = start,
+              onPlan: (draft) => AppFlows.plan(context, draft),
+              onSaveNote: (title) => AppFlows.saveNote(context, title),
+            ),
           ),
         ),
       ),

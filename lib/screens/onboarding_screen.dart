@@ -5,8 +5,8 @@
 //   models/user_profile.dart, services/haptics.dart, services/time_format.dart,
 //   state/app_controller.dart, theme/app_theme.dart,
 //   widgets/ambient_background.dart, widgets/category_share_editor.dart,
-//   widgets/moody_orb.dart, widgets/routine_editor.dart, widgets/sleep_editor.dart,
-//   widgets/ui_kit.dart, paquete provider
+//   widgets/moody_leaf.dart, widgets/routine_editor.dart,
+//   widgets/sleep_editor.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Al repetirlo se conservan el historial y la memoria.
 import 'dart:async';
 
@@ -22,7 +22,7 @@ import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/category_share_editor.dart';
-import '../widgets/moody_orb.dart';
+import '../widgets/moody_leaf.dart';
 import '../widgets/routine_editor.dart';
 import '../widgets/sleep_editor.dart';
 import '../widgets/ui_kit.dart';
@@ -314,7 +314,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  MoodyOrb(
+                  MoodyLeaf(
                     size: _preparing ? 120 : (_step == 0 || _step > _questions ? 150 : 96),
                     thinking: _preparing && !_saved,
                     pulseToken: _pulse,

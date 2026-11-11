@@ -6,12 +6,16 @@
 //   screens/profile_screen.dart, screens/streak_screen.dart,
 //   widgets/category_share_editor.dart, widgets/day_timeline.dart,
 //   widgets/demo_seed_section.dart, widgets/home_components.dart,
-//   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
-//   widgets/profile_section.dart, widgets/recommendation_panel.dart,
-//   widgets/routine_editor.dart, widgets/sheets.dart, widgets/sleep_editor.dart,
-//   widgets/sync_section.dart, widgets/task_fields.dart, widgets/task_sheets.dart
-// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart
+//   widgets/input_bar.dart, widgets/moody_dialogs.dart,
+//   widgets/notifications_panel.dart, widgets/profile_section.dart,
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/sheets.dart, widgets/sleep_editor.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart
+// Depende de: models/task.dart, services/category_style.dart,
+//   services/time_format.dart, theme/app_theme.dart
 import 'package:flutter/material.dart';
+
+import '../services/category_style.dart';
 
 import '../models/task.dart';
 import '../services/time_format.dart';
@@ -439,15 +443,10 @@ class TaskLabels {
   static Color categoryColor(String? category) {
     final key = category?.trim().toLowerCase() ?? '';
     if (key.isEmpty) return AppColors.moodNeutral;
-    if (key.contains('trab')) return AppColors.amber;
-    if (key.contains('estud') || key.contains('univ')) return AppColors.electricBlue;
-    if (key.contains('ocio') || key.contains('recre')) return const Color(0xFFB65CFF);
-    if (key.contains('deber') || key.contains('casa') || key.contains('hogar')) return AppColors.leafDeep;
-    if (key.contains('person') || key.contains('salud')) return AppColors.leaf;
-    // Otras categorías: un color estable según el nombre.
-    const palette = [AppColors.cyan, AppColors.flame, Color(0xFFEC4899), Color(0xFF6366F1)];
-    return palette[key.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % palette.length];
+    return CategoryStyle.colorOf(category);
   }
+
+  static IconData categoryIcon(String? category) => CategoryStyle.iconOf(category);
 
   static String time(DateTime value) => TimeFormat.clock(value);
 

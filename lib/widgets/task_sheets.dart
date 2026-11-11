@@ -1,18 +1,19 @@
 // Qué hace: Panel de detalles de una tarea, evento o nota: se edita en el sitio y
 //   ofrece completar, reprogramar, planificar o eliminar.
 // Usado por: screens/flows.dart
-// Depende de: models/task.dart, theme/app_theme.dart, widgets/sheets.dart,
-//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
+//   widgets/sheets.dart, widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: No guarda nada; devuelve la acción a flows.dart.
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 import 'sheets.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
 
-enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete }
+enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete, goHome, goCalendar }
 
 /// Resultado del panel de detalles: la acción y la tarea con las ediciones.
 class TaskDetailResult {
@@ -31,11 +32,15 @@ class TaskDetailResult {
 /// muestran en gris. Nada se guarda hasta pulsar "Guardar" (o una acción que
 /// guarda primero las ediciones).
 class TaskDetailPanel extends StatefulWidget {
-  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const []});
+  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false});
 
   final Task task;
   final DateTime? now;
   final List<String> categories;
+
+  /// Se acaba de crear: se muestra para comprobar que todo quedó bien, con
+  /// accesos al Home y al Calendario.
+  final bool justCreated;
 
   @override
   State<TaskDetailPanel> createState() => _TaskDetailPanelState();
@@ -74,6 +79,15 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
 
   bool get _edited => _current.toJson().toString() != widget.task.toJson().toString();
 
+  /// Qué quedó registrado, en una línea.
+  String _createdSummary(Task task) {
+    if (task.isNote) return 'Nota guardada.';
+    final start = task.scheduledStart;
+    if (start != null) return 'Quedó para ${TaskLabels.day(start, today: widget.now).toLowerCase()} a las ${TimeFormat.clock(start)}.';
+    if (task.scheduledDate != null) return 'Quedó para ${TaskLabels.day(task.scheduledDate!, today: widget.now).toLowerCase()}, sin hora.';
+    return 'Quedó en pendientes, sin fecha.';
+  }
+
   void _finish(TaskDetailAction action) {
     final task = _current;
     if (action == TaskDetailAction.plan || action == TaskDetailAction.reschedule) {
@@ -104,7 +118,22 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
         TaskStatus.cancelled => 'Cancelada',
         _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
       },
-      actions: _confirmDelete
+      actions: widget.justCreated && !_confirmDelete && !edited
+          ? [
+              TextButton.icon(
+                key: const ValueKey('detail-go-calendar'),
+                onPressed: () => _finish(TaskDetailAction.goCalendar),
+                icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                label: const Text('Ver en calendario'),
+              ),
+              FilledButton.icon(
+                key: const ValueKey('detail-go-home'),
+                onPressed: () => _finish(TaskDetailAction.goHome),
+                icon: const Icon(Icons.home_rounded, size: 18),
+                label: const Text('Ir al inicio'),
+              ),
+            ]
+          : _confirmDelete
           ? [
               TextButton(onPressed: () => setState(() => _confirmDelete = false), child: const Text('Conservar')),
               FilledButton(
@@ -156,6 +185,25 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               ],
             ],
       children: [
+        if (widget.justCreated)
+          Container(
+            key: const ValueKey('detail-created'),
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: AppSurfaces.tonal(AppColors.leaf, radius: 14, alpha: 0.12),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, color: AppColors.leafDeep, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _createdSummary(task),
+                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (_confirmDelete)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -173,13 +221,12 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           decoration: const InputDecoration(isDense: true, hintText: 'Título'),
         ),
         const SizedBox(height: 10),
-        ...[
+        if (!task.isNote || _error != null) ...[
           TaskFieldsEditor(
             task: _draft,
             now: widget.now,
             categories: widget.categories,
-            openGroup: _error == null ? null : _missingGroup(task),
-            openRequest: _error == null ? 0 : 1,
+            missing: _error == null ? const {} : {?_missingGroup(task)},
             onChanged: (field, updated) => setState(() {
               _draft = applyTaskField(_draft, updated, field);
               if (field == TaskField.time) _draft = applyTaskField(_draft, updated, TaskField.date);
@@ -250,8 +297,9 @@ Future<TaskDetailResult?> showTaskDetail(
   Task task, {
   DateTime? now,
   List<String> categories = const [],
+  bool justCreated = false,
 }) => showMoodyDialog<TaskDetailResult>(
   context,
   maxWidth: 480,
-  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories),
+  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated),
 );

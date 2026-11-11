@@ -66,6 +66,7 @@ class PlanOption {
     this.date,
     this.moves = const [],
     this.score,
+    this.outsideHours,
   });
 
   final PlanOptionKind kind;
@@ -79,6 +80,10 @@ class PlanOption {
   /// Movimientos que el usuario autoriza al elegir esta opción.
   final List<ReplanningChange> moves;
   final double? score;
+
+  /// `sleep` o `routine` si el usuario la quiere en su horario de sueño o dentro
+  /// de una rutina. Se permite, pero el algoritmo nunca lo propone.
+  final String? outsideHours;
 }
 
 class PlanDecision {
@@ -93,6 +98,7 @@ class PlanDecision {
     this.marginMinutes = 0,
     this.suggestedDuration,
     this.overloaded = false,
+    this.estimatedDuration,
   });
 
   final PlanStatus status;
@@ -111,6 +117,24 @@ class PlanDecision {
   /// Duración sugerida por el historial; el usuario debe confirmarla.
   final int? suggestedDuration;
   final bool overloaded;
+
+  /// Duración que se estimó porque la tarea no la tenía.
+  final int? estimatedDuration;
+
+  /// La misma decisión con una observación más al principio.
+  PlanDecision withNotice(String notice, int estimate) => PlanDecision(
+    status: status,
+    message: message,
+    notices: [notice, ...notices],
+    options: options,
+    conflicts: conflicts,
+    previous: previous,
+    next: next,
+    marginMinutes: marginMinutes,
+    suggestedDuration: suggestedDuration,
+    overloaded: overloaded,
+    estimatedDuration: estimate,
+  );
 }
 
 /// Propuesta para aprovechar un espacio que quedó libre.
@@ -140,6 +164,10 @@ class PlanAdvisor {
   /// Energía proyectada bajo la que se advierte en tareas exigentes.
   static const lowEnergyWarning = 30.0;
 
+  /// Duración que se usa para buscar horario si la tarea no la tiene y su
+  /// categoría aún no tiene historial.
+  static const defaultEstimateMinutes = 60;
+
   static const _nearbyStep = Duration(minutes: 15);
   static const _maxOptions = 3;
 
@@ -161,6 +189,19 @@ class PlanAdvisor {
 
     if (draft.isEvent && draft.allDay) {
       return _evaluateAllDay(draft, others, profile);
+    }
+    // La duración de una tarea es opcional: sin ella se busca horario con lo que
+    // suele tomar esa categoría (o una hora) y se avisa que es una estimación.
+    if (!draft.hasKnownDuration && !draft.isEvent) {
+      final estimate = memory.suggestedDuration(draft.category) ?? defaultEstimateMinutes;
+      final decision = evaluate(
+        draft: draft.copyWith(durationMinutes: estimate),
+        agenda: agenda,
+        profile: profile,
+        now: now,
+        energyState: energyState,
+      );
+      return decision.withNotice('Usé $estimate min como duración estimada. Puedes cambiarla cuando quieras.', estimate);
     }
     if (!draft.hasKnownDuration) {
       final suggested = memory.suggestedDuration(draft.category);
@@ -291,6 +332,29 @@ class PlanAdvisor {
       ?_reagendaNotice(draft),
     ];
 
+    if (routine != null && fixed.isEmpty && flexible.isEmpty) {
+      final alternatives = _alternatives(base, requested, windows, others, profile, now, energy, margin, const {});
+      return PlanDecision(
+        status: PlanStatus.conflictFixed,
+        message: 'A esa hora tienes tu rutina «$routine». Te propongo otros momentos, aunque puedes agendarla igual.',
+        notices: notices,
+        options: [
+          ...alternatives.take(_maxOptions - 1),
+          PlanOption(
+            kind: PlanOptionKind.requested,
+            label: 'Agendar de todas formas · ${_formatSlot(slot)}',
+            reason: 'Coincide con tu rutina «$routine».',
+            slot: slot,
+            outsideHours: 'routine',
+          ),
+        ],
+        previous: neighbours.previous,
+        next: neighbours.next,
+        marginMinutes: margin,
+        overloaded: load.overloaded,
+      );
+    }
+
     if (routine != null || fixed.isNotEmpty) {
       final blocker = fixed.isNotEmpty ? fixed.first.title : routine!;
       final options = _alternatives(base, requested, windows, others, profile, now, energy, margin, const {});
@@ -324,11 +388,13 @@ class PlanAdvisor {
       );
     }
 
+    final asleep = _sleepsDuring(profile, slot);
     final requestedOption = PlanOption(
       kind: PlanOptionKind.requested,
-      label: _formatSlot(slot),
-      reason: 'La hora que pediste está libre.',
+      label: asleep ? 'Agendar de todas formas · ${_formatSlot(slot)}' : _formatSlot(slot),
+      reason: asleep ? 'Es tu horario de sueño.' : 'La hora que pediste está libre.',
       slot: slot,
+      outsideHours: asleep ? 'sleep' : null,
     );
     if (notices.isEmpty) {
       return PlanDecision(
@@ -666,7 +732,7 @@ class PlanAdvisor {
   ({bool overloaded}) _dayLoad(Task draft, List<Task> others, UserProfile profile, DateTime day) {
     final weekday = Weekday.values[day.weekday - 1];
     var available = 0;
-    for (final range in profile.usualAvailability) {
+    for (final range in profile.planningAvailability) {
       if (range.weekdays.contains(weekday)) {
         available += range.endMinuteOfDay - range.startMinuteOfDay;
       }
@@ -688,12 +754,19 @@ class PlanAdvisor {
     return 'Terminaría después de su fecha límite.';
   }
 
+  /// La actividad empieza o termina dentro del horario de sueño.
+  static bool _sleepsDuring(UserProfile profile, AvailableSlot slot) =>
+      profile.sleepsAt(slot.start) || profile.sleepsAt(slot.end.subtract(const Duration(minutes: 1)));
+
   String? _outOfHoursNotice(Task draft, UserProfile profile, AvailableSlot slot) {
-    if (profile.usualAvailability.isEmpty) return null;
+    if (_sleepsDuring(profile, slot)) {
+      return 'Es tu horario de sueño. Si es algo importante, puedes agendarla igual.';
+    }
+    if (profile.planningAvailability.isEmpty) return null;
     final weekday = Weekday.values[slot.start.weekday - 1];
     final from = slot.start.hour * 60 + slot.start.minute;
     final to = from + slot.end.difference(slot.start).inMinutes;
-    final inside = profile.usualAvailability.any(
+    final inside = profile.planningAvailability.any(
       (range) =>
           range.weekdays.contains(weekday) &&
           range.startMinuteOfDay <= from &&

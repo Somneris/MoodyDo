@@ -142,6 +142,10 @@ class Task {
   /// Cuándo se creó. Las notas lo muestran; los datos antiguos no lo tienen.
   final DateTime? createdAt;
 
+  /// Primer horario que se le asignó. Si cambia después, la tarea se muestra
+  /// como reprogramada frente a este.
+  final DateTime? originalScheduledStart;
+
   Task({
     required this.id,
     required this.title,
@@ -181,6 +185,7 @@ class Task {
     this.reagendaCount = 0,
     this.statsRecorded = false,
     this.createdAt,
+    this.originalScheduledStart,
   });
 
   Task copyWith({
@@ -222,6 +227,7 @@ class Task {
     int? reagendaCount,
     bool? statsRecorded,
     DateTime? createdAt,
+    DateTime? originalScheduledStart,
     bool clearResolution = false,
     bool clearConfirmedAt = false,
     bool clearScheduledDate = false,
@@ -304,6 +310,7 @@ class Task {
       reagendaCount: reagendaCount ?? this.reagendaCount,
       statsRecorded: statsRecorded ?? this.statsRecorded,
       createdAt: createdAt ?? this.createdAt,
+      originalScheduledStart: originalScheduledStart ?? this.originalScheduledStart,
     );
   }
 
@@ -449,6 +456,7 @@ class Task {
     'reagendaCount': reagendaCount,
     'statsRecorded': statsRecorded,
     'createdAt': createdAt?.toUtc().toIso8601String(),
+    'originalScheduledStart': originalScheduledStart?.toUtc().toIso8601String(),
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -501,6 +509,7 @@ class Task {
     reagendaCount: (json['reagendaCount'] as num?)?.toInt() ?? 0,
     statsRecorded: json['statsRecorded'] as bool? ?? false,
     createdAt: _dateTimeValue(json['createdAt'])?.toLocal(),
+    originalScheduledStart: _dateTimeValue(json['originalScheduledStart'])?.toLocal(),
   );
 
   static DateTime? _dateTimeValue(Object? value) =>

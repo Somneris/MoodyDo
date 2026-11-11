@@ -4,7 +4,7 @@
 //   services/daily_log_repository.dart, services/retention_service.dart,
 //   state/app_controller.dart, sync/sync_service.dart, widgets/daily_check_in.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
-enum DailyMood { great, good, neutral, low, stressed }
+enum DailyMood { great, good, neutral, low, stressed, tired }
 
 class DailyLog {
   DailyLog({

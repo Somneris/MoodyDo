@@ -56,7 +56,7 @@ void main() {
     );
   });
 
-  test('returns no recommendations when availability is not configured', () {
+  test('without configured availability it still recommends within awake hours', () {
     final recommendations = ScheduleRecommendationEngine().recommend(
       task: task,
       profile: UserProfile(),
@@ -64,7 +64,7 @@ void main() {
       now: now,
     );
 
-    expect(recommendations, isEmpty);
+    expect(recommendations, isNotEmpty);
   });
 
   test('does not return slots that cannot finish before the deadline', () {

@@ -67,10 +67,6 @@ flutter:
   uses-material-design: true
 
   # Shaders de fragmentos para la esfera y el fondo ambiental animados.
-  shaders:
-    - shaders/orb.frag
-    - shaders/ambient.frag
-
   assets:
     - assets/sounds/
 

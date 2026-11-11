@@ -23,10 +23,12 @@ import 'package:moodydo/state/device_preferences.dart';
 import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/screens/welcome_screen.dart';
 import 'package:moodydo/theme/app_theme.dart';
+import 'package:moodydo/widgets/input_bar.dart';
+import 'package:moodydo/algorithm/plan_advisor.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
-import 'package:moodydo/widgets/moody_orb.dart';
+import 'package:moodydo/widgets/moody_leaf.dart';
 import 'package:moodydo/widgets/profile_charts.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
 import 'package:moodydo/widgets/task_sheets.dart';
@@ -147,17 +149,14 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 /// Completa los datos obligatorios para planificar.
 Future<void> _fillRequired(WidgetTester tester, {String category = 'Estudio'}) async {
-  await _tapKey(tester, 'field-category');
   await _tapKey(tester, 'category-$category');
   await _tapKey(tester, 'field-priority');
-  await _tapKey(tester, 'option-Media');
-  await _tapKey(tester, 'field-satisfaction');
-  await _tapKey(tester, 'option-Me da igual');
+  await _tapKey(tester, 'priority-2');
+  await _tapKey(tester, 'satisfaction-neutral');
 }
 
 Future<void> _setDuration(WidgetTester tester, int minutes) async {
-  await _tapKey(tester, 'field-time');
-  await _tapKey(tester, 'time-tab-duration');
+  await _tapKey(tester, 'field-duration');
   await _tapKey(tester, 'duration-type');
   await tester.enterText(find.byKey(const ValueKey('duration-manual')), '$minutes');
   await tester.pump();
@@ -207,7 +206,7 @@ void main() {
     await harness.addScheduled();
     await _pumpApp(tester, harness);
 
-    expect(find.byType(MoodyOrb), findsWidgets);
+    expect(find.byType(MoodyLeaf), findsWidgets);
     expect(find.byKey(const ValueKey('home-question')), findsOneWidget);
     expect(find.text('MoodyDo'), findsWidgets);
     expect(find.text('Escribir informe'), findsOneWidget);
@@ -225,7 +224,7 @@ void main() {
     await _pumpApp(tester, harness);
 
     await _tapKey(tester, 'free-09:00');
-    expect(find.descendant(of: find.byKey(const ValueKey('value-time')), matching: find.text('09:00')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('field-time')), matching: find.text('09:00')), findsOneWidget);
   });
 
   testWidgets('header and navigation stay in sync while jumping across pages', (tester) async {
@@ -468,13 +467,28 @@ void main() {
   });
 
   group('captura', () {
-    testWidgets('1. a note needs no category or schedule and stays out of planning', (tester) async {
+    Future<void> chooseKind(WidgetTester tester, String kind) async {
+      await tester.tap(find.byKey(const ValueKey('type-toggle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('type-$kind')).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseFirstOption(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('1. a note is chosen in the type selector and asks for nothing else', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
 
+      await chooseKind(tester, 'note');
+      expect(find.byKey(const ValueKey('input-fields')), findsNothing, reason: 'una nota no pide variables');
+      expect(find.byKey(const ValueKey('input-preview-type')), findsOneWidget);
       await _type(tester, 'Quiero comprar un cuaderno');
-      await _tapKey(tester, 'save-note');
+      await _pressOrb(tester);
 
       final note = (await harness.tasks.loadTasks()).single;
       expect(note.isNote, isTrue);
@@ -482,7 +496,6 @@ void main() {
       expect(note.category, isNull);
       expect(note.scheduledDate, isNull);
       expect(_mainFieldWidget(tester).controller!.text, isEmpty);
-      expect(find.text('Comprar un cuaderno'), findsNothing, reason: 'el Home es para planificar');
       await _openNotes(tester);
       expect(find.text('Comprar un cuaderno'), findsOneWidget);
       final date = tester.widget<Text>(find.byKey(ValueKey('note-date-${note.id}'))).data!;
@@ -508,11 +521,11 @@ void main() {
       await _openNotes(tester);
       await tester.tap(find.text('Comprar cuaderno'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('field-row')), findsNothing, reason: 'la nota no muestra variables');
       await _tapKey(tester, 'detail-plan');
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
-      await tester.pumpAndSettle();
+      await chooseFirstOption(tester);
 
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.isNote, isFalse);
@@ -530,8 +543,11 @@ void main() {
       await tester.pumpAndSettle();
       await _tapKey(tester, 'detail-plan');
       expect(find.text('Elige una categoría.'), findsOneWidget);
-      final descendant = find.descendant(of: find.byType(TaskDetailPanel), matching: find.byKey(const ValueKey('category-search')));
-      expect(descendant, findsOneWidget, reason: 'abre el control del dato que falta');
+      expect(
+        find.descendant(of: find.byType(TaskDetailPanel), matching: find.byKey(const ValueKey('category-row'))),
+        findsOneWidget,
+        reason: 'muestra los datos que faltan',
+      );
       expect((await harness.tasks.loadTasks()).single.isNote, isTrue);
     });
 
@@ -556,7 +572,7 @@ void main() {
       expect(task.scheduledHour, isNull);
     });
 
-    testWidgets('4. "No lo sé" saves a task without duration and invents nothing', (tester) async {
+    testWidgets('4. the duration is optional: without it the plan uses an estimate and says so', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
@@ -564,21 +580,27 @@ void main() {
       await _type(tester, 'Ordenar la habitación');
       await _fillRequired(tester, category: 'Deberes personales');
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la duración.'), findsOneWidget);
-      await _tapKey(tester, 'field-time');
-      await _tapKey(tester, 'duration-unknown');
-      expect(find.text('Duración: no lo sé'), findsOneWidget);
-      await _pressOrb(tester);
       await _settlePlanning(tester);
-      expect(find.text('¿Cuánto crees que te tomará?'), findsOneWidget);
-      // El panel de la esfera queda sobre la barra: se usa su propio control.
-      await tester.tap(find.descendant(of: find.byType(RecommendationPanel), matching: find.byKey(const ValueKey('duration-unknown'))));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('duración estimada'), findsOneWidget);
+      await chooseFirstOption(tester);
 
       final task = (await harness.tasks.loadTasks()).single;
-      expect(task.durationMinutes, isNull);
-      expect(task.scheduledDate, isNull);
-      expect(task.isActive, isTrue);
+      expect(task.durationMinutes, PlanAdvisor.defaultEstimateMinutes);
+      expect(task.scheduledStart, isNotNull);
+    });
+
+    testWidgets('"No lo sé" can be chosen for the duration', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+
+      await _type(tester, 'Ordenar la habitación');
+      await _tapKey(tester, 'field-duration');
+      await _tapKey(tester, 'duration-unknown');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('field-duration')), matching: find.text('No lo sé')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('5. an event takes its duration from start and end; it is fixed by default', (tester) async {
@@ -586,14 +608,12 @@ void main() {
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Cambiar a evento'));
-      await tester.pump();
+      await chooseKind(tester, 'event');
       await _type(tester, 'Reunión de equipo hoy de 15 a 17');
       await _fillRequired(tester, category: 'Trabajo');
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
-      await tester.pumpAndSettle();
+      await chooseFirstOption(tester);
 
       final event = (await harness.tasks.loadTasks()).single;
       expect(event.isEvent, isTrue);
@@ -602,13 +622,12 @@ void main() {
       expect(event.durationMinutes, 120);
     });
 
-    testWidgets('an event asks for what is missing step by step and saves nothing', (tester) async {
+    testWidgets('an event asks for what is missing and saves nothing', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Cambiar a evento'));
-      await tester.pump();
+      await chooseKind(tester, 'event');
       await _type(tester, 'Sesión de tutoría');
       await _fillRequired(tester);
       await _pressOrb(tester);
@@ -622,19 +641,14 @@ void main() {
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Cambiar a evento'));
-      await tester.pump();
+      await chooseKind(tester, 'event');
       await _type(tester, 'Viaje familiar mañana');
       await _fillRequired(tester, category: 'Ocio y recreación');
-      await _tapKey(tester, 'field-time');
-      await tester.ensureVisible(find.byKey(const ValueKey('all-day-switch')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('all-day-switch')), matching: find.byType(Switch)));
-      await tester.pumpAndSettle();
+      await _tapKey(tester, 'field-all-day');
+      expect(find.byKey(const ValueKey('field-time')), findsNothing, reason: 'sin hora');
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
-      await tester.pumpAndSettle();
+      await chooseFirstOption(tester);
 
       final event = (await harness.tasks.loadTasks()).single;
       expect(event.allDay, isTrue);
@@ -642,102 +656,96 @@ void main() {
       expect(event.scheduledHour, isNull);
     });
 
-    testWidgets('7. nothing planned is saved without a confirmed category', (tester) async {
+    testWidgets('7. the category is always chosen by hand; nothing is saved without it', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
 
       await _type(tester, 'Estudiar programación durante dos horas');
       expect(tester.widget<Text>(find.byKey(const ValueKey('input-preview-title'))).data, 'Estudiar programación');
-      final suggestion = find.byKey(const ValueKey('category-suggestion-Estudio'));
-      expect(suggestion, findsOneWidget, reason: 'sugiere, no asigna');
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la categoría, la prioridad y la satisfacción.'), findsOneWidget);
+      expect(find.text('Todavía necesitas indicar la categoría, la prioridad y cómo te sientes con ella.'), findsOneWidget);
       expect(await harness.tasks.loadTasks(), isEmpty);
 
-      await tester.tap(suggestion);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('value-category')), findsOneWidget);
+      await _tapKey(tester, 'category-Estudio');
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la prioridad y la satisfacción.'), findsOneWidget);
-      expect(await harness.tasks.loadTasks(), isEmpty);
+      expect(find.text('Todavía necesitas indicar la prioridad y cómo te sientes con ella.'), findsOneWidget);
+      // Tocar de nuevo la categoría la quita.
+      await _tapKey(tester, 'category-Estudio');
+      await _pressOrb(tester);
+      expect(find.textContaining('la categoría'), findsOneWidget);
     });
 
-    testWidgets('8. the category selector filters as you type and uses a removable pill', (tester) async {
+    testWidgets('8. dates and times written in the text are highlighted and stay in sync', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await _type(tester, 'Ir a cine');
-      await _tapKey(tester, 'field-category');
-      await tester.enterText(find.byKey(const ValueKey('category-search')), 'o');
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('category-Ocio y recreación')), findsOneWidget);
-      expect(find.byKey(const ValueKey('category-Deberes personales')), findsNothing);
-      await tester.enterText(find.byKey(const ValueKey('category-search')), 'zzz');
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('category-Ocio y recreación')), findsNothing, reason: 'sin coincidencias no muestra nada');
-      await tester.enterText(find.byKey(const ValueKey('category-search')), 'oc');
-      await tester.pumpAndSettle();
-      await _tapKey(tester, 'category-Ocio y recreación');
+      await _type(tester, 'Estudiar mañana a las 9');
+      expect(find.byKey(const ValueKey('part-date')), findsOneWidget);
+      expect(find.byKey(const ValueKey('part-time')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('part-date')), matching: find.text('Mañana')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-time')), matching: find.text('09:00')), findsOneWidget);
 
-      expect(find.text('Ocio y recreación'), findsOneWidget);
-      expect(find.byKey(const ValueKey('category-search')), findsNothing, reason: 'el texto de búsqueda desaparece');
-      await _tapKey(tester, 'clear-category');
-      expect(find.byKey(const ValueKey('value-category')), findsNothing);
+      // Quitarla de la vista previa la borra del texto.
+      await _tapKey(tester, 'part-remove-date');
+      expect(_mainFieldWidget(tester).controller!.text, 'Estudiar a las 9');
+      expect(find.byKey(const ValueKey('part-date')), findsNothing);
+
+      // Borrarla del texto la quita de la vista previa.
+      await _type(tester, 'Estudiar');
+      expect(find.byKey(const ValueKey('part-time')), findsNothing);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-time')), matching: find.text('—')), findsOneWidget);
+
+      // Elegir la fecha en el calendario reemplaza la expresión escrita.
+      await _type(tester, 'Estudiar hoy');
+      await _tapKey(tester, 'field-date');
+      await _tapKey(tester, 'date-apply');
+      expect(_mainFieldWidget(tester).controller!.text, 'Estudiar');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-date')), matching: find.text('Hoy')), findsOneWidget);
     });
 
-    testWidgets('9. choosing options keeps the text and the focus', (tester) async {
+    testWidgets('9. variables sit in one fixed row and choosing keeps the text', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await tester.tap(_mainField());
       await _type(tester, 'Repasar apuntes');
-      expect(_mainFieldWidget(tester).focusNode!.hasFocus, isTrue);
-
+      double gap() => tester.getTopLeft(find.byKey(const ValueKey('field-energy'))).dx - tester.getTopLeft(find.byKey(const ValueKey('field-date'))).dx;
+      final before = gap();
       await _tapKey(tester, 'field-priority');
-      await _tapKey(tester, 'option-Alta');
+      await _tapKey(tester, 'priority-3');
       await _tapKey(tester, 'field-energy');
-      await _tapKey(tester, 'option-Mucha');
-      await _tapKey(tester, 'field-satisfaction');
-      await _tapKey(tester, 'option-Me cuesta');
+      await _tapKey(tester, 'energy-high');
+      await _tapKey(tester, 'satisfaction-hard');
 
-      final field = _mainFieldWidget(tester);
-      expect(field.controller!.text, 'Repasar apuntes');
-      expect(field.focusNode!.hasFocus, isTrue);
-      expect(find.text('Prioridad alta'), findsOneWidget);
-      expect(find.text('Energía mucha'), findsOneWidget);
-      expect(find.text('Me cuesta'), findsOneWidget);
-
-      // Al reabrir, la opción queda marcada; la X retira solo ese valor.
-      await _tapKey(tester, 'value-energy');
-      expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('option-Mucha'))).selected, isTrue);
-      await _tapKey(tester, 'clear-energy');
-      expect(find.text('Energía mucha'), findsNothing);
-      expect(find.text('Prioridad alta'), findsOneWidget);
       expect(_mainFieldWidget(tester).controller!.text, 'Repasar apuntes');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-energy')), matching: find.text('Mucha')), findsOneWidget);
+      expect(gap(), before, reason: 'no saltan de posición');
+
+      // Cancelar un selector no cambia nada.
+      await _tapKey(tester, 'field-priority');
+      await _tapKey(tester, 'dialog-cancel');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsOneWidget);
     });
 
-    testWidgets('a selector collapses after choosing and shows only the value', (tester) async {
+    testWidgets('the X cancels and the field suggests examples', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
 
-      await _type(tester, 'Repasar apuntes');
-      await _tapKey(tester, 'field-priority');
-      expect(find.byKey(const ValueKey('option-Baja')), findsOneWidget);
-      await _tapKey(tester, 'option-Alta');
-      expect(find.byKey(const ValueKey('option-Baja')), findsNothing, reason: 'se contrae');
-      expect(find.byKey(const ValueKey('field-priority')), findsNothing, reason: 'ya no se pregunta');
-      await _tapKey(tester, 'clear-priority');
-      expect(find.byKey(const ValueKey('field-priority')), findsOneWidget, reason: 'se puede volver a elegir');
+      String hint() => _mainFieldWidget(tester).decoration!.hintText!;
+      expect(kInputExamples, contains(hint()));
+      final first = hint();
+      await tester.pump(const Duration(seconds: 5));
+      expect(hint(), isNot(first), reason: 'los ejemplos rotan');
 
-      await _setDuration(tester, 45);
-      expect(find.byKey(const ValueKey('duration-apply')), findsNothing, reason: 'la duración se contrae');
-      expect(find.text('45 min'), findsOneWidget);
-      await _tapKey(tester, 'clear-duration');
-      expect(find.text('45 min'), findsNothing);
+      await _type(tester, 'Algo');
+      expect(find.byKey(const ValueKey('save-note')), findsNothing);
+      await _tapKey(tester, 'input-cancel');
+      expect(_mainFieldWidget(tester).controller!.text, isEmpty);
+      expect(find.byKey(const ValueKey('input-extras')), findsNothing);
     });
 
     testWidgets('9.5/9.6. the send button is dimmed until everything is complete', (tester) async {
@@ -752,43 +760,17 @@ void main() {
       await _type(tester, 'Leer capítulo');
       final dimmed = color();
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la categoría, la prioridad, la satisfacción y la duración.'), findsOneWidget);
+      expect(find.text('Todavía necesitas indicar la categoría, la prioridad y cómo te sientes con ella.'), findsOneWidget);
       await _setDuration(tester, 30);
       await _fillRequired(tester);
       expect(color(), isNot(dimmed));
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
-      await tester.pumpAndSettle();
+      await chooseFirstOption(tester);
       expect((await harness.tasks.loadTasks()).single.title, 'Leer capítulo');
     });
 
-    testWidgets('several matching categories are offered and none is chosen silently', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      final base = (await harness.profiles.loadProfile())!;
-      await harness.profiles.saveProfile(base.copyWith(categories: const [
-        CategoryPreference(name: 'Trabajo', sharePercent: 40),
-        CategoryPreference(name: 'Trabajo social', sharePercent: 30),
-        CategoryPreference(name: 'Ocio, recreación y redes', sharePercent: 30),
-      ]));
-      await _pumpApp(tester, harness);
-
-      await _type(tester, 'Trabajo de campo');
-      expect(find.byKey(const ValueKey('category-suggestion-Trabajo')), findsOneWidget);
-      expect(find.byKey(const ValueKey('category-suggestion-Trabajo social')), findsOneWidget);
-      expect(find.byKey(const ValueKey('value-category')), findsNothing);
-      await _tapKey(tester, 'suggestion-dismiss-Trabajo');
-      expect(find.byKey(const ValueKey('category-suggestion-Trabajo')), findsNothing);
-
-      await _type(tester, 'Jugar videojuegos un rato');
-      expect(find.byKey(const ValueKey('category-suggestion-Ocio, recreación y redes')), findsOneWidget);
-      await _tapKey(tester, 'category-suggestion-Ocio, recreación y redes');
-      expect(find.byKey(const ValueKey('value-category')), findsOneWidget);
-      expect(_mainFieldWidget(tester).controller!.text, 'Jugar videojuegos un rato', reason: 'el texto no se toca');
-    });
-
-    testWidgets('a manual duration and satisfaction reach the saved task', (tester) async {
+    testWidgets('after saving, the new activity opens to check it and leads Home or to the calendar', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
@@ -796,54 +778,31 @@ void main() {
       await _type(tester, 'Repasar apuntes');
       await _setDuration(tester, 50);
       expect(find.text('50 min'), findsOneWidget);
-      await _tapKey(tester, 'field-category');
       await _tapKey(tester, 'category-Estudio');
       await _tapKey(tester, 'field-priority');
-      await _tapKey(tester, 'option-Baja');
-      await _tapKey(tester, 'field-satisfaction');
-      await _tapKey(tester, 'option-Me cuesta');
+      await _tapKey(tester, 'priority-1');
+      await _tapKey(tester, 'satisfaction-hard');
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
-      await tester.pumpAndSettle();
+      await chooseFirstOption(tester);
 
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.durationMinutes, 50);
       expect(task.satisfaction, 1);
       expect(task.mood, Mood.tired);
-      expect(task.isFixed, isFalse, reason: 'una tarea es reprogramable por defecto');
+      expect(task.isFixed, isFalse, reason: 'una tarea es flexible por defecto');
+      expect(task.originalScheduledStart, task.scheduledStart, reason: 'recuerda su primer horario');
       expect(_mainFieldWidget(tester).controller!.text, isEmpty);
+
+      expect(find.byKey(const ValueKey('detail-created')), findsOneWidget);
+      expect(find.byType(TaskDetailPanel), findsOneWidget);
+      await _tapKey(tester, 'detail-go-calendar');
+      expect(find.byType(TaskDetailPanel), findsNothing);
+      expect(find.byKey(const ValueKey('active-section-Calendario')), findsOneWidget);
     });
   });
 
   group('planificación con la esfera', () {
-    testWidgets('asks for availability first and saves the choice', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      await _pumpApp(tester, harness);
-
-      await _type(tester, 'Preparar exposición');
-      await _setDuration(tester, 60);
-      await _fillRequired(tester);
-      await _pressOrb(tester);
-
-      expect(find.text('Disponibilidad habitual'), findsOneWidget);
-      await tester.tap(find.text('Guardar disponibilidad'));
-      await tester.pumpAndSettle();
-      await _settlePlanning(tester);
-
-      expect(find.text('Elegir este horario'), findsWidgets);
-      await tester.tap(find.text('Elegir este horario').first);
-      await tester.pumpAndSettle();
-
-      final saved = (await harness.tasks.loadTasks()).single;
-      expect(saved.durationMinutes, 60);
-      expect(saved.generatedByAlgorithm, isTrue);
-      expect(saved.aiReason, isNotEmpty);
-      expect(saved.scheduledStart, isNotNull);
-      expect((await harness.profiles.loadProfile())!.usualAvailability, isNotEmpty);
-    });
-
     testWidgets('closing the panel keeps the draft and saves nothing', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
@@ -1174,7 +1133,8 @@ void main() {
     await _fillRequired(tester, category: 'Deberes personales');
     await _pressOrb(tester);
     await _settlePlanning(tester);
-    expect(find.textContaining('A esa hora tienes Taller'), findsOneWidget);
+    expect(find.textContaining('A esa hora tienes tu rutina «Taller»'), findsOneWidget);
+    expect(find.textContaining('Agendar de todas formas'), findsOneWidget, reason: 'se permite, pero no se recomienda');
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
 
@@ -1726,7 +1686,7 @@ void main() {
       final blockTop = tester.getTopLeft(find.ancestor(of: block, matching: find.byType(Material)).first);
       await tester.tapAt(Offset(blockTop.dx + 40, blockTop.dy + 75));
       await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byKey(const ValueKey('value-time')), matching: find.text('11:00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-time')), matching: find.text('11:00')), findsOneWidget);
       expect(find.byKey(const ValueKey('creating-block')), findsOneWidget, reason: 'señala dónde se crea');
 
       await _type(tester, 'Repasar');

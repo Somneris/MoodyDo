@@ -119,7 +119,7 @@ void main() {
         final weekday = Weekday.values[option.slot.start.weekday - 1];
         final startMinute = option.slot.start.hour * 60 + option.slot.start.minute;
         final endMinute = startMinute + task.durationMinutes!;
-        final inside = profile.usualAvailability.any(
+        final inside = profile.planningAvailability.any(
           (range) => range.weekdays.contains(weekday) &&
               range.startMinuteOfDay <= startMinute &&
               endMinute <= range.endMinuteOfDay,
@@ -134,7 +134,7 @@ void main() {
       }
     }
     // Una tarea más larga que cualquier hueco libre no recibe propuestas.
-    final huge = byId('lectura-fisica').copyWith(durationMinutes: 16 * 60);
+    final huge = byId('lectura-fisica').copyWith(durationMinutes: 18 * 60);
     expect(recommend(huge), isEmpty);
   });
 

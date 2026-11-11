@@ -3,7 +3,7 @@
 // Depende de: screens/onboarding_screen.dart, screens/shell_screen.dart,
 //   screens/welcome_screen.dart, state/app_controller.dart,
 //   state/session_controller.dart, theme/app_theme.dart,
-//   widgets/ambient_background.dart, widgets/moody_orb.dart, paquete provider
+//   widgets/ambient_background.dart, widgets/moody_leaf.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +11,7 @@ import '../state/app_controller.dart';
 import '../state/session_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
-import '../widgets/moody_orb.dart';
+import '../widgets/moody_leaf.dart';
 import 'onboarding_screen.dart';
 import 'shell_screen.dart';
 import 'welcome_screen.dart';
@@ -80,7 +80,7 @@ class SplashView extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.moody.background,
       body: const AmbientBackground(
-        child: Center(child: MoodyOrb(size: 150, thinking: true)),
+        child: Center(child: MoodyLeaf(size: 150, thinking: true)),
       ),
     );
   }

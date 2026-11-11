@@ -39,7 +39,7 @@ class AvailableSlotGenerator {
         _hasAssignedSchedule(task) ||
         durationMinutes == null ||
         durationMinutes <= 0 ||
-        profile.usualAvailability.isEmpty) {
+        profile.planningAvailability.isEmpty) {
       return const [];
     }
 
@@ -53,7 +53,7 @@ class AvailableSlotGenerator {
     final lastDay = _dateAtMidnight(horizonEnd);
     final availability =
         _weeklyRanges(
-              profile.usualAvailability,
+              profile.planningAvailability,
               firstDay: firstDay,
               lastDay: lastDay,
             )

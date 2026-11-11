@@ -1,0 +1,332 @@
+// Qué hace: La hoja viva de MoodyDo con sus aros: cambia de aura según el estado
+//   (azul, verde, naranja, rojo) y gira mientras planifica.
+// Usado por: screens/home_screen.dart, screens/onboarding_screen.dart,
+//   screens/session_gate.dart, screens/welcome_screen.dart,
+//   widgets/daily_check_in.dart, widgets/moody_dialogs.dart,
+//   widgets/recommendation_panel.dart
+// Depende de: motion/motion.dart, theme/app_theme.dart
+// Notas: Solo trazos y degradados, sin shaders ni desenfoque, para verse igual en
+//   cualquier GPU.
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../motion/motion.dart';
+import '../theme/app_theme.dart';
+
+/// Estado que transmite la hoja con el color de su aura.
+enum LeafMood {
+  /// Situación normal: azul.
+  calm,
+
+  /// Algo positivo: verde.
+  good,
+
+  /// Conviene prestar atención: naranja.
+  warning,
+
+  /// Situación desfavorable: rojo.
+  bad;
+
+  Color get color => switch (this) {
+    LeafMood.calm => AppColors.electricBlue,
+    LeafMood.good => AppColors.leaf,
+    LeafMood.warning => AppColors.amber,
+    LeafMood.bad => AppColors.red,
+  };
+}
+
+/// La hoja viva de MoodyDo, rodeada de aros decorativos.
+///
+/// Se dibuja solo con trazos y degradados, sin shaders ni filtros de
+/// desenfoque, para que se vea igual en cualquier GPU. Reacciona a:
+/// - [mood]: color del aura (azul, verde, naranja o rojo);
+/// - [energy] (0-1): intensidad del brillo;
+/// - [progress] (0-1): arco de avance alrededor de la hoja;
+/// - [thinking]: los aros giran más rápido mientras planifica;
+/// - [pulseToken]: cada cambio dispara un destello.
+///
+/// Con el movimiento desactivado se dibuja un único fotograma estático.
+class MoodyLeaf extends StatefulWidget {
+  const MoodyLeaf({
+    super.key,
+    this.size = 150,
+    this.mood = LeafMood.calm,
+    this.energy,
+    this.progress,
+    this.pulseToken = 0,
+    this.onTap,
+    this.thinking = false,
+    this.semanticLabel = 'Hoja de MoodyDo',
+  });
+
+  final double size;
+  final LeafMood mood;
+  final double? energy;
+
+  /// `null`: no se dibuja el arco de avance.
+  final double? progress;
+  final int pulseToken;
+  final VoidCallback? onTap;
+  final bool thinking;
+  final String semanticLabel;
+
+  @override
+  State<MoodyLeaf> createState() => _MoodyLeafState();
+}
+
+class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
+  late final AmbientClock _clock = AmbientClock(this);
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _thinking = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+    value: widget.thinking ? 1 : 0,
+  );
+  late final AnimationController _blend = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+    value: 1,
+  );
+  late final Listenable _repaint = Listenable.merge([_clock, _pulse, _thinking, _blend]);
+
+  late Color _colorFrom = widget.mood.color;
+  late Color _colorTo = widget.mood.color;
+  late double _progressFrom = widget.progress ?? 0;
+  late double _progressTo = widget.progress ?? 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _clock.setRunning(MotionScope.ambientOf(context));
+  }
+
+  @override
+  void didUpdateWidget(MoodyLeaf old) {
+    super.didUpdateWidget(old);
+    if (widget.mood != old.mood || widget.progress != old.progress) {
+      _colorFrom = _color;
+      _progressFrom = _progress;
+      _colorTo = widget.mood.color;
+      _progressTo = widget.progress ?? 0;
+      _blend.forward(from: 0);
+    }
+    if (widget.pulseToken != old.pulseToken && MotionScope.ambientOf(context)) {
+      _pulse.forward(from: 0);
+    }
+    if (widget.thinking != old.thinking) {
+      widget.thinking ? _thinking.forward() : _thinking.reverse();
+    }
+  }
+
+  double get _t => Curves.easeInOutCubic.transform(_blend.value);
+  Color get _color => Color.lerp(_colorFrom, _colorTo, _t)!;
+  double get _progress => ui.lerpDouble(_progressFrom, _progressTo, _t)!;
+  double get _pulseValue => _pulse.value == 0 ? 0 : math.sin(_pulse.value * math.pi);
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _pulse.dispose();
+    _thinking.dispose();
+    _blend.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (MotionScope.ambientOf(context)) _pulse.forward(from: 0);
+    widget.onTap?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final leaf = RepaintBoundary(
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: CustomPaint(
+          painter: _LeafScenePainter(
+            state: this,
+            repaint: _repaint,
+            dark: context.moody.isDark,
+            showProgress: widget.progress != null,
+            energy: (widget.energy ?? 0.6).clamp(0.0, 1.0),
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      label: widget.semanticLabel,
+      button: widget.onTap != null,
+      child: widget.onTap == null ? leaf : GestureDetector(onTap: _tap, child: leaf),
+    );
+  }
+}
+
+class _LeafScenePainter extends CustomPainter {
+  _LeafScenePainter({
+    required this.state,
+    required Listenable repaint,
+    required this.dark,
+    required this.showProgress,
+    required this.energy,
+  }) : super(repaint: repaint);
+
+  final _MoodyLeafState state;
+  final bool dark;
+  final bool showProgress;
+  final double energy;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = state._clock.seconds;
+    final thinking = state._thinking.value;
+    final pulse = state._pulseValue;
+    final color = state._color;
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+
+    // Aura: degradado radial que respira. Sin desenfoque para evitar
+    // artefactos en GPUs con poca precisión.
+    final breath = 0.5 + 0.5 * math.sin(t * 1.4);
+    final auraAlpha = (0.20 + 0.12 * energy + 0.08 * breath + 0.18 * pulse).clamp(0.0, 0.6);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: auraAlpha),
+            color.withValues(alpha: auraAlpha * 0.35),
+            color.withValues(alpha: 0),
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+    );
+
+    // Aros decorativos: dos arcos finos que giran en sentidos opuestos.
+    final speed = 0.25 + 1.6 * thinking;
+    void ring(double r, double width, double alpha, double rotation, double sweep) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = color.withValues(alpha: alpha);
+      final rect = Rect.fromCircle(center: center, radius: r);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawArc(rect, rotation + i * 2 * math.pi / 3, sweep, false, paint);
+      }
+    }
+
+    final ringWidth = math.max(1.2, radius * 0.025);
+    ring(radius * 0.86, ringWidth, dark ? 0.55 : 0.45, t * speed, 1.5);
+    ring(radius * 0.74, ringWidth, dark ? 0.35 : 0.28, -t * speed * 1.3 + 1, 1.1);
+
+    // Arco de avance del día.
+    if (showProgress) {
+      final rect = Rect.fromCircle(center: center, radius: radius * 0.97);
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        2 * math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ringWidth * 1.4
+          ..color = color.withValues(alpha: 0.12),
+      );
+      final value = state._progress.clamp(0.0, 1.0);
+      if (value > 0) {
+        canvas.drawArc(
+          rect,
+          -math.pi / 2,
+          2 * math.pi * value,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = ringWidth * 1.6
+            ..color = color.withValues(alpha: 0.85),
+        );
+      }
+    }
+
+    // Partículas que orbitan mientras planifica.
+    if (thinking > 0.01) {
+      for (var i = 0; i < 5; i++) {
+        final angle = t * 2.2 + i * 2 * math.pi / 5;
+        final r = radius * (0.62 + 0.05 * math.sin(t * 3 + i));
+        canvas.drawCircle(
+          center + Offset(math.cos(angle), math.sin(angle)) * r,
+          radius * 0.025 * (1 + i % 2),
+          Paint()..color = color.withValues(alpha: 0.7 * thinking),
+        );
+      }
+    }
+
+    // La hoja: se mece y late.
+    final leafSize = radius * 1.05 * (1 + 0.05 * pulse + 0.015 * breath);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(math.pi / 5 + 0.07 * math.sin(t * 0.9) + 0.25 * thinking * math.sin(t * 2.4));
+    final w = leafSize;
+    final h = leafSize;
+    canvas.translate(-w / 2, -h / 2);
+    final leaf = Path()
+      ..moveTo(w * 0.5, h * 0.04)
+      ..cubicTo(w * 0.88, h * 0.22, w * 0.9, h * 0.66, w * 0.5, h * 0.92)
+      ..cubicTo(w * 0.1, h * 0.66, w * 0.12, h * 0.22, w * 0.5, h * 0.04)
+      ..close();
+    final bounds = Offset.zero & Size(w, h);
+    canvas.drawPath(
+      leaf.shift(Offset(0, h * 0.03)),
+      Paint()..color = Colors.black.withValues(alpha: dark ? 0.25 : 0.10),
+    );
+    canvas.drawPath(
+      leaf,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            Color.lerp(AppColors.leaf, Colors.white, 0.25 + 0.1 * energy)!,
+            AppColors.leaf,
+            AppColors.leafDeep,
+          ],
+        ).createShader(bounds),
+    );
+    // Brillo suave sobre la mitad de la hoja.
+    canvas.save();
+    canvas.clipPath(leaf);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w * 0.5, h),
+      Paint()..color = Colors.white.withValues(alpha: 0.10 + 0.08 * breath),
+    );
+    canvas.restore();
+    final vein = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1, w * 0.03);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.5, h * 0.14)
+        ..quadraticBezierTo(w * 0.52, h * 0.5, w * 0.5, h * 0.86),
+      vein,
+    );
+    final side = Paint()
+      ..color = Colors.white.withValues(alpha: 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(0.8, w * 0.02);
+    for (final y in const [0.36, 0.52, 0.68]) {
+      canvas.drawLine(Offset(w * 0.5, h * y), Offset(w * 0.32, h * (y - 0.08)), side);
+      canvas.drawLine(Offset(w * 0.5, h * (y + 0.04)), Offset(w * 0.68, h * (y - 0.04)), side);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LeafScenePainter old) =>
+      old.dark != dark || old.showProgress != showProgress || old.energy != energy;
+}

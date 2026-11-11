@@ -4,9 +4,8 @@
 //   screens/home_screen.dart, screens/notes_screen.dart,
 //   screens/profile_screen.dart, screens/shell_screen.dart
 // Depende de: algorithm/plan_advisor.dart, models/task.dart,
-//   models/user_profile.dart, motion/fly_to_target.dart, services/haptics.dart,
-//   services/sound_service.dart, state/app_controller.dart,
-//   widgets/availability_setup_sheet.dart, widgets/daily_check_in.dart,
+//   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
+//   state/app_controller.dart, widgets/daily_check_in.dart,
 //   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
 //   widgets/sheets.dart, widgets/task_sheets.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
@@ -18,12 +17,10 @@ import 'package:provider/provider.dart';
 
 import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
-import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../services/sound_service.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
-import '../widgets/availability_setup_sheet.dart';
 import '../widgets/daily_check_in.dart';
 import '../widgets/moody_dialogs.dart';
 import '../widgets/recommendation_panel.dart';
@@ -61,11 +58,6 @@ class AppFlows {
       showResult(context, const ActionResult.error('Espera a que se cargue tu perfil.'));
       return false;
     }
-    // Sin hora pedida hace falta saber cuándo está disponible para proponerla.
-    if (controller.needsAvailability && !draft.isEvent && draft.scheduledHour == null) {
-      final configured = await editAvailability(context);
-      if (!configured || !context.mounted) return false;
-    }
     if (!context.mounted) return false;
     final targets = FlyTargets.maybeOf(context);
     final choice = await showRecommendationPanel(
@@ -82,9 +74,14 @@ class AppFlows {
     showResult(context, outcome);
     unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
     final task = outcome.task;
-    if (task != null) await _flyToDestination(context, targets, task, choice.from);
     final freed = outcome.freed;
     if (freed != null && context.mounted) await _offerFreedSlot(context, freed);
+    // Se muestra la actividad recién guardada para comprobar que quedó bien.
+    // Una actividad nueva se muestra para comprobar que quedó bien. Sin esperar:
+    // la barra se limpia mientras el detalle está abierto.
+    if (task != null && draft.id == null && context.mounted) {
+      unawaited(openTask(context, task, justCreated: true, targets: targets));
+    }
     return true;
   }
 
@@ -154,37 +151,6 @@ class AppFlows {
       draft = task.copyWith(schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable);
     }
     await plan(context, draft, askWhen: true);
-  }
-
-  /// Lleva visualmente la tarea a su destino real (calendario, hoy o
-  /// pendientes). Solo se llama tras un guardado exitoso.
-  static Future<void> _flyToDestination(
-    BuildContext context,
-    FlyTargets? targets,
-    Task task,
-    Rect from,
-  ) async {
-    if (targets == null || from == Rect.zero) return;
-    final controller = _controller(context);
-    final target = targets.targetFor(task, controller.now);
-    if (target != targets.calendarNav) {
-      targets.onNavigate(1);
-      await Future<void>.delayed(const Duration(milliseconds: 340));
-      if (!context.mounted) return;
-    }
-    await flyTaskTo(context, task: task, from: from, target: target);
-  }
-
-  static Future<bool> editAvailability(BuildContext context) async {
-    final controller = _controller(context);
-    final updated = await showMoodySheet<UserProfile>(
-      context,
-      builder: (_) => AvailabilitySetupSheet(profile: controller.profile),
-    );
-    if (updated == null || !context.mounted) return false;
-    final result = await controller.saveProfile(updated, message: 'Disponibilidad guardada.');
-    if (context.mounted) showResult(context, result);
-    return result.ok && !controller.needsAvailability;
   }
 
   /// Panel de energía: decir cómo se siente o registrar un descanso.
@@ -292,15 +258,21 @@ class AppFlows {
   }
 
   /// Abre el detalle de una tarea y ejecuta la acción elegida.
-  static Future<void> openTask(BuildContext context, Task task) async {
+  static Future<void> openTask(BuildContext context, Task task, {bool justCreated = false, FlyTargets? targets}) async {
     final controller = _controller(context);
+    final navigation = targets ?? FlyTargets.maybeOf(context);
     final result = await showTaskDetail(
       context,
-      task,
+      controller.taskById(task.id) ?? task,
       now: controller.now,
       categories: controller.activeCategories,
+      justCreated: justCreated,
     );
     if (result == null || !context.mounted) return;
+    if (result.action == TaskDetailAction.goHome || result.action == TaskDetailAction.goCalendar) {
+      navigation?.onNavigate(result.action == TaskDetailAction.goHome ? 1 : 0);
+      return;
+    }
     var current = controller.taskById(task.id) ?? task;
     if (result.action == TaskDetailAction.delete) {
       final deleted = await controller.deleteTask(current);
@@ -314,7 +286,7 @@ class AppFlows {
       current = saved;
     }
     switch (result.action) {
-      case TaskDetailAction.save || TaskDetailAction.delete:
+      case TaskDetailAction.save || TaskDetailAction.delete || TaskDetailAction.goHome || TaskDetailAction.goCalendar:
         return;
       case TaskDetailAction.complete:
         await complete(context, current);

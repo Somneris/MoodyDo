@@ -177,19 +177,27 @@ void main() {
   });
 
   group('sin hora', () {
-    test('sin duración pregunta y no inventa', () {
+    test('sin duración usa una estimación y lo avisa', () {
       final decision = evaluate(Task(id: 'x', title: 'x', category: 'Estudio', importance: 2, satisfaction: 3), const []);
-      expect(decision.status, PlanStatus.needsDuration);
-      expect(decision.suggestedDuration, isNull);
-      final keep = decision.options.single;
-      expect(keep.kind, PlanOptionKind.dateOnly, reason: 'se puede guardar sin horario');
-      expect(keep.slot, isNull);
-      expect(keep.date, isNull);
+      expect(decision.estimatedDuration, PlanAdvisor.defaultEstimateMinutes);
+      expect(decision.notices.first, contains('duración estimada'));
+      final timed = decision.options.where((option) => option.slot != null);
+      expect(timed, isNotEmpty, reason: 'sin duración también recibe horarios');
+      expect(timed.every((option) => option.slot!.availableMinutes == PlanAdvisor.defaultEstimateMinutes), isTrue);
     });
 
-    test('con fecha y sin duración permite dejarla ese día', () {
+    test('con fecha y sin duración propone horarios de ese día', () {
       final decision = evaluate(Task(id: 'x', title: 'x', category: 'Estudio', importance: 2, satisfaction: 3, scheduledDate: DateTime(2026, 11, 10)), const []);
-      expect(decision.options.single.kind, PlanOptionKind.dateOnly);
+      final timed = decision.options.where((option) => option.slot != null);
+      expect(timed.every((option) => option.slot!.start.day == 10), isTrue);
+    });
+
+    test('un evento sin duración sigue pidiéndola', () {
+      final decision = evaluate(
+        Task(id: 'e', title: 'Cita', type: TaskType.event, category: 'Salud', importance: 2, satisfaction: 3, scheduledDate: DateTime(2026, 11, 10), scheduledHour: 10),
+        const [],
+      );
+      expect(decision.status, PlanStatus.needsDuration);
     });
 
     test('con fecha, las opciones son de ese día más "sin hora"', () {
@@ -333,6 +341,41 @@ void main() {
     test('un espacio ya pasado no se ofrece', () {
       final past = AvailableSlot(start: DateTime(2026, 11, 8, 15), end: DateTime(2026, 11, 8, 17));
       expect(advisor.freedSlotSuggestion(freed: past, agenda: [task('Alta', importance: 3)], profile: profile, now: now), isNull);
+    });
+  });
+
+  group('fuera de horario', () {
+    final sleeper = profile.copyWith(
+      sleepWindow: const SleepWindow(bedtimeEarliest: 23 * 60, bedtimeLatest: 23 * 60, wakeEarliest: 6 * 60, wakeLatest: 6 * 60),
+    );
+
+    test('en horario de sueño se permite, avisando, pero nunca se recomienda', () {
+      final decision = evaluate(draftAt(23), const [], using: sleeper);
+      final requested = decision.options.firstWhere((option) => option.kind == PlanOptionKind.requested);
+      expect(requested.outsideHours, 'sleep');
+      expect(requested.label, startsWith('Agendar de todas formas'));
+      expect(decision.notices.any((notice) => notice.contains('horario de sueño')), isTrue);
+      for (final option in decision.options.where((option) => option.kind != PlanOptionKind.requested)) {
+        expect(sleeper.sleepsAt(option.slot!.start), isFalse, reason: 'el algoritmo no propone horas de sueño');
+      }
+    });
+
+    test('dentro de una rutina se ofrece como última opción', () {
+      final decision = evaluate(draftAt(12), const []);
+      expect(decision.message, contains('rutina «Almuerzo»'));
+      final last = decision.options.last;
+      expect(last.kind, PlanOptionKind.requested);
+      expect(last.outsideHours, 'routine');
+      expect(decision.options.length, greaterThan(1), reason: 'primero propone otros momentos');
+    });
+
+    test('sin hora pedida nunca propone el sueño ni las rutinas', () {
+      final decision = evaluate(task('libre'), const [], using: sleeper);
+      for (final option in decision.options.where((option) => option.slot != null)) {
+        expect(sleeper.sleepsAt(option.slot!.start), isFalse);
+        expect(option.slot!.start.hour == 12, isFalse, reason: 'el almuerzo bloquea');
+        expect(option.outsideHours, isNull);
+      }
     });
   });
 }

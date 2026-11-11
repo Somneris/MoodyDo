@@ -7,11 +7,10 @@
 //   algorithm/profile_stats.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/slot_scorer.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
 //   demo/week_scenario.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/home_screen.dart, screens/onboarding_screen.dart,
+//   screens/home_screen.dart, screens/onboarding_screen.dart,
 //   screens/profile_screen.dart, services/user_profile_repository.dart,
 //   state/app_controller.dart, sync/guest_migration.dart, sync/sync_service.dart,
-//   widgets/availability_setup_sheet.dart, widgets/routine_editor.dart,
-//   widgets/sleep_editor.dart
+//   widgets/routine_editor.dart, widgets/sleep_editor.dart
 // Depende de: models/category.dart
 import 'category.dart';
 
@@ -63,6 +62,20 @@ class SleepWindow {
   double get minHours => _span(bedtimeLatest, wakeEarliest) / 60;
   double get maxHours => _span(bedtimeEarliest, wakeLatest) / 60;
   double get midHours => (minHours + maxHours) / 2;
+
+  /// Hora habitual de levantarse: la mitad de su rango, en minutos del día.
+  int get wakeMinute => (wakeEarliest + _span(wakeEarliest, wakeLatest) ~/ 2) % (24 * 60);
+
+  /// Hora habitual de acostarse: la mitad de su rango, en minutos del día.
+  int get bedMinute => (bedtimeEarliest + _span(bedtimeEarliest, bedtimeLatest) ~/ 2) % (24 * 60);
+
+  /// El minuto del día cae en el horario habitual de sueño.
+  bool sleepsAt(int minuteOfDay) {
+    final bed = bedMinute;
+    final wake = wakeMinute;
+    final minute = minuteOfDay % (24 * 60);
+    return bed <= wake ? minute >= bed && minute < wake : minute >= bed || minute < wake;
+  }
 
   Map<String, Object?> toJson() => {
     'bedtimeEarliest': bedtimeEarliest,
@@ -358,7 +371,59 @@ class ProfileFeedbackAdjustment {
       );
 }
 
+/// Actividad recordada después de borrarse o de agendarse fuera de horario. Solo
+/// lo necesario para mostrarla y justificar las estadísticas.
+class ActivityRecord {
+  const ActivityRecord({
+    required this.title,
+    required this.at,
+    this.category,
+    this.scheduledAt,
+    this.isEvent = false,
+    this.reason,
+  });
+
+  final String title;
+  final String? category;
+
+  /// Cuándo ocurrió: el borrado o la confirmación fuera de horario.
+  final DateTime at;
+
+  /// Horario que tenía la actividad.
+  final DateTime? scheduledAt;
+  final bool isEvent;
+
+  /// `sleep` o `routine` para las agendadas fuera de horario.
+  final String? reason;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'category': category,
+    'at': at.toUtc().toIso8601String(),
+    'scheduledAt': scheduledAt?.toUtc().toIso8601String(),
+    'isEvent': isEvent,
+    'reason': reason,
+  };
+
+  static ActivityRecord? fromJson(Map<String, dynamic> json) {
+    final at = DateTime.tryParse(json['at'] as String? ?? '');
+    if (at == null) return null;
+    final scheduled = DateTime.tryParse(json['scheduledAt'] as String? ?? '');
+    return ActivityRecord(
+      title: json['title'] as String? ?? '',
+      category: json['category'] as String?,
+      at: at.toLocal(),
+      scheduledAt: scheduled?.toLocal(),
+      isEvent: json['isEvent'] as bool? ?? false,
+      reason: json['reason'] as String?,
+    );
+  }
+}
+
 class UserProfileHistory {
+  /// Registros que se conservan de actividades borradas o fuera de horario.
+  static const maxRecords = 60;
+
   UserProfileHistory({
     List<HourlyEnergyPattern> hourlyEnergyPatterns = const [],
     List<TaskTimeCompatibility> taskTimeCompatibility = const [],
@@ -371,7 +436,13 @@ class UserProfileHistory {
     this.preferenceChanges = 0,
     List<String> archivedActiveDays = const [],
     this.archivedCompleted = 0,
+    List<ActivityRecord> deletedLog = const [],
+    List<ActivityRecord> outOfHoursLog = const [],
+    Map<String, String> achievementsUnlocked = const {},
   }) : archivedActiveDays = List.unmodifiable(archivedActiveDays),
+       deletedLog = List.unmodifiable(deletedLog),
+       outOfHoursLog = List.unmodifiable(outOfHoursLog),
+       achievementsUnlocked = Map.unmodifiable(achievementsUnlocked),
        categoryStats = List.unmodifiable(categoryStats),
        restStats = List.unmodifiable(restStats),
        hourlyEnergyPatterns = List.unmodifiable(hourlyEnergyPatterns),
@@ -399,6 +470,15 @@ class UserProfileHistory {
   final List<String> archivedActiveDays;
   final int archivedCompleted;
 
+  /// Actividades eliminadas por el usuario (las más recientes al final).
+  final List<ActivityRecord> deletedLog;
+
+  /// Actividades que el usuario agendó en su horario de sueño o en una rutina.
+  final List<ActivityRecord> outOfHoursLog;
+
+  /// Logros desbloqueados: id y día (`AAAA-MM-DD`). No se pierden con la retención.
+  final Map<String, String> achievementsUnlocked;
+
     UserProfileHistory copyWith({
     List<HourlyEnergyPattern>? hourlyEnergyPatterns,
     List<TaskTimeCompatibility>? taskTimeCompatibility,
@@ -411,6 +491,9 @@ class UserProfileHistory {
     int? preferenceChanges,
     List<String>? archivedActiveDays,
     int? archivedCompleted,
+    List<ActivityRecord>? deletedLog,
+    List<ActivityRecord>? outOfHoursLog,
+    Map<String, String>? achievementsUnlocked,
     }) =>
       UserProfileHistory(
       hourlyEnergyPatterns:
@@ -428,7 +511,16 @@ class UserProfileHistory {
       preferenceChanges: preferenceChanges ?? this.preferenceChanges,
       archivedActiveDays: archivedActiveDays ?? this.archivedActiveDays,
       archivedCompleted: archivedCompleted ?? this.archivedCompleted,
+      deletedLog: deletedLog ?? this.deletedLog,
+      outOfHoursLog: outOfHoursLog ?? this.outOfHoursLog,
+      achievementsUnlocked: achievementsUnlocked ?? this.achievementsUnlocked,
       );
+
+  /// Añade un registro conservando solo los más recientes.
+  static List<ActivityRecord> append(List<ActivityRecord> list, ActivityRecord record) {
+    final next = [...list, record];
+    return next.length <= maxRecords ? next : next.sublist(next.length - maxRecords);
+  }
 
   Map<String, Object?> toJson() => {
     'hourlyEnergyPatterns': hourlyEnergyPatterns
@@ -448,6 +540,9 @@ class UserProfileHistory {
     'preferenceChanges': preferenceChanges,
     'archivedActiveDays': archivedActiveDays,
     'archivedCompleted': archivedCompleted,
+    'deletedLog': deletedLog.map((entry) => entry.toJson()).toList(),
+    'outOfHoursLog': outOfHoursLog.map((entry) => entry.toJson()).toList(),
+    'achievementsUnlocked': achievementsUnlocked,
   };
 
   factory UserProfileHistory.fromJson(Map<String, dynamic> json) =>
@@ -483,6 +578,14 @@ class UserProfileHistory {
             ? (json['archivedActiveDays'] as List).whereType<String>().toList()
             : const [],
         archivedCompleted: (json['archivedCompleted'] as num?)?.toInt() ?? 0,
+        deletedLog: _objectList(json['deletedLog']).map(ActivityRecord.fromJson).whereType<ActivityRecord>().toList(),
+        outOfHoursLog: _objectList(json['outOfHoursLog']).map(ActivityRecord.fromJson).whereType<ActivityRecord>().toList(),
+        achievementsUnlocked: json['achievementsUnlocked'] is Map
+            ? {
+                for (final entry in (json['achievementsUnlocked'] as Map).entries)
+                  if (entry.value is String) '${entry.key}': entry.value as String,
+              }
+            : const {},
       );
 }
 
@@ -568,6 +671,36 @@ class UserProfile {
       hasCompletedOnboarding && categories.isEmpty;
 
   bool get hasCompletedOnboarding => onboardingCompletedAt != null;
+
+  /// Horario sin sueño cuando no se conoce el del usuario.
+  static const defaultAwakeStart = 7 * 60;
+  static const defaultAwakeEnd = 22 * 60;
+
+  /// Horas en las que se puede recomendar: las que pasa despierto, todos los
+  /// días. Las rutinas y la agenda se restan después. Un perfil antiguo sin
+  /// sueño conserva la disponibilidad que configuró.
+  List<WeeklyTimeRange> get planningAvailability {
+    final sleep = sleepWindow;
+    if (sleep == null) {
+      if (usualAvailability.isNotEmpty) return usualAvailability;
+      return [
+        WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: defaultAwakeStart, endMinuteOfDay: defaultAwakeEnd),
+      ];
+    }
+    final wake = sleep.wakeMinute;
+    final bed = sleep.bedMinute;
+    // Acostarse después de medianoche: el día disponible termina a las 24:00.
+    final end = bed > wake ? bed : 24 * 60;
+    if (end - wake < 60) {
+      return [
+        WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: defaultAwakeStart, endMinuteOfDay: defaultAwakeEnd),
+      ];
+    }
+    return [WeeklyTimeRange(weekdays: Weekday.values.toSet(), startMinuteOfDay: wake, endMinuteOfDay: end)];
+  }
+
+  /// El momento cae en su horario de sueño (solo si lo conocemos).
+  bool sleepsAt(DateTime moment) => sleepWindow?.sleepsAt(moment.hour * 60 + moment.minute) ?? false;
 
   UserProfile copyWith({
     UserContext? context,

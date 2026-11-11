@@ -97,7 +97,7 @@ void main() {
     expect(slots.last.start, DateTime(2026, 10, 19, 11));
   });
 
-  test('does not generate candidates without configured availability', () {
+  test('without sleep or availability it uses the default awake hours', () {
     final slots = generator.generate(
       task: _task(),
       profile: UserProfile(),
@@ -105,7 +105,37 @@ void main() {
       now: DateTime(2026, 10, 19, 8),
     );
 
-    expect(slots, isEmpty);
+    expect(slots, isNotEmpty);
+    for (final slot in slots) {
+      expect(slot.start.hour * 60 + slot.start.minute, greaterThanOrEqualTo(UserProfile.defaultAwakeStart));
+      expect(slot.end.hour * 60 + slot.end.minute, lessThanOrEqualTo(UserProfile.defaultAwakeEnd));
+    }
+  });
+
+  test('the awake hours come from the sleep window, every day', () {
+    const sleep = SleepWindow(bedtimeEarliest: 23 * 60, bedtimeLatest: 23 * 60, wakeEarliest: 6 * 60, wakeLatest: 6 * 60);
+    final profile = UserProfile(
+      sleepWindow: sleep,
+      // La disponibilidad antigua deja de mandar cuando se conoce el sueño.
+      usualAvailability: [_range(Weekday.monday, 9 * 60, 10 * 60)],
+    );
+    final range = profile.planningAvailability.single;
+    expect(range.weekdays, Weekday.values.toSet());
+    expect(range.startMinuteOfDay, 6 * 60);
+    expect(range.endMinuteOfDay, 23 * 60);
+    expect(profile.sleepsAt(DateTime(2026, 10, 19, 23, 30)), isTrue);
+    expect(profile.sleepsAt(DateTime(2026, 10, 19, 5, 59)), isTrue);
+    expect(profile.sleepsAt(DateTime(2026, 10, 19, 6)), isFalse);
+
+    final slots = generator.generate(task: _task(), profile: profile, agenda: const [], now: DateTime(2026, 10, 19, 5));
+    expect(slots.first.start, DateTime(2026, 10, 19, 6));
+  });
+
+  test('going to bed after midnight keeps the day available until 24:00', () {
+    const sleep = SleepWindow(bedtimeEarliest: 60, bedtimeLatest: 60, wakeEarliest: 8 * 60, wakeLatest: 8 * 60);
+    final range = UserProfile(sleepWindow: sleep).planningAvailability.single;
+    expect(range.startMinuteOfDay, 8 * 60);
+    expect(range.endMinuteOfDay, 24 * 60);
   });
 
   test('returns no candidates when the agenda occupies all availability', () {

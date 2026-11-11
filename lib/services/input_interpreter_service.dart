@@ -17,8 +17,20 @@ class InputInterpreterService {
   /// Extrae título, tipo (tarea/evento), fecha y hora programadas y, para
   /// tareas, una fecha límite cuando el texto usa "antes de". La fecha límite
   /// nunca se interpreta como horario programado.
-  Task interpret(String rawInput) {
-    final input = _normalizeHourWords(rawInput);
+  Task interpret(String rawInput) => interpretWithParts(rawInput).task;
+
+  /// Como [interpret], y además dice qué partes del texto original se
+  /// entendieron como fecha, hora, duración o fecha límite, para resaltarlas.
+  Interpretation interpretWithParts(String rawInput) {
+    final normalized = _normalizeWithMap(rawInput);
+    final input = normalized.text;
+    final found = <(TextPartKind, int, int)>[];
+    void mark(TextPartKind kind, String? text, {int? at}) {
+      if (text == null || text.trim().isEmpty) return;
+      final start = at ?? input.indexOf(text);
+      if (start < 0) return;
+      found.add((kind, start, start + text.length));
+    }
     String? id; // Se asignará en TaskRepository al crear la tarea.
     String title = input;
     DateTime? date;
@@ -47,6 +59,7 @@ class InputInterpreterService {
             ? DateTime(d.year, d.month, d.day, 23, 59)
             : DateTime(d.year, d.month, d.day, tailTime.hour!, tailTime.minute ?? 0);
         dateSearchInput = input.replaceFirst(deadlineMatch.group(0)!, ' ');
+        mark(TextPartKind.deadline, deadlineMatch.group(0), at: deadlineMatch.start);
       }
     }
 
@@ -57,6 +70,7 @@ class InputInterpreterService {
       date = specificDate.date;
       if (specificDate.text != null) {
         title = title.replaceFirst(specificDate.text!, '');
+        mark(TextPartKind.date, specificDate.text);
       }
     } else {
       final relativeDate = _extractRelativeDate(dateSearchInput);
@@ -64,6 +78,7 @@ class InputInterpreterService {
 
       if (relativeDate.text != null) {
         title = title.replaceFirst(relativeDate.text!, '');
+        mark(TextPartKind.date, relativeDate.text);
       }
     }
 
@@ -75,6 +90,7 @@ class InputInterpreterService {
       minute = range.startMinute;
       durationMinutes = range.minutes;
       title = title.replaceFirst(range.text, '');
+      mark(TextPartKind.time, range.text);
     } else {
       final time = _extractTime(dateSearchInput);
       hour = time.hour;
@@ -82,6 +98,7 @@ class InputInterpreterService {
 
       if (time.text != null) {
         title = title.replaceFirst(time.text!, '');
+        mark(TextPartKind.time, time.text);
       }
     }
 
@@ -89,6 +106,7 @@ class InputInterpreterService {
     if (duration != null) {
       durationMinutes = duration.minutes;
       title = title.replaceFirst(duration.text, '');
+      mark(TextPartKind.duration, duration.text);
     }
 
     // Si detectamos un plazo tipo "antes de X", lo quitamos del título.
@@ -99,7 +117,7 @@ class InputInterpreterService {
     title = _cleanConnectors(title);
     title = _cleanTitle(title);
 
-    return Task(
+    final task = Task(
       id: id,
       title: title,
       type: type,
@@ -111,93 +129,39 @@ class InputInterpreterService {
       deadline: type == TaskType.task ? deadline : null,
       durationMinutes: durationMinutes,
     );
+    // Las posiciones se llevan del texto normalizado al que escribió el usuario.
+    final parts = <TextPart>[];
+    for (final (kind, start, end) in found..sort((a, b) => a.$2.compareTo(b.$2))) {
+      final from = normalized.originalIndex(start);
+      final to = normalized.originalIndex(end);
+      if (parts.any((part) => from < part.end && part.start < to)) continue;
+      // Sin espacios en los bordes, para que la etiqueta abarque solo la expresión.
+      var a = from;
+      var b = to;
+      while (a < b && rawInput[a].trim().isEmpty) {
+        a++;
+      }
+      while (b > a && rawInput[b - 1].trim().isEmpty) {
+        b--;
+      }
+      if (a < b) parts.add(TextPart(kind: kind, start: a, end: b, text: rawInput.substring(a, b)));
+    }
+    return Interpretation(task, parts);
+  }
+
+  /// Quita del texto la parte indicada y deja un solo espacio donde estaba.
+  static String removePart(String text, TextPart part) {
+    if (part.end > text.length || text.substring(part.start, part.end) != part.text) return text;
+    final before = text.substring(0, part.start).trimRight();
+    final after = text.substring(part.end).trimLeft();
+    if (before.isEmpty) return after;
+    if (after.isEmpty) return before;
+    return '$before $after';
   }
 
   /// Título limpio de una anotación: quita las muletillas, pero no interpreta
   /// fechas ni horas porque una nota no se programa.
   String cleanTitle(String input) => _cleanTitle(_cleanConnectors(input));
-
-  // CATEGORÍAS
-
-  /// Palabras frecuentes por tema. Una categoría las usa si alguna palabra de su
-  /// nombre coincide con el tema. Solo sirven para sugerir.
-  static const _categoryHints = <String, List<String>>{
-    'trabajo': ['trabajar', 'oficina', 'reunion', 'cliente', 'turno', 'jefe', 'informe', 'proyecto'],
-    'estudio': ['estudiar', 'examen', 'parcial', 'clase', 'taller', 'tesis', 'universidad', 'leer', 'repasar', 'tarea', 'quiz'],
-    'ocio': ['comer con', 'cine', 'salir', 'fiesta', 'amigos', 'jugar', 'juego', 'juegos', 'videojuego', 'videojuegos', 'pasear', 'concierto', 'serie', 'series', 'pelicula'],
-    'recreacion': ['jugar', 'juego', 'juegos', 'videojuego', 'videojuegos', 'pasear', 'ejercicio', 'gimnasio', 'deporte'],
-    'redes': ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'whatsapp'],
-    'deberes': ['comprar', 'limpiar', 'lavar', 'ordenar', 'pagar', 'cocinar', 'mercado', 'tramite', 'banco', 'cita'],
-    'hogar': ['limpiar', 'lavar', 'ordenar', 'cocinar', 'mercado'],
-    'casa': ['limpiar', 'lavar', 'ordenar', 'cocinar', 'mercado'],
-    'salud': ['medico', 'gimnasio', 'ejercicio', 'correr', 'cita', 'dentista'],
-  };
-
-  static const _stopWords = {'de', 'del', 'la', 'el', 'y', 'e', 'o', 'u', 'a', 'en', 'con', 'para', 'por', 'los', 'las', 'mi', 'un', 'una'};
-
-  /// Letras comunes para considerar que dos palabras son la misma raíz.
-  static const _minimumStem = 5;
-
-  static String _plain(String text) {
-    const from = 'áéíóúüñ';
-    const to = 'aeiouun';
-    final buffer = StringBuffer();
-    for (final char in text.toLowerCase().split('')) {
-      final index = from.indexOf(char);
-      buffer.write(index == -1 ? char : to[index]);
-    }
-    return buffer.toString();
-  }
-
-  static List<String> _words(String text) => _plain(text)
-      .split(RegExp(r'[^a-z0-9]+'))
-      .where((word) => word.isNotEmpty && !_stopWords.contains(word))
-      .toList();
-
-  static int _sharedPrefix(String a, String b) {
-    var i = 0;
-    while (i < a.length && i < b.length && a[i] == b[i]) {
-      i++;
-    }
-    return i;
-  }
-
-  /// Categorías activas que el texto parece indicar, de la más clara a la menos.
-  /// Considera la primera palabra (también a medio escribir), las palabras del
-  /// nombre, palabras de la misma raíz y términos frecuentes de cada tema. Nunca
-  /// asigna: la interfaz las ofrece y el usuario elige.
-  List<String> suggestCategories(String input, List<String> categories) {
-    final text = _plain(input);
-    final words = _words(input);
-    if (words.isEmpty) return const [];
-    final first = words.first;
-    final byName = <String>[];
-    final byHint = <String>[];
-    for (final category in categories) {
-      final parts = _words(category);
-      final named = (first.length >= 3 && parts.any((part) => part.startsWith(first))) ||
-          words.any((word) => parts.any((part) {
-            if (word == part) return part.length >= 3;
-            final shared = _sharedPrefix(word, part);
-            return shared >= _minimumStem && shared >= (word.length < part.length ? word.length : part.length) - 2;
-          }));
-      if (named) {
-        byName.add(category);
-        continue;
-      }
-      final hinted = parts.any((part) => (_categoryHints[part] ?? const <String>[]).any(
-        (hint) => RegExp('\\b${RegExp.escape(hint)}\\b').hasMatch(text),
-      ));
-      if (hinted) byHint.add(category);
-    }
-    return [...byName, ...byHint];
-  }
-
-  /// La sugerencia más clara, o `null` si no hay indicios.
-  String? suggestCategory(String input, List<String> categories) {
-    final found = suggestCategories(input, categories);
-    return found.isEmpty ? null : found.first;
-  }
 
   // HORAS Y DURACIONES ESCRITAS
 
@@ -206,11 +170,35 @@ class InputInterpreterService {
     'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10, 'once': 11, 'doce': 12,
   };
 
-  /// Convierte "a las ocho" en "a las 8" para reutilizar el análisis numérico.
-  String _normalizeHourWords(String input) => input.replaceAllMapped(
-    RegExp(r'\b(a\s+las?)\s+(una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b', caseSensitive: false),
-    (match) => '${match.group(1)} ${_numberWords[match.group(2)!.toLowerCase()]}',
+  static final _hourWords = RegExp(
+    r'\b(a\s+las?)\s+(una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b',
+    caseSensitive: false,
   );
+
+  /// Convierte "a las ocho" en "a las 8" para reutilizar el análisis numérico,
+  /// recordando a qué posición del texto original corresponde cada carácter.
+  _Normalized _normalizeWithMap(String input) {
+    final buffer = StringBuffer();
+    final map = <int>[];
+    var last = 0;
+    for (final match in _hourWords.allMatches(input)) {
+      for (var i = last; i < match.start; i++) {
+        buffer.write(input[i]);
+        map.add(i);
+      }
+      final replaced = '${match.group(1)} ${_numberWords[match.group(2)!.toLowerCase()]}';
+      buffer.write(replaced);
+      for (var i = 0; i < replaced.length; i++) {
+        map.add(match.start);
+      }
+      last = match.end;
+    }
+    for (var i = last; i < input.length; i++) {
+      buffer.write(input[i]);
+      map.add(i);
+    }
+    return _Normalized(buffer.toString(), map, input.length);
+  }
 
   _RangeResult? _extractRange(String input) {
     final match = RegExp(
@@ -628,4 +616,58 @@ class _TimeResult {
   final String? text;
 
   _TimeResult(this.hour, this.minute, this.text);
+}
+
+/// Texto normalizado y la posición original de cada carácter.
+class _Normalized {
+  _Normalized(this.text, this._map, this._originalLength);
+
+  final String text;
+  final List<int> _map;
+  final int _originalLength;
+
+  /// Posición en el texto original. El final del texto (o de una palabra
+  /// convertida) apunta al carácter siguiente del original.
+  int originalIndex(int index) {
+    if (index >= _map.length) return _originalLength;
+    if (index > 0 && _map[index] == _map[index - 1]) {
+      // Dentro de una palabra convertida: avanza hasta su final.
+      var i = index;
+      while (i < _map.length && _map[i] == _map[index]) {
+        i++;
+      }
+      return i >= _map.length ? _originalLength : _map[i];
+    }
+    return _map[index];
+  }
+}
+
+/// Qué representa una parte resaltada del texto.
+enum TextPartKind { date, time, duration, deadline }
+
+/// Parte del texto escrito que se entendió como fecha, hora, etc.
+class TextPart {
+  const TextPart({required this.kind, required this.start, required this.end, required this.text});
+
+  final TextPartKind kind;
+
+  /// Posición en el texto original, `[start, end)`.
+  final int start;
+  final int end;
+  final String text;
+}
+
+/// Resultado de interpretar un texto: la tarea y las partes reconocidas.
+class Interpretation {
+  const Interpretation(this.task, this.parts);
+
+  final Task task;
+  final List<TextPart> parts;
+
+  TextPart? partOf(TextPartKind kind) {
+    for (final part in parts) {
+      if (part.kind == kind) return part;
+    }
+    return null;
+  }
 }

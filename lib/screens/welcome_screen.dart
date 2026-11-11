@@ -2,7 +2,7 @@
 // Usado por: screens/session_gate.dart, widgets/sync_section.dart
 // Depende de: services/haptics.dart, state/session_controller.dart,
 //   sync/remote_store.dart, theme/app_theme.dart, widgets/ambient_background.dart,
-//   widgets/leaf_logo.dart, widgets/moody_orb.dart, widgets/sheets.dart, paquete
+//   widgets/leaf_logo.dart, widgets/moody_leaf.dart, widgets/sheets.dart, paquete
 //   provider
 // Notas: Las contraseñas solo pasan por Firebase Authentication.
 import 'package:flutter/material.dart';
@@ -14,7 +14,7 @@ import '../sync/remote_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
 import '../widgets/leaf_logo.dart';
-import '../widgets/moody_orb.dart';
+import '../widgets/moody_leaf.dart';
 import '../widgets/sheets.dart';
 
 /// Primera pantalla: iniciar sesión, registrarse o continuar como invitado.
@@ -89,7 +89,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with SingleTickerProvider
                       scale: Tween(begin: 0.6, end: 1.0).animate(
                         CurvedAnimation(parent: _entrance, curve: const Interval(0, 0.6, curve: Curves.easeOutBack)),
                       ),
-                      child: const MoodyOrb(size: 190),
+                      child: const MoodyLeaf(size: 190),
                     ),
                     const SizedBox(height: 8),
                     _staggered(

@@ -5,8 +5,9 @@
 //   algorithm/profile_stats.dart, demo/week_scenario.dart,
 //   models/user_profile.dart, screens/category_detail_screen.dart,
 //   screens/onboarding_screen.dart, screens/profile_screen.dart,
-//   services/app_settings_repository.dart, state/app_controller.dart,
-//   widgets/category_share_editor.dart, widgets/moody_dialogs.dart
+//   services/app_settings_repository.dart, services/category_style.dart,
+//   state/app_controller.dart, widgets/category_share_editor.dart,
+//   widgets/moody_dialogs.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Son agregados que sobreviven al borrado de los registros individuales.
 //   Task.category guarda el nombre de la categoría.
@@ -21,9 +22,17 @@ class CategoryPreference {
     required this.name,
     required this.sharePercent,
     this.archived = false,
+    this.colorValue,
+    this.icon,
   });
 
   final String name;
+
+  /// Color elegido (ARGB). `null`: el que corresponde por su nombre.
+  final int? colorValue;
+
+  /// Clave del icono elegido (ver `CategoryStyle.icons`). `null`: por su nombre.
+  final String? icon;
 
   /// Parte deseada del tiempo, de 0 a 100. Las archivadas tienen 0.
   final int sharePercent;
@@ -31,17 +40,21 @@ class CategoryPreference {
   /// Archivada: no se ofrece para tareas nuevas, pero su historial se conserva.
   final bool archived;
 
-  CategoryPreference copyWith({String? name, int? sharePercent, bool? archived}) =>
+  CategoryPreference copyWith({String? name, int? sharePercent, bool? archived, int? colorValue, String? icon}) =>
       CategoryPreference(
         name: name ?? this.name,
         sharePercent: sharePercent ?? this.sharePercent,
         archived: archived ?? this.archived,
+        colorValue: colorValue ?? this.colorValue,
+        icon: icon ?? this.icon,
       );
 
   Map<String, Object?> toJson() => {
     'name': name,
     'sharePercent': sharePercent,
     'archived': archived,
+    if (colorValue != null) 'colorValue': colorValue,
+    if (icon != null) 'icon': icon,
   };
 
   factory CategoryPreference.fromJson(Map<String, dynamic> json) =>
@@ -49,6 +62,8 @@ class CategoryPreference {
         name: json['name'] as String? ?? '',
         sharePercent: (json['sharePercent'] as num?)?.toInt() ?? 0,
         archived: json['archived'] as bool? ?? false,
+        colorValue: (json['colorValue'] as num?)?.toInt(),
+        icon: json['icon'] as String?,
       );
 }
 

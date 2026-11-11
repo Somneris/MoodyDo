@@ -1,15 +1,13 @@
-// Qué hace: Reloj de las animaciones ambientales y carga de los shaders, con
-//   respaldo si fallan.
-// Usado por: main.dart, widgets/ambient_background.dart, widgets/moody_orb.dart
+// Qué hace: Reloj de las animaciones ambientales y el interruptor para
+//   desactivarlas.
+// Usado por: main.dart, widgets/ambient_background.dart, widgets/moody_leaf.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
-import 'dart:ui' as ui;
-
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Configuración global de la animación ambiental.
 ///
-/// [ambient] desactiva la esfera y el fondo animados (por ejemplo, en
+/// [ambient] desactiva la hoja y el fondo animados (por ejemplo, en
 /// pruebas automatizadas). Además se respeta "reducir movimiento" del
 /// sistema mediante [MediaQuery.disableAnimationsOf].
 class MotionScope extends InheritedWidget {
@@ -24,25 +22,6 @@ class MotionScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MotionScope oldWidget) => ambient != oldWidget.ambient;
-}
-
-/// Carga y guarda en caché los programas de fragmentos. Si la plataforma no
-/// los soporta, el futuro devuelve `null` y los widgets usan un respaldo
-/// dibujado con [CustomPainter].
-class ShaderPrograms {
-  ShaderPrograms._();
-
-  static final Map<String, Future<ui.FragmentProgram?>> _cache = {};
-
-  static Future<ui.FragmentProgram?> load(String asset) =>
-      _cache.putIfAbsent(asset, () async {
-        try {
-          return await ui.FragmentProgram.fromAsset(asset);
-        } catch (error) {
-          debugPrint('Shader $asset no disponible, se usa respaldo: $error');
-          return null;
-        }
-      });
 }
 
 /// Reloj continuo para animaciones ambientales.

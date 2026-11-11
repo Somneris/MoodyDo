@@ -1,11 +1,12 @@
-// Qué hace: Controles rápidos de una tarea o evento: categoría con búsqueda y
-//   cuatro iconos (Tiempo, Energía, Prioridad, Satisfacción).
+// Qué hace: Variables de una actividad en una fila fija (fecha, hora, duración,
+//   prioridad, etc.), categorías con color e icono, satisfacción visual y ventanas
+//   pequeñas de selección.
 // Usado por: widgets/day_timeline.dart, widgets/input_bar.dart,
 //   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
 //   widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart
-// Notas: Viven en la región del campo de texto: tocarlos no cierra el teclado.
+// Notas: Lo usan la barra de creación y el detalle.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -19,9 +20,6 @@ enum TaskField { category, date, time, endTime, allDay, duration, priority, ener
 
 /// Grupos de controles que se despliegan al tocar su icono.
 enum FieldGroup { category, time, energy, priority, satisfaction }
-
-/// Pestañas del grupo Tiempo.
-enum TimeTab { date, start, end, duration, deadline }
 
 /// Satisfacción esperada: guarda la escala 1–5 del puntaje y el ánimo que ajusta
 /// el costo de energía.
@@ -119,23 +117,21 @@ String formatDuration(int minutes) {
   return m == 0 ? '$h h' : '$h h $m min';
 }
 
-class TaskFieldsEditor extends StatefulWidget {
+/// Variables de una tarea o evento, compactas: categorías en una fila
+/// desplazable, una fila de variables de ancho fijo que no saltan al elegir, y
+/// la satisfacción con tres opciones visuales. Cada selector abre una ventana
+/// pequeña con Aceptar y Cancelar.
+class TaskFieldsEditor extends StatelessWidget {
   const TaskFieldsEditor({
     super.key,
     required this.task,
     required this.onChanged,
     required this.categories,
     this.now,
-    this.suggestedCategories = const [],
-    this.onDismissSuggestion,
     this.suggestedDuration,
     this.durationUnknown = false,
     this.onDurationUnknown,
     this.missing = const {},
-    this.openGroup,
-    this.openTab,
-    this.openRequest = 0,
-    this.onCategoryPicked,
   });
 
   final Task task;
@@ -145,13 +141,7 @@ class TaskFieldsEditor extends StatefulWidget {
   final List<String> categories;
   final DateTime? now;
 
-  /// Categorías que el texto parece indicar. Nunca se asignan solas.
-  final List<String> suggestedCategories;
-
-  /// El usuario descartó una sugerencia.
-  final ValueChanged<String>? onDismissSuggestion;
-
-  /// Duración sugerida por el historial, que el usuario confirma.
+  /// Duración que suele tomar esta categoría, para proponerla.
   final int? suggestedDuration;
 
   /// Eligió "No lo sé": es distinto de no haber respondido.
@@ -161,719 +151,437 @@ class TaskFieldsEditor extends StatefulWidget {
   /// Grupos con datos obligatorios pendientes; se resaltan.
   final Set<FieldGroup> missing;
 
-  /// Grupo que se debe abrir, por ejemplo el del dato que falta. Se aplica
-  /// cuando cambia [openRequest].
-  final FieldGroup? openGroup;
-  final TimeTab? openTab;
-  final int openRequest;
-
-  /// Tras elegir categoría escribiendo en su búsqueda, para seguir en el texto.
-  final VoidCallback? onCategoryPicked;
-
-  @override
-  State<TaskFieldsEditor> createState() => _TaskFieldsEditorState();
-}
-
-class _TaskFieldsEditorState extends State<TaskFieldsEditor> {
-  FieldGroup? _open;
-  TimeTab _tab = TimeTab.date;
-  final _search = TextEditingController();
-  final _searchFocus = FocusNode();
-
-  Task get task => widget.task;
-
-  @override
-  void initState() {
-    super.initState();
-    _applyRequest();
+  DateTime get _today {
+    final value = now ?? DateTime.now();
+    return DateTime(value.year, value.month, value.day);
   }
 
-  @override
-  void didUpdateWidget(TaskFieldsEditor old) {
-    super.didUpdateWidget(old);
-    if (old.openRequest != widget.openRequest) _applyRequest();
-    if (task.isEvent != old.task.isEvent) _tab = TimeTab.date;
+  Future<void> _pickDate(BuildContext context) async {
+    final picked = await showDateDialog(
+      context,
+      initial: task.scheduledDate ?? _today,
+      first: _today.subtract(const Duration(days: 365)),
+      allowNone: !task.isEvent,
+    );
+    if (picked == null) return;
+    onChanged(
+      TaskField.date,
+      picked.cleared ? task.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true) : task.copyWith(scheduledDate: picked.date),
+    );
   }
 
-  void _applyRequest() {
-    if (widget.openGroup != null) _open = widget.openGroup;
-    if (widget.openTab != null) _tab = widget.openTab!;
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    _searchFocus.dispose();
-    super.dispose();
-  }
-
-  /// Cambia un valor sin tocar el selector abierto.
-  void _set(TaskField field, Task updated) => widget.onChanged(field, updated);
-
-  /// Elige un valor y contrae el selector: queda solo la píldora con lo elegido.
-  void _choose(TaskField field, Task updated) {
-    _set(field, updated);
-    setState(() => _open = null);
-  }
-
-  void _toggle(FieldGroup group) => setState(() {
-    _open = _open == group ? null : group;
-    _search.clear();
-    if (group == FieldGroup.time) _tab = _firstEmptyTab();
-  });
-
-  void _openTab(TimeTab tab) => setState(() {
-    _open = FieldGroup.time;
-    _tab = tab;
-  });
-
-  /// Al abrir Tiempo se muestra lo primero que falta por responder.
-  TimeTab _firstEmptyTab() {
-    if (task.isEvent) {
-      if (task.scheduledDate == null) return TimeTab.date;
-      if (task.scheduledHour == null) return TimeTab.start;
-      return task.hasKnownDuration ? TimeTab.date : TimeTab.end;
+  Future<void> _pickTime(BuildContext context) async {
+    final picked = await showTimeDialog(
+      context,
+      title: task.isEvent ? 'Hora de inicio' : 'Hora',
+      hour: task.scheduledHour,
+      minute: task.scheduledMinute,
+      allowNone: !task.isEvent,
+    );
+    if (picked == null) return;
+    if (picked.cleared) {
+      onChanged(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true));
+      return;
     }
-    // En una tarea, la fecha y la hora son opcionales; la duración hay que decidirla.
-    if (!task.hasKnownDuration && !widget.durationUnknown) return TimeTab.duration;
-    return TimeTab.date;
+    final time = picked.time!;
+    onChanged(
+      TaskField.time,
+      task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute, scheduledDate: task.scheduledDate ?? _today),
+    );
   }
 
-  void _pickCategory(String name) {
-    final wasTyping = _searchFocus.hasFocus;
-    _choose(TaskField.category, task.copyWith(category: name));
-    _search.clear();
-    // Si escribía en la búsqueda, sigue escribiendo en el texto principal. Si solo
-    // tocó una opción, el teclado queda como estaba.
-    if (wasTyping) widget.onCategoryPicked?.call();
+  Future<void> _pickEnd(BuildContext context) async {
+    final start = (task.scheduledHour ?? 9) * 60 + (task.scheduledMinute ?? 0);
+    final currentEnd = task.hasKnownDuration ? start + task.durationMinutes! : start + 60;
+    final picked = await showTimeDialog(
+      context,
+      title: 'Hora de fin',
+      hour: (currentEnd ~/ 60) % 24,
+      minute: currentEnd % 60,
+      allowNone: false,
+    );
+    if (picked?.time == null) return;
+    final end = picked!.time!.hour * 60 + picked.time!.minute;
+    // Terminar antes de empezar significa que acaba al día siguiente.
+    final minutes = end > start ? end - start : end + 24 * 60 - start;
+    onChanged(TaskField.endTime, task.copyWith(durationMinutes: minutes));
   }
 
-  /// Valores elegidos, cada uno con su X. Quitar uno no despliega nada ni afecta
-  /// a los demás.
-  List<Widget> _valueChips(MoodyColors moody) {
-    final energy = EnergyDemand.of(task);
-    final satisfaction = SatisfactionLevel.of(task);
-    final priority = task.importance;
-    final start = task.scheduledStart;
-    return [
-      if (task.category != null)
-        _ValueChip(
-          id: 'category',
-          label: task.category!,
-          icon: Icons.sell_rounded,
-          color: TaskLabels.categoryColor(task.category),
-          onTap: () => _toggle(FieldGroup.category),
-          onClear: () => _set(TaskField.category, task.copyWith(clearCategory: true)),
-        ),
-      if (task.scheduledDate != null)
-        _ValueChip(
-          id: 'date',
-          label: TaskLabels.day(task.scheduledDate!, today: widget.now),
-          icon: Icons.event_rounded,
-          onTap: () => _openTab(TimeTab.date),
-          onClear: () => _set(TaskField.date, task.copyWith(clearScheduledDate: true)),
-        ),
-      if (task.allDay)
-        _ValueChip(
-          id: 'all-day',
-          label: 'Todo el día',
-          icon: Icons.wb_sunny_rounded,
-          onTap: () => _openTab(TimeTab.date),
-          onClear: () => _set(TaskField.allDay, task.copyWith(allDay: false)),
-        ),
-      if (start != null)
-        _ValueChip(
-          id: 'time',
-          label: TaskLabels.time(start),
-          icon: Icons.schedule_rounded,
-          onTap: () => _openTab(TimeTab.start),
-          onClear: () => _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true)),
-        ),
-      if (task.hasKnownDuration)
-        _ValueChip(
-          id: 'duration',
-          label: task.isEvent && start != null
-              ? 'Hasta ${TaskLabels.time(task.scheduledEnd!)}'
-              : formatDuration(task.durationMinutes!),
-          icon: Icons.timelapse_rounded,
-          onTap: () => _openTab(task.isEvent ? TimeTab.end : TimeTab.duration),
-          onClear: () => _set(TaskField.duration, task.copyWith(clearDurationMinutes: true)),
-        )
-      else if (widget.durationUnknown)
-        _ValueChip(
-          id: 'duration',
-          label: 'Duración: no lo sé',
-          icon: Icons.timelapse_rounded,
-          onTap: () => _openTab(TimeTab.duration),
-          onClear: () => widget.onDurationUnknown?.call(false),
-        ),
-      if (task.deadline != null)
-        _ValueChip(
-          id: 'deadline',
-          label: 'Límite ${TaskLabels.day(task.deadline!, today: widget.now)}',
-          icon: Icons.hourglass_bottom_rounded,
-          color: AppColors.flame,
-          onTap: () => _openTab(TimeTab.deadline),
-          onClear: () => _set(TaskField.deadline, task.copyWith(clearDeadline: true)),
-        ),
-      if (priority != null)
-        _ValueChip(
-          id: 'priority',
-          label: 'Prioridad ${TaskLabels.priority(priority).toLowerCase()}',
-          icon: Icons.flag_rounded,
-          color: AppColors.priority(priority),
-          onTap: () => _toggle(FieldGroup.priority),
-          onClear: () => _set(TaskField.priority, Task.fromJson({...task.toJson(), 'importance': null})),
-        ),
-      if (energy != null)
-        _ValueChip(
-          id: 'energy',
-          label: 'Energía ${energy.label.toLowerCase()}',
-          icon: Icons.bolt_rounded,
-          color: AppColors.amber,
-          onTap: () => _toggle(FieldGroup.energy),
-          onClear: () => _set(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': null})),
-        ),
-      if (satisfaction != null)
-        _ValueChip(
-          id: 'satisfaction',
-          label: satisfaction.label,
-          icon: satisfaction.icon,
-          color: satisfaction.color,
-          onTap: () => _toggle(FieldGroup.satisfaction),
-          onClear: () => _set(
-            TaskField.satisfaction,
-            Task.fromJson({...task.toJson(), 'satisfaction': null, 'mood': null}),
-          ),
-        ),
-    ];
+  Future<void> _pickDuration(BuildContext context) async {
+    final picked = await showDurationDialog(context, minutes: task.durationMinutes ?? suggestedDuration);
+    if (picked == null) return;
+    if (picked.cleared) {
+      onDurationUnknown?.call(true);
+      onChanged(TaskField.duration, task.copyWith(clearDurationMinutes: true));
+      return;
+    }
+    onDurationUnknown?.call(false);
+    onChanged(TaskField.duration, task.copyWith(durationMinutes: picked.minutes));
+  }
+
+  Future<void> _pickDeadline(BuildContext context) async {
+    final picked = await showDateDialog(context, initial: task.deadline ?? _today, first: _today, allowNone: true, title: 'Fecha límite');
+    if (picked == null) return;
+    final date = picked.date;
+    onChanged(
+      TaskField.deadline,
+      picked.cleared || date == null ? task.copyWith(clearDeadline: true) : task.copyWith(deadline: DateTime(date.year, date.month, date.day, 23, 59)),
+    );
+  }
+
+  Future<void> _pickPriority(BuildContext context) async {
+    final value = await showOptionsDialog<int>(context, title: 'Prioridad', options: [
+      for (final level in const [3, 2, 1]) (ValueKey('priority-$level'), level, TaskLabels.priority(level), Icons.flag_rounded, AppColors.priority(level)),
+    ]);
+    if (value != null) onChanged(TaskField.priority, Task.fromJson({...task.toJson(), 'importance': value}));
+  }
+
+  Future<void> _pickEnergy(BuildContext context) async {
+    final value = await showOptionsDialog<EnergyDemand>(context, title: '¿Cuánta energía te pedirá?', options: [
+      for (final level in EnergyDemand.values) (ValueKey('energy-${level.name}'), level, level.label, Icons.bolt_rounded, AppColors.amber),
+    ]);
+    if (value != null) onChanged(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': value.complexity}));
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final values = _valueChips(moody);
-    final suggestions = task.category == null ? widget.suggestedCategories : const <String>[];
+    final isEvent = task.isEvent;
+    final timeMissing = missing.contains(FieldGroup.time);
+    final energy = EnergyDemand.of(task);
+    final tiles = <Widget>[
+      _FieldTile(
+        key: const ValueKey('field-date'),
+        icon: Icons.calendar_today_rounded,
+        label: 'Fecha',
+        value: task.scheduledDate == null ? null : TaskLabels.day(task.scheduledDate!, today: now),
+        missing: timeMissing && task.scheduledDate == null && isEvent,
+        onTap: () => _pickDate(context),
+      ),
+      if (isEvent)
+        _FieldTile(
+          key: const ValueKey('field-all-day'),
+          icon: Icons.wb_sunny_rounded,
+          label: 'Todo el día',
+          value: task.allDay ? 'Sí' : 'No',
+          onTap: () => onChanged(TaskField.allDay, task.copyWith(allDay: !task.allDay)),
+        ),
+      if (!task.allDay)
+        _FieldTile(
+          key: const ValueKey('field-time'),
+          icon: Icons.schedule_rounded,
+          label: isEvent ? 'Inicio' : 'Hora',
+          value: task.scheduledHour == null ? null : TimeFormat.parts(task.scheduledHour!, task.scheduledMinute ?? 0),
+          missing: timeMissing && isEvent && task.scheduledHour == null,
+          onTap: () => _pickTime(context),
+        ),
+      if (isEvent && !task.allDay)
+        _FieldTile(
+          key: const ValueKey('field-end'),
+          icon: Icons.schedule_send_rounded,
+          label: 'Fin',
+          value: task.scheduledHour == null || !task.hasKnownDuration
+              ? null
+              : TimeFormat.clockMinutes(((task.scheduledHour! * 60 + (task.scheduledMinute ?? 0)) + task.durationMinutes!) % (24 * 60)),
+          missing: timeMissing && !task.hasKnownDuration,
+          onTap: () => _pickEnd(context),
+        ),
+      if (!isEvent)
+        _FieldTile(
+          key: const ValueKey('field-duration'),
+          icon: Icons.timelapse_rounded,
+          label: 'Duración',
+          value: task.hasKnownDuration ? formatDuration(task.durationMinutes!) : (durationUnknown ? 'No lo sé' : null),
+          onTap: () => _pickDuration(context),
+        ),
+      _FieldTile(
+        key: const ValueKey('field-flexibility'),
+        icon: task.isFixed ? Icons.lock_rounded : Icons.open_with_rounded,
+        label: 'Se mueve',
+        value: task.isFixed ? 'Obligatoria' : 'Flexible',
+        onTap: () => onChanged(
+          TaskField.flexibility,
+          task.copyWith(
+            schedulingFlexibility: task.isFixed ? TaskSchedulingFlexibility.reprogrammable : TaskSchedulingFlexibility.fixed,
+          ),
+        ),
+      ),
+      _FieldTile(
+        key: const ValueKey('field-priority'),
+        icon: Icons.flag_rounded,
+        label: 'Prioridad',
+        value: task.importance == null ? null : TaskLabels.priority(task.importance),
+        accent: task.importance == null ? null : AppColors.priority(task.importance),
+        missing: missing.contains(FieldGroup.priority),
+        onTap: () => _pickPriority(context),
+      ),
+      if (!isEvent)
+        _FieldTile(
+          key: const ValueKey('field-deadline'),
+          icon: Icons.event_busy_rounded,
+          label: 'Límite',
+          value: task.deadline == null ? null : TaskLabels.day(task.deadline!, today: now),
+          onTap: () => _pickDeadline(context),
+        ),
+      _FieldTile(
+        key: const ValueKey('field-energy'),
+        icon: Icons.bolt_rounded,
+        label: 'Energía',
+        value: energy?.label,
+        optional: true,
+        onTap: () => _pickEnergy(context),
+      ),
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (suggestions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
+        _CategoryRow(
+          categories: categories,
+          selected: task.category,
+          missing: missing.contains(FieldGroup.category),
+          onPick: (name) => onChanged(
+            TaskField.category,
+            name == null ? task.copyWith(clearCategory: true) : task.copyWith(category: name),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 58,
+          child: SingleChildScrollView(
+            key: const ValueKey('field-row'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
-                for (final name in suggestions)
-                  _SuggestionChip(
-                    name: name,
-                    onTap: () => _pickCategory(name),
-                    onDismiss: () => widget.onDismissSuggestion?.call(name),
-                  ),
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  tiles[i],
+                ],
               ],
             ),
           ),
-        if (values.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: values),
-          ),
-        // Solo se ve lo que falta por responder. Tiempo agrupa varios datos, así
-        // que siempre está disponible.
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            if (task.category == null)
-              _CategoryButton(
-                key: const ValueKey('field-category'),
-                open: _open == FieldGroup.category,
-                missing: widget.missing.contains(FieldGroup.category),
-                onTap: () => _toggle(FieldGroup.category),
-              ),
-            _GroupIcon(
-              key: const ValueKey('field-time'),
-              tooltip: 'Tiempo',
-              icon: Icons.schedule_rounded,
-              open: _open == FieldGroup.time,
-              missing: widget.missing.contains(FieldGroup.time),
-              onTap: () => _toggle(FieldGroup.time),
-            ),
-            if (EnergyDemand.of(task) == null)
-              _GroupIcon(
-                key: const ValueKey('field-energy'),
-                tooltip: 'Energía',
-                icon: Icons.bolt_rounded,
-                open: _open == FieldGroup.energy,
-                onTap: () => _toggle(FieldGroup.energy),
-              ),
-            if (task.importance == null)
-              _GroupIcon(
-                key: const ValueKey('field-priority'),
-                tooltip: 'Prioridad',
-                icon: Icons.outlined_flag_rounded,
-                open: _open == FieldGroup.priority,
-                missing: widget.missing.contains(FieldGroup.priority),
-                onTap: () => _toggle(FieldGroup.priority),
-              ),
-            if (SatisfactionLevel.of(task) == null)
-              _GroupIcon(
-                key: const ValueKey('field-satisfaction'),
-                tooltip: 'Satisfacción',
-                icon: Icons.sentiment_satisfied_rounded,
-                open: _open == FieldGroup.satisfaction,
-                missing: widget.missing.contains(FieldGroup.satisfaction),
-                onTap: () => _toggle(FieldGroup.satisfaction),
-              ),
-          ],
         ),
-        AnimatedSize(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _open == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: AppSurfaces.sunken(context, radius: 16),
-                    constraints: const BoxConstraints(maxHeight: 300),
-                    child: SingleChildScrollView(child: _selector(context, moody)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final level in SatisfactionLevel.values) ...[
+              if (level != SatisfactionLevel.values.first) const SizedBox(width: 6),
+              Expanded(
+                child: _SatisfactionOption(
+                  level: level,
+                  selected: SatisfactionLevel.of(task) == level,
+                  missing: missing.contains(FieldGroup.satisfaction),
+                  onTap: () => onChanged(
+                    TaskField.satisfaction,
+                    Task.fromJson({...task.toJson(), 'satisfaction': level.score, 'mood': level.mood.name}),
                   ),
                 ),
-        ),
-      ],
-    );
-  }
-
-  Widget _selector(BuildContext context, MoodyColors moody) => switch (_open!) {
-    FieldGroup.category => _categorySelector(context, moody),
-    FieldGroup.time => _timeSelector(context, moody),
-    FieldGroup.energy => _options<EnergyDemand>(
-      title: '¿Cuánta energía te pedirá?',
-      values: EnergyDemand.values,
-      label: (value) => value.label,
-      selected: EnergyDemand.of(task),
-      icon: (_) => Icons.bolt_rounded,
-      onSelect: (value) => _choose(TaskField.energy, task.copyWith(complexity: value.complexity)),
-    ),
-    FieldGroup.priority => _options<int>(
-      title: 'Prioridad',
-      values: const [3, 2, 1],
-      label: TaskLabels.priority,
-      selected: task.importance,
-      icon: (_) => Icons.flag_rounded,
-      iconColor: AppColors.priority,
-      onSelect: (value) => _choose(TaskField.priority, task.copyWith(importance: value)),
-    ),
-    FieldGroup.satisfaction => _options<SatisfactionLevel>(
-      title: '¿Cómo te hace sentir?',
-      values: SatisfactionLevel.values,
-      label: (value) => value.label,
-      selected: SatisfactionLevel.of(task),
-      icon: (value) => value.icon,
-      iconColor: (value) => value.color,
-      onSelect: (value) => _choose(
-        TaskField.satisfaction,
-        task.copyWith(satisfaction: value.score, mood: value.mood),
-      ),
-    ),
-  };
-
-  Widget _options<T>({
-    required String title,
-    required List<T> values,
-    required String Function(T) label,
-    required T? selected,
-    required IconData Function(T) icon,
-    required ValueChanged<T> onSelect,
-    Color Function(T)? iconColor,
-  }) => Column(
-    children: [
-      Text(title, style: AppText.caption.copyWith(color: context.moody.textSecondary)),
-      const SizedBox(height: 6),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final value in values)
-            ChoiceChip(
-              key: ValueKey('option-${label(value)}'),
-              avatar: Icon(icon(value), size: 17, color: iconColor?.call(value)),
-              showCheckmark: false,
-              label: Text(label(value)),
-              selected: selected == value,
-              onSelected: (_) => onSelect(value),
-            ),
-        ],
-      ),
-    ],
-  );
-
-  Widget _categorySelector(BuildContext context, MoodyColors moody) {
-    final query = _search.text.trim().toLowerCase();
-    final matches = widget.categories
-        .where((name) => query.isEmpty || name.toLowerCase().split(' ').any((word) => word.startsWith(query)))
-        .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: const ValueKey('category-search'),
-          controller: _search,
-          focusNode: _searchFocus,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) {
-            if (matches.isNotEmpty) _pickCategory(matches.first);
-          },
-          style: AppText.body.copyWith(color: moody.textPrimary),
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: 'Busca una categoría',
-            prefixIcon: Icon(Icons.search_rounded, size: 18),
-          ),
-        ),
-        if (matches.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final name in matches)
-                ChoiceChip(
-                  key: ValueKey('category-$name'),
-                  showCheckmark: false,
-                  label: Text(name),
-                  selected: task.category == name,
-                  onSelected: (_) => _pickCategory(name),
-                ),
+              ),
             ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _timeSelector(BuildContext context, MoodyColors moody) {
-    final tabs = task.isEvent
-        ? [TimeTab.date, if (!task.allDay) ...[TimeTab.start, TimeTab.end]]
-        : [TimeTab.date, TimeTab.start, TimeTab.duration, TimeTab.deadline];
-    final tab = tabs.contains(_tab) ? _tab : tabs.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final value in tabs)
-              ChoiceChip(
-                key: ValueKey('time-tab-${value.name}'),
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                label: Text(_tabLabel(value)),
-                selected: tab == value,
-                onSelected: (_) => setState(() => _tab = value),
-              ),
           ],
         ),
-        const SizedBox(height: 6),
-        _timeBody(tab, moody),
-        if (task.isEvent)
-          _SwitchRow(
-            key: const ValueKey('all-day-switch'),
-            label: 'Todo el día',
-            value: task.allDay,
-            onChanged: (value) => _set(TaskField.allDay, task.copyWith(allDay: value)),
-          ),
-        _SwitchRow(
-          key: const ValueKey('flexibility-switch'),
-          label: 'Se puede mover',
-          value: !task.isFixed,
-          onChanged: (value) => _set(
-            TaskField.flexibility,
-            task.copyWith(
-              schedulingFlexibility: value ? TaskSchedulingFlexibility.reprogrammable : TaskSchedulingFlexibility.fixed,
+        if (missing.contains(FieldGroup.satisfaction))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '¿Cómo te sientes con esta actividad?',
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
             ),
           ),
-        ),
       ],
     );
-  }
-
-  String _tabLabel(TimeTab tab) => switch (tab) {
-    TimeTab.date => 'Fecha',
-    TimeTab.start => task.isEvent ? 'Inicio' : 'Hora',
-    TimeTab.end => 'Fin',
-    TimeTab.duration => 'Duración',
-    TimeTab.deadline => 'Límite',
-  };
-
-  Widget _timeBody(TimeTab tab, MoodyColors moody) {
-    final today = widget.now ?? DateTime.now();
-    final day = DateTime(today.year, today.month, today.day);
-    switch (tab) {
-      case TimeTab.date:
-        return Column(
-          children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              children: [
-                ActionChip(label: const Text('Hoy'), onPressed: () => _choose(TaskField.date, task.copyWith(scheduledDate: day))),
-                ActionChip(
-                  label: const Text('Mañana'),
-                  onPressed: () => _choose(TaskField.date, task.copyWith(scheduledDate: DateTime(day.year, day.month, day.day + 1))),
-                ),
-              ],
-            ),
-            CalendarDatePicker(
-              key: ValueKey('date-${task.scheduledDate}'),
-              initialDate: task.scheduledDate != null && !task.scheduledDate!.isBefore(day) ? task.scheduledDate! : day,
-              firstDate: day,
-              lastDate: DateTime(day.year + 3, 12, 31),
-              onDateChanged: (value) => _choose(TaskField.date, task.copyWith(scheduledDate: value)),
-            ),
-          ],
-        );
-      case TimeTab.start:
-        return TimeWheel(
-          key: const ValueKey('wheel-start'),
-          hour: task.scheduledHour,
-          minute: task.scheduledMinute,
-          allowNone: false,
-          onChanged: (time) {
-            if (time == null) return;
-            _choose(
-              TaskField.time,
-              task.copyWith(
-                scheduledHour: time.hour,
-                scheduledMinute: time.minute,
-                scheduledDate: task.scheduledDate ?? day,
-              ),
-            );
-          },
-        );
-      case TimeTab.end:
-        final start = task.scheduledStart;
-        if (start == null) {
-          return Text(
-            'Elige primero la hora de inicio.',
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary),
-          );
-        }
-        final end = task.hasKnownDuration ? task.scheduledEnd! : null;
-        return TimeWheel(
-          key: const ValueKey('wheel-end'),
-          hour: end?.hour ?? (start.hour + 1) % 24,
-          minute: end?.minute ?? start.minute,
-          allowNone: false,
-          onChanged: (time) {
-            if (time == null) return;
-            var finish = DateTime(start.year, start.month, start.day, time.hour, time.minute);
-            // Un fin anterior al inicio termina al día siguiente.
-            if (!finish.isAfter(start)) finish = finish.add(const Duration(days: 1));
-            _choose(TaskField.endTime, task.copyWith(durationMinutes: finish.difference(start).inMinutes));
-          },
-        );
-      case TimeTab.duration:
-        final suggested = widget.suggestedDuration;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (suggested != null && !task.hasKnownDuration)
-              Center(
-                child: ActionChip(
-                  key: const ValueKey('duration-suggested'),
-                  avatar: const Icon(Icons.auto_awesome_rounded, size: 15),
-                  label: Text('Sueles tardar ${formatDuration(suggested)}'),
-                  onPressed: () => _choose(TaskField.duration, task.copyWith(durationMinutes: suggested)),
-                ),
-              ),
-            DurationWheel(
-              minutes: task.durationMinutes,
-              onChanged: (minutes) {
-                if (minutes == null) {
-                  widget.onDurationUnknown?.call(true);
-                  _choose(TaskField.duration, task.copyWith(clearDurationMinutes: true));
-                } else {
-                  widget.onDurationUnknown?.call(false);
-                  _choose(TaskField.duration, task.copyWith(durationMinutes: minutes));
-                }
-              },
-            ),
-          ],
-        );
-      case TimeTab.deadline:
-        return CalendarDatePicker(
-          key: ValueKey('deadline-${task.deadline}'),
-          initialDate: task.deadline != null && !task.deadline!.isBefore(day) ? task.deadline! : day,
-          firstDate: day,
-          lastDate: DateTime(day.year + 3, 12, 31),
-          onDateChanged: (value) => _choose(TaskField.deadline, task.copyWith(deadline: DateTime(value.year, value.month, value.day, 23, 59))),
-        );
-    }
   }
 }
 
-/// Valor elegido: tocarlo permite cambiarlo y la X lo retira.
-class _ValueChip extends StatelessWidget {
-  const _ValueChip({
-    required this.id,
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    required this.onClear,
-    this.color,
-  });
+/// Fila desplazable de categorías con su color e icono.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.categories, required this.selected, required this.missing, required this.onPick});
 
-  final String id;
-  final String label;
-  final IconData icon;
-  final Color? color;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
+  final List<String> categories;
+  final String? selected;
+  final bool missing;
+  final ValueChanged<String?> onPick;
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? AppColors.electricBlue;
-    return Material(
-      color: tint.withValues(alpha: 0.13),
-      shape: const StadiumBorder(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: InkWell(
-              key: ValueKey('value-$id'),
-              customBorder: const StadiumBorder(),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+    final moody = context.moody;
+    return Container(
+      decoration: missing
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.amber, width: 1.4),
+            )
+          : null,
+      padding: missing ? const EdgeInsets.all(3) : EdgeInsets.zero,
+      child: SizedBox(
+        height: 38,
+        child: SingleChildScrollView(
+          key: const ValueKey('category-row'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final name in categories) ...[
+                if (name != categories.first) const SizedBox(width: 6),
+                Builder(builder: (context) {
+            final active = name == selected;
+            final color = TaskLabels.categoryColor(name);
+            return Material(
+              color: active ? color.withValues(alpha: 0.18) : moody.surfaceSunken,
+              shape: StadiumBorder(side: BorderSide(color: active ? color : Colors.transparent, width: 1.4)),
+              child: InkWell(
+                key: ValueKey('category-$name'),
+                customBorder: const StadiumBorder(),
+                onTap: () => onPick(active ? null : name),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(TaskLabels.categoryIcon(name), size: 16, color: color),
+                      const SizedBox(width: 6),
+                      Text(
+                        name,
+                        style: AppText.pill.copyWith(
+                          color: moody.textPrimary,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+                }),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Variable de ancho fijo: icono, nombre y valor. Elegir no la mueve de sitio.
+class _FieldTile extends StatelessWidget {
+  const _FieldTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.missing = false,
+    this.optional = false,
+    this.accent,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+  final bool missing;
+  final bool optional;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final set = value != null;
+    final color = missing ? AppColors.amber : (accent ?? (set ? AppColors.electricBlue : moody.textMuted));
+    return SizedBox(
+      width: 84,
+      child: Material(
+        color: set ? AppColors.electricBlue.withValues(alpha: 0.08) : moody.surfaceSunken,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: missing ? AppColors.amber : Colors.transparent, width: 1.4),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 14, color: tint),
-                    const SizedBox(width: 4),
+                    Icon(icon, size: 14, color: color),
+                    const SizedBox(width: 3),
                     Flexible(
                       child: Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: context.moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12.5),
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11),
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 3),
+                Text(
+                  value ?? (optional ? 'Opcional' : '—'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.pill.copyWith(
+                    color: set ? moody.textPrimary : moody.textMuted,
+                    fontSize: 12.5,
+                    fontWeight: set ? FontWeight.w800 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
-          InkResponse(
-            key: ValueKey('clear-$id'),
-            onTap: onClear,
-            radius: 14,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(3, 6, 8, 6),
-              child: Icon(Icons.close_rounded, size: 14, color: context.moody.textSecondary),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Categoría sugerida por el texto. Tocarla la elige; la X la descarta.
-class _SuggestionChip extends StatelessWidget {
-  const _SuggestionChip({required this.name, required this.onTap, required this.onDismiss});
+class _SatisfactionOption extends StatelessWidget {
+  const _SatisfactionOption({required this.level, required this.selected, required this.missing, required this.onTap});
 
-  final String name;
-  final VoidCallback onTap;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = TaskLabels.categoryColor(name);
-    return Material(
-      shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.55))),
-      color: Colors.transparent,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: InkWell(
-              key: ValueKey('category-suggestion-$name'),
-              customBorder: const StadiumBorder(),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 5, 2, 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome_rounded, size: 13, color: color),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: context.moody.textPrimary, fontSize: 12.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          InkResponse(
-            key: ValueKey('suggestion-dismiss-$name'),
-            onTap: onDismiss,
-            radius: 14,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(3, 5, 8, 5),
-              child: Icon(Icons.close_rounded, size: 13, color: context.moody.textMuted),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryButton extends StatelessWidget {
-  const _CategoryButton({super.key, required this.open, required this.missing, required this.onTap});
-
-  final bool open;
+  final SatisfactionLevel level;
+  final bool selected;
   final bool missing;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = missing ? AppColors.amber : moody.textSecondary;
     return Material(
-      color: missing ? AppColors.amber.withValues(alpha: 0.16) : moody.surfaceSunken,
-      shape: StadiumBorder(side: open ? BorderSide(color: color, width: 1.4) : BorderSide.none),
+      color: selected ? level.color.withValues(alpha: 0.16) : moody.surfaceSunken,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? level.color : (missing ? AppColors.amber : Colors.transparent),
+          width: 1.4,
+        ),
+      ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        key: ValueKey('satisfaction-${level.name}'),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Column(
             children: [
-              Icon(Icons.sell_rounded, size: 15, color: color),
-              const SizedBox(width: 5),
-              Text('Categoría', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
+              AnimatedScale(
+                scale: selected ? 1.15 : 1,
+                duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+                child: Icon(level.icon, size: 22, color: selected ? level.color : moody.textMuted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                level.label,
+                style: AppText.caption.copyWith(
+                  color: selected ? moody.textPrimary : moody.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
@@ -882,56 +590,190 @@ class _CategoryButton extends StatelessWidget {
   }
 }
 
-class _GroupIcon extends StatelessWidget {
-  const _GroupIcon({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.open,
-    required this.onTap,
-    this.missing = false,
-  });
+// -----------------------------------------------------------------------------
+// Ventanas pequeñas de selección
+// -----------------------------------------------------------------------------
 
-  final String tooltip;
-  final IconData icon;
-  final bool open;
-  final bool missing;
-  final VoidCallback onTap;
+/// Resultado de una ventana: un valor, "sin valor" o nada si se canceló.
+class PickResult<T> {
+  const PickResult.value(T this.value) : cleared = false;
+  const PickResult.cleared() : value = null, cleared = true;
 
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final tint = missing ? AppColors.amber : moody.textSecondary;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: missing ? AppColors.amber.withValues(alpha: 0.16) : moody.surfaceSunken,
-        shape: CircleBorder(side: open ? BorderSide(color: tint, width: 1.4) : BorderSide.none),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox.square(dimension: 34, child: Icon(icon, size: 18, color: tint)),
+  final T? value;
+  final bool cleared;
+
+  DateTime? get date => value as DateTime?;
+  TimeOfDay? get time => value as TimeOfDay?;
+  int? get minutes => value as int?;
+}
+
+Widget _smallDialog(BuildContext context, {required String title, required Widget child}) {
+  final moody = context.moody;
+  return Dialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+    backgroundColor: moody.surface,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, textAlign: TextAlign.center, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 16)),
+            const SizedBox(height: 6),
+            child,
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Calendario compacto con Aceptar y Cancelar.
+Future<PickResult<DateTime>?> showDateDialog(
+  BuildContext context, {
+  required DateTime initial,
+  required DateTime first,
+  bool allowNone = false,
+  String title = 'Fecha',
+}) {
+  var selected = initial.isBefore(first) ? first : initial;
+  return showDialog<PickResult<DateTime>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => _smallDialog(
+        context,
+        title: title,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 300,
+              child: CalendarDatePicker(
+                initialDate: selected,
+                firstDate: first,
+                lastDate: first.add(const Duration(days: 365 * 3)),
+                onDateChanged: (value) => setState(() => selected = value),
+              ),
+            ),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 4,
+              children: [
+                if (allowNone)
+                  TextButton(
+                    key: const ValueKey('date-none'),
+                    onPressed: () => Navigator.pop(context, const PickResult<DateTime>.cleared()),
+                    child: const Text('Sin fecha'),
+                  ),
+                TextButton(key: const ValueKey('dialog-cancel'), onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+                FilledButton(
+                  key: const ValueKey('date-apply'),
+                  onPressed: () => Navigator.pop(context, PickResult.value(DateTime(selected.year, selected.month, selected.day))),
+                  child: const Text('Aceptar'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Rueda de hora en una ventana pequeña.
+Future<PickResult<TimeOfDay>?> showTimeDialog(
+  BuildContext context, {
+  required String title,
+  int? hour,
+  int? minute,
+  bool allowNone = false,
+}) =>
+    showDialog<PickResult<TimeOfDay>>(
+      context: context,
+      builder: (context) => _smallDialog(
+        context,
+        title: title,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TimeWheel(
+              hour: hour,
+              minute: minute,
+              allowNone: allowNone,
+              onChanged: (time) => Navigator.pop(
+                context,
+                time == null ? const PickResult<TimeOfDay>.cleared() : PickResult.value(time),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(key: const ValueKey('dialog-cancel'), onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            ),
+          ],
         ),
       ),
     );
-  }
-}
 
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({super.key, required this.label, required this.value, required this.onChanged});
+/// Duración: «No lo sé» o definirla con la rueda.
+Future<PickResult<int>?> showDurationDialog(BuildContext context, {int? minutes}) => showDialog<PickResult<int>>(
+  context: context,
+  builder: (context) => _smallDialog(
+    context,
+    title: 'Duración',
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DurationWheel(
+          minutes: minutes,
+          onChanged: (value) => Navigator.pop(
+            context,
+            value == null ? const PickResult<int>.cleared() : PickResult.value(value),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(key: const ValueKey('dialog-cancel'), onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        ),
+      ],
+    ),
+  ),
+);
 
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: Text(label, style: AppText.body.copyWith(color: context.moody.textPrimary))),
-      Switch(value: value, onChanged: onChanged),
-    ],
-  );
-}
+/// Lista corta de opciones con icono.
+Future<T?> showOptionsDialog<T>(
+  BuildContext context, {
+  required String title,
+  required List<(Key, T, String, IconData, Color)> options,
+}) =>
+    showDialog<T>(
+      context: context,
+      builder: (context) => _smallDialog(
+        context,
+        title: title,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (key, value, label, icon, color) in options)
+              ListTile(
+                key: key,
+                dense: true,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                leading: Icon(icon, color: color, size: 20),
+                title: Text(label, style: AppText.body.copyWith(color: context.moody.textPrimary)),
+                onTap: () => Navigator.pop(context, value),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(key: const ValueKey('dialog-cancel'), onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            ),
+          ],
+        ),
+      ),
+    );
 
 class TimeWheel extends StatefulWidget {
   const TimeWheel({super.key, required this.hour, required this.minute, required this.allowNone, required this.onChanged});

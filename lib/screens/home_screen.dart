@@ -4,7 +4,7 @@
 // Depende de: models/task.dart, models/user_profile.dart, screens/flows.dart,
 //   services/haptics.dart, state/app_controller.dart, theme/app_theme.dart,
 //   widgets/day_timeline.dart, widgets/home_components.dart,
-//   widgets/input_bar.dart, widgets/moody_orb.dart, widgets/ui_kit.dart, paquete
+//   widgets/input_bar.dart, widgets/moody_leaf.dart, widgets/ui_kit.dart, paquete
 //   provider
 // Notas: No contiene reglas; lee el estado derivado del controlador.
 import 'package:flutter/foundation.dart';
@@ -19,7 +19,7 @@ import '../theme/app_theme.dart';
 import '../widgets/day_timeline.dart';
 import '../widgets/home_components.dart';
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
-import '../widgets/moody_orb.dart';
+import '../widgets/moody_leaf.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Rango disponible del día: del primer inicio al último fin declarados.
   static (int?, int?) _availability(UserProfile profile, DateTime day) {
     final weekday = Weekday.values[day.weekday - 1];
-    final ranges = profile.usualAvailability.where((range) => range.weekdays.contains(weekday));
+    final ranges = profile.planningAvailability.where((range) => range.weekdays.contains(weekday));
     if (ranges.isEmpty) return (null, null);
     final from = ranges.map((range) => range.startMinuteOfDay).reduce((a, b) => a < b ? a : b);
     final until = ranges.map((range) => range.endMinuteOfDay).reduce((a, b) => a > b ? a : b);
@@ -98,7 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingBarClearance),
           children: [
             Center(
-              child: MoodyOrb(
+              child: MoodyLeaf(
                 size: 64,
                 energy: energy == null ? null : energy / 100,
                 progress: controller.todayProgress,

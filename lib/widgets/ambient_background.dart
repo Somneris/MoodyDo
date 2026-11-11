@@ -1,22 +1,20 @@
-// Qué hace: Fondo con luces muy tenues azul y verde, animado con un shader.
+// Qué hace: Fondo con luces muy tenues azul y verde, con degradados que se mueven
+//   despacio.
 // Usado por: screens/onboarding_screen.dart, screens/session_gate.dart,
 //   screens/shell_screen.dart, screens/welcome_screen.dart
 // Depende de: motion/motion.dart, theme/app_theme.dart
-// Notas: Se pausa fuera de pantalla y en segundo plano.
+// Notas: Sin shaders. Se pausa fuera de pantalla, en segundo plano y con reducir
+//   movimiento.
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 
-/// Fondo atmosférico animado de toda la aplicación.
-///
-/// Se dibuja una sola vez detrás de todas las secciones, dentro de un
-/// [RepaintBoundary], y se repinta a ~30 fps porque sus campos de luz se
-/// mueven lentamente. Usa `shaders/ambient.frag`; si no está disponible, un
-/// pintor de degradados radiales reproduce el mismo efecto.
+/// Fondo atmosférico de toda la aplicación: degradados, sin shaders, para que
+/// se vea igual en cualquier GPU. Se repinta a ~15 fps porque se mueve muy
+/// despacio, y se detiene con "reducir movimiento".
 class AmbientBackground extends StatefulWidget {
   const AmbientBackground({super.key, required this.child});
 
@@ -28,53 +26,30 @@ class AmbientBackground extends StatefulWidget {
 
 class _AmbientBackgroundState extends State<AmbientBackground>
     with SingleTickerProviderStateMixin {
-  static const _asset = 'shaders/ambient.frag';
   late final AmbientClock _clock = AmbientClock(
     this,
-    frameInterval: const Duration(milliseconds: 33),
+    frameInterval: const Duration(milliseconds: 66),
   );
-  ui.FragmentShader? _shader;
-  bool _loading = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final animate = MotionScope.ambientOf(context);
-    _clock.setRunning(animate);
-    if (animate && _shader == null && !_loading) {
-      _loading = true;
-      ShaderPrograms.load(_asset).then((program) {
-        if (mounted && program != null) {
-          setState(() => _shader = program.fragmentShader());
-        }
-      });
-    }
+    _clock.setRunning(MotionScope.ambientOf(context));
   }
 
   @override
   void dispose() {
-    _shader?.dispose();
     _clock.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    final shader = _shader;
     return Stack(
       fit: StackFit.expand,
       children: [
         RepaintBoundary(
-          child: CustomPaint(
-            painter: shader == null
-                ? _FallbackAmbientPainter(clock: _clock, colors: moody)
-                : _ShaderAmbientPainter(
-                    clock: _clock,
-                    shader: shader,
-                    colors: moody,
-                  ),
-          ),
+          child: CustomPaint(painter: _AmbientPainter(clock: _clock, colors: context.moody)),
         ),
         widget.child,
       ],
@@ -96,48 +71,9 @@ List<Color> _palette(MoodyColors colors) => colors.isDark
         colors.glowCyan,
       ];
 
-class _ShaderAmbientPainter extends CustomPainter {
-  _ShaderAmbientPainter({
-    required this.clock,
-    required this.shader,
-    required this.colors,
-  }) : super(repaint: clock);
-
-  final AmbientClock clock;
-  final ui.FragmentShader shader;
-  final MoodyColors colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final palette = _palette(colors);
-    var i = 0;
-    void color(Color c) {
-      shader
-        ..setFloat(i++, c.r)
-        ..setFloat(i++, c.g)
-        ..setFloat(i++, c.b);
-    }
-
-    shader
-      ..setFloat(i++, size.width)
-      ..setFloat(i++, size.height)
-      ..setFloat(i++, clock.seconds);
-    for (final c in palette) {
-      color(c);
-    }
-    shader.setFloat(i++, colors.isDark ? 0.78 : 0.42);
-    shader.setFloat(i++, colors.isDark ? 1 : 0); // viñeta solo en oscuro
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
-  }
-
-  @override
-  bool shouldRepaint(_ShaderAmbientPainter old) =>
-      old.colors != colors || old.shader != shader;
-}
-
-/// Respaldo sin shaders: mismo movimiento con degradados radiales.
-class _FallbackAmbientPainter extends CustomPainter {
-  _FallbackAmbientPainter({required this.clock, required this.colors})
+/// Degradado vertical con tres luces suaves que se desplazan muy despacio.
+class _AmbientPainter extends CustomPainter {
+  _AmbientPainter({required this.clock, required this.colors})
     : super(repaint: clock);
 
   final AmbientClock clock;
@@ -177,5 +113,5 @@ class _FallbackAmbientPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FallbackAmbientPainter old) => old.colors != colors;
+  bool shouldRepaint(_AmbientPainter old) => old.colors != colors;
 }

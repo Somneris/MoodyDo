@@ -1,5 +1,5 @@
-// Cubre: la interpretación del texto: fechas, horas, duraciones, rangos y categoría
-// sugerida.
+// Cubre: la interpretación del texto: fechas, horas, duraciones, rangos y las
+// partes del texto que se resaltan.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/services/input_interpreter_service.dart';
 
@@ -102,35 +102,45 @@ void main() {
       expect(task.deadline, isNotNull);
     });
 
-    const categories = ['Trabajo', 'Estudio', 'Ocio y recreación', 'Deberes personales'];
+    group('partes resaltadas', () {
+      String textOf(Interpretation result, TextPartKind kind) => result.partOf(kind)!.text;
 
-    test('sugiere una categoría solo cuando hay indicios', () {
-      expect(interpreter.suggestCategory('Quiero ir a comer con Esmeralda', categories), 'Ocio y recreación');
-      expect(interpreter.suggestCategory('Estudiar programación', categories), 'Estudio');
-      expect(interpreter.suggestCategory('Comprar pan', categories), 'Deberes personales');
-      expect(interpreter.suggestCategory('Llamar a Pedro', categories), isNull);
-      expect(interpreter.suggestCategory('', categories), isNull);
-    });
+      test('señala fecha y hora sobre el texto original', () {
+        final result = interpreter.interpretWithParts('Estudiar mañana a las 9');
+        expect(textOf(result, TextPartKind.date), 'mañana');
+        expect(textOf(result, TextPartKind.time), 'a las 9');
+        expect(result.task.title, 'Estudiar');
+      });
 
-    test('detecta por primera palabra, por palabras del nombre y por tema', () {
-      const custom = ['Trabajo', 'Estudio', 'Ocio, recreación y redes'];
-      expect(interpreter.suggestCategories('Tra', custom), ['Trabajo']);
-      expect(interpreter.suggestCategories('Trabajo de campo', custom), ['Trabajo']);
-      expect(interpreter.suggestCategories('Tiempo de ocio', custom), ['Ocio, recreación y redes']);
-      expect(interpreter.suggestCategories('Jugar videojuegos un rato', custom), ['Ocio, recreación y redes']);
-      expect(interpreter.suggestCategories('Revisar redes', custom), ['Ocio, recreación y redes']);
-      expect(interpreter.suggestCategories('Estudiar', custom), ['Estudio'], reason: 'misma raíz');
-      expect(interpreter.suggestCategories('RECREACIÓN', custom), ['Ocio, recreación y redes'], reason: 'sin distinguir mayúsculas ni tildes');
-      expect(interpreter.suggestCategories('Llamar a Pedro', custom), isEmpty);
-    });
+      test('las horas escritas en palabras se señalan como las escribió el usuario', () {
+        const text = 'Llamar a mamá hoy a las nueve';
+        final result = interpreter.interpretWithParts(text);
+        final time = result.partOf(TextPartKind.time)!;
+        expect(time.text, 'a las nueve');
+        expect(text.substring(time.start, time.end), 'a las nueve');
+        expect(textOf(result, TextPartKind.date), 'hoy');
+      });
 
-    test('ofrece todas las coincidencias', () {
-      const custom = ['Trabajo', 'Trabajo social', 'Ocio'];
-      expect(interpreter.suggestCategories('Trabajo', custom), ['Trabajo', 'Trabajo social']);
-    });
+      test('rango, duración y fecha límite', () {
+        expect(textOf(interpreter.interpretWithParts('Taller de 8 a 10 el lunes'), TextPartKind.time), 'de 8 a 10');
+        expect(textOf(interpreter.interpretWithParts('Leer durante 2 horas'), TextPartKind.duration), contains('2 horas'));
+        expect(textOf(interpreter.interpretWithParts('Terminar el informe antes del viernes'), TextPartKind.deadline), 'antes del viernes');
+      });
 
-    test('solo sugiere categorías que existen', () {
-      expect(interpreter.suggestCategory('Comprar pan', const ['Trabajo', 'Estudio', 'Salud']), isNull);
+      test('sin expresiones no hay partes', () {
+        expect(interpreter.interpretWithParts('Llamar a Pedro').parts, isEmpty);
+      });
+
+      test('quitar una parte la borra del texto y desaparece de la interpretación', () {
+        const text = 'Estudiar mañana a las 9';
+        final date = interpreter.interpretWithParts(text).partOf(TextPartKind.date)!;
+        final without = InputInterpreterService.removePart(text, date);
+        expect(without, 'Estudiar a las 9');
+        final again = interpreter.interpretWithParts(without);
+        expect(again.partOf(TextPartKind.date), isNull);
+        expect(again.task.scheduledDate, isNull);
+        expect(again.partOf(TextPartKind.time), isNotNull);
+      });
     });
 
     test('una nota conserva el texto y quita las muletillas', () {

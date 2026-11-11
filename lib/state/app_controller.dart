@@ -16,11 +16,11 @@
 //   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart,
-//   services/app_settings_repository.dart, services/daily_log_repository.dart,
-//   services/notification_service.dart, services/retention_service.dart,
-//   services/scoped_storage.dart, services/task_repository.dart,
-//   services/user_profile_repository.dart, sync/sync_service.dart,
-//   widgets/day_timeline.dart
+//   services/app_settings_repository.dart, services/category_style.dart,
+//   services/daily_log_repository.dart, services/notification_service.dart,
+//   services/retention_service.dart, services/scoped_storage.dart,
+//   services/task_repository.dart, services/user_profile_repository.dart,
+//   sync/sync_service.dart, widgets/day_timeline.dart
 // Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
 import 'dart:async';
 
@@ -41,6 +41,7 @@ import '../models/daily_log.dart';
 import '../models/energy_state.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
+import '../services/category_style.dart';
 import '../services/app_settings_repository.dart';
 import '../services/daily_log_repository.dart';
 import '../services/notification_service.dart';
@@ -126,6 +127,8 @@ class AppController extends ChangeNotifier {
        planAdvisor = planAdvisor ?? PlanAdvisor(),
        clock = clock ?? DateTime.now {
     addListener(_syncNotifications);
+    // Colores e iconos de las categorías, iguales en toda la app.
+    addListener(() => CategoryStyle.configure(_profile.categories));
   }
 
   final TaskRepository taskRepository;
@@ -479,6 +482,25 @@ class AppController extends ChangeNotifier {
     try {
       await taskRepository.deleteTask(id);
       _tasks = _tasks.where((existing) => existing.id != id).toList();
+      // Se recuerda lo eliminado para que el Perfil pueda justificar sus cifras.
+      if (!task.isNote) {
+        try {
+          await _saveHistory(_profile.history.copyWith(
+            deletedLog: UserProfileHistory.append(
+              _profile.history.deletedLog,
+              ActivityRecord(
+                title: task.title,
+                category: task.category,
+                at: now,
+                scheduledAt: task.scheduledStart ?? task.scheduledDate,
+                isEvent: task.isEvent,
+              ),
+            ),
+          ));
+        } catch (error) {
+          debugPrint('No se pudo registrar la eliminación: $error');
+        }
+      }
       notifyListeners();
       return const ActionResult('Tarea eliminada.');
     } catch (_) {
@@ -490,7 +512,6 @@ class AppController extends ChangeNotifier {
   // Recomendaciones (pieza 6)
   // ---------------------------------------------------------------------------
 
-  bool get needsAvailability => _profile.usualAvailability.isEmpty;
 
   /// Revisa lo pedido contra la agenda, la carga, la energía y la memoria.
   PlanDecision planDecisionFor(Task draft) => planAdvisor.evaluate(
@@ -535,6 +556,9 @@ class AppController extends ChangeNotifier {
     final oldEnd = existing?.scheduledEnd;
     final moved = existing != null && _scheduleChanged(existing, placed);
     if (moved) placed = _countScheduleChange(existing, placed);
+    // El primer horario se recuerda para mostrar luego lo reprogramado.
+    final original = existing?.originalScheduledStart ?? oldStart ?? placed.scheduledStart;
+    if (original != null) placed = placed.copyWith(originalScheduledStart: original);
 
     final before = _tasks.map((task) => task.id).toSet();
     final saved = existing != null
@@ -567,6 +591,21 @@ class AppController extends ChangeNotifier {
     }
     if (byAlgorithm) {
       history = CategoryMemory.recordSuggestion(history, draft.category, accepted: true);
+    }
+    if (option.outsideHours != null && slot != null) {
+      history = history.copyWith(
+        outOfHoursLog: UserProfileHistory.append(
+          history.outOfHoursLog,
+          ActivityRecord(
+            title: draft.title,
+            category: draft.category,
+            at: now,
+            scheduledAt: slot.start,
+            isEvent: draft.isEvent,
+            reason: option.outsideHours,
+          ),
+        ),
+      );
     }
     if (!identical(history, _profile.history)) {
       try {
