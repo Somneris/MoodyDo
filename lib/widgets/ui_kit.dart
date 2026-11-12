@@ -7,11 +7,11 @@
 //   screens/settings_screen.dart, screens/streak_screen.dart,
 //   screens/tutorial_screen.dart, widgets/activity_list_sheet.dart,
 //   widgets/day_timeline.dart, widgets/demo_seed_section.dart,
-//   widgets/home_components.dart, widgets/input_bar.dart,
-//   widgets/month_agenda.dart, widgets/notifications_panel.dart,
-//   widgets/preference_editors.dart, widgets/recommendation_panel.dart,
-//   widgets/routine_editor.dart, widgets/sheets.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart
+//   widgets/field_circles.dart, widgets/home_components.dart,
+//   widgets/input_bar.dart, widgets/month_agenda.dart,
+//   widgets/notifications_panel.dart, widgets/preference_editors.dart,
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/sheets.dart, widgets/task_fields.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/category_style.dart,
 //   services/time_format.dart, theme/app_theme.dart
 import 'package:flutter/material.dart';

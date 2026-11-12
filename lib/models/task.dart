@@ -15,9 +15,10 @@
 //   services/retention_service.dart, services/task_repository.dart,
 //   state/app_controller.dart, sync/sync_service.dart,
 //   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
-//   widgets/home_components.dart, widgets/input_bar.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
-//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
+//   widgets/field_circles.dart, widgets/home_components.dart,
+//   widgets/input_bar.dart, widgets/moody_dialogs.dart,
+//   widgets/recommendation_panel.dart, widgets/task_fields.dart,
+//   widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
 //   se siguen leyendo.

@@ -74,12 +74,12 @@ class _TutorialScreenState extends State<TutorialScreen> {
       ),
       const _Card(
         title: 'Tarea, evento o nota',
-        line: 'Elige el tipo con el botón de la izquierda de la barra.',
+        line: 'Al escribir, elige el tipo justo encima de la barra.',
         child: _KindsDemo(),
       ),
       const _Card(
         title: 'Completa los detalles',
-        line: 'Categoría, prioridad y cómo te sientes con ella son necesarios. Lo demás es opcional.',
+        line: 'Toca cada círculo y elige debajo. Cuándo, categoría, prioridad y cómo te sientes van primero; la duración y la energía son opcionales.',
         child: _FieldsDemo(),
       ),
       const _Card(
@@ -269,13 +269,7 @@ class _MockBar extends StatelessWidget {
       decoration: AppSurfaces.raised(context, radius: 28, depth: 6),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.leafDeep.withValues(alpha: 0.12)),
-            child: const Icon(Icons.check_circle_outline_rounded, color: AppColors.leafDeep, size: 20),
-          ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text.rich(
               TextSpan(style: AppText.body.copyWith(color: moody.textPrimary), children: spans),
@@ -287,7 +281,7 @@ class _MockBar extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.electricBlue),
-            child: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+            child: const Icon(Icons.save_rounded, color: Colors.white, size: 19),
           ),
         ],
       ),
@@ -387,26 +381,51 @@ class _KindsDemo extends StatelessWidget {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (var i = 0; i < _kinds.length; i++)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                color: i == active ? _kinds[i].$3.withValues(alpha: 0.14) : moody.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: i == active ? _kinds[i].$3 : moody.stroke),
-              ),
+          // El selector, tal como aparece encima de la barra.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: AppSurfaces.raised(context, radius: 20, depth: 3),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_kinds[i].$1, color: _kinds[i].$3),
-                  const SizedBox(width: 10),
-                  Text(_kinds[i].$2, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(_kinds[i].$4, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12))),
+                  for (var i = 0; i < _kinds.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: i == active ? _kinds[i].$3.withValues(alpha: 0.16) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_kinds[i].$1, size: 16, color: i == active ? _kinds[i].$3 : moody.textMuted),
+                          const SizedBox(width: 5),
+                          Text(
+                            _kinds[i].$2,
+                            style: AppText.pill.copyWith(
+                              fontSize: 12.5,
+                              color: i == active ? moody.textPrimary : moody.textSecondary,
+                              fontWeight: i == active ? FontWeight.w800 : FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          const _MockBar(text: 'Estudiar mañana a las 9'),
+          const SizedBox(height: 10),
+          Text(
+            _kinds[active].$4,
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary),
+          ),
         ],
       );
     },
@@ -416,67 +435,70 @@ class _KindsDemo extends StatelessWidget {
 class _FieldsDemo extends StatelessWidget {
   const _FieldsDemo();
 
-  static const _fields = [
-    (Icons.sell_rounded, 'Categoría', 'Estudio'),
-    (Icons.calendar_today_rounded, 'Fecha', 'Mañana'),
-    (Icons.schedule_rounded, 'Hora', '09:00'),
-    (Icons.timelapse_rounded, 'Duración', 'Opcional'),
-    (Icons.open_with_rounded, 'Se mueve', 'Flexible'),
-    (Icons.flag_rounded, 'Prioridad', 'Alta'),
+  static const _required = [
+    (Icons.schedule_rounded, 'Mañana · 9:00', AppColors.electricBlue),
+    (Icons.menu_book_rounded, 'Estudio', AppColors.electricBlue),
+    (Icons.flag_rounded, 'Alta', AppColors.red),
+    (Icons.sentiment_neutral_rounded, 'Me da igual', AppColors.electricBlue),
   ];
 
   @override
   Widget build(BuildContext context) => _Loop(
-    duration: const Duration(milliseconds: 4800),
+    duration: const Duration(milliseconds: 5200),
     builder: (context, t) {
-      final shown = (t * (_fields.length + 2)).floor();
+      final shown = (t * (_required.length + 2)).floor();
       final moody = context.moody;
+      Widget circle(IconData icon, {bool optional = false}) => Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: moody.surfaceSunken.withValues(alpha: optional ? 0.5 : 1),
+        ),
+        child: Icon(icon, size: 17, color: moody.textMuted.withValues(alpha: optional ? 0.55 : 1)),
+      );
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Wrap(
             alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (var i = 0; i < _fields.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 92,
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  decoration: BoxDecoration(
-                    color: i < shown ? AppColors.electricBlue.withValues(alpha: 0.10) : moody.surfaceSunken,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(_fields[i].$1, size: 16, color: i < shown ? AppColors.electricBlue : moody.textMuted),
-                      Text(_fields[i].$2, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11)),
-                      Text(i < shown ? _fields[i].$3 : '—', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12.5)),
-                    ],
-                  ),
+              for (var i = 0; i < _required.length; i++)
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: i < shown
+                      ? Container(
+                          key: ValueKey('pill-$i'),
+                          height: 34,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: _required[i].$3.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_required[i].$1, size: 16, color: _required[i].$3),
+                              const SizedBox(width: 5),
+                              Text(_required[i].$2, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12)),
+                            ],
+                          ),
+                        )
+                      : KeyedSubtree(key: ValueKey('circle-$i'), child: circle(_required[i].$1)),
                 ),
+              Container(width: 1, height: 22, color: moody.stroke),
+              circle(Icons.timelapse_rounded, optional: true),
+              circle(Icons.bolt_rounded, optional: true),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              for (final (icon, label, color) in const [
-                (Icons.sentiment_very_satisfied_rounded, 'Me entusiasma', AppColors.leaf),
-                (Icons.sentiment_neutral_rounded, 'Me da igual', AppColors.electricBlue),
-                (Icons.sentiment_dissatisfied_rounded, 'Me cuesta', AppColors.flame),
-              ])
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Column(
-                    children: [
-                      Icon(icon, color: color, size: 24),
-                      Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11)),
-                    ],
-                  ),
-                ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            'Si lo escribes («mañana a las 9»), el círculo se llena solo.',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
           ),
         ],
       );

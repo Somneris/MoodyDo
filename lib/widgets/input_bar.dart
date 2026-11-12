@@ -3,8 +3,8 @@
 // Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
 //   screens/shell_screen.dart
 // Depende de: models/task.dart, services/input_interpreter_service.dart,
-//   services/time_format.dart, theme/app_theme.dart, widgets/task_fields.dart,
-//   widgets/ui_kit.dart
+//   services/time_format.dart, theme/app_theme.dart, widgets/field_circles.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Las expresiones resaltadas y su vista previa están sincronizadas: quitar
 //   una quita la otra.
 import 'dart:async';
@@ -16,6 +16,7 @@ import '../models/task.dart';
 import '../services/input_interpreter_service.dart';
 import '../services/time_format.dart';
 import '../theme/app_theme.dart';
+import 'field_circles.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
 
@@ -146,10 +147,15 @@ class InputBarState extends State<InputBar> {
   @override
   void initState() {
     super.initState();
+    _focusNode.addListener(_onFocus);
     _examples = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || _controller.text.isNotEmpty) return;
       setState(() => _example = (_example + 1) % kInputExamples.length);
     });
+  }
+
+  void _onFocus() {
+    if (mounted) setState(() {});
   }
 
   void _publishSlot(DateTime? start) {
@@ -219,6 +225,7 @@ class InputBarState extends State<InputBar> {
   void dispose() {
     _examples?.cancel();
     _controller.dispose();
+    _focusNode.removeListener(_onFocus);
     _focusNode.dispose();
     super.dispose();
   }
@@ -370,7 +377,7 @@ class InputBarState extends State<InputBar> {
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: AppSurfaces.raised(context, radius: 22, depth: 6),
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
@@ -388,12 +395,11 @@ class InputBarState extends State<InputBar> {
                                 ),
                               if (_kind != EntryKind.note) ...[
                                 const SizedBox(height: 10),
-                                TaskFieldsEditor(
+                                FieldCircles(
                                   key: const ValueKey('input-fields'),
                                   task: draft,
                                   now: widget.now?.call(),
                                   categories: widget.categories,
-                                  suggestedDuration: widget.durationFor?.call(draft.category),
                                   durationUnknown: _durationUnknown,
                                   onDurationUnknown: (value) => setState(() => _durationUnknown = value),
                                   missing: missingGroups,
@@ -407,6 +413,13 @@ class InputBarState extends State<InputBar> {
                     )
                   : const SizedBox.shrink(key: ValueKey('input-empty')),
             ),
+            AnimatedSize(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+              curve: Curves.easeOutCubic,
+              child: _expanded || _focusNode.hasFocus
+                  ? Padding(padding: const EdgeInsets.only(bottom: 8), child: _typeSelector(context, moody))
+                  : const SizedBox(width: double.infinity),
+            ),
             _bar(context, moody, draft),
           ],
         ),
@@ -417,16 +430,17 @@ class InputBarState extends State<InputBar> {
   Widget _preview(BuildContext context, MoodyColors moody, Task draft, Interpretation interpretation) {
     final title = _kind == EntryKind.note ? _interpreter.cleanTitle(_controller.text) : draft.title;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(_kind.icon, size: 15, color: _kind.color),
-            const SizedBox(width: 5),
+            Icon(_kind.icon, size: 14, color: _kind.color),
+            const SizedBox(width: 4),
             Text(
               _kind.label,
               key: const ValueKey('input-preview-type'),
-              style: AppText.caption.copyWith(color: _kind.color, fontWeight: FontWeight.w800),
+              style: AppText.caption.copyWith(color: _kind.color, fontWeight: FontWeight.w800, fontSize: 12),
             ),
           ],
         ),
@@ -435,10 +449,11 @@ class InputBarState extends State<InputBar> {
           title.trim().isEmpty ? (_kind == EntryKind.note ? 'Nueva nota' : 'Nueva actividad') : title,
           key: const ValueKey('input-preview-title'),
           maxLines: 2,
+          textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: AppText.headline.copyWith(
             color: title.trim().isEmpty ? moody.textMuted : moody.textPrimary,
-            fontSize: 21,
+            fontSize: 18,
           ),
         ),
         if (_kind == EntryKind.note)
@@ -446,6 +461,7 @@ class InputBarState extends State<InputBar> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               'Las notas no se planifican. Podrás convertirlas en una actividad después.',
+              textAlign: TextAlign.center,
               style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
             ),
           )
@@ -453,6 +469,7 @@ class InputBarState extends State<InputBar> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Wrap(
+              alignment: WrapAlignment.center,
               spacing: 6,
               runSpacing: 6,
               children: [
@@ -470,6 +487,57 @@ class InputBarState extends State<InputBar> {
     );
   }
 
+  /// Tarea, evento o nota: tres píldoras encima de la barra.
+  Widget _typeSelector(BuildContext context, MoodyColors moody) => Center(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+      key: const ValueKey('type-selector'),
+      padding: const EdgeInsets.all(3),
+      decoration: AppSurfaces.raised(context, radius: 20, depth: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final kind in EntryKind.values)
+            Semantics(
+              button: true,
+              selected: _kind == kind,
+              child: GestureDetector(
+                key: ValueKey('type-${kind.name}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _choose(kind),
+                child: AnimatedContainer(
+                  duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _kind == kind ? kind.color.withValues(alpha: 0.16) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(kind.icon, size: 16, color: _kind == kind ? kind.color : moody.textMuted),
+                      const SizedBox(width: 5),
+                      Text(
+                        kind.label,
+                        style: AppText.pill.copyWith(
+                          fontSize: 12.5,
+                          color: _kind == kind ? moody.textPrimary : moody.textSecondary,
+                          fontWeight: _kind == kind ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+    ),
+  );
+
   Widget _bar(BuildContext context, MoodyColors moody, Task draft) {
     final ready = _missingFields(draft).isEmpty;
     return Container(
@@ -477,35 +545,10 @@ class InputBarState extends State<InputBar> {
       decoration: AppSurfaces.raised(context, radius: 28, depth: 6),
       padding: const EdgeInsets.all(6),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        // Los botones quedan centrados aunque el texto ocupe varias líneas.
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          PopupMenuButton<EntryKind>(
-            key: const ValueKey('type-toggle'),
-            tooltip: 'Tipo: ${_kind.label}',
-            position: PopupMenuPosition.over,
-            onSelected: _choose,
-            itemBuilder: (_) => [
-              for (final kind in EntryKind.values)
-                PopupMenuItem(
-                  key: ValueKey('type-${kind.name}'),
-                  value: kind,
-                  child: Row(
-                    children: [
-                      Icon(kind.icon, color: kind.color, size: 20),
-                      const SizedBox(width: 10),
-                      Text(kind.label),
-                    ],
-                  ),
-                ),
-            ],
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: _kind.color.withValues(alpha: 0.12)),
-              child: Icon(_kind.icon, color: _kind.color, size: 21),
-            ),
-          ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.25),
@@ -545,11 +588,11 @@ class InputBarState extends State<InputBar> {
             ),
           const SizedBox(width: 2),
           Tooltip(
-            message: _kind == EntryKind.note ? 'Guardar nota' : 'Crear actividad',
+            message: _kind == EntryKind.note ? 'Guardar nota' : 'Guardar actividad',
             child: Semantics(
               button: true,
               enabled: ready,
-              label: _kind == EntryKind.note ? 'Guardar nota' : 'Crear actividad',
+              label: _kind == EntryKind.note ? 'Guardar nota' : 'Guardar actividad',
               child: GestureDetector(
                 key: const ValueKey('plan-send'),
                 behavior: HitTestBehavior.opaque,
@@ -563,7 +606,7 @@ class InputBarState extends State<InputBar> {
                     shape: BoxShape.circle,
                     color: ready ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.28),
                   ),
-                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                  child: Icon(_kind == EntryKind.note ? Icons.bookmark_add_rounded : Icons.save_rounded, color: Colors.white, size: 21),
                 ),
               ),
             ),
@@ -600,7 +643,8 @@ class _PartChip extends StatelessWidget {
           Flexible(
             child: Text(written, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: color, fontSize: 12.5)),
           ),
-          if (value.isNotEmpty) ...[
+          // El límite no tiene círculo: su valor se muestra aquí.
+          if (value.isNotEmpty && kind == TextPartKind.deadline) ...[
             Icon(Icons.arrow_right_alt_rounded, size: 16, color: moody.textMuted),
             Flexible(
               child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12.5)),

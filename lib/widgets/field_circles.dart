@@ -1,0 +1,579 @@
+// Qué hace: Variables de la barra de creación como círculos pequeños: cuándo,
+//   categoría, prioridad y cómo te sientes primero; duración, energía y, en
+//   eventos, si se mueve, aparte y en gris.
+// Usado por: widgets/input_bar.dart
+// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Notas: Tocar un círculo despliega sus opciones debajo; al elegir se vuelve una
+//   píldora de color.
+import 'package:flutter/material.dart';
+
+import '../models/task.dart';
+import '../services/time_format.dart';
+import '../theme/app_theme.dart';
+import 'task_fields.dart';
+import 'ui_kit.dart';
+
+/// Variables de la barra de creación como círculos pequeños.
+///
+/// Primero los cuatro obligatorios (cuándo, categoría, prioridad y cómo se
+/// siente), luego, tras una línea, los opcionales en gris (duración, energía y,
+/// en los eventos, si se puede mover). Tocar un círculo despliega debajo una
+/// fila pequeña de opciones; al elegir, el círculo se convierte en una píldora
+/// de color con el valor. Lo que se escribe en el texto también los llena.
+class FieldCircles extends StatefulWidget {
+  const FieldCircles({
+    super.key,
+    required this.task,
+    required this.onChanged,
+    required this.categories,
+    this.now,
+    this.durationUnknown = false,
+    this.onDurationUnknown,
+    this.missing = const {},
+  });
+
+  final Task task;
+  final void Function(TaskField field, Task updated) onChanged;
+  final List<String> categories;
+  final DateTime? now;
+  final bool durationUnknown;
+  final ValueChanged<bool>? onDurationUnknown;
+
+  /// Grupos con datos obligatorios pendientes; se resaltan.
+  final Set<FieldGroup> missing;
+
+  @override
+  State<FieldCircles> createState() => _FieldCirclesState();
+}
+
+enum _Circle { when, category, priority, satisfaction, duration, energy, flexibility }
+
+class _FieldCirclesState extends State<FieldCircles> {
+  _Circle? _open;
+
+  Task get task => widget.task;
+
+  DateTime get _today {
+    final value = widget.now ?? DateTime.now();
+    return DateTime(value.year, value.month, value.day);
+  }
+
+  void _toggle(_Circle circle) => setState(() => _open = _open == circle ? null : circle);
+
+  void _close() => setState(() => _open = null);
+
+  void _set(TaskField field, Task updated, {bool close = true}) {
+    widget.onChanged(field, updated);
+    if (close) _close();
+  }
+
+  // --- Valores mostrados ------------------------------------------------------
+
+  String? get _whenLabel {
+    final date = task.scheduledDate;
+    final hour = task.scheduledHour;
+    if (date == null && hour == null && !task.allDay) return null;
+    final parts = [
+      if (date != null) TaskLabels.day(date, today: widget.now),
+      if (task.allDay)
+        'todo el día'
+      else if (hour != null)
+        TimeFormat.parts(hour, task.scheduledMinute ?? 0),
+    ];
+    return parts.join(' ');
+  }
+
+  // --- Selectores que necesitan una ventana -----------------------------------
+
+  Future<void> _pickDate() async {
+    final picked = await showDateDialog(
+      context,
+      initial: task.scheduledDate ?? _today,
+      first: _today.subtract(const Duration(days: 365)),
+      allowNone: !task.isEvent,
+    );
+    if (picked == null) return;
+    _set(
+      TaskField.date,
+      picked.cleared ? task.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true) : task.copyWith(scheduledDate: picked.date),
+      close: false,
+    );
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimeDialog(
+      context,
+      title: task.isEvent ? 'Hora de inicio' : 'Hora',
+      hour: task.scheduledHour,
+      minute: task.scheduledMinute,
+      allowNone: !task.isEvent,
+    );
+    if (picked == null) return;
+    if (picked.cleared) {
+      _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true));
+      return;
+    }
+    final time = picked.time!;
+    _set(
+      TaskField.time,
+      task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute, scheduledDate: task.scheduledDate ?? _today),
+      close: task.isEvent ? false : true,
+    );
+  }
+
+  Future<void> _pickEnd() async {
+    final start = (task.scheduledHour ?? 9) * 60 + (task.scheduledMinute ?? 0);
+    final currentEnd = task.hasKnownDuration ? start + task.durationMinutes! : start + 60;
+    final picked = await showTimeDialog(context, title: 'Hora de fin', hour: (currentEnd ~/ 60) % 24, minute: currentEnd % 60);
+    if (picked?.time == null) return;
+    final end = picked!.time!.hour * 60 + picked.time!.minute;
+    // Terminar antes de empezar significa que acaba al día siguiente.
+    final minutes = end > start ? end - start : end + 24 * 60 - start;
+    _set(TaskField.endTime, task.copyWith(durationMinutes: minutes));
+  }
+
+  Future<void> _pickDuration() async {
+    final picked = await showDurationDialog(context, minutes: task.durationMinutes);
+    if (picked == null) return;
+    _setDuration(picked.cleared ? null : picked.minutes);
+  }
+
+  void _setDuration(int? minutes) {
+    widget.onDurationUnknown?.call(minutes == null);
+    _set(TaskField.duration, minutes == null ? task.copyWith(clearDurationMinutes: true) : task.copyWith(durationMinutes: minutes));
+  }
+
+  // --- Construcción -----------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final missing = widget.missing;
+    final isEvent = task.isEvent;
+    final satisfaction = SatisfactionLevel.of(task);
+    final energy = EnergyDemand.of(task);
+    final category = task.category;
+    final whenMissing = missing.contains(FieldGroup.time);
+
+    final required = <Widget>[
+      _Pill(
+        key: const ValueKey('field-when'),
+        icon: Icons.schedule_rounded,
+        tooltip: 'Fecha y hora',
+        value: _whenLabel,
+        color: AppColors.electricBlue,
+        open: _open == _Circle.when,
+        missing: whenMissing,
+        onTap: () => _toggle(_Circle.when),
+      ),
+      _Pill(
+        key: const ValueKey('field-category'),
+        icon: category == null ? Icons.sell_rounded : TaskLabels.categoryIcon(category),
+        tooltip: 'Categoría',
+        value: category,
+        color: category == null ? AppColors.electricBlue : TaskLabels.categoryColor(category),
+        open: _open == _Circle.category,
+        missing: missing.contains(FieldGroup.category),
+        onTap: () => _toggle(_Circle.category),
+      ),
+      _Pill(
+        key: const ValueKey('field-priority'),
+        icon: Icons.flag_rounded,
+        tooltip: 'Prioridad',
+        value: task.importance == null ? null : TaskLabels.priority(task.importance),
+        color: task.importance == null ? AppColors.electricBlue : AppColors.priority(task.importance),
+        open: _open == _Circle.priority,
+        missing: missing.contains(FieldGroup.priority),
+        onTap: () => _toggle(_Circle.priority),
+      ),
+      _Pill(
+        key: const ValueKey('field-satisfaction'),
+        icon: satisfaction?.icon ?? Icons.sentiment_satisfied_alt_rounded,
+        tooltip: '¿Cómo te sientes con ella?',
+        value: satisfaction?.label,
+        color: satisfaction?.color ?? AppColors.electricBlue,
+        open: _open == _Circle.satisfaction,
+        missing: missing.contains(FieldGroup.satisfaction),
+        onTap: () => _toggle(_Circle.satisfaction),
+      ),
+    ];
+    final optional = <Widget>[
+      if (!isEvent)
+        _Pill(
+          key: const ValueKey('field-duration'),
+          icon: Icons.timelapse_rounded,
+          tooltip: 'Duración (opcional)',
+          value: task.hasKnownDuration ? formatDuration(task.durationMinutes!) : (widget.durationUnknown ? 'No lo sé' : null),
+          color: AppColors.cyan,
+          optional: true,
+          open: _open == _Circle.duration,
+          onTap: () => _toggle(_Circle.duration),
+        ),
+      _Pill(
+        key: const ValueKey('field-energy'),
+        icon: Icons.bolt_rounded,
+        tooltip: 'Energía que pide (opcional)',
+        value: energy?.label,
+        color: AppColors.amber,
+        optional: true,
+        open: _open == _Circle.energy,
+        onTap: () => _toggle(_Circle.energy),
+      ),
+      if (isEvent)
+        _Pill(
+          key: const ValueKey('field-flexibility'),
+          icon: task.isFixed ? Icons.lock_rounded : Icons.open_with_rounded,
+          tooltip: 'Si se puede mover (opcional)',
+          value: task.isFixed ? 'Obligatoria' : 'Flexible',
+          color: AppColors.blueShade,
+          optional: true,
+          open: _open == _Circle.flexibility,
+          onTap: () => _toggle(_Circle.flexibility),
+        ),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Siempre en una sola línea, centrada; si no cabe, se desliza.
+        LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            key: const ValueKey('field-row'),
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final pill in required) ...[pill, const SizedBox(width: 4)],
+                  Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 2), color: moody.stroke),
+                  for (final pill in optional) ...[const SizedBox(width: 4), pill],
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SizeTransition(sizeFactor: animation, alignment: Alignment.topCenter, child: child),
+            ),
+            child: _open == null
+                ? const SizedBox(key: ValueKey('options-closed'), width: double.infinity)
+                : Padding(
+                    key: ValueKey('options-${_open!.name}'),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _options(context, _open!),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _options(BuildContext context, _Circle circle) {
+    final moody = context.moody;
+    Widget row(List<Widget> children) => Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: children);
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 4, top: 2),
+      child: Text(text, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
+    );
+    switch (circle) {
+      case _Circle.when:
+        final date = task.scheduledDate;
+        DateTime day(int offset) => DateTime(_today.year, _today.month, _today.day + offset);
+        final quick = [(day(0), 'Hoy', 'when-today'), (day(1), 'Mañana', 'when-tomorrow'), (day(2), 'Pasado mañana', 'when-after')];
+        final custom = date != null && !quick.any((q) => q.$1 == date);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            label('Día'),
+            row([
+              for (final (value, text, key) in quick)
+                _Option(
+                  key: ValueKey(key),
+                  text: text,
+                  selected: date == value,
+                  onTap: () => _set(TaskField.date, task.copyWith(scheduledDate: value), close: false),
+                ),
+              _Option(
+                key: const ValueKey('field-date'),
+                icon: Icons.calendar_month_rounded,
+                text: custom ? TaskLabels.day(date, today: widget.now) : 'Otro día',
+                selected: custom,
+                onTap: _pickDate,
+              ),
+              if (!isEventTask && date != null)
+                _Option(
+                  key: const ValueKey('when-none'),
+                  text: 'Sin fecha',
+                  onTap: () => _set(TaskField.date, task.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true)),
+                ),
+            ]),
+            label(task.isEvent ? 'Hora' : 'Hora (opcional)'),
+            row([
+              if (task.isEvent)
+                _Option(
+                  key: const ValueKey('field-all-day'),
+                  icon: Icons.wb_sunny_rounded,
+                  text: 'Todo el día',
+                  selected: task.allDay,
+                  onTap: () => _set(TaskField.allDay, task.copyWith(allDay: !task.allDay), close: false),
+                ),
+              if (!task.allDay)
+                _Option(
+                  key: const ValueKey('field-time'),
+                  icon: Icons.schedule_rounded,
+                  text: task.scheduledHour == null
+                      ? (task.isEvent ? 'Inicio' : 'Elegir hora')
+                      : '${task.isEvent ? 'Inicio ' : ''}${TimeFormat.parts(task.scheduledHour!, task.scheduledMinute ?? 0)}',
+                  selected: task.scheduledHour != null,
+                  onTap: _pickTime,
+                ),
+              if (task.isEvent && !task.allDay)
+                _Option(
+                  key: const ValueKey('field-end'),
+                  icon: Icons.schedule_send_rounded,
+                  text: task.scheduledHour == null || !task.hasKnownDuration
+                      ? 'Fin'
+                      : 'Fin ${TimeFormat.clockMinutes(((task.scheduledHour! * 60 + (task.scheduledMinute ?? 0)) + task.durationMinutes!) % (24 * 60))}',
+                  selected: task.hasKnownDuration,
+                  onTap: _pickEnd,
+                ),
+              if (!task.isEvent && task.scheduledHour != null)
+                _Option(
+                  key: const ValueKey('when-no-time'),
+                  text: 'Sin hora',
+                  onTap: () => _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true)),
+                ),
+            ]),
+          ],
+        );
+      case _Circle.category:
+        return row([
+          for (final name in widget.categories)
+            _Option(
+              key: ValueKey('category-$name'),
+              icon: TaskLabels.categoryIcon(name),
+              color: TaskLabels.categoryColor(name),
+              text: name,
+              selected: task.category == name,
+              onTap: () => _set(
+                TaskField.category,
+                task.category == name ? task.copyWith(clearCategory: true) : task.copyWith(category: name),
+              ),
+            ),
+        ]);
+      case _Circle.priority:
+        return row([
+          for (final level in const [3, 2, 1])
+            _Option(
+              key: ValueKey('priority-$level'),
+              icon: Icons.flag_rounded,
+              color: AppColors.priority(level),
+              text: TaskLabels.priority(level),
+              selected: task.importance == level,
+              onTap: () => _set(TaskField.priority, Task.fromJson({...task.toJson(), 'importance': level})),
+            ),
+        ]);
+      case _Circle.satisfaction:
+        return row([
+          for (final level in SatisfactionLevel.values)
+            _Option(
+              key: ValueKey('satisfaction-${level.name}'),
+              icon: level.icon,
+              color: level.color,
+              text: level.label,
+              selected: SatisfactionLevel.of(task) == level,
+              onTap: () => _set(TaskField.satisfaction, Task.fromJson({...task.toJson(), 'satisfaction': level.score, 'mood': level.mood.name})),
+            ),
+        ]);
+      case _Circle.duration:
+        return row([
+          for (final minutes in const [15, 30, 45, 60, 90])
+            _Option(
+              key: ValueKey('duration-$minutes'),
+              text: formatDuration(minutes),
+              selected: task.durationMinutes == minutes,
+              onTap: () => _setDuration(minutes),
+            ),
+          _Option(key: const ValueKey('duration-other'), icon: Icons.tune_rounded, text: 'Otra', onTap: _pickDuration),
+          _Option(
+            key: const ValueKey('duration-none'),
+            text: 'No lo sé',
+            selected: widget.durationUnknown && !task.hasKnownDuration,
+            onTap: () => _setDuration(null),
+          ),
+        ]);
+      case _Circle.energy:
+        return row([
+          for (final level in EnergyDemand.values)
+            _Option(
+              key: ValueKey('energy-${level.name}'),
+              icon: Icons.bolt_rounded,
+              color: AppColors.amber,
+              text: level.label,
+              selected: EnergyDemand.of(task) == level,
+              onTap: () => _set(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': level.complexity})),
+            ),
+        ]);
+      case _Circle.flexibility:
+        return row([
+          for (final (fixed, text, key, icon) in const [
+            (true, 'Obligatoria', 'flex-fixed', Icons.lock_rounded),
+            (false, 'Flexible', 'flex-flexible', Icons.open_with_rounded),
+          ])
+            _Option(
+              key: ValueKey(key),
+              icon: icon,
+              text: text,
+              selected: task.isFixed == fixed,
+              onTap: () => _set(
+                TaskField.flexibility,
+                task.copyWith(schedulingFlexibility: fixed ? TaskSchedulingFlexibility.fixed : TaskSchedulingFlexibility.reprogrammable),
+              ),
+            ),
+        ]);
+    }
+  }
+
+  bool get isEventTask => task.isEvent;
+}
+
+/// Círculo gris sin valor o píldora de color con el valor elegido.
+class _Pill extends StatelessWidget {
+  const _Pill({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.value,
+    required this.color,
+    required this.open,
+    required this.onTap,
+    this.optional = false,
+    this.missing = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final String? value;
+  final Color color;
+  final bool open;
+  final bool optional;
+  final bool missing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final filled = value != null;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 220));
+    final foreground = filled ? color : moody.textMuted.withValues(alpha: optional ? 0.55 : 1);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            height: 34,
+            constraints: const BoxConstraints(minWidth: 34),
+            padding: EdgeInsets.symmetric(horizontal: filled ? 9 : 0),
+            decoration: BoxDecoration(
+              color: filled
+                  ? color.withValues(alpha: 0.14)
+                  : moody.surfaceSunken.withValues(alpha: optional ? 0.5 : 1),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: missing
+                    ? AppColors.amber
+                    : open
+                    ? (filled ? color : AppColors.electricBlue).withValues(alpha: 0.7)
+                    : Colors.transparent,
+                width: 1.4,
+              ),
+            ),
+            child: AnimatedSize(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (!filled) const SizedBox(width: 8),
+                  Icon(icon, size: 17, color: foreground),
+                  if (filled) ...[
+                    const SizedBox(width: 4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: Text(
+                        value!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12),
+                      ),
+                    ),
+                  ] else
+                    const SizedBox(width: 8),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opción pequeña dentro de la fila desplegada.
+class _Option extends StatelessWidget {
+  const _Option({super.key, required this.text, required this.onTap, this.icon, this.color, this.selected = false});
+
+  final String text;
+  final IconData? icon;
+  final Color? color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final accent = color ?? AppColors.electricBlue;
+    return Material(
+      color: selected ? accent.withValues(alpha: 0.16) : moody.surfaceSunken,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 15, color: accent), const SizedBox(width: 5)],
+              Text(
+                text,
+                style: AppText.pill.copyWith(
+                  color: moody.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

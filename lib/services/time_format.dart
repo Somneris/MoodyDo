@@ -5,7 +5,7 @@
 //   screens/quick_lists_screen.dart, screens/streak_screen.dart,
 //   services/notification_service.dart, state/device_preferences.dart,
 //   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
-//   widgets/input_bar.dart, widgets/month_agenda.dart,
+//   widgets/field_circles.dart, widgets/input_bar.dart, widgets/month_agenda.dart,
 //   widgets/notifications_panel.dart, widgets/preference_editors.dart,
 //   widgets/routine_editor.dart, widgets/task_fields.dart,
 //   widgets/task_sheets.dart, widgets/ui_kit.dart
