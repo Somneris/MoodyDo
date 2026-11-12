@@ -1791,7 +1791,7 @@ void main() {
       final day = find.byKey(const ValueKey('month-day-2026-10-19'));
       expect(day, findsOneWidget, reason: 'la semana actual queda a la vista al abrir');
       expect(find.descendant(of: day, matching: find.textContaining('Reunión')), findsOneWidget);
-      expect(find.descendant(of: day, matching: find.textContaining('09:00')), findsOneWidget, reason: 'título recortado y hora de inicio');
+      expect(find.descendant(of: day, matching: find.text('9:00')), findsOneWidget, reason: 'título recortado y hora de inicio');
       expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsOneWidget, reason: 'las rutinas también');
       expect(find.descendant(of: day, matching: find.textContaining('10:00')), findsNothing, reason: 'sin hora de fin');
     });
@@ -2053,5 +2053,38 @@ void main() {
       expect(tester.getSize(leaf).width, big);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('the header shows the leaf next to the name', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    expect(find.byKey(const ValueKey('header-leaf')), findsOneWidget);
+  });
+
+  testWidgets('the note field sits at the bottom of the notes screen', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.tasks.addTask(Task(id: null, title: 'Idea suelta', isNote: true, createdAt: DateTime(2026, 10, 19, 8)));
+    await _pumpApp(tester, harness);
+    await _openNotes(tester);
+    final field = tester.getCenter(find.byKey(const ValueKey('note-new'))).dy;
+    final note = tester.getCenter(find.text('Idea suelta')).dy;
+    expect(field, greaterThan(note), reason: 'el campo va debajo de la lista');
+    expect(field, greaterThan(600));
+  });
+
+  testWidgets('month cards show part of the title, not only the time', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.addScheduled(title: 'Laboratorio');
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+    await tester.pumpAndSettle();
+    final card = find.byKey(ValueKey('agenda-item-${(await harness.tasks.loadTasks()).single.id}'));
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Laboratorio')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.textContaining('10')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

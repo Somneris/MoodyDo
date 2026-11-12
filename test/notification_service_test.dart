@@ -176,6 +176,27 @@ void main() {
     expect(restarted.feed, isEmpty);
   });
 
+  test('one alert can be read or removed without touching the others', () async {
+    final storage = MemoryStorage();
+    await service(FakeScheduler(), storage).reconcile([task('a', hour: 9), task('b', hour: 9)]);
+    now = DateTime(2026, 11, 2, 10);
+    final notifications = service(FakeScheduler(), storage);
+    await notifications.reconcile([task('a', hour: 9), task('b', hour: 9)]);
+    await notifications.addAchievement(title: 'Logro', body: 'Primer paso');
+    expect(notifications.unreadCount, 3);
+
+    final a = notifications.feed.firstWhere((r) => r.taskId == 'a');
+    await notifications.markRead([a.key]);
+    expect(notifications.unreadCount, 2);
+    expect(notifications.feed.firstWhere((r) => r.taskId == 'a').read, isTrue);
+
+    final logro = notifications.feed.firstWhere((r) => r.status == NotificationStatus.achievement);
+    await notifications.remove(logro.key);
+    expect(notifications.feed, hasLength(2));
+    expect(notifications.feed.any((r) => r.status == NotificationStatus.achievement), isFalse);
+    expect(service(FakeScheduler(), storage).feed, isEmpty, reason: 'la nueva instancia aún no cargó');
+  });
+
   test('refreshing moves alerts whose time came to the history', () async {
     final scheduler = FakeScheduler();
     final notifications = service(scheduler, MemoryStorage());

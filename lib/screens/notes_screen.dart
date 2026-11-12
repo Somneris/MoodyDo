@@ -65,29 +65,6 @@ class _NotesScreenState extends State<NotesScreen> {
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('note-new'),
-                        controller: _field,
-                        textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => _add(),
-                        decoration: const InputDecoration(isDense: true, hintText: 'Escribe una nota'),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton.filled(
-                      key: const ValueKey('note-add'),
-                      tooltip: 'Guardar nota',
-                      onPressed: _add,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
-              ),
               Expanded(
                 child: notes.isEmpty
                     ? const EmptyState(
@@ -126,6 +103,39 @@ class _NotesScreenState extends State<NotesScreen> {
                           );
                         },
                       ),
+              ),
+              // Abajo, como un chat: queda sobre el teclado al escribir.
+              SafeArea(
+                top: false,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: moody.background,
+                    border: Border(top: BorderSide(color: moody.stroke)),
+                  ),
+                  child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('note-new'),
+                        controller: _field,
+                        textCapitalization: TextCapitalization.sentences,
+                        onSubmitted: (_) => _add(),
+                        decoration: const InputDecoration(isDense: true, hintText: 'Escribe una nota'),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filled(
+                      key: const ValueKey('note-add'),
+                      tooltip: 'Guardar nota',
+                      onPressed: _add,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+              ),
+                ),
               ),
             ],
           ),

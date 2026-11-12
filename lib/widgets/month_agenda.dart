@@ -31,13 +31,7 @@ class AgendaItem {
 /// de bolsillo. Cada día muestra tarjetas pequeñas (título recortado y hora) y
 /// tocarlo abre su línea de tiempo.
 class MonthAgenda extends StatefulWidget {
-  const MonthAgenda({
-    super.key,
-    required this.today,
-    required this.itemsFor,
-    required this.onOpenDay,
-    this.focus,
-  });
+  const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus});
 
   final DateTime today;
   final List<AgendaItem> Function(DateTime day) itemsFor;
@@ -144,8 +138,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                   ),
                 ),
               ),
-              if (showToday)
-                TextButton(key: const ValueKey('calendar-today'), onPressed: _goToday, child: const Text('Hoy')),
+              if (showToday) TextButton(key: const ValueKey('calendar-today'), onPressed: _goToday, child: const Text('Hoy')),
             ],
           ),
         ),
@@ -194,13 +187,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
 }
 
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({
-    required this.start,
-    required this.today,
-    required this.height,
-    required this.itemsFor,
-    required this.onOpenDay,
-  });
+  const _WeekRow({required this.start, required this.today, required this.height, required this.itemsFor, required this.onOpenDay});
 
   final DateTime start;
   final DateTime today;
@@ -212,18 +199,26 @@ class _WeekRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: moody.stroke))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: moody.stroke)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < 7; i++)
             Expanded(
-              child: _DayCell(
-                day: DateTime(start.year, start.month, start.day + i),
-                today: today,
-                height: height,
-                items: itemsFor(DateTime(start.year, start.month, start.day + i)),
-                onTap: onOpenDay,
+              child: DecoratedBox(
+                // Líneas de columna, tenues, para separar los días.
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : Border(left: BorderSide(color: moody.stroke.withValues(alpha: 0.7), width: 0.6)),
+                ),
+                child: _DayCell(
+                  day: DateTime(start.year, start.month, start.day + i),
+                  today: today,
+                  height: height,
+                  items: itemsFor(DateTime(start.year, start.month, start.day + i)),
+                  onTap: onOpenDay,
+                ),
               ),
             ),
         ],
@@ -242,7 +237,10 @@ class _DayCell extends StatelessWidget {
   final ValueChanged<DateTime> onTap;
 
   static const _cardGap = 2.0;
-  static double _cardHeight(AgendaKind kind) => kind == AgendaKind.task ? 15.0 : 18.0;
+
+  /// Con hora: dos líneas (hora pequeña y título). Sin hora: solo el título.
+  static double _cardHeight(AgendaItem item) =>
+      item.start == null || item.kind == AgendaKind.routine ? 16.0 : (item.kind == AgendaKind.task ? 25.0 : 27.0);
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +253,7 @@ class _DayCell extends StatelessWidget {
     var used = 0.0;
     var fit = 0;
     for (final item in items) {
-      final next = used + _cardHeight(item.kind) + _cardGap;
+      final next = used + _cardHeight(item) + _cardGap;
       if (next > room) break;
       used = next;
       fit++;
@@ -329,36 +327,68 @@ class _Card extends StatelessWidget {
       AgendaKind.routine => (moody.surfaceSunken, moody.textMuted),
     };
     final start = item.start;
-    final label = start == null ? item.title : '${TimeFormat.clock(start)} ${item.title}';
+    final twoLines = start != null && item.kind != AgendaKind.routine;
+    final titleStyle = AppText.caption.copyWith(
+      color: text,
+      fontSize: 9.5,
+      fontWeight: FontWeight.w700,
+      height: 1.1,
+      decoration: item.done ? TextDecoration.lineThrough : null,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: _DayCell._cardGap),
       child: Opacity(
         opacity: item.done ? 0.5 : 1,
         child: Container(
           key: item.id == null ? null : ValueKey('agenda-item-${item.id}'),
-          height: _DayCell._cardHeight(item.kind),
-          padding: const EdgeInsets.symmetric(horizontal: 3),
+          height: _DayCell._cardHeight(item),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(4),
             border: item.kind == AgendaKind.event ? const Border(left: BorderSide(color: AppColors.electricBlue, width: 2)) : null,
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            softWrap: false,
-            style: AppText.caption.copyWith(
-              color: text,
-              fontSize: item.kind == AgendaKind.task ? 9 : 9.5,
-              fontWeight: FontWeight.w700,
-              height: 1.1,
-              decoration: item.done ? TextDecoration.lineThrough : null,
+          // Con texto grande se recorta en vez de desbordarse.
+          child: ClipRect(
+            child: OverflowBox(
+              maxHeight: double.infinity,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (twoLines)
+                    Text(
+                      _shortClock(start),
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      softWrap: false,
+                      style: AppText.caption.copyWith(
+                        color: text.withValues(alpha: 0.75),
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                        height: 1.05,
+                      ),
+                    ),
+                  Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: titleStyle),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// «9:00» o «9:30 p. m.» abreviado a «9:30p» para que quepa.
+  static String _shortClock(DateTime value) {
+    final text = TimeFormat.clock(value);
+    return text
+        .replaceAll(RegExp(r'^0'), '')
+        .replaceAll(' a. m.', 'a')
+        .replaceAll(' p. m.', 'p')
+        .replaceAll(' AM', 'a')
+        .replaceAll(' PM', 'p');
   }
 }

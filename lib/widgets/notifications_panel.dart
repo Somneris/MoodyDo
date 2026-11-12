@@ -16,7 +16,7 @@ import 'ui_kit.dart';
 
 /// Panel lateral de notificaciones: lo que ya llegó (avisos, atrasos y logros)
 /// y lo que viene. Tocar un aviso abre su actividad.
-class NotificationsDrawer extends StatelessWidget {
+class NotificationsDrawer extends StatefulWidget {
   const NotificationsDrawer({
     super.key,
     required this.onOpenTask,
@@ -27,9 +27,38 @@ class NotificationsDrawer extends StatelessWidget {
   final VoidCallback onOpenAchievements;
 
   @override
+  State<NotificationsDrawer> createState() => _NotificationsDrawerState();
+}
+
+class _NotificationsDrawerState extends State<NotificationsDrawer> {
+  /// Avisos que se mostraron mientras el panel estuvo abierto: al cerrarlo
+  /// quedan como leídos.
+  final _seen = <String>{};
+  NotificationService? _service;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _service = context.read<AppController>().notifications;
+  }
+
+  @override
+  void dispose() {
+    if (_seen.isNotEmpty) _service?.markRead(_seen);
+    super.dispose();
+  }
+
+  void _open(NotificationRecord record, VoidCallback action) {
+    _service?.markRead([record.key]);
+    action();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final service = controller.notifications;
+    final onOpenTask = widget.onOpenTask;
+    final onOpenAchievements = widget.onOpenAchievements;
     final moody = context.moody;
     return Drawer(
       key: const ValueKey('notifications-drawer'),
@@ -100,16 +129,18 @@ class NotificationsDrawer extends StatelessWidget {
                                       label: const Text('Marcar leídas'),
                                     ),
                                     const Spacer(),
-                                    TextButton.icon(
+                                    IconButton(
                                       key: const ValueKey(
                                         'notifications-clear',
                                       ),
+                                      tooltip: 'Limpiar historial',
+                                      visualDensity: VisualDensity.compact,
                                       onPressed: service.clearFeed,
-                                      icon: const Icon(
-                                        Icons.delete_sweep_rounded,
-                                        size: 18,
+                                      icon: Icon(
+                                        Icons.delete_sweep_outlined,
+                                        size: 20,
+                                        color: moody.textMuted,
                                       ),
-                                      label: const Text('Limpiar'),
                                     ),
                                   ],
                                 ),
@@ -146,20 +177,40 @@ class NotificationsDrawer extends StatelessWidget {
                                           'Aquí verás los avisos que lleguen, lo atrasado y tus logros.',
                                     )
                                   else
+                                  ...[
+                                    if (feed.isNotEmpty)
+                                      const _Hint(text: 'Desliza un aviso hacia la derecha para quitarlo.'),
                                     for (final record in feed)
-                                      _Item(
-                                        record: record,
-                                        now: controller.now,
-                                        onTap:
-                                            record.status ==
-                                                NotificationStatus.achievement
-                                            ? onOpenAchievements
-                                            : (record.taskId == null
-                                                  ? null
-                                                  : () => onOpenTask(
-                                                      record.taskId!,
-                                                    )),
+                                      Dismissible(
+                                        key: ValueKey('dismiss-${record.key}'),
+                                        direction: DismissDirection.startToEnd,
+                                        onDismissed: (_) => service.remove(record.key),
+                                        background: Container(
+                                          margin: const EdgeInsets.only(bottom: 6),
+                                          padding: const EdgeInsets.only(left: 18),
+                                          alignment: Alignment.centerLeft,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.red.withValues(alpha: 0.85),
+                                            borderRadius: BorderRadius.circular(16),
+                                          ),
+                                          child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                                        ),
+                                        child: Builder(
+                                          builder: (context) {
+                                            _seen.add(record.key);
+                                            return _Item(
+                                              record: record,
+                                              now: controller.now,
+                                              onTap: record.status == NotificationStatus.achievement
+                                                  ? () => _open(record, onOpenAchievements)
+                                                  : (record.taskId == null
+                                                        ? () => service.markRead([record.key])
+                                                        : () => _open(record, () => onOpenTask(record.taskId!))),
+                                            );
+                                          },
+                                        ),
                                       ),
+                                  ],
                                 ],
                               ),
                             ),

@@ -1,10 +1,11 @@
 // Qué hace: Encabezado fijo: racha a la izquierda, nombre al centro (se reduce sin
 //   cortarse) y notificaciones con su contador a la derecha.
 // Usado por: screens/shell_screen.dart
-// Depende de: theme/app_theme.dart
+// Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'leaf_logo.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({
@@ -59,7 +60,14 @@ class AppHeader extends StatelessWidget {
               // Se reduce en pantallas estrechas en vez de cortarse.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('MoodyDo', maxLines: 1, style: AppText.brand.copyWith(color: moody.textPrimary)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const LeafLogo(key: ValueKey('header-leaf'), size: 28),
+                    const SizedBox(width: 6),
+                    Text('MoodyDo', maxLines: 1, style: AppText.brand.copyWith(color: moody.textPrimary)),
+                  ],
+                ),
               ),
             ),
           ),

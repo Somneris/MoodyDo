@@ -199,6 +199,10 @@ class NotificationRecord {
   final DateTime updatedAt;
   final bool read;
 
+  /// Identifica el aviso dentro del historial (el id del sistema se repite en
+  /// los avisos de atrasos y de logros).
+  String get key => '$notificationId-${status.name}-${at.millisecondsSinceEpoch}-$title';
+
   /// Ya ocurrió y se muestra en el historial.
   bool get isFeed =>
       status == NotificationStatus.reached ||
@@ -362,6 +366,37 @@ class NotificationService extends ChangeNotifier {
     _queue = _queue.then((_) async {
       _history = [for (final record in _history) record.isFeed ? record.copyWith(read: true) : record];
       await _save();
+    });
+    return _queue;
+  }
+
+  /// Marca como leídos los avisos indicados (por ejemplo, al abrirlos o al
+  /// verlos en el panel).
+  Future<void> markRead(Iterable<String> keys) {
+    final wanted = keys.toSet();
+    _queue = _queue.then((_) async {
+      var changed = false;
+      _history = [
+        for (final record in _history)
+          if (record.isFeed && !record.read && wanted.contains(record.key))
+            () {
+              changed = true;
+              return record.copyWith(read: true);
+            }()
+          else
+            record,
+      ];
+      if (changed) await _save();
+    });
+    return _queue;
+  }
+
+  /// Quita un aviso del historial; los demás se conservan.
+  Future<void> remove(String key) {
+    _queue = _queue.then((_) async {
+      final before = _history.length;
+      _history = _history.where((record) => !(record.isFeed && record.key == key)).toList();
+      if (_history.length != before) await _save();
     });
     return _queue;
   }
