@@ -91,19 +91,22 @@ Cada paso se explica a continuación con un ejemplo. La persona del ejemplo es L
 
 Mientras escribe, «mañana», «a las 9» y «durante 2 horas» se resaltan en el texto y aparecen como etiquetas en la vista previa. Si quita una etiqueta, la expresión desaparece del texto, y al revés.
 
+**Horas sin mañana ni tarde.** Si escribe «hoy a las 9» a las 2:00 p. m., ya pasaron las 9 de la mañana pero no las 9 de la noche, así que se entiende **9:00 p. m.** Si lo escribe a las 7:00 a. m., se entiende 9:00 a. m. Cuando la persona dice «de la mañana» o «a. m.», se respeta siempre.
+
 **Qué ya no hace.** Antes adivinaba la categoría por las palabras. Se quitó porque se equivocaba con frecuencia («estudiar para la reunión» no es Estudio) y la persona tenía que corregirla. Ahora la categoría siempre la elige la persona, de una fila con colores e iconos.
 
 ### 3.2 Validación
 
 **Qué hace.** Antes de planificar comprueba que estén la **categoría**, la **prioridad** y la **satisfacción**. Si falta algo, lo pide en una línea, sin borrar el texto.
 
-La **duración ya no es obligatoria** en las tareas:
+La **duración de una tarea es opcional y no se inventa**. Muchas veces no se sabe cuánto tomará algo, y poner 60 minutos por defecto daba bloques falsos en el calendario.
 
-- Si la persona no la sabe, se usa el promedio real de esa categoría cuando hay datos (3 o más actividades terminadas).
-- Si no los hay, se usan 60 minutos.
-- Se avisa: «Usé 60 min como duración estimada». El dato queda editable.
+- **Si la persona pidió una hora** («a las 9»), la tarea se guarda a esa hora y sin duración. En el día aparece como un recuadro en ese momento.
+- **Si no pidió hora**, para buscar un hueco hace falta un tamaño. Se usa uno nominal: el promedio real de la categoría si hay 3 o más actividades terminadas, o 30 minutos si no. Ese tamaño **solo sirve para buscar**: la tarea se guarda sin duración.
+- **Al completarla**, se pregunta de forma opcional cuánto tomó («No lo sé» es válido). Con esas respuestas la memoria aprende el promedio de la categoría.
+- Una tarea sin duración no bloquea a otras actividades, porque no se sabe cuánto ocupa.
 
-Sin una duración no se puede proponer ningún horario, porque no se sabe qué espacio buscar. Por eso se estima y se dice abiertamente. En los eventos sí hace falta saber a qué hora terminan.
+En los eventos sí hace falta saber a qué hora terminan.
 
 La **energía** de la tarea es opcional. Si no se elige, se toma como media y no cambia el resultado.
 
@@ -315,8 +318,7 @@ Laura escribe la frase un domingo a las 8:00 p. m. Elige la categoría **Estudio
 **2. Validación.**
 
 - Ya tiene categoría, prioridad y satisfacción.
-- Falta la duración, así que se estima. Laura tiene 5 sesiones de estudio terminadas con un promedio real de 90 minutos, así que se usan **90 minutos**.
-- Se avisa: «Usé 90 min como duración estimada».
+- No dio duración, y no se le inventa una. Para revisar que la hora tenga espacio se usa un tamaño nominal: Laura tiene 5 sesiones de estudio terminadas con un promedio real de 90 minutos, así que se miran **90 minutos**. La tarea se guardará sin duración.
 
 **3. Espacios libres del lunes.**
 
@@ -346,8 +348,7 @@ La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden
 
 **5. Respuesta del asesor.**
 
-- Las 9:00 está libre, así que confirma: «Estudiar el lunes de 9:00 a 10:30».
-- Añade el aviso de la duración estimada.
+- Las 9:00 está libre, así que confirma: «Estudiar el lunes a las 9:00».
 - Sin más inconvenientes, no hacen falta alternativas.
 - Si la hora hubiera chocado con algo, habría mostrado las 10:00 y otra buena opción, con su porqué.
 

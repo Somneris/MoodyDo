@@ -12,7 +12,7 @@ Este documento es el **informe de continuidad** del proyecto y describe el estad
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+3. [Reporte de ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
 4. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
 5. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
 6. [El algoritmo a fondo](#el-algoritmo-a-fondo) (versión sin código: [docs/ALGORITMO.md](docs/ALGORITMO.md))
@@ -60,6 +60,27 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte de ajustes tras la revisión (12-nov-2026)
+
+**Por qué se hizo.** Al probar la versión de las fases 1 a 4, el autor pidió recuperar elementos que le gustaban (la hojita del título, la barra contraída con círculos) y corregir lo que no funcionaba bien (el resumen no seguía la hora, el Home se desplazaba de forma extraña, el calendario no se leía).
+
+| Qué | Antes | Ahora | Por qué |
+| --- | --- | --- | --- |
+| Título | Solo «MoodyDo» | La hojita junto al nombre | Es característica de la app |
+| Notificaciones | Solo «Marcar leídas» y «Limpiar» para todas | Tocar un aviso lo marca como leído; los vistos quedan leídos al cerrar el panel; deslizar a la derecha quita uno; «Limpiar» es un icono pequeño | Manejar cada aviso sin borrar todo |
+| Hoja del Home | Aros y aura | Además, partículas que flotan, balanceo de viento, tallo, nervaduras curvas y brillo; sigue sin *shaders* | Que se sienta viva, como la esfera de antes |
+| Resumen del día | Seguía mostrando como «próximo» algo que ya pasó | Dice «Ahora», «Lo próximo» y menciona lo que pasó sin marcar; se actualiza cada minuto | Que el mensaje sea realmente dinámico |
+| Notas | Campo arriba | Campo abajo, sobre el teclado | Como un chat; es donde se espera |
+| Barra de creación | Selector de tipo a la izquierda (bajaba con textos largos), avión, variables en tarjetas grandes | Selector Tarea/Evento/Nota encima de la barra; icono de guardar; botones centrados; **círculos pequeños**: cuándo, categoría, prioridad y cómo te sientes, y aparte en gris duración, energía y (solo eventos) si se mueve. Cada círculo despliega sus opciones debajo y se vuelve una píldora de color | Menos invasivo y más claro; lo escrito también llena los círculos |
+| Tareas sin duración | Se les ponían 60 min | Se guardan sin duración, a la hora pedida; para buscar hueco se usa un tamaño nominal que no se guarda; el tiempo real se pregunta (opcional) al completar | Muchas tareas no tienen duración conocida |
+| Límite y «se mueve» en tareas | Campos visibles | El límite solo se reconoce si se escribe; «se mueve» solo existe en eventos | No aplican a la mayoría de tareas |
+| «Hoy a las 9» por la tarde | Se tomaba como 9 a. m. (ya pasada) | 9 p. m. si la mañana ya pasó y la noche no | Así funcionaba antes y es lo esperado |
+| Calendario mensual | Solo se veía la hora | Líneas de columna y tarjetas de dos líneas con la hora corta y parte del título | Poder leer qué hay cada día |
+| Home al desplazar | El encabezado se desplazaba y quedaba una franja oscura a medio plegar | Dos estados: un desplazamiento corto lo pliega del todo, volver arriba lo despliega, y un botón lo alterna; menos espacio entre los accesos y la lista | Se veía raro a medio camino |
+| Tutorial | Mostraba la barra anterior | Muestra el selector encima, el botón de guardar y los círculos | Coherencia con la app |
+
+Commits: `568a377`, `5094822`, `b25849d`, `83b81e1`, `c0bdc2d`.
 
 ## Reporte de la última ronda de mejoras
 
@@ -342,7 +363,7 @@ Reglas en español que extraen título, fecha, hora («a las ocho de la noche»)
 
 ### 2. Validación (`Task.validateForPlanning`, `input_bar.dart`)
 
-Si falta categoría, prioridad o satisfacción, lo pide en una línea sin borrar el texto. La duración de una tarea ya no es obligatoria: se estima con el promedio de la categoría (3 o más muestras) o con 60 min, y se avisa. Los eventos sí necesitan saber cuándo terminan. La energía de la tarea es opcional; si no se elige vale «media».
+Si falta categoría, prioridad o satisfacción, lo pide en una línea sin borrar el texto. La duración de una tarea es opcional y no se inventa: se guarda sin ella; para buscar hueco sin hora pedida se usa un tamaño nominal (promedio de la categoría con 3 o más muestras, o 30 min) que no se guarda. Los eventos sí necesitan saber cuándo terminan. La energía de la tarea es opcional; si no se elige vale «media».
 
 ### 3. Restricciones duras (`available_slot_generator.dart`)
 
@@ -551,14 +572,14 @@ flutter test
 cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 ```
 
-**Resultados del 12-nov-2026 (cierre de la última ronda):**
+**Resultados del 12-nov-2026 (tras los ajustes):**
 
 | Verificación | Resultado |
 | --- | --- |
 | `flutter analyze` | Sin incidencias |
-| `flutter test` | **359 de 359** |
+| `flutter test` | **373 de 373** |
 | Reglas en el emulador | 9 de 9 |
-| Encabezados (`tool/update_file_headers.py --check`) | 89 archivos, sin cambios pendientes ni huérfanos |
+| Encabezados (`tool/update_file_headers.py --check`) | 90 archivos, sin cambios pendientes ni huérfanos |
 | `flutter build web --release` | Correcto (con la semana de prueba) |
 | APK release | Correcto: `build/app/outputs/flutter-apk/app-release.apk` (58 MB), compilado con Gradle limitado a 3 GB |
 | Capturas a 390×844 en Edge | Home desplegado y plegado, panel de energía, Perfil, Calendario mensual y día, configuración inicial y tutorial, en modo claro |
