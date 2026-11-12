@@ -2,7 +2,7 @@
 //   energía, urgencia, hora deseada, satisfacción, preferencias y balance de
 //   categorías.
 // Usado por: algorithm/plan_advisor.dart,
-//   algorithm/schedule_recommendation_engine.dart
+//   algorithm/schedule_recommendation_engine.dart, screens/tutorial_screen.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/energy_calculator.dart, models/energy_state.dart, models/task.dart,
 //   models/user_profile.dart

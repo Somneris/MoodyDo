@@ -1,7 +1,8 @@
 // Qué hace: Fondo con luces muy tenues azul y verde, con degradados que se mueven
 //   despacio.
 // Usado por: screens/onboarding_screen.dart, screens/session_gate.dart,
-//   screens/shell_screen.dart, screens/welcome_screen.dart
+//   screens/shell_screen.dart, screens/tutorial_screen.dart,
+//   screens/welcome_screen.dart
 // Depende de: motion/motion.dart, theme/app_theme.dart
 // Notas: Sin shaders. Se pausa fuera de pantalla, en segundo plano y con reducir
 //   movimiento.

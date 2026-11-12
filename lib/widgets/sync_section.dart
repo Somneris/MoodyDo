@@ -159,6 +159,14 @@ class SyncSection extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
+    // Antes de salir se intenta enviar lo pendiente; sin conexión queda en la
+    // cola local de esta cuenta y se enviará al volver a entrar.
+    final sync = context.mounted ? context.read<AppController>().sync : null;
+    if (sync != null) {
+      try {
+        await sync.flush().timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
     navigator.popUntil((route) => route.isFirst);
     await session.signOut();
   }

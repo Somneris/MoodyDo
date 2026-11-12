@@ -609,7 +609,8 @@ class _PartChip extends StatelessWidget {
           IconButton(
             key: ValueKey('part-remove-${kind.name}'),
             tooltip: 'Quitar',
-            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             iconSize: 16,
             onPressed: onRemove,
             icon: Icon(Icons.close_rounded, color: moody.textSecondary),

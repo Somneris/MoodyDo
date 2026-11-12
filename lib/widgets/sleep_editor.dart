@@ -1,5 +1,5 @@
 // Qué hace: Rango de horas y editor de los horarios de descanso.
-// Usado por: screens/onboarding_screen.dart, screens/profile_screen.dart
+// Usado por: screens/profile_screen.dart
 // Depende de: models/user_profile.dart, services/time_format.dart,
 //   theme/app_theme.dart, widgets/ui_kit.dart
 // Notas: Lo comparten el cuestionario y el Perfil.

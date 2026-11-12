@@ -50,6 +50,21 @@ class Device {
 Task _draft(String title) => Task(id: null, title: title, durationMinutes: 30);
 
 void main() {
+  test('remembers the last successful sync after a restart, even offline', () async {
+    final remote = FakeRemote();
+    final device = Device(remote);
+    await device.sync.start();
+    expect(device.sync.state.lastSyncedAt, DateTime(2026, 10, 19, 8));
+    device.sync.dispose();
+
+    remote.offline = true;
+    final restarted = device.restart()..now = DateTime(2026, 10, 19, 12);
+    await restarted.sync.start();
+    expect(restarted.sync.state.phase, SyncPhase.offline);
+    expect(restarted.sync.state.lastSyncedAt, DateTime(2026, 10, 19, 8), reason: 'se conserva la última conocida');
+    restarted.sync.dispose();
+  });
+
   test('works offline, keeps the queue across restarts and uploads later', () async {
     final remote = FakeRemote()..offline = true;
     final device = Device(remote);

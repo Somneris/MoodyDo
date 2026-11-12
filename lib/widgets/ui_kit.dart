@@ -4,7 +4,7 @@
 //   screens/category_detail_screen.dart, screens/home_screen.dart,
 //   screens/notes_screen.dart, screens/onboarding_screen.dart,
 //   screens/profile_screen.dart, screens/streak_screen.dart,
-//   widgets/category_share_editor.dart, widgets/day_timeline.dart,
+//   screens/tutorial_screen.dart, widgets/day_timeline.dart,
 //   widgets/demo_seed_section.dart, widgets/home_components.dart,
 //   widgets/input_bar.dart, widgets/moody_dialogs.dart,
 //   widgets/notifications_panel.dart, widgets/profile_section.dart,

@@ -5,8 +5,9 @@
 //   algorithm/profile_stats.dart, models/category.dart, models/user_profile.dart,
 //   screens/category_detail_screen.dart, screens/flows.dart,
 //   screens/notes_screen.dart, screens/onboarding_screen.dart,
-//   screens/streak_screen.dart, services/time_format.dart,
-//   state/app_controller.dart, state/device_preferences.dart, theme/app_theme.dart,
+//   screens/streak_screen.dart, screens/tutorial_screen.dart,
+//   services/time_format.dart, state/app_controller.dart,
+//   state/device_preferences.dart, theme/app_theme.dart,
 //   widgets/category_share_editor.dart, widgets/demo_seed_section.dart,
 //   widgets/profile_charts.dart, widgets/profile_section.dart,
 //   widgets/routine_editor.dart, widgets/sleep_editor.dart,
@@ -38,6 +39,7 @@ import 'flows.dart';
 import 'notes_screen.dart';
 import 'onboarding_screen.dart';
 import 'streak_screen.dart';
+import 'tutorial_screen.dart';
 
 /// El espacio donde se consulta lo que la app sabe del usuario: lo que aprendió
 /// de su comportamiento y lo que configuró, separados y sin formularios a la
@@ -606,6 +608,7 @@ class _ConfiguredSections extends StatelessWidget {
           icon: Icons.sell_rounded,
           note: _note,
           begin: () => categories,
+          canSave: (draft) => CategoryRules.validate(draft) == null,
           onSave: (draft) => save(profile.copyWith(categories: draft)),
           viewBuilder: (context) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -924,16 +927,24 @@ class _Settings extends StatelessWidget {
             value: prefs.hapticsEnabled,
             onChanged: prefs.setHapticsEnabled,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('repeat-questionnaire'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                key: const ValueKey('repeat-tutorial'),
+                onPressed: () => showTutorial(context),
+                icon: const Icon(Icons.school_rounded, size: 18),
+                label: const Text('Ver el tutorial'),
               ),
-              icon: const Icon(Icons.restart_alt_rounded, size: 18),
-              label: const Text('Repetir cuestionario'),
-            ),
+              TextButton.icon(
+                key: const ValueKey('repeat-questionnaire'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)),
+                ),
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: const Text('Repetir configuración'),
+              ),
+            ],
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 // Qué hace: Reloj de las animaciones ambientales y el interruptor para
 //   desactivarlas.
-// Usado por: main.dart, widgets/ambient_background.dart, widgets/moody_leaf.dart
+// Usado por: main.dart, screens/tutorial_screen.dart,
+//   widgets/ambient_background.dart, widgets/moody_leaf.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';

@@ -1,15 +1,14 @@
-// Qué hace: Cuestionario inicial con solo lo que el algoritmo usa: categorías y
-//   porcentajes, sueño, franjas productivas, disponibilidad y bloques fijos.
+// Qué hace: Configuración inicial: nombre, categorías con porcentajes exactos,
+//   sueño, rendimiento y rutinas; luego la preparación del perfil y el tutorial.
 // Usado por: screens/profile_screen.dart, screens/session_gate.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
-//   models/user_profile.dart, services/haptics.dart, services/time_format.dart,
-//   state/app_controller.dart, theme/app_theme.dart,
+//   models/user_profile.dart, screens/tutorial_screen.dart, services/haptics.dart,
+//   services/time_format.dart, state/app_controller.dart, theme/app_theme.dart,
 //   widgets/ambient_background.dart, widgets/category_share_editor.dart,
-//   widgets/moody_leaf.dart, widgets/routine_editor.dart,
-//   widgets/sleep_editor.dart, widgets/ui_kit.dart, paquete provider
-// Notas: Al repetirlo se conservan el historial y la memoria.
-import 'dart:async';
-
+//   widgets/moody_leaf.dart, widgets/routine_editor.dart, widgets/task_fields.dart,
+//   widgets/ui_kit.dart, paquete provider
+// Notas: Al repetirla se conservan el historial y la memoria. Avisa si una franja
+//   de rendimiento cae en el sueño.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,141 +23,127 @@ import '../widgets/ambient_background.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/moody_leaf.dart';
 import '../widgets/routine_editor.dart';
-import '../widgets/sleep_editor.dart';
+import '../widgets/task_fields.dart' show showTimeDialog;
 import '../widgets/ui_kit.dart';
+import 'tutorial_screen.dart';
 
-/// Cuestionario inicial. Cada pregunta alimenta una variable concreta del
-/// perfil que usa el algoritmo (ver [OnboardingAnswers.toProfile]).
+/// Configuración inicial: solo lo que el algoritmo usa, una pregunta por
+/// pantalla y con su para qué en una línea. Al terminar se guarda, se muestra
+/// lo guardado paso a paso y empieza el tutorial.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, this.editing = false});
 
-  /// Repetir el cuestionario desde Perfil (se cierra al terminar).
+  /// Repetir la configuración desde Perfil (se cierra al terminar, sin tutorial).
   final bool editing;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-/// Respuestas del cuestionario y su conversión al perfil.
+/// Respuestas de la configuración y su conversión al perfil.
 class OnboardingAnswers {
   List<CategoryPreference> categories = CategoryRules.defaults();
 
-  /// Franja en que se acuesta; pasar de 24 significa después de medianoche.
-  RangeValues bedtime = const RangeValues(22, 25);
-  RangeValues wake = const RangeValues(6, 9);
+  /// Horas habituales de acostarse y levantarse, en minutos del día.
+  int bedMinute = 23 * 60;
+  int wakeMinute = 7 * 60;
   Set<ProductivePeriod> productive = {};
-  Set<Weekday> days = {
-    Weekday.monday,
-    Weekday.tuesday,
-    Weekday.wednesday,
-    Weekday.thursday,
-    Weekday.friday,
-  };
-  RangeValues hours = const RangeValues(8, 20);
 
   /// Actividades fijas. Sin horas impuestas: las escribe el usuario, o las omite.
   List<EditableRange> routines = [];
 
   OnboardingAnswers();
 
-  /// Precarga desde un perfil existente (repetir el cuestionario).
+  /// Precarga desde un perfil existente (repetir la configuración).
   factory OnboardingAnswers.fromProfile(UserProfile profile) {
     final answers = OnboardingAnswers();
     if (profile.categories.isNotEmpty) answers.categories = profile.categories;
     final sleep = profile.sleepWindow;
     if (sleep != null) {
       answers
-        ..bedtime = RangeValues(SleepEditor.bedHour(sleep.bedtimeEarliest), SleepEditor.bedHour(sleep.bedtimeLatest))
-        ..wake = RangeValues(sleep.wakeEarliest / 60, sleep.wakeLatest / 60);
+        ..bedMinute = sleep.bedMinute
+        ..wakeMinute = sleep.wakeMinute;
     }
     answers.productive = {...profile.productivePeriods};
-    if (profile.usualAvailability.isNotEmpty) {
-      final first = profile.usualAvailability.first;
-      answers
-        ..days = {...first.weekdays}
-        ..hours = RangeValues(first.startMinuteOfDay / 60, first.endMinuteOfDay / 60);
-    }
     answers.routines = [
       for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name),
     ];
     return answers;
   }
 
-  static String hourLabel(double value) {
-    return TimeFormat.hour(value.round());
-  }
+  SleepWindow get sleep => SleepWindow(
+    bedtimeEarliest: bedMinute,
+    bedtimeLatest: bedMinute,
+    wakeEarliest: wakeMinute,
+    wakeLatest: wakeMinute,
+  );
 
-  /// Construye el perfil. Conserva lo que el cuestionario no pregunta
-  /// (historial, horas evitadas, otras rutinas, etc.).
-  UserProfile toProfile(UserProfile base) {
-    WeeklyTimeRange range(int startHour, int endHour) => WeeklyTimeRange(
-      weekdays: days,
-      startMinuteOfDay: startHour * 60,
-      endMinuteOfDay: endHour * 60,
-    );
-    int minutes(double hour) => (hour.round() % 24) * 60;
-    return base.copyWith(
-      categories: categories,
-      sleepWindow: SleepWindow(
-        bedtimeEarliest: minutes(bedtime.start),
-        bedtimeLatest: minutes(bedtime.end),
-        wakeEarliest: minutes(wake.start),
-        wakeLatest: minutes(wake.end),
-      ),
-      productivePeriods: productive,
-      usualAvailability: [range(hours.start.round(), hours.end.round())],
-      fixedRoutines: [
-        for (final routine in routines) FixedRoutine(name: routine.name, timeRange: routine.toRange()),
-      ],
-      questionnaire: {
-        'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
-        'acuesta': '${hourLabel(bedtime.start)}–${hourLabel(bedtime.end)}',
-        'levanta': '${hourLabel(wake.start)}–${hourLabel(wake.end)}',
-        'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
-        'dias': Weekday.values.where(days.contains).map((d) => TaskLabels.weekdaysShort[d.index]).join(', '),
-        'horario': '${hourLabel(hours.start)}–${hourLabel(hours.end)}',
-        'rutinas': routines.isEmpty
-            ? 'Ninguna'
-            : routines.map((r) => '${r.name} (${r.daysLabel}, ${r.hoursLabel})').join('; '),
-      },
-    );
-  }
+  /// Horas de sueño.
+  double get sleepHours => ((wakeMinute - bedMinute) % (24 * 60)) / 60;
+
+  /// Franjas elegidas que caen sobre todo (más de la mitad) en el sueño.
+  List<ProductivePeriod> get periodsInSleep => [
+    for (final period in ProductivePeriod.values)
+      if (productive.contains(period) &&
+          [for (var hour = period.startHour; hour < period.endHour; hour++) hour * 60 + 30].where(sleep.sleepsAt).length * 2 >
+              period.endHour - period.startHour)
+        period,
+  ];
+
+  /// Construye el perfil. Conserva lo que no se pregunta (historial, etc.).
+  UserProfile toProfile(UserProfile base) => base.copyWith(
+    categories: categories,
+    sleepWindow: sleep,
+    productivePeriods: productive,
+    fixedRoutines: [
+      for (final routine in routines)
+        FixedRoutine(name: routine.name.trim().isEmpty ? 'Rutina' : routine.name.trim(), timeRange: routine.toRange()),
+    ],
+    questionnaire: {
+      'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
+      'acuesta': TimeFormat.clockMinutes(bedMinute),
+      'levanta': TimeFormat.clockMinutes(wakeMinute),
+      'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
+      'rutinas': routines.isEmpty
+          ? 'Ninguna'
+          : routines.map((r) => '${r.name} (${r.daysLabel}, ${r.hoursLabel})').join('; '),
+    },
+  );
 
   String? get validationError {
     final categoryError = CategoryRules.validate(categories);
     if (categoryError != null) return categoryError;
-    if (days.isEmpty) return 'Elige al menos un día disponible.';
-    if (hours.end - hours.start < 1) return 'Tu horario debe durar al menos una hora.';
+    if (sleepHours < 3 || sleepHours > 14) return 'Revisa tus horas de sueño: deben dejar entre 3 y 14 horas de descanso.';
     return null;
   }
 }
 
+/// Horario de una franja, para mostrarlo junto a su nombre.
+String periodHours(ProductivePeriod period) =>
+    '${TimeFormat.clockMinutes(period.startHour * 60)} – ${TimeFormat.clockMinutes((period.endHour % 24) * 60)}';
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _questions = 5;
-  late final OnboardingAnswers _answers = OnboardingAnswers.fromProfile(
-    context.read<AppController>().profile,
-  );
-  int _step = 0; // 0 = intro, 1.._questions = preguntas, _questions+1 = cierre
-  final _nameField = TextEditingController();
+  late final OnboardingAnswers _answers = OnboardingAnswers.fromProfile(context.read<AppController>().profile);
+  late final _nameField = TextEditingController(text: context.read<AppController>().displayName ?? '');
 
-  /// Una cuenta nueva ya dio su nombre al registrarse.
-  late final bool _askName = context.read<AppController>().displayName == null;
+  int _step = 0;
+  int _pulse = 0;
+  bool _forward = true;
+
+  // Preparación: muestra lo que realmente se acaba de guardar.
+  bool _preparing = false;
+  bool _saved = false;
+  int _revealed = 0;
+  bool _configured = false;
+  bool _tutorial = false;
+  String? _prepError;
 
   @override
   void dispose() {
     _nameField.dispose();
     super.dispose();
   }
-  int _pulse = 0;
-  bool _forward = true;
-
-  // Secuencia final: muestra lo que realmente se acaba de guardar.
-  bool _preparing = false;
-  bool _saved = false;
-  int _revealed = 0;
-  bool _understood = false;
-  bool _configured = false;
-  String? _prepError;
 
   void _go(int step) {
     Haptics.selection();
@@ -169,35 +154,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
-  /// Lo guardado, en orden, para confirmarlo uno a uno.
-  List<(IconData, String, String)> _savedItems() {
-    final answers = _answers;
-    return [
-      (
-        Icons.donut_large_rounded,
-        'Tu tiempo',
-        CategoryRules.active(answers.categories).map((c) => '${c.name} ${c.sharePercent} %').join(' · '),
+  /// Si una franja de rendimiento cae en el sueño, se pregunta qué corregir.
+  Future<void> _checkPeriods() async {
+    final clash = _answers.periodsInSleep;
+    if (clash.isEmpty) {
+      _go(4);
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('period-conflict'),
+        title: const Text('Esto no coincide'),
+        content: Text(
+          '${clash.map((p) => '${p.label} (${periodHours(p)})').join(' y ')} cae en tu horario de sueño '
+          '(${TimeFormat.clockMinutes(_answers.bedMinute)} a ${TimeFormat.clockMinutes(_answers.wakeMinute)}). ¿Quieres corregirlo?',
+        ),
+        actions: [
+          TextButton(key: const ValueKey('conflict-keep'), onPressed: () => Navigator.pop(context, 'keep'), child: const Text('Así está bien')),
+          TextButton(key: const ValueKey('conflict-fix-sleep'), onPressed: () => Navigator.pop(context, 'sleep'), child: const Text('Ajustar sueño')),
+          FilledButton(key: const ValueKey('conflict-fix-periods'), onPressed: () => Navigator.pop(context, 'periods'), child: const Text('Cambiar franjas')),
+        ],
       ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'keep':
+        _go(4);
+      case 'sleep':
+        _go(2);
+      default:
+        break;
+    }
+  }
+
+  /// Lo guardado, en orden, para mostrar cómo se carga cada parte.
+  List<(IconData, String, String)> _savedItems() {
+    final a = _answers;
+    return [
+      (Icons.donut_large_rounded, 'Tus categorías', CategoryRules.active(a.categories).map((c) => '${c.name} ${c.sharePercent} %').join(' · ')),
       (
         Icons.bedtime_rounded,
-        'Tu descanso',
-        'Te acuestas ${OnboardingAnswers.hourLabel(answers.bedtime.start)}–${OnboardingAnswers.hourLabel(answers.bedtime.end)}',
+        'Tu descanso y tu energía',
+        'Duermes unas ${a.sleepHours.toStringAsFixed(a.sleepHours % 1 == 0 ? 0 : 1)} h. Planificaré de ${TimeFormat.clockMinutes(a.wakeMinute)} a ${TimeFormat.clockMinutes(a.bedMinute)}.',
       ),
-      (
-        Icons.insights_rounded,
-        'Cuándo rindes más',
-        answers.productive.isEmpty ? 'Lo iré viendo contigo' : answers.productive.map((p) => p.label).join(' · '),
-      ),
-      (
-        Icons.event_available_rounded,
-        'Tu disponibilidad',
-        '${describeDays(answers.days)}, ${OnboardingAnswers.hourLabel(answers.hours.start)}–${OnboardingAnswers.hourLabel(answers.hours.end)}',
-      ),
-      (
-        Icons.repeat_rounded,
-        'Tus rutinas',
-        answers.routines.isEmpty ? 'Ninguna por ahora' : answers.routines.map((r) => r.name).join(' · '),
-      ),
+      (Icons.insights_rounded, 'Cuándo rindes más', a.productive.isEmpty ? 'Lo iré viendo contigo' : a.productive.map((p) => p.label).join(' · ')),
+      (Icons.repeat_rounded, 'Tus rutinas', a.routines.isEmpty ? 'Ninguna por ahora' : a.routines.map((r) => r.name).join(' · ')),
     ];
   }
 
@@ -214,11 +216,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _saved = false;
       _revealed = 0;
       _prepError = null;
+      _pulse++;
     });
     // Se guarda primero: lo que aparece después ya está guardado de verdad.
     controller.beginOnboardingFinish();
     final name = _nameField.text.trim();
-    if (name.isNotEmpty) await controller.setDisplayName(name);
+    if (name.isNotEmpty && name != controller.displayName) await controller.setDisplayName(name);
     final result = await controller.completeOnboarding(_answers.toProfile(controller.profile));
     if (!mounted) return;
     if (!result.ok) {
@@ -232,9 +235,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final animate = !MediaQuery.disableAnimationsOf(context);
     Future<void> wait(int milliseconds) => animate ? Future<void>.delayed(Duration(milliseconds: milliseconds)) : Future<void>.value();
     setState(() => _saved = true);
-    final total = _savedItems().length;
-    for (var i = 1; i <= total; i++) {
-      await wait(380);
+    for (var i = 1; i <= _savedItems().length; i++) {
+      await wait(520);
       if (!mounted) return;
       Haptics.selection();
       setState(() {
@@ -242,30 +244,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _pulse++;
       });
     }
-    await wait(450);
-    if (!mounted) return;
-    setState(() {
-      _understood = true;
-      _pulse++;
-    });
-    await wait(1100);
+    await wait(500);
     if (!mounted) return;
     Haptics.success();
     setState(() {
       _configured = true;
       _pulse++;
     });
-    await wait(750);
+    await wait(900);
     if (!mounted) return;
-    controller.endOnboardingFinish();
-    // Al repetirlo desde Perfil se cierra; si no, la compuerta pasa a Home.
-    if (widget.editing && navigator.canPop()) navigator.pop();
+    if (widget.editing) {
+      controller.endOnboardingFinish();
+      if (navigator.canPop()) navigator.pop();
+      return;
+    }
+    setState(() => _tutorial = true);
   }
+
+  void _finishTutorial() => context.read<AppController>().endOnboardingFinish();
 
   @override
   Widget build(BuildContext context) {
+    if (_tutorial) return TutorialScreen(onDone: _finishTutorial);
     final moody = context.moody;
-    final progress = (_step / (_questions + 1)).clamp(0.0, 1.0);
+    final progress = (_step / _questions).clamp(0.0, 1.0);
     return Scaffold(
       backgroundColor: moody.background,
       body: AmbientBackground(
@@ -285,7 +287,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             onPressed: () => _go(_step - 1),
                             icon: Icon(Icons.arrow_back_rounded, color: moody.textSecondary),
                           )
-                        else if (widget.editing)
+                        else if (widget.editing && !_preparing)
                           IconButton(
                             tooltip: 'Cerrar',
                             onPressed: () => Navigator.of(context).maybePop(),
@@ -295,7 +297,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(width: 48),
                         Expanded(
                           child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: progress),
+                            tween: Tween(end: _preparing ? 1 : progress),
                             duration: AppMotion.duration(context, const Duration(milliseconds: 400)),
                             curve: Curves.easeOutCubic,
                             builder: (context, value, _) => ClipRRect(
@@ -305,7 +307,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 minHeight: 5,
                                 backgroundColor: moody.surfaceSunken,
                                 color: AppColors.leaf,
-                                semanticsLabel: 'Progreso del cuestionario',
+                                semanticsLabel: 'Progreso de la configuración',
                               ),
                             ),
                           ),
@@ -315,17 +317,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   MoodyLeaf(
-                    size: _preparing ? 120 : (_step == 0 || _step > _questions ? 150 : 96),
-                    thinking: _preparing && !_saved,
+                    size: _preparing ? 130 : (_step == 0 ? 140 : 84),
+                    mood: _configured ? LeafMood.good : LeafMood.calm,
+                    thinking: _preparing && !_configured,
                     pulseToken: _pulse,
                   ),
                   Expanded(
                     child: AnimatedSwitcher(
-                      duration: AppMotion.duration(context, const Duration(milliseconds: 380)),
+                      duration: AppMotion.duration(context, const Duration(milliseconds: 360)),
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previous, ?current],
+                      ),
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
                       transitionBuilder: (child, animation) {
-                        final incoming = child.key == ValueKey(_step);
+                        final incoming = child.key == ValueKey(_preparing ? -1 : _step);
                         final dx = (incoming == _forward) ? 0.12 : -0.12;
                         return FadeTransition(
                           opacity: animation,
@@ -335,7 +342,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         );
                       },
-                      child: KeyedSubtree(key: ValueKey(_step), child: _page(context)),
+                      child: KeyedSubtree(
+                        key: ValueKey(_preparing ? -1 : _step),
+                        child: _preparing ? _preparation(context, moody) : _page(context),
+                      ),
                     ),
                   ),
                 ],
@@ -349,32 +359,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _page(BuildContext context) {
     final a = _answers;
+    final moody = context.moody;
     void update(VoidCallback change) => setState(() {
       change();
       _pulse++;
     });
     return switch (_step) {
       0 => _Question(
-        title: widget.editing || context.read<AppController>().profile.hasCompletedOnboarding
-            ? 'Actualicemos tu perfil'
-            : 'Preparemos tu perfil',
-        subtitle: 'Cinco preguntas rápidas para planificar a tu medida. Podrás cambiarlas cuando quieras.',
+        title: '¿Cómo quieres que te llame?',
+        why: 'Para hablarte por tu nombre.',
         primaryLabel: 'Empezar',
         onPrimary: () => _go(1),
         children: [
-          if (_askName)
-            TextField(
-              key: const ValueKey('onboarding-name'),
-              controller: _nameField,
-              textCapitalization: TextCapitalization.words,
-              textAlign: TextAlign.center,
-              decoration: const InputDecoration(hintText: '¿Cómo quieres que te llame?'),
-            ),
+          TextField(
+            key: const ValueKey('onboarding-name'),
+            controller: _nameField,
+            textCapitalization: TextCapitalization.words,
+            textAlign: TextAlign.center,
+            style: AppText.sectionTitle.copyWith(color: moody.textPrimary),
+            decoration: const InputDecoration(hintText: 'Tu nombre (opcional)'),
+          ),
         ],
       ),
       1 => _Question(
         title: '¿Cómo quieres repartir tu tiempo?',
-        subtitle: 'Es una preferencia, no una obligación.',
+        why: 'Compararé lo que quieres con lo que realmente haces.',
         onPrimary: CategoryRules.validate(a.categories) == null ? () => _go(2) : null,
         children: [
           CategoryShareEditor(
@@ -384,37 +393,62 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       2 => _Question(
-        title: '¿Cómo es tu descanso habitual?',
-        subtitle: 'Solo nos da un punto de partida; tus reportes lo corrigen.',
+        title: '¿Cómo es tu descanso?',
+        why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
         onPrimary: () => _go(3),
         children: [
-          Text('Me acuesto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
-          const SizedBox(height: 6),
-          HourRangeCard(
-            values: a.bedtime,
-            min: 19,
-            max: 30,
-            onChanged: (values) => update(() => a.bedtime = values),
+          Row(
+            children: [
+              Expanded(
+                child: _TimeTile(
+                  key: const ValueKey('sleep-bed'),
+                  icon: Icons.bedtime_rounded,
+                  label: 'Me acuesto',
+                  minute: a.bedMinute,
+                  onPick: (minute) => update(() => a.bedMinute = minute),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _TimeTile(
+                  key: const ValueKey('sleep-wake'),
+                  icon: Icons.wb_sunny_rounded,
+                  label: 'Me levanto',
+                  minute: a.wakeMinute,
+                  onPick: (minute) => update(() => a.wakeMinute = minute),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          Text('Me levanto entre', style: AppText.cardTitle.copyWith(color: context.moody.textPrimary)),
-          const SizedBox(height: 6),
-          HourRangeCard(
-            values: a.wake,
-            min: 3,
-            max: 14,
-            onChanged: (values) => update(() => a.wake = values),
+          Text(
+            'Duermes unas ${a.sleepHours.toStringAsFixed(a.sleepHours % 1 == 0 ? 0 : 1)} h.',
+            key: const ValueKey('sleep-hours'),
+            style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 2),
+          Text(
+            'Te propondré actividades de ${TimeFormat.clockMinutes(a.wakeMinute)} a ${TimeFormat.clockMinutes(a.bedMinute)}.',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary),
+          ),
+          if (a.validationError != null && CategoryRules.validate(a.categories) == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(a.validationError!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
+            ),
         ],
       ),
       3 => _Question(
-        title: '¿Cuándo sueles rendir más?',
-        subtitle: 'Elige hasta ${UserProfile.maxProductivePeriods} franjas.',
-        onPrimary: () => _go(4),
+        title: '¿Cuándo rindes más?',
+        why: 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.',
+        onPrimary: _checkPeriods,
         children: [
           for (final period in ProductivePeriod.values)
             _Option(
+              key: ValueKey('period-${period.name}'),
               label: period.label,
+              detail: periodHours(period),
               icon: switch (period) {
                 ProductivePeriod.earlyMorning => Icons.wb_twilight_rounded,
                 ProductivePeriod.morning => Icons.light_mode_rounded,
@@ -434,37 +468,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
         ],
       ),
-      4 => _Question(
-        title: '¿Cuándo puedes dedicarte a tus actividades?',
-        subtitle: 'Las recomendaciones usarán estos días y horas.',
-        onPrimary: a.days.isEmpty ? null : () => _go(5),
-        children: [
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final day in Weekday.values)
-                FilterChip(
-                  label: Text(TaskLabels.weekdaysShort[day.index]),
-                  selected: a.days.contains(day),
-                  showCheckmark: false,
-                  onSelected: (selected) => update(() => selected ? a.days.add(day) : a.days.remove(day)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          HourRangeCard(
-            values: a.hours,
-            onChanged: (values) => update(() => a.hours = values),
-          ),
-        ],
-      ),
-      5 => _Question(
+      _ => _Question(
         title: '¿Tienes actividades fijas?',
-        subtitle: 'Almuerzo, clases, trabajo… Nunca se usarán para recomendar. Puedes omitirlo.',
-        primaryLabel: a.routines.isEmpty ? 'Omitir' : 'Continuar',
-        onPrimary: () => _go(6),
+        why: 'Clases, trabajo, almuerzo… Nunca recomendaré nada encima de ellas.',
+        primaryLabel: a.routines.isEmpty ? 'Omitir y preparar' : 'Preparar mi perfil',
+        onPrimary: _prepare,
+        footer: _prepError,
         children: [
           RangeListEditor(
             ranges: a.routines,
@@ -475,170 +484,143 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
-      _ => _summary(context),
     };
   }
 
-  Widget _summary(BuildContext context) {
-    final moody = context.moody;
-    final answers = _answers.toProfile(UserProfile()).questionnaire;
-    const labels = {
-      'categorias': 'Categorías',
-      'acuesta': 'Me acuesto',
-      'levanta': 'Me levanto',
-      'franjas': 'Rindo más',
-      'dias': 'Días',
-      'horario': 'Horario',
-      'rutinas': 'Bloques fijos',
-    };
-    if (_preparing) return _finishSequence(context, moody);
-    return _Question(
-      title: 'Así quedó tu perfil',
-      subtitle: 'Revisa tus respuestas antes de continuar.',
-      primaryLabel: 'Preparar mi perfil',
-      onPrimary: _prepare,
-      children: [
-        MoodyCard(
-          child: Column(
-            children: [
-              for (final entry in labels.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 112,
-                        child: Text(entry.value, style: AppText.caption.copyWith(color: moody.textSecondary)),
-                      ),
-                      Expanded(
-                        child: Text(answers[entry.key] ?? '—', style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 13.5)),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (_prepError != null) ...[
-          const SizedBox(height: 10),
-          Text(_prepError!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-        ],
-      ],
-    );
-  }
-
-  /// Confirma una a una las preferencias ya guardadas y da paso a Home.
-  Widget _finishSequence(BuildContext context, MoodyColors moody) {
+  /// Cada parte guardada aparece cargando y luego confirmada.
+  Widget _preparation(BuildContext context, MoodyColors moody) {
     final items = _savedItems();
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 360));
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
       child: Column(
         children: [
           AnimatedSwitcher(
-            duration: duration,
+            duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
             child: Text(
-              !_saved ? 'Guardando tus preferencias…' : (_understood ? '¡Ya te tengo presente!' : 'Tomando nota de lo que me contaste'),
-              key: ValueKey('$_saved$_understood'),
+              _configured ? 'Tu perfil está listo' : 'Preparando tu perfil…',
+              key: ValueKey(_configured),
               textAlign: TextAlign.center,
               style: AppText.sectionTitle.copyWith(color: moody.textPrimary),
             ),
           ),
           const SizedBox(height: 14),
           for (var i = 0; i < items.length; i++)
-            if (i < _revealed)
-              _RevealedItem(key: ValueKey('saved-$i'), icon: items[i].$1, title: items[i].$2, detail: items[i].$3),
-          AnimatedSize(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            child: _understood
-                ? _PopIn(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        'Listo, ya estoy conociéndote mejor. Empecemos a planificar.',
-                        key: const ValueKey('onboarding-understood'),
-                        textAlign: TextAlign.center,
-                        style: AppText.cardTitle.copyWith(color: AppColors.electricBlue, fontSize: 17),
-                      ),
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-          AnimatedSize(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            child: _configured
-                ? _PopIn(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Row(
-                        key: const ValueKey('onboarding-configured'),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.check_circle_rounded, color: AppColors.leaf),
-                          const SizedBox(width: 6),
-                          Text('Todo configurado', style: AppText.pill.copyWith(color: AppColors.leafDeep)),
-                        ],
-                      ),
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
+            _LoadingItem(
+              key: ValueKey('saved-$i'),
+              icon: items[i].$1,
+              title: items[i].$2,
+              detail: items[i].$3,
+              done: _saved && i < _revealed,
+              visible: _saved && i <= _revealed,
+            ),
+          if (_configured)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Row(
+                key: ValueKey('onboarding-configured'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_rounded, color: AppColors.leaf),
+                  SizedBox(width: 6),
+                  Text('Todo configurado'),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Aparece con un desvanecimiento y un pequeño rebote.
-class _PopIn extends StatelessWidget {
-  const _PopIn({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
-    curve: Curves.easeOutBack,
-    builder: (context, value, child) => Opacity(
-      opacity: value.clamp(0, 1),
-      child: Transform.translate(offset: Offset(0, 12 * (1 - value)), child: child),
-    ),
-    child: child,
-  );
-}
-
-class _RevealedItem extends StatelessWidget {
-  const _RevealedItem({super.key, required this.icon, required this.title, required this.detail});
+/// Hora elegida con una ventana pequeña.
+class _TimeTile extends StatelessWidget {
+  const _TimeTile({super.key, required this.icon, required this.label, required this.minute, required this.onPick});
 
   final IconData icon;
-  final String title;
-  final String detail;
+  final String label;
+  final int minute;
+  final ValueChanged<int> onPick;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return _PopIn(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.electricBlue),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
-                  Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-                ],
+    return MoodyCard(
+      depth: 2,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      onTap: () async {
+        final picked = await showTimeDialog(context, title: label, hour: minute ~/ 60, minute: minute % 60);
+        final time = picked?.time;
+        if (time != null) onPick(time.hour * 60 + time.minute);
+      },
+      child: Column(
+        children: [
+          Icon(icon, color: AppColors.electricBlue),
+          const SizedBox(height: 4),
+          Text(label, style: AppText.caption.copyWith(color: moody.textSecondary)),
+          Text(TimeFormat.clockMinutes(minute), style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 24)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Parte del perfil que aparece, se carga y queda confirmada.
+class _LoadingItem extends StatelessWidget {
+  const _LoadingItem({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.done,
+    required this.visible,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool done;
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 320));
+    return AnimatedOpacity(
+      duration: duration,
+      opacity: visible ? 1 : 0,
+      child: AnimatedSlide(
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        offset: visible ? Offset.zero : const Offset(0, 0.2),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: AppSurfaces.raised(context, radius: 16, depth: 2),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.electricBlue),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.check_rounded, size: 18, color: AppColors.leaf),
-          ],
+              AnimatedSwitcher(
+                duration: duration,
+                child: done
+                    ? const Icon(Icons.check_circle_rounded, key: ValueKey('done'), size: 20, color: AppColors.leaf)
+                    : const SizedBox.square(
+                        key: ValueKey('loading'),
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, value: null),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -649,16 +631,20 @@ class _Question extends StatelessWidget {
   const _Question({
     required this.title,
     required this.children,
-    this.subtitle,
+    this.why,
     this.onPrimary,
     this.primaryLabel = 'Continuar',
+    this.footer,
   });
 
   final String title;
-  final String? subtitle;
+
+  /// Para qué se usa el dato, en una línea.
+  final String? why;
   final List<Widget> children;
   final VoidCallback? onPrimary;
-  final String? primaryLabel;
+  final String primaryLabel;
+  final String? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -670,38 +656,50 @@ class _Question extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
             child: Column(
               children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: AppText.headline.copyWith(fontSize: 22, color: moody.textPrimary),
-                ),
-                if (subtitle != null) ...[
+                Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: 22, color: moody.textPrimary)),
+                if (why != null) ...[
                   const SizedBox(height: 6),
-                  Text(subtitle!, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textSecondary)),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: EdgeInsets.only(right: 5),
+                            child: Icon(Icons.info_outline_rounded, size: 15, color: AppColors.electricBlue),
+                          ),
+                        ),
+                        TextSpan(text: why),
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                    style: AppText.caption.copyWith(color: moody.textSecondary),
+                  ),
                 ],
                 const SizedBox(height: 18),
                 ...children,
+                if (footer != null) ...[
+                  const SizedBox(height: 10),
+                  Text(footer!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
+                ],
               ],
             ),
           ),
         ),
-        if (primaryLabel != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
-            child: SizedBox(
-              width: double.infinity,
-              child: PrimaryButton(label: primaryLabel!, onPressed: onPrimary),
-            ),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
+          child: SizedBox(width: double.infinity, child: PrimaryButton(label: primaryLabel, onPressed: onPrimary)),
+        ),
       ],
     );
   }
 }
 
 class _Option extends StatelessWidget {
-  const _Option({required this.label, required this.icon, required this.selected, required this.onTap});
+  const _Option({super.key, required this.label, required this.detail, required this.icon, required this.selected, required this.onTap});
 
   final String label;
+  final String detail;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -720,7 +718,7 @@ class _Option extends StatelessWidget {
           child: AnimatedContainer(
             duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: BoxDecoration(
               color: selected ? AppColors.leaf.withValues(alpha: 0.14) : moody.surface,
               borderRadius: BorderRadius.circular(18),
@@ -730,7 +728,15 @@ class _Option extends StatelessWidget {
               children: [
                 Icon(icon, color: selected ? AppColors.leaf : moody.textSecondary),
                 const SizedBox(width: 12),
-                Expanded(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary))),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: AppText.body.copyWith(color: moody.textPrimary)),
+                      Text(detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                    ],
+                  ),
+                ),
                 AnimatedScale(
                   scale: selected ? 1 : 0,
                   duration: AppMotion.duration(context, const Duration(milliseconds: 220)),

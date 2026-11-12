@@ -2,8 +2,7 @@
 // Usado por: screens/session_gate.dart, widgets/sync_section.dart
 // Depende de: services/haptics.dart, state/session_controller.dart,
 //   sync/remote_store.dart, theme/app_theme.dart, widgets/ambient_background.dart,
-//   widgets/leaf_logo.dart, widgets/moody_leaf.dart, widgets/sheets.dart, paquete
-//   provider
+//   widgets/moody_leaf.dart, widgets/sheets.dart, paquete provider
 // Notas: Las contraseñas solo pasan por Firebase Authentication.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +12,6 @@ import '../state/session_controller.dart';
 import '../sync/remote_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
-import '../widgets/leaf_logo.dart';
 import '../widgets/moody_leaf.dart';
 import '../widgets/sheets.dart';
 
@@ -98,8 +96,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> with SingleTickerProvider
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text('MoodyDo', style: AppText.brand.copyWith(fontSize: 34, color: moody.textPrimary)),
-                          const SizedBox(width: 6),
-                          const LeafLogo(size: 34),
                         ],
                       ),
                     ),

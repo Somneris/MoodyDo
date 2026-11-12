@@ -25,6 +25,8 @@ import 'package:moodydo/screens/welcome_screen.dart';
 import 'package:moodydo/theme/app_theme.dart';
 import 'package:moodydo/widgets/input_bar.dart';
 import 'package:moodydo/algorithm/plan_advisor.dart';
+import 'package:moodydo/screens/tutorial_screen.dart';
+import 'package:moodydo/widgets/ui_kit.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
@@ -1195,7 +1197,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('first launch: welcome, guest, questionnaire and daily check-in', (tester) async {
+  testWidgets('first launch: welcome, guest, setup, tutorial and daily check-in', (tester) async {
     final harness = _Harness(guest: false);
     tester.view.physicalSize = const Size(390, 844) * 2;
     tester.view.devicePixelRatio = 2;
@@ -1208,31 +1210,52 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('welcome-guest')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Preparemos tu perfil'), findsOneWidget);
+    // Nombre.
+    expect(find.text('¿Cómo quieres que te llame?'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('onboarding-name')), 'Ana');
     await tester.tap(find.text('Empezar'));
     await tester.pumpAndSettle();
-    // Categorías: los porcentajes iniciales ya suman 100.
+
+    // Categorías: porcentajes exactos; la suma se indica y debe ser 100.
     expect(find.byKey(const ValueKey('share-bar')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 100 %');
+    await tester.tap(find.byKey(const ValueKey('share-plus-Trabajo')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 105 % · sobran 5 %');
+    expect(tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed, isNull, reason: 'no sigue sin sumar 100');
+    await tester.enterText(find.byKey(const ValueKey('share-field-Estudio')), '20');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 100 %');
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    // Sueño: rangos propuestos.
-    expect(find.text('Me acuesto entre'), findsOneWidget);
+
+    // Sueño: horas concretas.
+    expect(find.text('Duermes unas 8 h.'), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    // Franjas productivas: como máximo dos.
-    await tester.tap(find.text('Durante la mañana'));
+
+    // Rendimiento: como máximo dos; si choca con el sueño se pregunta.
+    await tester.tap(find.text('Temprano en la mañana'));
     await tester.pump();
-    await tester.tap(find.text('Durante la noche'));
+    await tester.tap(find.text('Durante la mañana'));
     await tester.pump();
     await tester.tap(find.text('Durante la tarde'));
     await tester.pump();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    // Días y horario.
+    expect(find.byKey(const ValueKey('period-conflict')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('conflict-fix-periods')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Temprano en la mañana'));
+    await tester.pump();
+    await tester.tap(find.text('Durante la noche'));
+    await tester.pump();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('period-conflict')), findsNothing);
+
     // Actividades fijas: sin horas impuestas, se pueden omitir o añadir.
-    expect(find.text('Almuerzo de 12:00 a 13:00'), findsNothing);
+    expect(find.text('¿Tienes actividades fijas?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('range-add')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('range-save'))).onPressed, isNull, reason: 'faltan datos');
@@ -1251,40 +1274,48 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('range-save')));
     await tester.pumpAndSettle();
     expect(find.text('Almuerzo'), findsOneWidget);
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Así quedó tu perfil'), findsOneWidget);
     await tester.tap(find.text('Preparar mi perfil'));
     await tester.pump();
-    // La secuencia final sigue en pantalla aunque el perfil ya esté guardado.
+
+    // La preparación muestra cada parte guardada, una tras otra.
     expect((await harness.profiles.loadProfile())?.hasCompletedOnboarding, isTrue);
-    expect(find.text('Así quedó tu perfil'), findsNothing);
     expect(find.byKey(const ValueKey('home-question')), findsNothing);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('saved-0')), findsOneWidget);
-    for (var i = 0; i < 30 && find.byKey(const ValueKey('onboarding-understood')).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(find.text('Listo, ya estoy conociéndote mejor. Empecemos a planificar.'), findsOneWidget);
-    for (var i = 0; i < 30 && find.byKey(const ValueKey('onboarding-configured')).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && find.byKey(const ValueKey('onboarding-configured')).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('Todo configurado'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
+    // Tutorial: se recorre y termina con el mensaje final.
+    expect(find.byKey(const ValueKey('tutorial-pages')), findsOneWidget);
+    for (var i = 0; i < TutorialScreen.steps; i++) {
+      await tester.tap(find.byKey(const ValueKey('tutorial-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Todo está preparado.'), findsOneWidget);
+    expect(find.text('Cuéntame, ¿qué tienes por hacer?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tutorial-done')));
+    await tester.pumpAndSettle();
+
     final profile = (await harness.profiles.loadProfile())!;
     expect(profile.hasCompletedOnboarding, isTrue);
-    expect(profile.usualAvailability.single.startMinuteOfDay, 8 * 60);
+    expect(profile.displayName, 'Ana');
+    expect(profile.usualAvailability, isEmpty, reason: 'ya no se pregunta: sale del sueño');
+    expect(profile.planningAvailability.single.startMinuteOfDay, 7 * 60);
+    expect(profile.planningAvailability.single.endMinuteOfDay, 23 * 60);
     final lunch = profile.fixedRoutines.single;
     expect(lunch.name, 'Almuerzo');
     expect(lunch.timeRange.weekdays, {Weekday.monday});
     expect(lunch.timeRange.startMinuteOfDay, 9 * 60);
     expect(lunch.timeRange.endMinuteOfDay, 10 * 60);
-    expect(profile.categories, hasLength(4));
-    expect(profile.sleepWindow, isNotNull);
+    expect(profile.categories.firstWhere((c) => c.name == 'Trabajo').sharePercent, 30);
+    expect(profile.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 20);
+    expect(profile.sleepWindow!.bedMinute, 23 * 60);
+    expect(profile.sleepWindow!.wakeMinute, 7 * 60);
     expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
-    expect(profile.perceivedLowEnergyPeriods, isEmpty, reason: 'no se pregunta lo que el algoritmo no necesita');
 
     // Primera apertura del día: registro de energía, que se puede omitir.
     expect(find.text('¡Buen día! ¿Cómo empiezas?'), findsOneWidget);
@@ -1335,28 +1366,30 @@ void main() {
       expect((await harness.profiles.loadProfile())!.history.processedFeedbackIds, ['a']);
     });
 
-    testWidgets('changing a percentage keeps the total at 100 and saves', (tester) async {
+    testWidgets('exact percentages must add up to 100 before saving', (tester) async {
       final harness = await openProfile(tester);
       await _scrollProfileTo(tester, find.byKey(const ValueKey('edit-categories')));
-      expect(find.byType(Slider), findsNothing, reason: 'en consulta no hay formularios');
+      expect(find.byKey(const ValueKey('share-field-Estudio')), findsNothing, reason: 'en consulta no hay formularios');
       await tester.tap(find.byKey(const ValueKey('edit-categories')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('save-sleep')), findsNothing, reason: 'solo esa sección entra en edición');
-      final slider = find.byKey(const ValueKey('share-slider-Estudio'));
-      await tester.ensureVisible(slider);
+      final field = find.byKey(const ValueKey('share-field-Estudio'));
+      await tester.ensureVisible(field);
       await tester.pumpAndSettle();
-      tester.widget<Slider>(slider).onChanged!(60);
+      await tester.enterText(field, '40');
       await tester.pumpAndSettle();
-      expect(find.text('60 %'), findsOneWidget);
       final save = find.byKey(const ValueKey('save-categories'));
       await tester.ensureVisible(save);
       await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull, reason: 'suma 115 %');
+      await tester.enterText(find.byKey(const ValueKey('share-field-Trabajo')), '10');
+      await tester.pumpAndSettle();
       await tester.tap(save);
       await tester.pumpAndSettle();
-      expect(find.byType(Slider), findsNothing, reason: 'vuelve a consulta');
+      expect(find.byKey(const ValueKey('share-field-Estudio')), findsNothing, reason: 'vuelve a consulta');
 
       final saved = (await harness.profiles.loadProfile())!;
-      expect(saved.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 60);
+      expect(saved.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 40);
       expect(saved.categories.fold<int>(0, (sum, c) => sum + c.sharePercent), 100);
       expect(saved.history.preferenceChanges, 1);
     });

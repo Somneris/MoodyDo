@@ -108,6 +108,9 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   static const taskCursorKey = 'moodydo.sync.cursor.v1';
   static const logCursorKey = 'moodydo.sync.log_cursor.v1';
 
+  /// Última sincronización completa, para mostrarla al reabrir la app.
+  static const lastSyncedKey = 'moodydo.sync.last.v1';
+
   final String uid;
   final TaskRepository tasks;
   final UserProfileRepository profiles;
@@ -141,6 +144,8 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   /// Carga la cola, enlaza los repositorios y sincroniza.
   Future<void> start() async {
     await _loadQueue();
+    final last = DateTime.tryParse(await storage.read(lastSyncedKey) ?? '');
+    if (last != null) _state = _state.copyWith(lastSyncedAt: last.toLocal());
     tasks.listener = this;
     profiles.onSaved = (profile, at) => _enqueue(
       _Op(key: 'profile', kind: 'profile', atMs: at.millisecondsSinceEpoch, data: profile.toJson()),
@@ -259,7 +264,9 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
           await _pull();
         } while (_again);
         _failures = 0;
-        _set(_state.copyWith(phase: SyncPhase.synced, lastSyncedAt: _clock(), clearMessage: true));
+        final syncedAt = _clock();
+        _set(_state.copyWith(phase: SyncPhase.synced, lastSyncedAt: syncedAt, clearMessage: true));
+        await storage.write(lastSyncedKey, syncedAt.toUtc().toIso8601String());
       } catch (error) {
         _failures++;
         _set(_state.copyWith(

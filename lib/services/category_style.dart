@@ -1,6 +1,7 @@
 // Qué hace: Color e icono de cada categoría, los mismos en el formulario, el perfil
 //   y el calendario.
-// Usado por: state/app_controller.dart, widgets/ui_kit.dart
+// Usado por: state/app_controller.dart, widgets/category_share_editor.dart,
+//   widgets/ui_kit.dart
 // Depende de: models/category.dart
 // Notas: Estático; AppController lo configura con las categorías del perfil.
 import 'package:flutter/material.dart';
