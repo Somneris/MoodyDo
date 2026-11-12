@@ -286,13 +286,10 @@ void main() {
     test('11/12. vencidas en su grupo; las completadas no reaparecen como pendientes', () async {
       final controller = controllerFor();
       await controller.load();
-      final groups = controller.pendingGroups;
-      Set<String?> ids(List<Task> list) => list.map((t) => t.id).toSet();
-      expect(ids(groups.overdue), contains('${WeekScenario.idPrefix}formulario-beca'));
+      Set<String?> ids(Iterable<Task> list) => list.map((t) => t.id).toSet();
+      expect(ids(controller.tasks.where(controller.isPastDue)), contains('${WeekScenario.idPrefix}formulario-beca'));
       final taller = '${WeekScenario.idPrefix}taller-2';
-      for (final list in [groups.overdue, groups.scheduled, groups.unscheduled]) {
-        expect(ids(list), isNot(contains(taller)));
-      }
+      expect(ids(controller.tasks.where((task) => task.isActive)), isNot(contains(taller)));
       // Recorriendo toda la semana, la completada nunca vuelve a "pendientes de hoy".
       for (var d = 0; d < 7; d++) {
         clock = WeekScenario.day(d).add(const Duration(hours: 12));

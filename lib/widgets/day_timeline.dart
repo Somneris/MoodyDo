@@ -19,11 +19,14 @@ double get _timeColumn => TimeFormat.use24Hours ? 50 : 70;
 
 /// Bloque de una rutina fija de ese día, en minutos desde medianoche.
 class RoutineBlock {
-  const RoutineBlock(this.name, this.start, this.end);
+  const RoutineBlock(this.name, this.start, this.end, {this.index});
 
   final String name;
   final int start;
   final int end;
+
+  /// Posición en las rutinas del perfil, para poder editarla.
+  final int? index;
 }
 
 /// Fin real de una actividad: sin duración conocida no se le asume ocupación.
@@ -248,10 +251,14 @@ class DayGrid extends StatelessWidget {
     required this.onCreateAt,
     this.routines = const [],
     this.creatingAt,
+    this.onOpenRoutine,
   });
 
   /// Hora en la que el usuario está creando una actividad.
   final DateTime? creatingAt;
+
+  /// Abre una rutina para modificarla. Sin él, tocarla crea encima.
+  final ValueChanged<RoutineBlock>? onOpenRoutine;
 
   static const hourHeight = 60.0;
   static double get _labelWidth => TimeFormat.use24Hours ? 44.0 : 50.0;
@@ -318,14 +325,29 @@ class DayGrid extends StatelessWidget {
                     right: 2,
                     height: (routine.end - routine.start) / 60 * hourHeight - 2,
                     child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: AppSurfaces.sunken(context, radius: 10),
-                        child: Text(
-                          routine.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(color: moody.textMuted),
+                      ignoring: onOpenRoutine == null,
+                      child: GestureDetector(
+                        key: ValueKey('routine-block-${routine.name}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onOpenRoutine?.call(routine),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: AppSurfaces.sunken(context, radius: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.repeat_rounded, size: 13, color: moody.textMuted),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Rutina · ${routine.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.caption.copyWith(color: moody.textMuted),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

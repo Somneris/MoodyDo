@@ -173,6 +173,18 @@ Future<void> _scrollProfileTo(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Abre el Calendario y, desde el mes, el día indicado.
+Future<void> _openCalendarDay(WidgetTester tester, DateTime day) async {
+  await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+  await tester.pumpAndSettle();
+  final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+  final cell = find.byKey(ValueKey('month-day-$key'));
+  await tester.scrollUntilVisible(cell, 120, scrollable: find.descendant(of: find.byKey(const ValueKey('month-agenda')), matching: find.byType(Scrollable)).first);
+  await tester.pumpAndSettle();
+  await tester.tap(cell);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openSettings(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('profile-settings')));
   await tester.pumpAndSettle();
@@ -334,9 +346,8 @@ void main() {
       await harness.addScheduled(title: 'Clase', hour: 10);
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Clase'));
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('day-grid')), matching: find.text('Clase')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('detail-title')), findsOneWidget);
       expect(visible(tester), isFalse);
@@ -359,9 +370,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await _openCalendarDay(tester, DateTime(2026, 10, 20));
+      await tester.tap(find.byTooltip('Día siguiente'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Semana siguiente'));
+      await tester.tap(find.byKey(const ValueKey('calendar-back')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
       await tester.pumpAndSettle();
@@ -447,8 +459,7 @@ void main() {
       await use12Hours(tester);
       expect(find.text('3:00 p. m.'), findsOneWidget);
       expect(find.text('15:00'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
       expect(find.text('2 p. m.'), findsOneWidget, reason: 'eje de la rejilla');
 
       await tester.pumpWidget(const SizedBox());
@@ -1646,6 +1657,99 @@ void main() {
   });
 
   group('calendario', () {
+    testWidgets('opens on the current month with letters, small cards by type and routines', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      final base = (await harness.profiles.loadProfile())!;
+      await harness.profiles.saveProfile(base.copyWith(fixedRoutines: [
+        FixedRoutine(
+          name: 'Almuerzo',
+          timeRange: WeeklyTimeRange(weekdays: const {Weekday.monday}, startMinuteOfDay: 12 * 60, endMinuteOfDay: 13 * 60),
+        ),
+      ]));
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Reunión del equipo de diseño',
+        type: TaskType.event,
+        scheduledDate: DateTime(2026, 10, 19),
+        scheduledHour: 9,
+        durationMinutes: 60,
+      ));
+      await harness.addScheduled(title: 'Estudiar', hour: 15);
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('month-agenda')), findsOneWidget);
+      expect(find.byKey(const ValueKey('month-title-2026-10')), findsOneWidget);
+      expect(find.text('Octubre'), findsOneWidget);
+      expect(find.text('J'), findsOneWidget, reason: 'días identificados con letras');
+      expect(find.byKey(const ValueKey('calendar-mode')), findsNothing, reason: 'ya no hay Día y Pendientes');
+      final day = find.byKey(const ValueKey('month-day-2026-10-19'));
+      expect(day, findsOneWidget, reason: 'la semana actual queda a la vista al abrir');
+      expect(find.descendant(of: day, matching: find.textContaining('Reunión')), findsOneWidget);
+      expect(find.descendant(of: day, matching: find.textContaining('09:00')), findsOneWidget, reason: 'título recortado y hora de inicio');
+      expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsOneWidget, reason: 'las rutinas también');
+      expect(find.descendant(of: day, matching: find.textContaining('10:00')), findsNothing, reason: 'sin hora de fin');
+    });
+
+    testWidgets('a day opens its timeline and there is a clear way back to the month', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Entrega de fin de mes',
+        type: TaskType.event,
+        scheduledDate: DateTime(2026, 10, 30),
+        scheduledHour: 9,
+        durationMinutes: 60,
+      ));
+      await _pumpApp(tester, harness);
+      await _openCalendarDay(tester, DateTime(2026, 10, 30));
+      expect(find.byKey(const ValueKey('day-grid')), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('calendar-day-title'))).data, 'Viernes 30');
+      expect(find.text('Entrega de fin de mes'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Día siguiente'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('calendar-day-title'))).data, 'Sábado 31');
+
+      await tester.tap(find.byKey(const ValueKey('calendar-back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('month-agenda')), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-grid')), findsNothing);
+    });
+
+    testWidgets('a routine opens from the timeline and is modified there', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      final base = (await harness.profiles.loadProfile())!;
+      await harness.profiles.saveProfile(base.copyWith(fixedRoutines: [
+        FixedRoutine(
+          name: 'Almuerzo',
+          timeRange: WeeklyTimeRange(weekdays: const {Weekday.monday}, startMinuteOfDay: 12 * 60, endMinuteOfDay: 13 * 60),
+        ),
+      ]));
+      await _pumpApp(tester, harness);
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
+      final block = find.byKey(const ValueKey('routine-block-Almuerzo'));
+      await tester.ensureVisible(block);
+      await tester.pumpAndSettle();
+      expect(find.text('Rutina · Almuerzo'), findsOneWidget);
+      await tester.tap(block);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('range-name')), 'Comida');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('range-day-tuesday')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('range-save')));
+      await tester.pumpAndSettle();
+      final routine = (await harness.profiles.loadProfile())!.fixedRoutines.single;
+      expect(routine.name, 'Comida');
+      expect(routine.timeRange.weekdays, {Weekday.monday, Weekday.tuesday});
+      expect(find.text('Rutina · Comida'), findsOneWidget);
+    });
+
     testWidgets('untimed activities show two thin cards and a bubble that takes the grid space', (tester) async {
       final harness = _Harness();
       await harness.ready();
@@ -1659,29 +1763,24 @@ void main() {
         ));
       }
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
 
-      expect(find.textContaining('Sin hora'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('untimed-more')), findsOneWidget);
       expect(find.text('+4 actividades sin horario'), findsOneWidget);
       expect(find.byType(DayGrid), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('untimed-more')));
       await tester.pumpAndSettle();
       expect(find.byType(DayGrid), findsNothing, reason: 'ocupa su sitio temporalmente');
-      expect(
-        find.descendant(of: find.byKey(const ValueKey('untimed-list')), matching: find.text('Sin hora 6')),
-        findsOneWidget,
-      );
+      expect(find.descendant(of: find.byKey(const ValueKey('untimed-list')), matching: find.text('Sin hora 6')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('untimed-close')));
       await tester.pumpAndSettle();
       expect(find.byType(DayGrid), findsOneWidget, reason: 'la rejilla vuelve y sigue funcionando');
-      expect(find.textContaining('Sin hora'), findsNWidgets(2));
 
       await tester.tap(find.byKey(const ValueKey('untimed-more')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Semana siguiente'));
+      await tester.tap(find.byTooltip('Día siguiente'));
       await tester.pumpAndSettle();
       expect(find.byType(DayGrid), findsOneWidget, reason: 'cambiar de día la cierra');
     });
@@ -1697,39 +1796,9 @@ void main() {
         durationMinutes: 30,
       ));
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
       expect(find.byKey(const ValueKey('untimed-more')), findsNothing);
-      expect(find.text('Sin hora'), findsOneWidget);
-    });
-
-    testWidgets('expands from week to month and selects any date', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      await harness.tasks.addTask(Task(
-        id: null,
-        title: 'Entrega de fin de mes',
-        type: TaskType.event,
-        scheduledDate: DateTime(2026, 10, 30),
-        scheduledHour: 9,
-        durationMinutes: 60,
-      ));
-      await _pumpApp(tester, harness);
-
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-week-strip')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('calendar-month-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('calendar-month-grid')), matching: find.text('30')).last);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-week-strip')), findsOneWidget, reason: 'vuelve a la semana');
-      expect(find.text('Entrega de fin de mes'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Semana siguiente'));
-      await tester.pumpAndSettle();
-      expect(find.text('Noviembre 2026'), findsOneWidget);
+      expect(find.byKey(ValueKey('untimed-${(await harness.tasks.loadTasks()).single.id}')), findsOneWidget);
     });
 
     testWidgets('shows the whole day and tapping an empty space creates at that time', (tester) async {
@@ -1737,11 +1806,9 @@ void main() {
       await harness.withAvailability();
       await harness.addScheduled(title: 'Clase', hour: 10);
       await _pumpApp(tester, harness);
-
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
+      await _openCalendarDay(tester, DateTime(2026, 10, 19));
       expect(find.byKey(const ValueKey('day-grid')), findsOneWidget);
-      final block = find.text('Clase');
+      final block = find.descendant(of: find.byKey(const ValueKey('day-grid')), matching: find.text('Clase'));
       expect(block, findsOneWidget);
 
       // Toca una hora y media después del inicio del bloque de las 10:00.
@@ -1761,26 +1828,6 @@ void main() {
       final saved = (await harness.tasks.loadTasks()).firstWhere((t) => t.title == 'Repasar');
       expect(saved.scheduledStart, DateTime(2026, 10, 19, 11));
       expect(find.byKey(const ValueKey('creating-block')), findsNothing);
-    });
-
-    testWidgets('pending view separates unscheduled, scheduled and overdue tasks', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      await harness.tasks.addTask(Task(id: null, title: 'Leer sin fecha'));
-      await harness.tasks.addTask(Task(id: null, title: 'Informe vencido', deadline: DateTime(2026, 10, 18)));
-      await harness.addScheduled(title: 'Clase programada');
-      await _pumpApp(tester, harness);
-
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Pendientes ('));
-      await tester.pumpAndSettle();
-      expect(find.text('Vencidas'), findsOneWidget);
-      expect(find.text('Sin programar'), findsOneWidget);
-      expect(find.text('Programadas'), findsOneWidget);
-      expect(find.text('Informe vencido'), findsWidgets);
-      expect(find.text('Leer sin fecha'), findsWidgets);
-      expect(find.text('Clase programada'), findsWidgets);
     });
   });
 }

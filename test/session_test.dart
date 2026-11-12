@@ -334,15 +334,13 @@ void main() {
       expect(task.scheduledDate, isNull, reason: 'la fecha límite no es el horario programado');
     });
 
-    test('pending groups separate unscheduled, scheduled and overdue', () async {
+    test('pending tasks: unscheduled ones and the overdue ones from a past day', () async {
       final (_, controller) = await start(MemoryStorage());
       await controller.addTask(Task(id: null, title: 'Sin fecha'));
       await controller.addTask(Task(id: null, title: 'Mañana', scheduledDate: DateTime(2026, 10, 20)));
       await controller.addTask(Task(id: null, title: 'Vencida', deadline: DateTime(2026, 10, 18)));
-      final groups = controller.pendingGroups;
-      expect(groups.unscheduled.map((t) => t.title), ['Sin fecha']);
-      expect(groups.scheduled.map((t) => t.title), ['Mañana']);
-      expect(groups.overdue.map((t) => t.title), ['Vencida']);
+      expect(controller.unscheduledTasks.map((t) => t.title), contains('Sin fecha'));
+      expect(controller.tasks.where(controller.isPastDue).map((t) => t.title), ['Vencida']);
       controller.dispose();
     });
   });

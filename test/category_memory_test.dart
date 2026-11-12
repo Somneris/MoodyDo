@@ -400,7 +400,6 @@ void main() {
       await app.addNote('Comprar cuaderno');
       expect(app.notes.single.title, 'Comprar cuaderno');
       expect(app.unscheduledTasks, isEmpty);
-      expect(app.pendingGroups.unscheduled, isEmpty);
       expect(app.planDecisionFor(planned('otra', hour: 15)).notices, isEmpty);
     });
   });

@@ -6,10 +6,11 @@
 //   algorithm/plan_advisor.dart, algorithm/profile_indicators.dart,
 //   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/slot_scorer.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
-//   demo/week_scenario.dart, screens/category_detail_screen.dart,
-//   screens/home_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, services/user_profile_repository.dart,
-//   state/app_controller.dart, sync/guest_migration.dart, sync/sync_service.dart,
+//   demo/week_scenario.dart, screens/calendar_screen.dart,
+//   screens/category_detail_screen.dart, screens/home_screen.dart,
+//   screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   services/user_profile_repository.dart, state/app_controller.dart,
+//   sync/guest_migration.dart, sync/sync_service.dart,
 //   widgets/activity_list_sheet.dart, widgets/preference_editors.dart,
 //   widgets/routine_editor.dart
 // Depende de: models/category.dart

@@ -403,11 +403,24 @@ class AppController extends ChangeNotifier {
   /// Rutinas fijas de un día, para mostrarlas como tiempo ocupado.
   List<RoutineBlock> routinesOn(DateTime day) {
     final weekday = Weekday.values[day.weekday - 1];
+    final routines = _profile.fixedRoutines;
     return [
-      for (final routine in _profile.fixedRoutines)
-        if (routine.timeRange.weekdays.contains(weekday))
-          RoutineBlock(routine.name, routine.timeRange.startMinuteOfDay, routine.timeRange.endMinuteOfDay),
+      for (var i = 0; i < routines.length; i++)
+        if (routines[i].timeRange.weekdays.contains(weekday))
+          RoutineBlock(routines[i].name, routines[i].timeRange.startMinuteOfDay, routines[i].timeRange.endMinuteOfDay, index: i),
     ]..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  /// Cambia o elimina (`null`) una rutina del perfil.
+  Future<ActionResult> updateRoutine(int index, FixedRoutine? routine) {
+    final routines = [..._profile.fixedRoutines];
+    if (index < 0 || index >= routines.length) return Future.value(const ActionResult.error('Esa rutina ya no existe.'));
+    if (routine == null) {
+      routines.removeAt(index);
+    } else {
+      routines[index] = routine;
+    }
+    return savePlanningPreferences(_profile.copyWith(fixedRoutines: routines));
   }
 
   /// Anotaciones: no intervienen en la planificación hasta convertirlas.
@@ -1152,24 +1165,6 @@ class AppController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // Pendientes
   // ---------------------------------------------------------------------------
-
-  /// Tareas pendientes agrupadas: sin programar, programadas y vencidas. Los
-  /// eventos pasados no completados también cuentan como vencidos.
-  ({List<Task> unscheduled, List<Task> scheduled, List<Task> overdue}) get pendingGroups {
-    final at = now;
-    final pending = _tasks.where((task) => task.isActive);
-    final overdue = _sorted(pending.where((task) => task.isOverdueAt(at)));
-    final overdueIds = overdue.map((task) => task.id).toSet();
-    return (
-      unscheduled: _sorted(
-        pending.where((task) => task.scheduledDate == null && !overdueIds.contains(task.id)),
-      ),
-      scheduled: _sorted(
-        pending.where((task) => task.scheduledDate != null && !overdueIds.contains(task.id)),
-      ),
-      overdue: overdue,
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // Perfil, energía y preferencias

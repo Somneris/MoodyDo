@@ -7,7 +7,7 @@
 //   screens/streak_screen.dart, screens/tutorial_screen.dart,
 //   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
 //   widgets/demo_seed_section.dart, widgets/home_components.dart,
-//   widgets/input_bar.dart, widgets/moody_dialogs.dart,
+//   widgets/input_bar.dart, widgets/month_agenda.dart, widgets/moody_dialogs.dart,
 //   widgets/notifications_panel.dart, widgets/preference_editors.dart,
 //   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
 //   widgets/sheets.dart, widgets/task_fields.dart, widgets/task_sheets.dart

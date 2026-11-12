@@ -11,7 +11,7 @@
 //   widgets/category_share_editor.dart, widgets/daily_check_in.dart,
 //   widgets/day_timeline.dart, widgets/demo_seed_section.dart,
 //   widgets/home_components.dart, widgets/input_bar.dart, widgets/leaf_logo.dart,
-//   widgets/moody_dialogs.dart, widgets/moody_leaf.dart,
+//   widgets/month_agenda.dart, widgets/moody_dialogs.dart, widgets/moody_leaf.dart,
 //   widgets/notifications_panel.dart, widgets/preference_editors.dart,
 //   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
 //   widgets/sheets.dart, widgets/sync_section.dart, widgets/task_fields.dart,
