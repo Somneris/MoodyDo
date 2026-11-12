@@ -2066,7 +2066,7 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.isNote, isTrue);
     });
 
-    testWidgets('scrolling shrinks the leaf to the side and scrolling back restores it', (tester) async {
+    testWidgets('a small scroll collapses the header completely and pulling down expands it', (tester) async {
       final harness = _Harness();
       await harness.ready();
       for (var i = 0; i < 14; i++) {
@@ -2075,16 +2075,37 @@ void main() {
       await _pumpApp(tester, harness);
       final leaf = find.byKey(const ValueKey('home-leaf'));
       final big = tester.getSize(leaf).width;
-      await tester.dragFrom(const Offset(195, 330), const Offset(0, -300));
+      final list = tester.getCenter(find.byKey(const ValueKey('home-scroll-view')));
+
+      // Un desplazamiento corto de la lista basta para plegarla del todo.
+      await tester.dragFrom(list, const Offset(0, -40));
       await tester.pumpAndSettle();
-      final small = tester.getSize(leaf).width;
-      expect(small, lessThan(big));
+      expect(tester.getSize(leaf).width, lessThan(big * 0.5), reason: 'se pliega del todo, no a medias');
       expect(tester.getCenter(leaf).dx, lessThan(120), reason: 'la hoja se va a la izquierda');
-      expect(find.text('Tu día está libre').hitTestable(), findsOneWidget, reason: 'el resumen sigue visible a la derecha');
-      await tester.dragFrom(const Offset(195, 140), const Offset(0, 500));
+      expect(find.byKey(const ValueKey('home-compact-title')).hitTestable(), findsOneWidget, reason: 'el resumen sigue visible');
+
+      // Volver arriba y tirar hacia abajo lo despliega.
+      final top = tester.getCenter(find.byKey(const ValueKey('home-scroll-view')));
+      await tester.dragFrom(top, const Offset(0, 300));
       await tester.pumpAndSettle();
       expect(tester.getSize(leaf).width, big);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the chevron collapses and expands the header', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      final leaf = find.byKey(const ValueKey('home-leaf'));
+      final big = tester.getSize(leaf).width;
+      await tester.tap(find.byKey(const ValueKey('home-collapse')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(leaf).width, lessThan(big));
+      expect(find.byKey(const ValueKey('quick-notes')).hitTestable(), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('home-collapse')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(leaf).width, big);
+      expect(find.byKey(const ValueKey('quick-notes')).hitTestable(), findsOneWidget);
     });
   });
 

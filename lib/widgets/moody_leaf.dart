@@ -58,8 +58,13 @@ class MoodyLeaf extends StatefulWidget {
     this.pulseToken = 0,
     this.onTap,
     this.thinking = false,
+    this.ambient = false,
     this.semanticLabel = 'Hoja de MoodyDo',
   });
+
+  /// Partículas que flotan alrededor y balanceo de viento más marcado. Se usa
+  /// en el Home, donde la hoja «está viva».
+  final bool ambient;
 
   final double size;
   final LeafMood mood;
@@ -150,6 +155,7 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
             repaint: _repaint,
             dark: context.moody.isDark,
             showProgress: widget.progress != null,
+            ambient: widget.ambient,
             energy: (widget.energy ?? 0.6).clamp(0.0, 1.0),
           ),
         ),
@@ -169,13 +175,23 @@ class _LeafScenePainter extends CustomPainter {
     required Listenable repaint,
     required this.dark,
     required this.showProgress,
+    required this.ambient,
     required this.energy,
   }) : super(repaint: repaint);
 
   final _MoodyLeafState state;
   final bool dark;
   final bool showProgress;
+  final bool ambient;
   final double energy;
+
+  /// Partículas fijas por índice: ángulo inicial, distancia, velocidad y
+  /// tamaño. Sin aleatoriedad, para que sean estables entre cuadros.
+  static const _particles = 14;
+  static double _seed(int i, int k) {
+    final x = math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+    return x - x.floorToDouble();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -251,6 +267,28 @@ class _LeafScenePainter extends CustomPainter {
       }
     }
 
+    // Partículas que flotan alrededor: suben despacio, se desvanecen y
+    // vuelven a aparecer, como polen alrededor de la hoja.
+    if (ambient) {
+      for (var i = 0; i < _particles; i++) {
+        final speed = 0.05 + 0.07 * _seed(i, 1);
+        final phase = (t * speed + _seed(i, 2)) % 1.0;
+        final angle = _seed(i, 3) * 2 * math.pi + t * 0.12 * (i.isEven ? 1 : -1);
+        final distance = radius * (0.42 + 0.5 * _seed(i, 4));
+        final rise = radius * 0.35 * phase;
+        final sway = math.sin(t * (0.8 + _seed(i, 5)) + i) * radius * 0.05;
+        final position = center + Offset(math.cos(angle) * distance + sway, math.sin(angle) * distance * 0.8 - rise);
+        final fade = math.sin(phase * math.pi);
+        final dot = radius * (0.012 + 0.022 * _seed(i, 6));
+        canvas.drawCircle(position, dot * 2.2, Paint()..color = color.withValues(alpha: 0.10 * fade));
+        canvas.drawCircle(
+          position,
+          dot,
+          Paint()..color = Color.lerp(color, Colors.white, 0.35)!.withValues(alpha: (dark ? 0.75 : 0.6) * fade),
+        );
+      }
+    }
+
     // Partículas que orbitan mientras planifica.
     if (thinking > 0.01) {
       for (var i = 0; i < 5; i++) {
@@ -268,7 +306,10 @@ class _LeafScenePainter extends CustomPainter {
     final leafSize = radius * 1.05 * (1 + 0.05 * pulse + 0.015 * breath);
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    canvas.rotate(math.pi / 5 + 0.07 * math.sin(t * 0.9) + 0.25 * thinking * math.sin(t * 2.4));
+    // Viento: dos ondas lentas sumadas, con alguna ráfaga suave.
+    final gust = ambient ? 0.05 * math.pow(math.sin(t * 0.23), 8) * math.sin(t * 3.1) : 0.0;
+    final wind = 0.07 * math.sin(t * 0.9) + (ambient ? 0.035 * math.sin(t * 1.7 + 1.3) : 0) + gust;
+    canvas.rotate(math.pi / 5 + wind + 0.25 * thinking * math.sin(t * 2.4));
     final w = leafSize;
     final h = leafSize;
     canvas.translate(-w / 2, -h / 2);
@@ -278,6 +319,17 @@ class _LeafScenePainter extends CustomPainter {
       ..cubicTo(w * 0.1, h * 0.66, w * 0.12, h * 0.22, w * 0.5, h * 0.04)
       ..close();
     final bounds = Offset.zero & Size(w, h);
+    // Tallo corto que sale de la base.
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.5, h * 0.9)
+        ..quadraticBezierTo(w * 0.49, h * 0.98, w * 0.44, h * 1.04),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = math.max(1.2, w * 0.035)
+        ..color = AppColors.leafDeep,
+    );
     canvas.drawPath(
       leaf.shift(Offset(0, h * 0.03)),
       Paint()..color = Colors.black.withValues(alpha: dark ? 0.25 : 0.10),
@@ -319,14 +371,37 @@ class _LeafScenePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = math.max(0.8, w * 0.02);
-    for (final y in const [0.36, 0.52, 0.68]) {
-      canvas.drawLine(Offset(w * 0.5, h * y), Offset(w * 0.32, h * (y - 0.08)), side);
-      canvas.drawLine(Offset(w * 0.5, h * (y + 0.04)), Offset(w * 0.68, h * (y - 0.04)), side);
+    // Nervaduras laterales curvas, más cortas hacia la punta.
+    for (final (y, reach) in const [(0.28, 0.12), (0.4, 0.17), (0.53, 0.19), (0.66, 0.17), (0.77, 0.12)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.5, h * (y + 0.05))
+          ..quadraticBezierTo(w * (0.5 - reach * 0.5), h * (y + 0.01), w * (0.5 - reach), h * (y - 0.05)),
+        side,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.5, h * (y + 0.07))
+          ..quadraticBezierTo(w * (0.5 + reach * 0.5), h * (y + 0.03), w * (0.5 + reach), h * (y - 0.03)),
+        side,
+      );
     }
+    // Borde con un brillo fino del lado de la luz.
+    canvas.drawPath(
+      leaf,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, w * 0.015)
+        ..shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
+        ).createShader(bounds),
+    );
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_LeafScenePainter old) =>
-      old.dark != dark || old.showProgress != showProgress || old.energy != energy;
+      old.dark != dark || old.showProgress != showProgress || old.energy != energy || old.ambient != ambient;
 }

@@ -18,6 +18,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../algorithm/day_summary.dart';
@@ -65,8 +66,48 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   int _leafTaps = 0;
+
+  /// 0 desplegado, 1 plegado. No depende del desplazamiento: un gesto pequeño
+  /// lo pliega o lo despliega del todo.
+  late final AnimationController _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+
+  /// Alto natural del bloque desplegado (saludo, resumen, energía y accesos).
+  double _expandedHeight = 236;
+
+  bool get _collapsed => _collapse.value > 0.5 || _collapse.status == AnimationStatus.forward;
+
+  void _setCollapsed(bool collapsed) {
+    if (collapsed == _collapsed && !_collapse.isAnimating) return;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 320));
+    if (duration == Duration.zero) {
+      _collapse.value = collapsed ? 1 : 0;
+    } else {
+      collapsed ? _collapse.animateTo(1, curve: Curves.easeOutCubic) : _collapse.animateBack(0, curve: Curves.easeOutCubic);
+    }
+  }
+
+  /// Desplazar la lista hacia arriba pliega; volver al inicio y tirar hacia
+  /// abajo despliega.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    // La dirección del usuario cubre el dedo y la rueda del ratón, pero no los
+    // desplazamientos automáticos.
+    if (notification is UserScrollNotification) {
+      if (notification.direction == ScrollDirection.reverse) _setCollapsed(true);
+      if (notification.direction == ScrollDirection.forward && notification.metrics.pixels <= 24) _setCollapsed(false);
+    } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 4) _setCollapsed(true);
+      if (delta < -4 && notification.metrics.pixels <= 24) _setCollapsed(false);
+    } else if (notification is OverscrollNotification && notification.dragDetails != null) {
+      if (notification.overscroll < -2) _setCollapsed(false);
+      if (notification.overscroll > 2) _setCollapsed(true);
+    }
+    return false;
+  }
+
   bool _lowEnergyShown = false;
   bool _lowEnergyVisible = false;
   Timer? _lowEnergyTimer;
@@ -84,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _lowEnergyTimer?.cancel();
+    _collapse.dispose();
     super.dispose();
   }
 
@@ -164,20 +206,31 @@ class _HomeScreenState extends State<HomeScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Stack(
           children: [
-            LayoutBuilder(
-              builder: (context, box) => CustomScrollView(
-                key: const ValueKey('home-scroll-view'),
-                slivers: [
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _HomeHeader(
+            Column(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragEnd: (details) {
+                    final velocity = details.primaryVelocity ?? 0;
+                    if (velocity < -60) _setCollapsed(true);
+                    if (velocity > 60) _setCollapsed(false);
+                  },
+                  child: AnimatedBuilder(
+                    animation: _collapse,
+                    builder: (context, _) => _HomeHeader(
+                      t: Curves.easeInOut.transform(_collapse.value),
+                      expandedHeight: _expandedHeight,
+                      onMeasured: (height) {
+                        if ((height - _expandedHeight).abs() > 0.5 && mounted) setState(() => _expandedHeight = height);
+                      },
+                      onToggle: () => _setCollapsed(!_collapsed),
+
                       name: name,
                       summary: summary,
                       energy: energy,
                       progress: controller.todayProgress,
                       progressLabel: today.isEmpty ? null : '${controller.completedToday.length} de ${today.length} hechas',
                       pulse: controller.celebration + _leafTaps,
-                      background: context.moody.background,
                       quick: quick,
                       onLeaf: () {
                         Haptics.selection();
@@ -204,61 +257,65 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, kFloatingBarClearance),
-                    // Altura mínima: así el encabezado siempre puede plegarse del
-                    // todo, aunque haya poco contenido debajo.
-                    sliver: SliverToBoxAdapter(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (box.maxHeight - _HomeHeader.minHeight - kFloatingBarClearance - 4).clamp(0.0, double.infinity),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            KeyedSubtree(
-                              key: widget.todayListKey,
-                              child: controller.loadError != null
-                                  ? EmptyState(
-                                      icon: Icons.cloud_off_rounded,
-                                      color: AppColors.red,
-                                      title: controller.loadError!,
-                                      actionLabel: 'Reintentar',
-                                      onAction: controller.load,
-                                    )
-                                  : !controller.isLoaded
-                                  ? const Padding(
-                                      padding: EdgeInsets.all(24),
-                                      child: Center(child: CircularProgressIndicator()),
-                                    )
-                                  : ValueListenableBuilder<DateTime?>(
-                                      valueListenable: widget.creatingAt ?? ValueNotifier<DateTime?>(null),
-                                      builder: (context, creatingAt, _) => DayTimeline(
-                                        day: now,
-                                        tasks: today,
-                                        availableFrom: from,
-                                        availableUntil: until,
-                                        now: now,
-                                        routines: controller.routinesOn(now),
-                                        creatingAt: creatingAt,
-                                        onOpen: openTask,
-                                        onToggle: toggle,
-                                        onCreateAt: widget.onCreateAt,
-                                      ),
-                                    ),
+                ),
+                Expanded(
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: CustomScrollView(
+                      key: const ValueKey('home-scroll-view'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, kFloatingBarClearance),
+                          sliver: SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                KeyedSubtree(
+                                  key: widget.todayListKey,
+                                  child: controller.loadError != null
+                                      ? EmptyState(
+                                          icon: Icons.cloud_off_rounded,
+                                          color: AppColors.red,
+                                          title: controller.loadError!,
+                                          actionLabel: 'Reintentar',
+                                          onAction: controller.load,
+                                        )
+                                      : !controller.isLoaded
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(24),
+                                          child: Center(child: CircularProgressIndicator()),
+                                        )
+                                      : ValueListenableBuilder<DateTime?>(
+                                          valueListenable: widget.creatingAt ?? ValueNotifier<DateTime?>(null),
+                                          builder: (context, creatingAt, _) => DayTimeline(
+                                            day: now,
+                                            tasks: today,
+                                            availableFrom: from,
+                                            availableUntil: until,
+                                            now: now,
+                                            routines: controller.routinesOn(now),
+                                            creatingAt: creatingAt,
+                                            onOpen: openTask,
+                                            onToggle: toggle,
+                                            onCreateAt: widget.onCreateAt,
+                                          ),
+                                        ),
+                                ),
+                                if (pastDue.isNotEmpty) ...[const _SectionTitle(title: 'Por resolver'), ...pastDue.take(3).map(tile)],
+                                if (unscheduled.isNotEmpty) ...[
+                                  _SectionTitle(key: widget.pendingListKey, title: 'Pendientes'),
+                                  ...unscheduled.take(3).map(tile),
+                                ],
+                              ],
                             ),
-                            if (pastDue.isNotEmpty) ...[const _SectionTitle(title: 'Por resolver'), ...pastDue.take(3).map(tile)],
-                            if (unscheduled.isNotEmpty) ...[
-                              _SectionTitle(key: widget.pendingListKey, title: 'Pendientes'),
-                              ...unscheduled.take(3).map(tile),
-                            ],
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             Positioned(
               left: 24,
@@ -297,31 +354,38 @@ class _Quick {
   final VoidCallback onTap;
 }
 
-/// Cabecera del Home. Desplegada: hoja grande, saludo, resumen del día,
-/// energía y accesos rápidos. Al desplazar se pliega: la hoja se reduce a la
-/// izquierda y el saludo y el resumen quedan a la derecha, siempre visibles.
-class _HomeHeader extends SliverPersistentHeaderDelegate {
-  _HomeHeader({
+/// Cabecera del Home con dos estados. Desplegada: hoja grande, saludo,
+/// resumen del día, energía y accesos rápidos. Plegada: la hoja pequeña a la
+/// izquierda y el saludo y el resumen a la derecha. [t] va de 0 (desplegada) a
+/// 1 (plegada) y anima el paso entre ambos; no depende del desplazamiento.
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.t,
+    required this.expandedHeight,
+    required this.onMeasured,
+    required this.onToggle,
     required this.name,
     required this.summary,
     required this.energy,
     required this.progress,
     required this.progressLabel,
     required this.pulse,
-    required this.background,
     required this.quick,
     required this.onLeaf,
     required this.onEnergy,
     required this.onTomorrow,
   });
 
+  final double t;
+  final double expandedHeight;
+  final ValueChanged<double> onMeasured;
+  final VoidCallback onToggle;
   final String? name;
   final DaySummary summary;
   final double? energy;
   final double progress;
   final String? progressLabel;
   final int pulse;
-  final Color background;
   final List<_Quick> quick;
   final VoidCallback onLeaf;
   final VoidCallback onEnergy;
@@ -329,144 +393,183 @@ class _HomeHeader extends SliverPersistentHeaderDelegate {
 
   static const _leafBig = 112.0;
   static const _leafSmall = 48.0;
-  static const _min = 76.0;
-  static const minHeight = _min;
-  static const _max = 370.0;
+  static const _min = 72.0;
 
   @override
-  double get minExtent => _min;
-
-  @override
-  double get maxExtent => _max;
-
-  @override
-  bool shouldRebuild(_HomeHeader old) =>
-      old.summary.title != summary.title ||
-      old.summary.detail != summary.detail ||
-      old.summary.tone != summary.tone ||
-      old.energy != energy ||
-      old.progress != progress ||
-      old.progressLabel != progressLabel ||
-      old.pulse != pulse ||
-      old.name != name ||
-      old.background != background ||
-      old.quick.map((q) => q.count).join() != quick.map((q) => q.count).join();
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(BuildContext context) {
     final moody = context.moody;
-    final t = (shrinkOffset / (_max - _min)).clamp(0.0, 1.0);
     final hasName = name != null && name!.isNotEmpty;
     final greeting = hasName ? 'Hola, $name' : 'Hola';
-    final expandedOpacity = (1 - t * 3).clamp(0.0, 1.0);
-    final compactOpacity = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
+    final expandedOpacity = (1 - t * 2.5).clamp(0.0, 1.0);
+    final compactOpacity = ((t - 0.5) / 0.5).clamp(0.0, 1.0);
     final mood = _moodOf(summary.tone);
+    final full = _leafBig + 4 + expandedHeight + 4;
+    final height = lerpDouble(full, _min, t)!;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final size = lerpDouble(_leafBig, _leafSmall, t)!;
         final left = lerpDouble((width - size) / 2, 16, t)!;
         final top = lerpDouble(0, (_min - size) / 2, t)!;
-        return ClipRect(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: background.withValues(alpha: t * 0.94),
-              border: Border(
-                bottom: BorderSide(color: moody.stroke.withValues(alpha: t)),
+        return SizedBox(
+          key: const ValueKey('home-header'),
+          height: height,
+          child: ClipRect(
+            child: DecoratedBox(
+              // Sin fondo propio: se ve el mismo degradado de la pantalla.
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: moody.stroke.withValues(alpha: 0.6 * t)),
+                ),
               ),
-            ),
-            child: Stack(
-              children: [
-                // Bloque desplegado: sube y se desvanece al plegarse.
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  top: _leafBig + 4 - shrinkOffset,
-                  child: IgnorePointer(
-                    ignoring: expandedOpacity < 0.5,
-                    child: Opacity(
-                      opacity: expandedOpacity,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            greeting,
-                            key: const ValueKey('home-greeting'),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.greetingSmall.copyWith(color: moody.textSecondary),
-                          ),
-                          const SizedBox(height: 6),
-                          _SummaryCard(summary: summary, progressLabel: progressLabel, onTomorrow: onTomorrow),
-                          const SizedBox(height: 10),
-                          _EnergyBar(energy: energy, onTap: onEnergy),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              for (final item in quick) ...[
-                                if (item != quick.first) const SizedBox(width: 6),
-                                Expanded(child: _QuickChip(item: item)),
+              child: Stack(
+                children: [
+                  // Bloque desplegado: se desvanece al plegarse.
+                  if (t < 1)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      top: _leafBig + 4 - (full - height),
+                      child: IgnorePointer(
+                        ignoring: expandedOpacity < 0.5,
+                        child: Opacity(
+                          opacity: expandedOpacity,
+                          child: _MeasureSize(
+                            onSize: (size) => onMeasured(size.height),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  greeting,
+                                  key: const ValueKey('home-greeting'),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.greetingSmall.copyWith(color: moody.textSecondary),
+                                ),
+                                const SizedBox(height: 6),
+                                _SummaryCard(summary: summary, progressLabel: progressLabel, onTomorrow: onTomorrow),
+                                const SizedBox(height: 10),
+                                _EnergyBar(energy: energy, onTap: onEnergy),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    for (final item in quick) ...[
+                                      if (item != quick.first) const SizedBox(width: 6),
+                                      Expanded(child: _QuickChip(item: item)),
+                                    ],
+                                  ],
+                                ),
                               ],
-                            ],
+                            ),
                           ),
-                        ],
+                        ),
+                      ),
+                    ),
+                  // Bloque plegado: saludo y resumen a la derecha de la hoja.
+                  if (t > 0)
+                    Positioned(
+                      left: left + size + 12,
+                      right: 44,
+                      top: 0,
+                      height: _min,
+                      child: IgnorePointer(
+                        ignoring: compactOpacity < 0.5,
+                        child: Opacity(
+                          opacity: compactOpacity,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onToggle,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  greeting,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                                ),
+                                Text(
+                                  summary.title,
+                                  key: const ValueKey('home-compact-title'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Botón para plegar y desplegar.
+                  Positioned(
+                    right: 8,
+                    top: lerpDouble(4, (_min - 40) / 2, t)!,
+                    child: IconButton(
+                      key: const ValueKey('home-collapse'),
+                      tooltip: t > 0.5 ? 'Desplegar' : 'Plegar',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onToggle,
+                      icon: Transform.rotate(
+                        angle: math.pi * t,
+                        child: Icon(Icons.keyboard_arrow_up_rounded, color: moody.textMuted),
                       ),
                     ),
                   ),
-                ),
-                // Bloque plegado: saludo y resumen a la derecha de la hoja.
-                // Sigue a la hoja: nunca se monta sobre ella.
-                Positioned(
-                  left: left + size + 12,
-                  right: 16,
-                  top: top + size / 2 - _min / 2,
-                  height: _min,
-                  child: IgnorePointer(
-                    ignoring: compactOpacity < 0.5,
-                    child: Opacity(
-                      opacity: compactOpacity,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            greeting,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.caption.copyWith(color: moody.textSecondary),
-                          ),
-                          Text(
-                            summary.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15),
-                          ),
-                        ],
-                      ),
+                  Positioned(
+                    left: left,
+                    top: top,
+                    child: MoodyLeaf(
+                      key: const ValueKey('home-leaf'),
+                      ambient: true,
+                      size: size,
+                      mood: mood,
+                      energy: energy == null ? null : energy! / 100,
+                      progress: progress,
+                      pulseToken: pulse,
+                      onTap: onLeaf,
+                      semanticLabel: 'Hoja de MoodyDo: ${summary.title}',
                     ),
                   ),
-                ),
-                Positioned(
-                  left: left,
-                  top: top,
-                  child: MoodyLeaf(
-                    key: const ValueKey('home-leaf'),
-                    size: size,
-                    mood: mood,
-                    energy: energy == null ? null : energy! / 100,
-                    progress: progress,
-                    pulseToken: pulse,
-                    onTap: onLeaf,
-                    semanticLabel: 'Hoja de MoodyDo: ${summary.title}',
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
       },
     );
+  }
+}
+
+/// Informa el tamaño de su hijo tras cada maquetación.
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  const _MeasureSize({required this.onSize, required super.child});
+
+  final ValueChanged<Size> onSize;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasureSize(onSize);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasureSize renderObject) => renderObject.onSize = onSize;
+}
+
+class _RenderMeasureSize extends RenderProxyBox {
+  _RenderMeasureSize(this.onSize);
+
+  ValueChanged<Size> onSize;
+  Size? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size != _last) {
+      _last = size;
+      final reported = size;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onSize(reported));
+    }
   }
 }
 
