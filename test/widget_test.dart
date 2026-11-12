@@ -24,7 +24,6 @@ import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/screens/welcome_screen.dart';
 import 'package:moodydo/theme/app_theme.dart';
 import 'package:moodydo/widgets/input_bar.dart';
-import 'package:moodydo/algorithm/plan_advisor.dart';
 import 'package:moodydo/screens/tutorial_screen.dart';
 import 'package:moodydo/widgets/ui_kit.dart';
 import 'package:moodydo/services/category_style.dart';
@@ -594,7 +593,7 @@ void main() {
       expect(task.scheduledHour, isNull);
     });
 
-    testWidgets('4. the duration is optional: without it the plan uses an estimate and says so', (tester) async {
+    testWidgets('4. the duration is optional: without it the task keeps no duration', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
@@ -603,11 +602,11 @@ void main() {
       await _fillRequired(tester, category: 'Deberes personales');
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      expect(find.textContaining('duración estimada'), findsOneWidget);
+      expect(find.textContaining('duración estimada'), findsNothing);
       await chooseFirstOption(tester);
 
       final task = (await harness.tasks.loadTasks()).single;
-      expect(task.durationMinutes, PlanAdvisor.defaultEstimateMinutes);
+      expect(task.durationMinutes, isNull, reason: 'no se inventa una duración');
       expect(task.scheduledStart, isNotNull);
     });
 

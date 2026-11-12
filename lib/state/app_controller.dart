@@ -611,8 +611,10 @@ class AppController extends ChangeNotifier {
     final byAlgorithm = option.kind != PlanOptionKind.requested && option.kind != PlanOptionKind.dateOnly;
     Task placed;
     if (slot != null) {
+      // Una tarea sin duración se guarda a la hora elegida, sin inventarle una.
+      final keepsDuration = draft.isEvent || draft.hasKnownDuration;
       placed = draft.withoutSchedule().scheduledAt(slot.start).copyWith(
-        durationMinutes: slot.availableMinutes,
+        durationMinutes: keepsDuration ? slot.availableMinutes : null,
         preferredStartAt: requested,
         generatedByAlgorithm: byAlgorithm,
         aiReason: option.reason,

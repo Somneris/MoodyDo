@@ -118,14 +118,15 @@ class PlanDecision {
   final int? suggestedDuration;
   final bool overloaded;
 
-  /// Duración que se estimó porque la tarea no la tenía.
+  /// Tamaño nominal con que se buscó horario porque la tarea no tiene
+  /// duración. No se guarda en la tarea.
   final int? estimatedDuration;
 
-  /// La misma decisión con una observación más al principio.
-  PlanDecision withNotice(String notice, int estimate) => PlanDecision(
+  /// La misma decisión, recordando el tamaño nominal usado para buscar.
+  PlanDecision withEstimate(int estimate) => PlanDecision(
     status: status,
     message: message,
-    notices: [notice, ...notices],
+    notices: notices,
     options: options,
     conflicts: conflicts,
     previous: previous,
@@ -164,9 +165,9 @@ class PlanAdvisor {
   /// Energía proyectada bajo la que se advierte en tareas exigentes.
   static const lowEnergyWarning = 30.0;
 
-  /// Duración que se usa para buscar horario si la tarea no la tiene y su
-  /// categoría aún no tiene historial.
-  static const defaultEstimateMinutes = 60;
+  /// Tamaño con el que se busca horario para una tarea sin duración cuando su
+  /// categoría aún no tiene historial. Solo sirve para buscar: no se guarda.
+  static const nominalMinutes = 30;
 
   static const _nearbyStep = Duration(minutes: 15);
   static const _maxOptions = 3;
@@ -190,18 +191,19 @@ class PlanAdvisor {
     if (draft.isEvent && draft.allDay) {
       return _evaluateAllDay(draft, others, profile);
     }
-    // La duración de una tarea es opcional: sin ella se busca horario con lo que
-    // suele tomar esa categoría (o una hora) y se avisa que es una estimación.
+    // La duración de una tarea es opcional y no se inventa: para buscar horario
+    // se usa un tamaño nominal (lo que suele tomar la categoría o 30 min), pero
+    // la tarea se guarda sin duración, a la hora elegida.
     if (!draft.hasKnownDuration && !draft.isEvent) {
-      final estimate = memory.suggestedDuration(draft.category) ?? defaultEstimateMinutes;
+      final nominal = memory.suggestedDuration(draft.category) ?? nominalMinutes;
       final decision = evaluate(
-        draft: draft.copyWith(durationMinutes: estimate),
+        draft: draft.copyWith(durationMinutes: nominal),
         agenda: agenda,
         profile: profile,
         now: now,
         energyState: energyState,
       );
-      return decision.withNotice('Usé $estimate min como duración estimada. Puedes cambiarla cuando quieras.', estimate);
+      return decision.withEstimate(nominal);
     }
     if (!draft.hasKnownDuration) {
       final suggested = memory.suggestedDuration(draft.category);

@@ -177,13 +177,18 @@ void main() {
   });
 
   group('sin hora', () {
-    test('sin duración usa una estimación y lo avisa', () {
+    test('sin duración busca con un tamaño nominal y no lo anuncia como estimación', () {
       final decision = evaluate(Task(id: 'x', title: 'x', category: 'Estudio', importance: 2, satisfaction: 3), const []);
-      expect(decision.estimatedDuration, PlanAdvisor.defaultEstimateMinutes);
-      expect(decision.notices.first, contains('duración estimada'));
+      expect(decision.estimatedDuration, PlanAdvisor.nominalMinutes);
+      expect(decision.notices.where((n) => n.contains('duración estimada')), isEmpty);
       final timed = decision.options.where((option) => option.slot != null);
       expect(timed, isNotEmpty, reason: 'sin duración también recibe horarios');
-      expect(timed.every((option) => option.slot!.availableMinutes == PlanAdvisor.defaultEstimateMinutes), isTrue);
+    });
+
+    test('a la hora pedida y sin duración se confirma esa hora', () {
+      final decision = evaluate(Task(id: 'x', title: 'x', category: 'Estudio', importance: 2, satisfaction: 3, scheduledDate: DateTime(2026, 11, 10), scheduledHour: 9, scheduledMinute: 0), const []);
+      final requested = decision.options.firstWhere((option) => option.slot != null);
+      expect(requested.slot!.start, DateTime(2026, 11, 10, 9));
     });
 
     test('con fecha y sin duración propone horarios de ese día', () {
