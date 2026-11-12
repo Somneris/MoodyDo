@@ -2,7 +2,7 @@
 // Usado por: demo/demo_mode.dart, demo/month_scenario.dart,
 //   demo/week_scenario.dart, services/daily_log_repository.dart,
 //   services/retention_service.dart, state/app_controller.dart,
-//   sync/sync_service.dart, widgets/daily_check_in.dart
+//   sync/sync_service.dart, widgets/daily_check_in.dart, widgets/moody_dialogs.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 enum DailyMood { great, good, neutral, low, stressed, tired }
 

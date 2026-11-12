@@ -1,18 +1,27 @@
-// Qué hace: Racha de constancia, su regla, actividad reciente y logros.
+// Qué hace: Racha y logros: número grande de días seguidos, el mejor día con sus
+//   actividades y los logros como hitos con el día en que se consiguieron.
 // Usado por: screens/profile_screen.dart, screens/shell_screen.dart
-// Depende de: algorithm/streak_calculator.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/ui_kit.dart, paquete provider
-// Notas: Se abre desde Perfil.
+// Depende de: algorithm/profile_indicators.dart, algorithm/streak_calculator.dart,
+//   screens/flows.dart, services/time_format.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/activity_list_sheet.dart, widgets/ui_kit.dart,
+//   paquete provider
+// Notas: Se abre desde la racha del encabezado, del Perfil o de la celebración de
+//   un logro.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/profile_indicators.dart';
 import '../algorithm/streak_calculator.dart';
+import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/activity_list_sheet.dart';
 import '../widgets/ui_kit.dart';
+import 'flows.dart';
 
-/// Rachas, constancia y logros. Todo se deriva de tareas y del historial
-/// real del perfil; no hay valores fijos.
+/// Racha y logros. Solo lo esencial: el número de días seguidos, el mejor día
+/// (que se puede abrir) y los logros como hitos con el día en que se
+/// consiguieron. Todo sale de las actividades y del historial real.
 class StreakScreen extends StatelessWidget {
   const StreakScreen({super.key, this.wide = false});
 
@@ -23,337 +32,211 @@ class StreakScreen extends StatelessWidget {
     final controller = context.watch<AppController>();
     final moody = context.moody;
     final summary = controller.streak;
-    final achievements = controller.achievements;
-    final history = controller.profile.history;
-    final behavior = history.completionBehavior;
-    final attempts = (behavior?.completedTaskCount ?? 0) + (behavior?.incompleteTaskCount ?? 0);
-    final completionRate = attempts == 0 ? null : (behavior!.completedTaskCount / attempts * 100).round();
-    final durations = history.durationHistory.where((d) => d.sampleCount > 0).toList();
+    final today = controller.now;
+    final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: today);
+    final bestDay = indicators.bestDay;
 
-    final rule = Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text(
-        'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas; '
-        'descansar un día solo reinicia el contador.',
-        key: const ValueKey('streak-rule'),
-        textAlign: TextAlign.center,
-        style: AppText.caption.copyWith(color: moody.textSecondary),
-      ),
+    final hero = Column(
+      key: const ValueKey('streak-hero'),
+      children: [
+        const Icon(Icons.local_fire_department_rounded, size: 56, color: AppColors.flame),
+        Text(
+          '${summary.currentStreak}',
+          key: const ValueKey('streak-number'),
+          style: AppText.metric.copyWith(fontSize: 72, height: 1.0, color: moody.textPrimary),
+        ),
+        Text(
+          summary.currentStreak == 1 ? 'día seguido' : 'días seguidos',
+          style: AppText.body.copyWith(color: moody.textSecondary),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          summary.activeToday
+              ? '¡Hoy ya sumaste a tu racha!'
+              : summary.currentStreak > 0
+              ? 'Completa una actividad hoy para mantenerla.'
+              : 'Completa una actividad para empezar tu racha.',
+          textAlign: TextAlign.center,
+          style: AppText.caption.copyWith(
+            color: summary.activeToday ? AppColors.leafDeep : moody.textSecondary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas; '
+            'descansar un día solo reinicia el contador.',
+            key: const ValueKey('streak-rule'),
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+          ),
+        ),
+      ],
     );
 
-    final hero = MoodyCard(
-      color: moody.isDark ? const Color(0xFF1B2A44) : moody.surface,
-      padding: const EdgeInsets.all(20),
+    final best = MoodyCard(
+      key: const ValueKey('streak-best-day'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: bestDay == null
+          ? null
+          : () => showActivityList(
+              context,
+              title: 'Tu mejor día',
+              explanation: 'El día de los últimos 30 en que completaste más actividades.',
+              onOpen: (task) => AppFlows.openTask(context, task),
+              sections: [
+                (TaskLabels.day(bestDay, today: today), [
+                  for (final task in indicators.bestDayTasks)
+                    ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}'),
+                ]),
+              ],
+            ),
       child: Row(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.flame.withValues(alpha: 0.16),
-            ),
-            child: const Icon(Icons.local_fire_department_rounded, size: 44, color: AppColors.flame),
-          ),
-          const SizedBox(width: 18),
+          const IconBubble(icon: Icons.emoji_events_rounded, color: AppColors.amber, size: 40),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  children: [
-                    Text(
-                      '${summary.currentStreak}',
-                      style: AppText.metric.copyWith(fontSize: 44, color: moody.textPrimary),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      summary.currentStreak == 1 ? 'día seguido' : 'días seguidos',
-                      style: AppText.body.copyWith(color: moody.textSecondary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
                 Text(
-                  summary.activeToday
-                      ? '¡Hoy ya sumaste a tu racha!'
-                      : summary.currentStreak > 0
-                      ? 'Completa una tarea hoy para mantenerla.'
-                      : 'Completa una tarea para empezar tu racha.',
-                  style: AppText.caption.copyWith(
-                    color: summary.activeToday ? AppColors.leaf : moody.textSecondary,
-                    fontSize: 13,
-                  ),
+                  bestDay == null ? 'Aún no hay un mejor día' : 'Mejor día: ${TaskLabels.day(bestDay, today: today)}',
+                  style: AppText.cardTitle.copyWith(color: moody.textPrimary),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    final stats = Row(
-      children: [
-        Expanded(child: _Stat(label: 'Mejor racha', value: '${summary.bestStreak}', icon: Icons.emoji_events_rounded, color: AppColors.amber)),
-        const SizedBox(width: 10),
-        Expanded(child: _Stat(label: 'Esta semana', value: '${summary.completedThisWeek}', icon: Icons.check_circle_rounded, color: AppColors.blue)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _Stat(
-            label: 'Completadas',
-            value: completionRate == null ? '—' : '$completionRate%',
-            icon: Icons.insights_rounded,
-            color: AppColors.leaf,
-            tooltip: 'Intentos completados frente a pospuestos o interrumpidos',
-          ),
-        ),
-      ],
-    );
-
-    final heatmap = MoodyCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Últimas 5 semanas', style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
-          const SizedBox(height: 12),
-          _Heatmap(activeDays: summary.activeDays, today: controller.now),
-        ],
-      ),
-    );
-
-    final durationCard = durations.isEmpty
-        ? null
-        : MoodyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Duración estimada vs. real', style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
-                const SizedBox(height: 4),
                 Text(
-                  'Promedios de tus registros por categoría.',
+                  [
+                    if (bestDay != null)
+                      '${indicators.bestDayTasks.length} ${indicators.bestDayTasks.length == 1 ? 'actividad' : 'actividades'}',
+                    'mejor racha: ${summary.bestStreak} ${summary.bestStreak == 1 ? 'día' : 'días'}',
+                  ].join(' · '),
                   style: AppText.caption.copyWith(color: moody.textSecondary),
                 ),
-                const SizedBox(height: 10),
-                for (final d in durations)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(d.taskCategory, style: AppText.body.copyWith(color: moody.textPrimary))),
-                        Text(
-                          '${d.averageEstimatedMinutes.round()} → ${d.averageActualMinutes.round()} min',
-                          style: AppText.body.copyWith(
-                            color: d.averageActualMinutes > d.averageEstimatedMinutes * 1.15
-                                ? AppColors.amber
-                                : AppColors.leaf,
-                          ),
-                        ),
-                        Text('  (${d.sampleCount})', style: AppText.caption.copyWith(color: moody.textMuted)),
-                      ],
-                    ),
-                  ),
               ],
             ),
-          );
-
-    final achievementList = <Widget>[
-      Text('Logros', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-      const SizedBox(height: 10),
-      for (final achievement in achievements) ...[
-        _AchievementTile(achievement: achievement),
-        const SizedBox(height: 10),
-      ],
-    ];
-
-    final left = <Widget>[
-      hero,
-      const SizedBox(height: 14),
-      stats,
-      const SizedBox(height: 14),
-      heatmap,
-      rule,
-      if (durationCard != null) ...[const SizedBox(height: 14), durationCard],
-    ];
-
-    if (wide) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 480,
-                child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 12, 24), children: left),
-              ),
-              Expanded(
-                child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 18, 24), children: achievementList),
-              ),
-            ],
           ),
-        ),
-      );
-    }
-    return ListView(
-      key: const ValueKey('page-title-Racha'),
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-      children: [...left, const SizedBox(height: 22), ...achievementList],
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.tooltip,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final card = MoodyCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 6),
-          Text(value, style: AppText.metric.copyWith(fontSize: 22, color: moody.textPrimary)),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.caption.copyWith(color: moody.textSecondary),
-          ),
+          if (bestDay != null) Icon(Icons.chevron_right_rounded, color: moody.textMuted),
         ],
       ),
     );
-    return tooltip == null ? card : Tooltip(message: tooltip!, child: card);
-  }
-}
 
-class _Heatmap extends StatelessWidget {
-  const _Heatmap({required this.activeDays, required this.today});
-
-  final Set<DateTime> activeDays;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final todayDay = DateTime(today.year, today.month, today.day);
-    final start = DateTime(todayDay.year, todayDay.month, todayDay.day - (todayDay.weekday - 1) - 28);
-    return Column(
+    final achievements = controller.achievements;
+    final unlocked = achievements.where((a) => a.unlocked).length;
+    final milestones = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            for (final label in TaskLabels.weekdaysShort)
-              Expanded(
-                child: Text(
-                  label.substring(0, 1),
-                  textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: moody.textMuted),
-                ),
-              ),
+            Expanded(child: Text('Logros', style: AppText.sectionTitle.copyWith(color: moody.textPrimary))),
+            Text('$unlocked de ${achievements.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
           ],
         ),
-        const SizedBox(height: 6),
-        for (var week = 0; week < 5; week++)
-          Row(
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          key: const ValueKey('achievement-milestones'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var d = 0; d < 7; d++)
-                Expanded(
-                  child: Builder(
-                    builder: (context) {
-                      final day = DateTime(start.year, start.month, start.day + week * 7 + d);
-                      final active = activeDays.contains(day);
-                      final future = day.isAfter(todayDay);
-                      return Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: active
-                                  ? AppColors.leaf
-                                  : future
-                                  ? Colors.transparent
-                                  : moody.surfaceSunken,
-                              border: day == todayDay ? Border.all(color: AppColors.cyan, width: 1.5) : null,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+              for (var i = 0; i < achievements.length; i++)
+                _Milestone(
+                  achievement: achievements[i],
+                  date: controller.achievementDate(achievements[i].id),
+                  today: today,
+                  first: i == 0,
+                  last: i == achievements.length - 1,
                 ),
             ],
           ),
+        ),
       ],
+    );
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: wide ? 720 : 640),
+        child: ListView(
+          key: const ValueKey('page-title-Racha'),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          children: [
+            hero,
+            const SizedBox(height: 18),
+            best,
+            const SizedBox(height: 22),
+            milestones,
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _AchievementTile extends StatelessWidget {
-  const _AchievementTile({required this.achievement});
+/// Un hito de la fila de logros: medalla, nombre, y la fecha en que se
+/// consiguió o el avance que falta.
+class _Milestone extends StatelessWidget {
+  const _Milestone({required this.achievement, required this.date, required this.today, required this.first, required this.last});
 
   final Achievement achievement;
+  final DateTime? date;
+  final DateTime today;
+  final bool first;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final unlocked = achievement.unlocked;
-    return MoodyCard(
-      radius: 20,
-      depth: 3,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          IconBubble(
-            icon: unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
-            color: unlocked ? AppColors.amber : moody.textMuted,
-            solid: unlocked,
-            size: 44,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(achievement.title, style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
-                const SizedBox(height: 2),
-                Text(achievement.description, style: AppText.caption.copyWith(color: moody.textSecondary)),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: achievement.ratio,
-                    minHeight: 6,
-                    backgroundColor: moody.surfaceSunken,
-                    color: unlocked ? AppColors.amber : AppColors.cyan,
+    final color = unlocked ? AppColors.amber : moody.textMuted;
+    final line = moody.textMuted.withValues(alpha: 0.3);
+    return SizedBox(
+      key: ValueKey('milestone-${achievement.id}'),
+      width: 116,
+      child: Tooltip(
+        message: achievement.description,
+        child: Column(
+          children: [
+            SizedBox(
+              height: 52,
+              child: Row(
+                children: [
+                  Expanded(child: Container(height: 3, color: first ? Colors.transparent : line)),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: unlocked ? AppColors.amber.withValues(alpha: 0.18) : moody.surfaceSunken,
+                      border: Border.all(color: color, width: 2),
+                    ),
+                    child: Icon(unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded, color: color, size: 24),
                   ),
-                ),
-              ],
+                  Expanded(child: Container(height: 3, color: last ? Colors.transparent : line)),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${achievement.progress.clamp(0, achievement.goal)}/${achievement.goal}',
-            style: AppText.pill.copyWith(color: moody.textSecondary),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                achievement.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              unlocked
+                  ? (date == null ? 'Conseguido' : TaskLabels.day(date!, today: today))
+                  : '${achievement.progress.clamp(0, achievement.goal)} de ${achievement.goal}',
+              key: ValueKey('milestone-state-${achievement.id}'),
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: unlocked ? AppColors.amber : moody.textSecondary, fontSize: 11.5),
+            ),
+          ],
+        ),
       ),
     );
   }

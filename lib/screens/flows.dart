@@ -2,7 +2,8 @@
 //   completar, vencidas, energía baja y descansos.
 // Usado por: screens/calendar_screen.dart, screens/category_detail_screen.dart,
 //   screens/home_screen.dart, screens/notes_screen.dart,
-//   screens/profile_screen.dart, screens/shell_screen.dart
+//   screens/profile_screen.dart, screens/quick_lists_screen.dart,
+//   screens/shell_screen.dart, screens/streak_screen.dart
 // Depende de: algorithm/plan_advisor.dart, models/task.dart,
 //   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
 //   state/app_controller.dart, widgets/daily_check_in.dart,
@@ -160,6 +161,13 @@ class AppFlows {
     if (!context.mounted) return;
     if (choice == EnergyPanelAction.report) {
       await showDailyCheckIn(context, editing: true);
+    } else if (choice is FeelChoice) {
+      // Un ajuste pequeño según cómo se siente; el registro diario lo guarda.
+      final energy = ((controller.displayedEnergy ?? 60) + choice.delta).clamp(0.0, 100.0);
+      final result = await controller.saveDailyCheckIn(energy: energy, mood: choice.mood);
+      if (context.mounted) {
+        showResult(context, result.ok ? ActionResult('Gracias. Tu energía queda en ${energy.round()} %.') : result);
+      }
     } else if (choice is RestChoice) {
       await controller.registerRest(choice.kind, choice.minutes);
       if (context.mounted) showResult(context, const ActionResult('Descanso registrado.'));
@@ -224,6 +232,10 @@ class AppFlows {
     final current = controller.taskById(task.id) ?? task;
     final feeling = await showFeelingDialog(context, current);
     if (!context.mounted) return;
+    if (feeling?.cancelled ?? false) {
+      await reopen(context, controller.taskById(task.id) ?? current);
+      return;
+    }
     // Cerrar el diálogo equivale a "igual": no cambia la energía.
     final feedback = feeling?.feedback ?? TaskEnergyFeedback.normal;
     final result = await controller.recordAttempt(

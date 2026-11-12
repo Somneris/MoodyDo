@@ -1,11 +1,10 @@
-// Qué hace: Encabezado fijo: racha y energía estimada a la izquierda, identidad al
-//   centro y notificaciones a la derecha.
+// Qué hace: Encabezado fijo: racha a la izquierda, nombre al centro (se reduce sin
+//   cortarse) y notificaciones con su contador a la derecha.
 // Usado por: screens/shell_screen.dart
-// Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
+// Depende de: theme/app_theme.dart
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import 'leaf_logo.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({
@@ -13,9 +12,7 @@ class AppHeader extends StatelessWidget {
     required this.sectionTitle,
     required this.isHome,
     required this.streakDays,
-    required this.energy,
     required this.onStreak,
-    required this.onEnergy,
     required this.onNotifications,
     this.notificationBadge = 0,
   });
@@ -24,18 +21,16 @@ class AppHeader extends StatelessWidget {
   final String sectionTitle;
   final bool isHome;
   final int streakDays;
-
-  /// Energía estimada (0–100) o `null` si aún no hay datos.
-  final double? energy;
   final VoidCallback onStreak;
-  final VoidCallback onEnergy;
   final VoidCallback onNotifications;
 
-  /// Avisos programados pendientes (se muestra como punto).
+  /// Notificaciones sin leer (se muestra como punto).
   final int notificationBadge;
 
-  static const double height = 56;
-  static const double _slot = 104;
+  static const double height = 52;
+
+  /// Mismo ancho a ambos lados para que el nombre quede centrado.
+  static const double _slot = 64;
 
   @override
   Widget build(BuildContext context) {
@@ -46,44 +41,26 @@ class AppHeader extends StatelessWidget {
         children: [
           SizedBox(
             width: _slot,
-            child: Row(
-              children: [
-                _Indicator(
-                  key: const ValueKey('header-streak'),
-                  tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
-                  icon: Icons.local_fire_department_rounded,
-                  color: AppColors.flame,
-                  value: '$streakDays',
-                  onTap: onStreak,
-                ),
-                _Indicator(
-                  key: const ValueKey('energy-input'),
-                  tooltip: energy == null ? 'Energía estimada: sin datos' : 'Energía estimada: ${energy!.round()} %',
-                  icon: Icons.bolt_rounded,
-                  color: AppColors.leafDeep,
-                  value: energy == null ? '–' : '${energy!.round()}',
-                  onTap: onEnergy,
-                ),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _Indicator(
+                key: const ValueKey('header-streak'),
+                tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
+                icon: Icons.local_fire_department_rounded,
+                color: AppColors.flame,
+                value: '$streakDays',
+                onTap: onStreak,
+              ),
             ),
           ),
           Expanded(
-            child: Row(
+            child: Center(
               key: ValueKey('active-section-$sectionTitle'),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const LeafLogo(size: 24),
-                const SizedBox(width: 3),
-                Flexible(
-                  child: Text(
-                    'MoodyDo',
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: AppText.brand.copyWith(color: moody.textPrimary),
-                  ),
-                ),
-              ],
+              // Se reduce en pantallas estrechas en vez de cortarse.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('MoodyDo', maxLines: 1, style: AppText.brand.copyWith(color: moody.textPrimary)),
+              ),
             ),
           ),
           SizedBox(
@@ -106,12 +83,18 @@ class AppHeader extends StatelessWidget {
                   ),
                   if (notificationBadge > 0)
                     Positioned(
-                      right: 8,
-                      top: 8,
+                      right: 6,
+                      top: 6,
                       child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(color: AppColors.leaf, shape: BoxShape.circle),
+                        key: const ValueKey('notifications-badge'),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(8)),
+                        child: Text(
+                          notificationBadge > 9 ? '9+' : '$notificationBadge',
+                          textAlign: TextAlign.center,
+                          style: AppText.caption.copyWith(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
                 ],

@@ -113,8 +113,8 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     return SheetScaffold(
       title: task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea'),
       subtitle: switch (task.status) {
-        TaskStatus.completed => 'Completada',
-        TaskStatus.notDone => 'No realizada',
+        TaskStatus.completed => task.isEvent ? 'Asististe' : 'Completada',
+        TaskStatus.notDone => task.isEvent ? 'No asististe' : 'No realizada',
         TaskStatus.cancelled => 'Cancelada',
         _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
       },
@@ -178,8 +178,8 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                 else
                   PrimaryButton.green(
                     key: const ValueKey('detail-complete'),
-                    icon: Icons.check_rounded,
-                    label: 'Completar',
+                    icon: task.isEvent ? Icons.event_available_rounded : Icons.check_rounded,
+                    label: task.isEvent ? 'Asistí' : 'Completar',
                     onPressed: () => _finish(TaskDetailAction.complete),
                   ),
               ],
@@ -271,7 +271,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
             [
               if (task.lastAttemptOutcome != null)
                 switch (task.lastAttemptOutcome!) {
-                  TaskAttemptOutcome.completed => 'Completada',
+                  TaskAttemptOutcome.completed => task.isEvent ? 'Asististe' : 'Completada',
                   TaskAttemptOutcome.postponed => 'Pospuesta',
                   TaskAttemptOutcome.interrupted => 'Interrumpida',
                 },

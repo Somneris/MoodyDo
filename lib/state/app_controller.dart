@@ -4,12 +4,12 @@
 //   main.dart, screens/calendar_screen.dart, screens/category_detail_screen.dart,
 //   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
 //   screens/onboarding_screen.dart, screens/profile_screen.dart,
-//   screens/session_gate.dart, screens/settings_screen.dart,
-//   screens/shell_screen.dart, screens/streak_screen.dart,
-//   state/session_controller.dart, widgets/daily_check_in.dart,
-//   widgets/demo_seed_section.dart, widgets/moody_dialogs.dart,
-//   widgets/notifications_panel.dart, widgets/recommendation_panel.dart,
-//   widgets/sync_section.dart
+//   screens/quick_lists_screen.dart, screens/session_gate.dart,
+//   screens/settings_screen.dart, screens/shell_screen.dart,
+//   screens/streak_screen.dart, state/session_controller.dart,
+//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
+//   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
+//   widgets/recommendation_panel.dart, widgets/sync_section.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,

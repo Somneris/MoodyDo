@@ -1,5 +1,5 @@
 // Qué hace: Hoja de la marca, dibujada con código.
-// Usado por: widgets/app_header.dart, widgets/bottom_nav.dart
+// Usado por: widgets/bottom_nav.dart
 // Depende de: theme/app_theme.dart
 import 'dart:math' as math;
 

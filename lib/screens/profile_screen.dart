@@ -4,13 +4,13 @@
 // Depende de: algorithm/category_rules.dart, algorithm/insights.dart,
 //   algorithm/profile_indicators.dart, models/category.dart, models/task.dart,
 //   models/user_profile.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/notes_screen.dart, screens/settings_screen.dart,
-//   screens/streak_screen.dart, services/time_format.dart,
-//   state/app_controller.dart, state/session_controller.dart,
-//   sync/sync_service.dart, theme/app_theme.dart, widgets/activity_list_sheet.dart,
-//   widgets/category_share_editor.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/sync_section.dart,
-//   widgets/task_fields.dart, widgets/ui_kit.dart, paquete provider
+//   screens/flows.dart, screens/settings_screen.dart, screens/streak_screen.dart,
+//   services/time_format.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
+//   widgets/activity_list_sheet.dart, widgets/category_share_editor.dart,
+//   widgets/preference_editors.dart, widgets/routine_editor.dart,
+//   widgets/sync_section.dart, widgets/task_fields.dart, widgets/ui_kit.dart,
+//   paquete provider
 // Notas: Cada cifra abre las actividades que la justifican.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,7 +35,6 @@ import '../widgets/task_fields.dart' show formatDuration;
 import '../widgets/ui_kit.dart';
 import 'category_detail_screen.dart';
 import 'flows.dart';
-import 'notes_screen.dart';
 import 'settings_screen.dart';
 import 'streak_screen.dart';
 
@@ -76,7 +75,6 @@ class ProfileScreen extends StatelessWidget {
               _Recommendations(indicators: indicators),
               const _SectionTitle('Tus preferencias'),
               const _Preferences(),
-              const _NotesEntry(),
             ],
           ),
         ),
@@ -1229,34 +1227,6 @@ class _RoutinesEditor extends StatelessWidget {
           ));
           if (context.mounted) AppFlows.showResult(context, result);
         },
-      ),
-    );
-  }
-}
-
-class _NotesEntry extends StatelessWidget {
-  const _NotesEntry();
-
-  @override
-  Widget build(BuildContext context) {
-    final count = context.watch<AppController>().notes.length;
-    final moody = context.moody;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: MoodyCard(
-        key: const ValueKey('open-notes'),
-        depth: 2,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())),
-        child: Row(
-          children: [
-            const Icon(Icons.sticky_note_2_rounded, size: 18, color: AppColors.amber),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Mis notas', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
-            Text('$count', style: AppText.pill.copyWith(color: moody.textSecondary)),
-            Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
-          ],
-        ),
       ),
     );
   }

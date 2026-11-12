@@ -1,6 +1,6 @@
 // Qué hace: Tarjeta simple de una tarea o evento y su control para completarla.
 // Usado por: screens/category_detail_screen.dart, screens/home_screen.dart,
-//   widgets/day_timeline.dart
+//   screens/quick_lists_screen.dart, widgets/day_timeline.dart
 // Depende de: models/task.dart, motion/completion_burst.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart
 import 'package:flutter/material.dart';
@@ -116,7 +116,7 @@ class TaskTile extends StatelessWidget {
               ),
             ),
           const SizedBox(width: 6),
-          CompleteControl(done: done, onTap: onToggleComplete),
+          CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
         ],
       ),
     );
@@ -125,9 +125,12 @@ class TaskTile extends StatelessWidget {
 
 /// Círculo para completar: responde al instante con un rebote y el check.
 class CompleteControl extends StatelessWidget {
-  const CompleteControl({super.key, required this.done, required this.onTap});
+  const CompleteControl({super.key, required this.done, required this.onTap, this.event = false});
 
   final bool done;
+
+  /// Los eventos se marcan como asistidos, en azul, para distinguirlos.
+  final bool event;
   final VoidCallback onTap;
 
   @override
@@ -135,7 +138,9 @@ class CompleteControl extends StatelessWidget {
     final moody = context.moody;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
     return Tooltip(
-      message: done ? 'Marcar como pendiente' : 'Completar tarea',
+      message: event
+          ? (done ? 'Marcar como no asistido' : 'Marcar asistencia')
+          : (done ? 'Marcar como pendiente' : 'Completar tarea'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (details) {
@@ -151,14 +156,14 @@ class CompleteControl extends StatelessWidget {
             height: done ? 30 : 28,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? AppColors.leaf : Colors.transparent,
-              border: done ? null : Border.all(color: moody.textMuted, width: 2),
+              color: done ? (event ? AppColors.electricBlue : AppColors.leaf) : Colors.transparent,
+              border: done ? null : Border.all(color: event ? AppColors.electricBlue : moody.textMuted, width: 2),
             ),
             child: AnimatedSwitcher(
               duration: duration,
               transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
               child: done
-                  ? const Icon(Icons.check_rounded, key: ValueKey('done'), color: Colors.white, size: 20)
+                  ? Icon(event ? Icons.event_available_rounded : Icons.check_rounded, key: const ValueKey('done'), color: Colors.white, size: event ? 17 : 20)
                   : const SizedBox(key: ValueKey('empty')),
             ),
           ),
