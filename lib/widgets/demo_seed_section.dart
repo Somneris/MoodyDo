@@ -1,5 +1,5 @@
 // Qué hace: Sección de Perfil para cargar la demostración en la cuenta designada.
-// Usado por: screens/profile_screen.dart
+// Usado por: screens/settings_screen.dart
 // Depende de: demo/demo_seeder.dart, state/app_controller.dart,
 //   state/session_controller.dart, theme/app_theme.dart, widgets/sheets.dart,
 //   widgets/ui_kit.dart, paquete provider

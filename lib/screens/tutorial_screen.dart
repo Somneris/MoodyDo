@@ -1,6 +1,6 @@
 // Qué hace: Tutorial visual e interactivo: barra de entrada, fechas resaltadas,
 //   tipos, variables, energía y cómo decide el algoritmo.
-// Usado por: screens/onboarding_screen.dart, screens/profile_screen.dart
+// Usado por: screens/onboarding_screen.dart, screens/settings_screen.dart
 // Depende de: algorithm/slot_scorer.dart, motion/motion.dart,
 //   services/haptics.dart, theme/app_theme.dart, widgets/ambient_background.dart,
 //   widgets/moody_leaf.dart, widgets/ui_kit.dart

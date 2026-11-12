@@ -1,97 +1,82 @@
-// Qué hace: Espacio de consulta del usuario: estadísticas y recomendaciones
-//   aprendidas, lo que configuró, notas, ajustes y cuenta.
+// Qué hace: Perfil: cuenta y sincronización, tres indicadores (calidad, racha,
+//   semana), rendimiento real frente al deseado y preferencias.
 // Usado por: screens/shell_screen.dart
 // Depende de: algorithm/category_rules.dart, algorithm/insights.dart,
-//   algorithm/profile_stats.dart, models/category.dart, models/user_profile.dart,
-//   screens/category_detail_screen.dart, screens/flows.dart,
-//   screens/notes_screen.dart, screens/onboarding_screen.dart,
-//   screens/streak_screen.dart, screens/tutorial_screen.dart,
-//   services/time_format.dart, state/app_controller.dart,
-//   state/device_preferences.dart, theme/app_theme.dart,
-//   widgets/category_share_editor.dart, widgets/demo_seed_section.dart,
-//   widgets/profile_charts.dart, widgets/profile_section.dart,
-//   widgets/routine_editor.dart, widgets/sleep_editor.dart,
-//   widgets/sync_section.dart, widgets/ui_kit.dart, paquete provider
-// Notas: Cada sección se edita sola con su lápiz; nada entra en edición por
-//   defecto.
+//   algorithm/profile_indicators.dart, models/category.dart, models/task.dart,
+//   models/user_profile.dart, screens/category_detail_screen.dart,
+//   screens/flows.dart, screens/notes_screen.dart, screens/settings_screen.dart,
+//   screens/streak_screen.dart, services/time_format.dart,
+//   state/app_controller.dart, state/session_controller.dart,
+//   sync/sync_service.dart, theme/app_theme.dart, widgets/activity_list_sheet.dart,
+//   widgets/category_share_editor.dart, widgets/preference_editors.dart,
+//   widgets/routine_editor.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart, paquete provider
+// Notas: Cada cifra abre las actividades que la justifican.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../algorithm/category_rules.dart';
 import '../algorithm/insights.dart';
-import '../algorithm/profile_stats.dart';
+import '../algorithm/profile_indicators.dart';
 import '../models/category.dart';
+import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/time_format.dart';
 import '../state/app_controller.dart';
-import '../state/device_preferences.dart';
+import '../state/session_controller.dart';
+import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/activity_list_sheet.dart';
 import '../widgets/category_share_editor.dart';
-import '../widgets/demo_seed_section.dart';
-import '../widgets/profile_charts.dart';
-import '../widgets/profile_section.dart';
+import '../widgets/preference_editors.dart';
 import '../widgets/routine_editor.dart';
-import '../widgets/sleep_editor.dart';
 import '../widgets/sync_section.dart';
+import '../widgets/task_fields.dart' show formatDuration;
 import '../widgets/ui_kit.dart';
 import 'category_detail_screen.dart';
 import 'flows.dart';
 import 'notes_screen.dart';
-import 'onboarding_screen.dart';
+import 'settings_screen.dart';
 import 'streak_screen.dart';
-import 'tutorial_screen.dart';
 
-/// El espacio donde se consulta lo que la app sabe del usuario: lo que aprendió
-/// de su comportamiento y lo que configuró, separados y sin formularios a la
-/// vista. Cada sección se edita sola con su lápiz.
+const _weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const _weekdayLetters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+String _percent(double? rate) => rate == null ? '—' : '${(rate * 100).round()} %';
+
+/// Perfil: quién eres, cómo vas y lo que configuraste. Cada cifra abre las
+/// actividades que la justifican.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final moody = context.moody;
-    final stats = ProfileStats.compute(
+    final indicators = ProfileIndicators.compute(
       tasks: controller.tasks,
       profile: controller.profile,
-      logs: controller.dailyLogs,
       now: controller.now,
     );
-    return Scaffold(
-      backgroundColor: moody.background,
-      body: Center(
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
             key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              const _AccountHeader(),
-              if (controller.canCompletePreferences) const _CompletePreferences(),
-              const SourceHeader(
-                title: 'Lo que he aprendido',
-                source: 'Aprendido',
-                color: AppColors.electricBlue,
-                icon: Icons.auto_awesome_rounded,
-              ),
-              _Performance(stats: stats),
-              _Categories(stats: stats),
-              _DayParts(stats: stats),
-              _EnergySatisfaction(stats: stats),
-              _Recommendations(stats: stats),
-              const SourceHeader(
-                title: 'Lo que me contaste',
-                source: 'Configurado por ti',
-                color: AppColors.leafDeep,
-                icon: Icons.person_rounded,
-              ),
-              const _ConfiguredSections(),
+              const _Header(),
+              const SizedBox(height: 12),
+              _Indicators(indicators: indicators),
+              const _SectionTitle('Tu rendimiento'),
+              _Distribution(indicators: indicators),
+              _Activity(indicators: indicators),
+              _Periods(indicators: indicators),
+              _Recommendations(indicators: indicators),
+              const _SectionTitle('Tus preferencias'),
+              const _Preferences(),
               const _NotesEntry(),
-              const _Settings(),
-              const SizedBox(height: 10),
-              const SyncSection(),
-              const SizedBox(height: 10),
-              const DemoSeedSection(),
             ],
           ),
         ),
@@ -100,12 +85,76 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+    child: Text(text, style: AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: 18)),
+  );
+}
+
+/// Tarjeta de una sección del Perfil.
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.icon, required this.child, this.onTap, this.cardKey});
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+  final VoidCallback? onTap;
+  final Key? cardKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MoodyCard(
+        key: cardKey,
+        depth: 2,
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: AppColors.electricBlue),
+                const SizedBox(width: 8),
+                Expanded(child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
+                if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
+              ],
+            ),
+            const SizedBox(height: 10),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: 12.5),
+  );
+}
+
 // -----------------------------------------------------------------------------
-// Cuenta
+// Encabezado
 // -----------------------------------------------------------------------------
 
-class _AccountHeader extends StatelessWidget {
-  const _AccountHeader();
+class _Header extends StatelessWidget {
+  const _Header();
 
   Future<void> _rename(BuildContext context, AppController controller) async {
     final name = await showDialog<String>(
@@ -118,60 +167,118 @@ class _AccountHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
+    final session = context.watch<SessionController>();
     final moody = context.moody;
     final name = controller.displayName?.trim();
     final hasName = name != null && name.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 6),
+    final (syncIcon, syncColor, syncLabel) = SyncBadge.syncView(controller);
+    final state = controller.syncState;
+    final last = state?.lastSyncedAt;
+    return MoodyCard(
+      key: const ValueKey('profile-header'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 10),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            key: const ValueKey('profile-name'),
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _rename(context, controller),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      hasName ? name : '¿Cómo quieres que te llame?',
-                      textAlign: TextAlign.center,
-                      style: AppText.headline.copyWith(
-                        color: hasName ? moody.textPrimary : moody.textMuted,
-                        fontSize: hasName ? 24 : 18,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.edit_rounded, size: 15, color: moody.textMuted),
-                ],
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.leaf),
+                alignment: Alignment.center,
+                child: hasName
+                    ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: 24))
+                    : const Icon(Icons.person_rounded, color: Colors.white, size: 28),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  key: const ValueKey('profile-name'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _rename(context, controller),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              hasName ? name : 'Añade tu nombre',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.headline.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: 21),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.edit_rounded, size: 14, color: moody.textMuted),
+                        ],
+                      ),
+                      Text(
+                        controller.isGuest ? 'Cuenta invitada' : (session.email ?? 'Cuenta'),
+                        key: const ValueKey('profile-account'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: moody.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('profile-settings'),
+                tooltip: 'Ajustes',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+                icon: Icon(Icons.settings_rounded, color: moody.textSecondary),
+              ),
+            ],
           ),
-          if (controller.isGuest)
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                TextButton(
-                  key: const ValueKey('guest-register'),
-                  onPressed: () => SyncSection.openAuth(context, register: true),
-                  child: const Text('Crear cuenta'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(syncIcon, size: 16, color: syncColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  controller.isGuest
+                      ? 'Tus datos se guardan solo en este dispositivo.'
+                      : '$syncLabel${last == null ? '' : ' · última vez ${TaskLabels.day(last, today: controller.now).toLowerCase()} ${TimeFormat.clock(last)}'}',
+                  key: const ValueKey('profile-sync-state'),
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
                 ),
+              ),
+              if (!controller.isGuest)
                 TextButton(
-                  key: const ValueKey('guest-sign-in'),
-                  onPressed: () => SyncSection.openAuth(context, register: false),
-                  child: const Text('Iniciar sesión'),
+                  key: const ValueKey('profile-sync'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: state?.phase == SyncPhase.syncing ? null : controller.sync?.syncNow,
+                  child: const Text('Sincronizar'),
                 ),
-              ],
-            )
-          else
-            TextButton(
-              key: const ValueKey('profile-sign-out'),
-              onPressed: () => SyncSection.confirmSignOut(context),
-              child: Text('Cerrar sesión', style: TextStyle(color: moody.textSecondary)),
-            ),
+            ],
+          ),
+          Wrap(
+            spacing: 4,
+            children: controller.isGuest
+                ? [
+                    TextButton(
+                      key: const ValueKey('guest-register'),
+                      onPressed: () => SyncSection.openAuth(context, register: true),
+                      child: const Text('Crear cuenta'),
+                    ),
+                    TextButton(
+                      key: const ValueKey('guest-sign-in'),
+                      onPressed: () => SyncSection.openAuth(context, register: false),
+                      child: const Text('Iniciar sesión'),
+                    ),
+                  ]
+                : [
+                    TextButton(
+                      key: const ValueKey('profile-sign-out'),
+                      onPressed: () => SyncSection.confirmSignOut(context),
+                      child: Text('Cerrar sesión', style: TextStyle(color: moody.textSecondary)),
+                    ),
+                  ],
+          ),
         ],
       ),
     );
@@ -199,125 +306,529 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('¿Cómo quieres que te llame?'),
-    content: TextField(
-      key: const ValueKey('name-field'),
-      controller: _field,
-      textCapitalization: TextCapitalization.words,
-    ),
+    content: TextField(key: const ValueKey('name-field'), controller: _field, textCapitalization: TextCapitalization.words),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-      FilledButton(
-        key: const ValueKey('name-save'),
-        onPressed: () => Navigator.pop(context, _field.text),
-        child: const Text('Guardar'),
-      ),
+      FilledButton(key: const ValueKey('name-save'), onPressed: () => Navigator.pop(context, _field.text), child: const Text('Guardar')),
     ],
   );
 }
 
-class _CompletePreferences extends StatelessWidget {
-  const _CompletePreferences();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: MoodyCard(
-      key: const ValueKey('complete-preferences'),
-      color: AppColors.electricBlue.withValues(alpha: 0.08),
-      depth: 0,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          const Icon(Icons.tune_rounded, size: 18, color: AppColors.electricBlue),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Cuéntame tus categorías, tu descanso y cuándo rindes más.',
-              style: AppText.caption.copyWith(color: context.moody.textPrimary),
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, size: 18, color: context.moody.textMuted),
-        ],
-      ),
-    ),
-  );
-}
-
 // -----------------------------------------------------------------------------
-// Lo aprendido
+// Tres indicadores
 // -----------------------------------------------------------------------------
 
-/// Decimal con coma, como se escribe en español.
-String _decimal(double value) => value.toStringAsFixed(1).replaceAll('.', ',');
+class _Indicators extends StatelessWidget {
+  const _Indicators({required this.indicators});
 
-String _hours(double minutes) {
-  if (minutes < 60) return '${minutes.round()} min';
-  final hours = minutes / 60;
-  return hours >= 10 || hours % 1 == 0 ? '${hours.toStringAsFixed(0)} h' : '${_decimal(hours)} h';
-}
+  final ProfileIndicators indicators;
 
-class _Performance extends StatelessWidget {
-  const _Performance({required this.stats});
-
-  final ProfileStats stats;
+  void _open(BuildContext context, Task task) => AppFlows.openTask(context, task);
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final rate = stats.completionRate;
-    final average = stats.averageMinutes;
-    return ProfileCard(
-      title: 'Tu rendimiento',
-      icon: Icons.bar_chart_rounded,
+    final today = controller.now;
+    final quality = indicators.quality;
+    final weekly = indicators.weekly;
+    final streak = controller.streak;
+    final bestDay = indicators.bestDay;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _Indicator(
+              key: const ValueKey('indicator-quality'),
+              icon: Icons.verified_rounded,
+              color: AppColors.electricBlue,
+              value: _percent(quality.rate),
+              label: 'Calidad de planificación',
+              detail: quality.total == 0 ? 'Sin datos aún' : '${quality.onPlan.length} de ${quality.total} como se planificó',
+              onTap: () => showActivityList(
+                context,
+                title: 'Calidad de planificación',
+                explanation: 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
+                onOpen: (task) => _open(context, task),
+                empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
+                sections: [
+                  ('Según lo planificado', [
+                    for (final task in quality.onPlan)
+                      ActivityEntry.task(task, detail: 'Completada ${shortMoment(task.completedAt!, today: today).toLowerCase()}'),
+                  ]),
+                  ('Reprogramadas', [for (final task in quality.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
+                  ('No realizadas', [
+                    for (final task in quality.notDone)
+                      ActivityEntry.task(task, detail: 'Planificada ${_plannedLabel(task, today)}'),
+                  ]),
+                  ('Eliminadas', [
+                    for (final record in quality.deleted.reversed)
+                      ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _Indicator(
+              key: const ValueKey('profile-streak'),
+              icon: Icons.local_fire_department_rounded,
+              color: AppColors.flame,
+              value: '${streak.currentStreak}',
+              label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
+              detail: bestDay == null ? 'Sin mejor día aún' : 'Mejor día: ${TaskLabels.day(bestDay, today: today).toLowerCase()}',
+              onTap: () => showActivityList(
+                context,
+                title: 'Tu racha',
+                explanation: 'Días seguidos completando al menos una actividad. Tu mejor racha: ${streak.bestStreak} días.',
+                onOpen: (task) => _open(context, task),
+                empty: 'Completa una actividad para empezar tu racha.',
+                sections: [
+                  if (bestDay != null)
+                    ('Tu mejor día · ${TaskLabels.day(bestDay, today: today)}', [
+                      for (final task in indicators.bestDayTasks) ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}'),
+                    ]),
+                ],
+                trailing: (sheetContext) => TextButton.icon(
+                  key: const ValueKey('open-achievements'),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Racha y logros')), body: const StreakScreen()),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.emoji_events_rounded, size: 18),
+                  label: const Text('Racha y logros'),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _Indicator(
+              key: const ValueKey('indicator-week'),
+              icon: Icons.task_alt_rounded,
+              color: AppColors.leafDeep,
+              value: _percent(weekly.rate),
+              label: 'Cumplimiento semanal',
+              detail: weekly.total == 0 ? 'Sin actividades esta semana' : 'Completaste ${weekly.completed.length} de ${weekly.total}',
+              onTap: () => showActivityList(
+                context,
+                title: 'Esta semana',
+                explanation: weekly.total == 0
+                    ? null
+                    : '${_percent(weekly.rate)} — Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
+                onOpen: (task) => _open(context, task),
+                empty: 'Aún no hay actividades esta semana.',
+                sections: [
+                  for (final entry in weekly.byDay.entries)
+                    ('${_weekdayNames[entry.key.weekday - 1]} ${entry.key.day}', [
+                      for (final task in entry.value) ActivityEntry.task(task, detail: 'Completada a las ${TimeFormat.clock(task.completedAt!)}'),
+                    ]),
+                  ('Pendientes', [for (final task in weekly.pending) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _plannedLabel(Task task, DateTime today) {
+  final start = task.scheduledStart;
+  if (start != null) return shortMoment(start, today: today).toLowerCase();
+  final date = task.scheduledDate;
+  return date == null ? 'sin fecha' : TaskLabels.day(date, today: today).toLowerCase();
+}
+
+String _movedDetail(Task task, DateTime today) {
+  final original = task.originalScheduledStart;
+  final current = task.scheduledStart;
+  final times = task.rescheduleCount + task.reagendaCount;
+  final count = times == 1 ? 'Se movió 1 vez' : 'Se movió $times veces';
+  if (original != null && current != null && original != current) {
+    return '$count: de ${shortMoment(original, today: today).toLowerCase()} a ${shortMoment(current, today: today).toLowerCase()}';
+  }
+  return count;
+}
+
+class _Indicator extends StatelessWidget {
+  const _Indicator({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return MoodyCard(
+      depth: 2,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, maxLines: 1, style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 26)),
+          ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 12, height: 1.15),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11, height: 1.15),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Rendimiento
+// -----------------------------------------------------------------------------
+
+class _Distribution extends StatelessWidget {
+  const _Distribution({required this.indicators});
+
+  final ProfileIndicators indicators;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final today = context.watch<AppController>().now;
+    final shares = indicators.shares;
+    final hasTime = shares.any((share) => share.minutes > 0);
+    return _Card(
+      cardKey: const ValueKey('profile-distribution'),
+      title: indicators.sharesAreWeekly ? 'Tu tiempo esta semana' : 'Tu tiempo en 30 días',
+      icon: Icons.donut_large_rounded,
+      child: !hasTime
+          ? const _Empty('Al completar actividades verás el tiempo real de cada categoría frente al que quisieras.')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(width: 14, height: 8, decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(width: 5),
+                    Text('Real', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                    const SizedBox(width: 12),
+                    Container(width: 2, height: 12, color: moody.textPrimary),
+                    const SizedBox(width: 5),
+                    Text('Lo que quisieras', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (final share in shares)
+                  _ShareRow(
+                    key: ValueKey('share-row-${share.name}'),
+                    share: share,
+                    onTap: () => showActivityList(
+                      context,
+                      title: share.name,
+                      explanation: _comparison(share, weekly: indicators.sharesAreWeekly),
+                      onOpen: (task) => AppFlows.openTask(context, task),
+                      empty: 'No completaste actividades de esta categoría en este periodo.',
+                      sections: [
+                        ('Completadas', [
+                          for (final task in share.tasks)
+                            ActivityEntry.task(
+                              task,
+                              detail:
+                                  '${formatDuration(task.actualDurationMinutes ?? task.durationMinutes ?? 0)} · ${shortMoment(task.completedAt!, today: today).toLowerCase()}',
+                            ),
+                        ]),
+                      ],
+                      trailing: (sheetContext) => TextButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: share.name)),
+                          );
+                        },
+                        child: const Text('Ver la categoría'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+String _comparison(CategoryShare share, {required bool weekly}) {
+  final when = weekly ? 'Esta semana' : 'En 30 días';
+  final difference = share.difference;
+  final lower = share.name.toLowerCase();
+  if (difference == null) return '$when dedicaste a $lower el ${share.realPercent.round()} % de tu tiempo.';
+  final points = difference.abs().round();
+  if (points < 5) return '$when dedicaste a $lower lo que habías previsto (${share.realPercent.round()} %).';
+  return '$when dedicaste un $points % ${difference > 0 ? 'más' : 'menos'} a $lower de lo que habías previsto.';
+}
+
+class _ShareRow extends StatelessWidget {
+  const _ShareRow({super.key, required this.share, required this.onTap});
+
+  final CategoryShare share;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final difference = share.difference;
+    final color = TaskLabels.categoryColor(share.name);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(TaskLabels.categoryIcon(share.name), size: 15, color: color),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(share.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700)),
+                ),
+                Text(
+                  '${share.realPercent.round()} %${share.desiredPercent == null ? '' : ' de ${share.desiredPercent!.round()} %'}',
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                ),
+                if (difference != null && difference.abs() >= 5) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '${difference > 0 ? '+' : '−'}${difference.abs().round()}',
+                    style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return SizedBox(
+                  height: 12,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      Container(height: 8, decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(4))),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: (share.realPercent / 100).clamp(0.0, 1.0)),
+                        duration: AppMotion.duration(context, const Duration(milliseconds: 500)),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, _) => Container(
+                          height: 8,
+                          width: width * value,
+                          decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(4)),
+                        ),
+                      ),
+                      if (share.desiredPercent != null)
+                        Positioned(
+                          left: (width * (share.desiredPercent! / 100).clamp(0.0, 1.0) - 1).clamp(0.0, width - 2),
+                          child: Container(width: 2, height: 12, color: moody.textPrimary),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Activity extends StatelessWidget {
+  const _Activity({required this.indicators});
+
+  final ProfileIndicators indicators;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final today = context.watch<AppController>().now;
+    void list(String title, String explanation, List<(String, List<ActivityEntry>)> sections) => showActivityList(
+      context,
+      title: title,
+      explanation: explanation,
+      sections: sections,
+      onOpen: (task) => AppFlows.openTask(context, task),
+    );
+    final counts = [
+      (
+        'count-completed',
+        Icons.check_circle_rounded,
+        AppColors.leafDeep,
+        indicators.completed.length,
+        'Completadas',
+        () => list('Completadas', 'Lo que completaste en los últimos 30 días.', [
+          ('Completadas', [
+            for (final task in indicators.completed.reversed)
+              ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
+          ]),
+        ]),
+      ),
+      (
+        'count-rescheduled',
+        Icons.update_rounded,
+        AppColors.amber,
+        indicators.rescheduled.length,
+        'Reprogramadas',
+        () => list('Reprogramadas', 'Actividades que cambiaron de horario.', [
+          ('Reprogramadas', [for (final task in indicators.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
+        ]),
+      ),
+      (
+        'count-deleted',
+        Icons.delete_outline_rounded,
+        AppColors.red,
+        indicators.deleted.length,
+        'Eliminadas',
+        () => list('Eliminadas', 'Actividades planificadas que eliminaste.', [
+          ('Eliminadas', [
+            for (final record in indicators.deleted.reversed)
+              ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
+          ]),
+        ]),
+      ),
+    ];
+    final max = indicators.byWeekday.values.fold<int>(0, (top, list) => list.length > top ? list.length : top);
+    final busiest = indicators.busiestWeekday;
+    return _Card(
+      title: 'Qué hiciste en 30 días',
+      icon: Icons.insights_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StatGrid(
-            tiles: [
-              StatTile(
-                key: const ValueKey('profile-streak'),
-                value: '${controller.streak.currentStreak}',
-                label: 'días de racha',
-                icon: Icons.local_fire_department_rounded,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Racha y logros')),
-                      body: const StreakScreen(),
+          Row(
+            children: [
+              for (final (key, icon, color, count, label, onTap) in counts) ...[
+                if (key != counts.first.$1) const SizedBox(width: 6),
+                Expanded(
+                  child: Material(
+                    color: moody.surfaceSunken,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      key: ValueKey(key),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(icon, size: 15, color: color),
+                                const SizedBox(width: 4),
+                                Text('$count', style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 19)),
+                              ],
+                            ),
+                            Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              StatTile(key: const ValueKey('stat-completed'), value: '${stats.completed}', label: 'completadas'),
-              StatTile(key: const ValueKey('stat-rate'), value: rate == null ? '—' : '${(rate * 100).round()} %', label: 'cumplimiento'),
-              StatTile(key: const ValueKey('stat-time'), value: stats.totalMinutes == 0 ? '—' : _hours(stats.totalMinutes), label: 'tiempo dedicado'),
-              StatTile(key: const ValueKey('stat-average'), value: average == null ? '—' : _hours(average), label: 'promedio por tarea'),
-              StatTile(
-                key: const ValueKey('stat-best'),
-                value: stats.bestPeriodRate == null ? '—' : '${(stats.bestPeriodRate! * 100).round()} %',
-                label: stats.bestPeriod == null ? 'mejor franja' : 'mejor franja: ${ProfileStats.periodLabel(stats.bestPeriod).toLowerCase()}',
-              ),
+              ],
             ],
           ),
-          const ChartTitle('Evolución del cumplimiento', detail: 'Últimas cuatro semanas, por su lunes'),
-          if (stats.hasEvolution)
-            ColumnChart(
-              key: const ValueKey('chart-evolution'),
-              columns: [
-                for (final week in stats.weeks)
-                  (
-                    '${week.start.day}/${week.start.month}',
-                    week.rate,
-                    week.rate == null ? '—' : '${(week.rate! * 100).round()} %',
-                  ),
-              ],
-            )
+          const SizedBox(height: 14),
+          Text('Días de mayor actividad', style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (max == 0)
+            const _Empty('Se verá cuando completes actividades en distintos días.')
           else
-            const EmptyHint(
-              'Se verá cuando tengas resultados en al menos dos semanas. Se cuentan las actividades completadas y las que marques como no realizadas.',
+            SizedBox(
+              key: const ValueKey('weekday-bars'),
+              height: 100,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var day = 1; day <= 7; day++)
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: indicators.byWeekday[day]!.isEmpty
+                            ? null
+                            : () => list(_weekdayNames[day - 1], 'Lo que completaste los ${_weekdayNames[day - 1].toLowerCase()} de los últimos 30 días.', [
+                                ('Completadas', [
+                                  for (final task in indicators.byWeekday[day]!)
+                                    ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
+                                ]),
+                              ]),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text('${indicators.byWeekday[day]!.length}', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11)),
+                            const SizedBox(height: 2),
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: indicators.byWeekday[day]!.length / max),
+                              duration: AppMotion.duration(context, const Duration(milliseconds: 500)),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, _) => Container(
+                                width: 20,
+                                height: 4 + 48 * value,
+                                decoration: BoxDecoration(
+                                  color: day == busiest ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.3),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _weekdayLetters[day - 1],
+                              style: AppText.caption.copyWith(
+                                color: day == busiest ? moody.textPrimary : moody.textSecondary,
+                                fontWeight: day == busiest ? FontWeight.w800 : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (busiest != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Los ${_weekdayNames[busiest - 1].toLowerCase()} son tu día más activo.',
+                key: const ValueKey('busiest-day'),
+                style: AppText.caption.copyWith(color: moody.textPrimary),
+              ),
             ),
         ],
       ),
@@ -325,207 +836,97 @@ class _Performance extends StatelessWidget {
   }
 }
 
-class _Categories extends StatelessWidget {
-  const _Categories({required this.stats});
+class _Periods extends StatelessWidget {
+  const _Periods({required this.indicators});
 
-  final ProfileStats stats;
-
-  void _open(BuildContext context, String name) => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: name)),
-  );
+  final ProfileIndicators indicators;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final underserved = stats.underserved;
-    return ProfileCard(
-      title: 'Tu tiempo por categoría',
-      icon: Icons.donut_large_rounded,
-      child: stats.hasShares
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ChartLegend(
-                  items: [
-                    (const Size(14, 8), AppColors.electricBlue, 'Real'),
-                    (const Size(2, 12), moody.textPrimary, 'Lo que quisieras'),
-                  ],
-                ),
-                for (final share in stats.shares)
-                  TargetBar(
-                    key: ValueKey('share-row-${share.name}'),
-                    label: share.name,
-                    real: share.realPercent,
-                    ideal: share.desiredPercent,
-                    detail:
-                        '${_hours(share.minutes)} · ${share.realPercent.round()} %${share.desiredPercent == null ? '' : ' de ${share.desiredPercent!.round()} %'}',
-                    onTap: () => _open(context, share.name),
-                  ),
-                if (underserved.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Reciben menos de lo que quisieras: ${underserved.map((share) => share.name).join(', ')}.',
-                      key: const ValueKey('underserved'),
-                      style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
-                    ),
-                  ),
+    final today = context.watch<AppController>().now;
+    final declared = indicators.declaredPeriods;
+    final real = indicators.realBestPeriod;
+    final inside = indicators.insideDeclaredRate;
+    return _Card(
+      cardKey: const ValueKey('profile-periods'),
+      title: 'Cuándo rindes de verdad',
+      icon: Icons.schedule_rounded,
+      onTap: real == null
+          ? null
+          : () => showActivityList(
+              context,
+              title: 'Cuándo terminas tus actividades',
+              explanation: 'Según la hora en que las completaste en los últimos 30 días.',
+              onOpen: (task) => AppFlows.openTask(context, task),
+              sections: [
+                for (final period in ProductivePeriod.values)
+                  if (indicators.byPeriod[period]?.isNotEmpty ?? false)
+                    ('${period.label}${declared.contains(period) ? ' · la elegiste' : ''}', [
+                      for (final task in indicators.byPeriod[period]!)
+                        ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
+                    ]),
               ],
-            )
-          : const EmptyHint(
-              'Al completar actividades verás aquí a qué dedicas tu tiempo frente a lo que quisieras.',
             ),
-    );
-  }
-}
-
-class _DayParts extends StatelessWidget {
-  const _DayParts({required this.stats});
-
-  final ProfileStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final weekTotal = stats.parts.fold<int>(0, (sum, part) => sum + part.week);
-    final monthTotal = stats.parts.fold<int>(0, (sum, part) => sum + part.month);
-    final week = stats.busiestPartWeek;
-    final month = stats.busiestPartMonth;
-    return ProfileCard(
-      title: 'Tus jornadas',
-      icon: Icons.wb_twilight_rounded,
-      child: stats.hasParts
-          ? Column(
+      child: real == null
+          ? const _Empty('Hacen falta al menos 3 actividades completadas. Cuenta la hora en que las terminas.')
+          : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ChartLegend(
-                  items: [
-                    (const Size(14, 8), AppColors.electricBlue, 'Últimos 7 días'),
-                    (const Size(14, 8), moody.textMuted, 'Últimos 30 días'),
-                  ],
-                ),
-                CompareBars(
-                  key: const ValueKey('chart-parts'),
-                  rows: [
-                    for (final part in stats.parts)
-                      (
-                        part.part.label,
-                        weekTotal == 0 ? 0.0 : part.week / weekTotal,
-                        weekTotal == 0 ? '0 %' : '${(part.week / weekTotal * 100).round()} %',
-                        monthTotal == 0 ? 0.0 : part.month / monthTotal,
-                        monthTotal == 0 ? '0 %' : '${(part.month / monthTotal * 100).round()} %',
-                      ),
-                  ],
+                _PeriodLine(
+                  icon: Icons.person_rounded,
+                  label: 'Dijiste',
+                  value: declared.isEmpty ? 'Sin elegir' : declared.map((p) => p.label.toLowerCase()).join(' y '),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  week != null && week == month
-                      ? 'Tu jornada más activa es la ${week.label.toLowerCase()}, tanto en 7 como en 30 días.'
-                      : [
-                          if (week != null) 'En los últimos 7 días tu jornada más activa es la ${week.label.toLowerCase()}.',
-                          if (month != null) 'En 30 días, la ${month.label.toLowerCase()}.',
-                        ].join(' '),
-                  key: const ValueKey('parts-summary'),
-                  style: AppText.caption.copyWith(color: moody.textPrimary),
+                _PeriodLine(
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'En realidad',
+                  value:
+                      '${real.label.toLowerCase()} (${(indicators.byPeriod[real]!.length / indicators.completed.length * 100).round()} % de lo que completas)',
                 ),
-                for (final entry in stats.partByCategory.entries)
+                if (inside != null) ...[
+                  const SizedBox(height: 8),
                   Text(
-                    '${entry.key}: sobre todo en la ${entry.value.label.toLowerCase()}.',
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                    inside >= 0.5
+                        ? 'El ${(inside * 100).round()} % de lo que completas cae en tus franjas. Van bien.'
+                        : 'Solo el ${(inside * 100).round()} % de lo que completas cae en tus franjas. Quizá te convenga cambiarlas.',
+                    key: const ValueKey('periods-summary'),
+                    style: AppText.caption.copyWith(color: moody.textPrimary),
                   ),
+                ],
               ],
-            )
-          : const EmptyHint(
-              'Hacen falta al menos 3 actividades completadas. Se cuenta la hora en que las terminas, no la que tenían planificada.',
             ),
     );
   }
 }
 
-class _EnergySatisfaction extends StatelessWidget {
-  const _EnergySatisfaction({required this.stats});
+class _PeriodLine extends StatelessWidget {
+  const _PeriodLine({required this.icon, required this.label, required this.value});
 
-  final ProfileStats stats;
+  final IconData icon;
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final bands = stats.energyBands;
-    final maxPerDay = bands.fold<double>(0, (max, band) => band.averagePerDay > max ? band.averagePerDay : max);
-    return ProfileCard(
-      title: 'Energía y satisfacción',
-      icon: Icons.bolt_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Energía que reportaste, de 0 a 100', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-          const SizedBox(height: 6),
-          if (stats.hasEnergy)
-            TrendLine(
-              key: const ValueKey('chart-energy'),
-              points: [
-                for (final log in stats.energyPoints) (log.dateKey.substring(5), log.energy!.toDouble()),
-              ],
-            )
-          else
-            const EmptyHint('Se verá con 3 días de registro de energía. Lo registras cada mañana o tocando el indicador de energía.'),
-          const ChartTitle('Actividades completadas según tu energía', detail: 'Promedio por día'),
-          if (stats.hasEnergyBands && maxPerDay > 0)
-            ColumnChart(
-              key: const ValueKey('chart-energy-bands'),
-              height: 56,
-              columns: [
-                for (final band in bands)
-                  (band.label, band.days == 0 ? null : band.averagePerDay / maxPerDay, band.days == 0 ? '—' : _decimal(band.averagePerDay)),
-              ],
-            )
-          else
-            const EmptyHint('Hacen falta días con distintos niveles de energía para poder compararlos.'),
-          const ChartTitle('Satisfacción al terminar'),
-          if (stats.hasSatisfaction)
-            Text(
-              '${_decimal(stats.averageSatisfaction!)} de 5 en ${stats.satisfactionSamples} actividades'
-              '${stats.averageExpected == null ? '' : ' (esperabas ${_decimal(stats.averageExpected!)})'}.',
-              key: const ValueKey('satisfaction-summary'),
-              style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14),
-            )
-          else
-            const EmptyHint('Al completar una actividad puedes contar si te gustó hacerla. Con 3 respuestas aparecerá aquí.'),
-          const SizedBox(height: 8),
-          ExpansionTile(
-            key: const ValueKey('how-it-works'),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 6),
-            dense: true,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            title: Text('Cómo se calcula esto', style: AppText.caption.copyWith(color: moody.textSecondary)),
-            children: [
-              Text(
-                'Tu energía es una estimación para planificar, no una medición médica. Parte de tu reporte del día o, si no hay, de tus horarios de sueño. '
-                'Baja con el tiempo y con lo que haces, sube con tus descansos y cambia con lo que respondes tras cada tarea. Lo que tú digas siempre manda.',
-                key: const ValueKey('energy-explanation'),
-                style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Solo guardo datos agregados de tu comportamiento, por categoría: tiempos, cumplimiento, reprogramaciones y respuestas. '
-                'Los registros individuales se borran a los 30 días; esta memoria se conserva.',
-                key: const ValueKey('memory-explanation'),
-                style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: moody.textSecondary),
+        const SizedBox(width: 6),
+        SizedBox(width: 82, child: Text(label, style: AppText.caption.copyWith(color: moody.textSecondary))),
+        Expanded(child: Text(value, style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700))),
+      ],
     );
   }
 }
 
 class _Recommendations extends StatefulWidget {
-  const _Recommendations({required this.stats});
+  const _Recommendations({required this.indicators});
 
-  final ProfileStats stats;
+  final ProfileIndicators indicators;
 
   @override
   State<_Recommendations> createState() => _RecommendationsState();
@@ -538,13 +939,13 @@ class _RecommendationsState extends State<_Recommendations> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final moody = context.moody;
-    final insights = const InsightEngine().forProfile(controller.profile, stats: widget.stats);
+    final insights = const InsightEngine().forProfile(controller.profile, indicators: widget.indicators);
     final shown = _all ? insights : insights.take(3).toList();
-    return ProfileCard(
+    return _Card(
       title: 'Recomendaciones',
       icon: Icons.tips_and_updates_rounded,
       child: insights.isEmpty
-          ? const EmptyHint('Aparecerán cuando haya registros suficientes para decirte algo cierto sobre ti.')
+          ? const _Empty('Aparecerán cuando haya registros suficientes para decirte algo cierto sobre ti.')
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -574,250 +975,261 @@ class _RecommendationsState extends State<_Recommendations> {
 }
 
 // -----------------------------------------------------------------------------
-// Lo configurado
+// Preferencias
 // -----------------------------------------------------------------------------
 
-class _ConfiguredSections extends StatelessWidget {
-  const _ConfiguredSections();
-
-  static const _note = 'Las próximas recomendaciones pueden cambiar; tu historial se conserva.';
+class _Preferences extends StatelessWidget {
+  const _Preferences();
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final moody = context.moody;
     final profile = controller.profile;
-
-    Future<bool> save(UserProfile updated) async {
-      final result = await controller.savePlanningPreferences(updated);
-      if (context.mounted) AppFlows.showResult(context, result);
-      return result.ok;
-    }
-
-    Widget line(String text) => Text(text, style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14));
-    Widget hint(String text) => Text(text, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12));
-
     final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EditableSection<List<CategoryPreference>>(
-          id: 'categories',
-          title: 'Tus categorías',
-          icon: Icons.sell_rounded,
-          note: _note,
-          begin: () => categories,
-          canSave: (draft) => CategoryRules.validate(draft) == null,
-          onSave: (draft) => save(profile.copyWith(categories: draft)),
-          viewBuilder: (context) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final category in categories.where((category) => !category.archived))
-                InkWell(
-                  key: ValueKey('category-open-${category.name}'),
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: category.name)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: TaskLabels.categoryColor(category.name), shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: line(category.name)),
-                        Text('${category.sharePercent} %', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 13)),
-                        Icon(Icons.chevron_right_rounded, size: 16, color: moody.textMuted),
-                      ],
-                    ),
-                  ),
-                ),
-              for (final archived in categories.where((category) => category.archived))
-                InkWell(
-                  key: ValueKey('archived-${archived.name}'),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: archived.name)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text('${archived.name} · archivada', style: AppText.caption.copyWith(color: moody.textMuted)),
-                  ),
-                ),
-            ],
-          ),
-          editBuilder: (context, draft, change) => CategoryShareEditor(
-            key: const ValueKey('profile-categories'),
-            categories: draft,
-            onChanged: change,
-          ),
-        ),
-        EditableSection<Set<ProductivePeriod>>(
-          id: 'productive',
-          title: 'Cuándo rindes más',
-          icon: Icons.insights_rounded,
-          note: _note,
-          begin: () => {...profile.productivePeriods},
-          onSave: (draft) => save(profile.copyWith(productivePeriods: draft)),
-          viewBuilder: (context) => profile.productivePeriods.isEmpty
-              ? const EmptyHint('Aún no has elegido. Favorecen tus tareas más exigentes.')
-              : line(profile.productivePeriods.map((period) => period.label).join(' · ')),
-          editBuilder: (context, draft, change) => Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final period in ProductivePeriod.values)
-                FilterChip(
-                  key: ValueKey('productive-${period.name}'),
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  label: Text(period.label),
-                  selected: draft.contains(period),
-                  onSelected: (selected) {
-                    if (selected && draft.length >= UserProfile.maxProductivePeriods) return;
-                    change(selected ? {...draft, period} : ({...draft}..remove(period)));
-                  },
-                ),
-            ],
-          ),
-        ),
-        EditableSection<SleepWindow>(
-          id: 'sleep',
-          title: 'Tu descanso',
-          icon: Icons.bedtime_rounded,
-          note: 'Es solo un punto de partida para estimar tu energía; tus reportes lo corrigen.',
-          begin: () => profile.sleepWindow ?? SleepEditor.defaultWindow,
-          onSave: (draft) => save(profile.copyWith(sleepWindow: draft)),
-          viewBuilder: (context) {
-            final sleep = profile.sleepWindow;
-            return sleep == null
-                ? const EmptyHint('Aún no lo has indicado.')
-                : line(
-                    'Te acuestas entre ${TimeFormat.clockMinutes(sleep.bedtimeEarliest)} y ${TimeFormat.clockMinutes(sleep.bedtimeLatest)}, '
-                    'y te levantas entre ${TimeFormat.clockMinutes(sleep.wakeEarliest)} y ${TimeFormat.clockMinutes(sleep.wakeLatest)}.',
-                  );
-          },
-          editBuilder: (context, draft, change) => SleepEditor(value: draft, onChanged: change),
-        ),
-        ProfileCard(
-          title: 'Disponibilidad habitual',
-          icon: Icons.event_available_rounded,
-          child: _RangeSection(
-            ranges: () => profile.usualAvailability.map(EditableRange.from).toList(),
-            addLabel: 'Añadir horario',
-            emptyLabel: 'Sin disponibilidad no puedo recomendarte horarios.',
-            onSave: (ranges) => save(profile.copyWith(usualAvailability: ranges.map((r) => r.toRange()).toList())),
-          ),
-        ),
-        ProfileCard(
-          title: 'Rutinas',
-          icon: Icons.repeat_rounded,
-          child: _RangeSection(
-            withName: true,
-            ranges: () => [
-              for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name),
-            ],
-            addLabel: 'Añadir rutina',
-            emptyLabel: 'Sin rutinas. Nunca se recomienda nada dentro de ellas.',
-            onSave: (ranges) => save(profile.copyWith(
-              fixedRoutines: [
-                for (final range in ranges)
-                  FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
-              ],
-            )),
-          ),
-        ),
-        EditableSection<(int, int)>(
-          id: 'times',
-          title: 'Tiempos de planificación',
-          icon: Icons.timelapse_rounded,
-          begin: () => (profile.defaultMarginMinutes, profile.graceMinutes),
-          onSave: (draft) => save(profile.copyWith(defaultMarginMinutes: draft.$1, graceMinutes: draft.$2)),
-          viewBuilder: (context) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              line('Tiempo entre actividades: ${profile.defaultMarginMinutes} min'),
-              hint('Se deja libre entre una actividad y otra. Mientras haya pocos datos usa este valor; luego lo ajusta tu historial de cada categoría.'),
-              const SizedBox(height: 6),
-              line('Espera antes de preguntar por una vencida: ${profile.graceMinutes ~/ 60} h'),
-              hint('Cuánto espero tras pasar la hora de una actividad antes de preguntarte qué pasó con ella.'),
-            ],
-          ),
-          editBuilder: (context, draft, change) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              hint('Tiempo entre actividades'),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final minutes in const [0, 5, 10, 15, 30])
-                    ChoiceChip(
-                      key: ValueKey('margin-$minutes'),
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      label: Text('$minutes min'),
-                      selected: draft.$1 == minutes,
-                      onSelected: (_) => change((minutes, draft.$2)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              hint('Espera antes de preguntar por una vencida'),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final minutes in const [60, 120])
-                    ChoiceChip(
-                      key: ValueKey('grace-$minutes'),
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      label: Text('${minutes ~/ 60} h'),
-                      selected: draft.$2 == minutes,
-                      onSelected: (_) => change((draft.$1, minutes)),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    final sleep = profile.sleepWindow;
+    final active = CategoryRules.active(categories);
+    final tiles = [
+      (
+        'pref-categories',
+        Icons.sell_rounded,
+        'Categorías y porcentajes',
+        active.map((c) => '${c.name} ${c.sharePercent} %').join(' · '),
+        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories))),
+      ),
+      (
+        'pref-sleep',
+        Icons.bedtime_rounded,
+        'Descanso',
+        sleep == null ? 'Sin indicar' : '${TimeFormat.clockMinutes(sleep.bedMinute)} – ${TimeFormat.clockMinutes(sleep.wakeMinute)}',
+        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SleepEditor())),
+      ),
+      (
+        'pref-periods',
+        Icons.bolt_rounded,
+        'Momentos de rendimiento',
+        profile.productivePeriods.isEmpty ? 'Sin elegir' : profile.productivePeriods.map((p) => p.label).join(' · '),
+        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor())),
+      ),
+      (
+        'pref-routines',
+        Icons.repeat_rounded,
+        'Rutinas',
+        profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
+        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
+      ),
+    ];
+    final moody = context.moody;
+    return MoodyCard(
+      depth: 2,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (final (key, icon, title, summary, onTap) in tiles)
+            ListTile(
+              key: ValueKey(key),
+              leading: Icon(icon, color: AppColors.electricBlue),
+              title: Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14.5)),
+              subtitle: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+              trailing: Icon(Icons.chevron_right_rounded, color: moody.textMuted),
+              onTap: onTap,
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// Rutinas o disponibilidad: cada tarjeta se edita en su panel y se guarda al
-/// confirmar, igual que una tarea.
-class _RangeSection extends StatelessWidget {
-  const _RangeSection({
-    required this.ranges,
-    required this.addLabel,
-    required this.emptyLabel,
-    required this.onSave,
-    this.withName = false,
-  });
+/// Página de edición de una preferencia, con Guardar abajo si hace falta.
+class _EditorPage extends StatelessWidget {
+  const _EditorPage({required this.title, required this.why, required this.child, this.onSave, this.savesItself = false});
 
-  final List<EditableRange> Function() ranges;
-  final String addLabel;
-  final String emptyLabel;
-  final Future<bool> Function(List<EditableRange>) onSave;
-  final bool withName;
+  final String title;
+  final String why;
+  final Widget child;
+
+  /// `null` mientras no se pueda guardar.
+  final VoidCallback? onSave;
+
+  /// La página guarda cada cambio sola (sin botón Guardar).
+  final bool savesItself;
 
   @override
   Widget build(BuildContext context) {
-    final current = ranges();
-    return RangeListEditor(
-      ranges: current,
-      withName: withName,
-      addLabel: addLabel,
-      emptyLabel: emptyLabel,
-      onChanged: () => onSave(current),
+    final moody = context.moody;
+    return Scaffold(
+      backgroundColor: moody.background,
+      appBar: AppBar(
+        backgroundColor: moody.background,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                    children: [
+                      Text(why, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                      const SizedBox(height: 16),
+                      child,
+                    ],
+                  ),
+                ),
+                if (!savesItself)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: PrimaryButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _save(BuildContext context, UserProfile updated) async {
+  final controller = context.read<AppController>();
+  final navigator = Navigator.of(context);
+  final result = await controller.savePlanningPreferences(updated);
+  if (!context.mounted) return;
+  AppFlows.showResult(context, result);
+  if (result.ok) navigator.pop();
+}
+
+class _CategoriesEditor extends StatefulWidget {
+  const _CategoriesEditor({required this.initial});
+
+  final List<CategoryPreference> initial;
+
+  @override
+  State<_CategoriesEditor> createState() => _CategoriesEditorState();
+}
+
+class _CategoriesEditorState extends State<_CategoriesEditor> {
+  late List<CategoryPreference> _draft = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.read<AppController>().profile;
+    return _EditorPage(
+      title: 'Categorías',
+      why: 'Compararé el tiempo que quieres dedicar a cada una con el que realmente le dedicas.',
+      onSave: CategoryRules.validate(_draft) == null ? () => _save(context, profile.copyWith(categories: _draft)) : null,
+      child: CategoryShareEditor(
+        key: const ValueKey('profile-categories'),
+        categories: _draft,
+        onChanged: (next) => setState(() => _draft = next),
+        onOpen: (name) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: name))),
+      ),
+    );
+  }
+}
+
+class _SleepEditor extends StatefulWidget {
+  const _SleepEditor();
+
+  @override
+  State<_SleepEditor> createState() => _SleepEditorState();
+}
+
+class _SleepEditorState extends State<_SleepEditor> {
+  late final SleepWindow? _initial = context.read<AppController>().profile.sleepWindow;
+  late int _bed = _initial?.bedMinute ?? 23 * 60;
+  late int _wake = _initial?.wakeMinute ?? 7 * 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.read<AppController>().profile;
+    final hours = ((_wake - _bed) % (24 * 60)) / 60;
+    return _EditorPage(
+      title: 'Descanso',
+      why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
+      onSave: hours < 3 || hours > 14
+          ? null
+          : () async {
+              final sleep = sleepAt(bedMinute: _bed, wakeMinute: _wake);
+              final choice = await askPeriodConflict(context, profile.productivePeriods, sleep);
+              if (choice != 'keep' || !context.mounted) return;
+              await _save(context, profile.copyWith(sleepWindow: sleep));
+            },
+      child: SleepTimesEditor(
+        bedMinute: _bed,
+        wakeMinute: _wake,
+        onChanged: (bed, wake) => setState(() {
+          _bed = bed;
+          _wake = wake;
+        }),
+      ),
+    );
+  }
+}
+
+class _PeriodsEditor extends StatefulWidget {
+  const _PeriodsEditor();
+
+  @override
+  State<_PeriodsEditor> createState() => _PeriodsEditorState();
+}
+
+class _PeriodsEditorState extends State<_PeriodsEditor> {
+  late Set<ProductivePeriod> _draft = {...context.read<AppController>().profile.productivePeriods};
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.read<AppController>().profile;
+    return _EditorPage(
+      title: 'Momentos de rendimiento',
+      why: 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.',
+      onSave: () async {
+        final sleep = profile.sleepWindow;
+        if (sleep != null) {
+          final choice = await askPeriodConflict(context, _draft, sleep);
+          if (choice != 'keep' || !context.mounted) return;
+        }
+        await _save(context, profile.copyWith(productivePeriods: _draft));
+      },
+      child: PeriodPicker(selected: _draft, onChanged: (next) => setState(() => _draft = next)),
+    );
+  }
+}
+
+class _RoutinesEditor extends StatelessWidget {
+  const _RoutinesEditor();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final profile = controller.profile;
+    final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name)];
+    return _EditorPage(
+      title: 'Rutinas',
+      why: 'Actividades fijas: nunca recomendaré nada encima de ellas. También aparecen en el calendario.',
+      savesItself: true,
+      child: RangeListEditor(
+        ranges: ranges,
+        withName: true,
+        addLabel: 'Añadir rutina',
+        emptyLabel: 'Sin rutinas por ahora.',
+        onChanged: () async {
+          final result = await controller.savePlanningPreferences(profile.copyWith(
+            fixedRoutines: [
+              for (final range in ranges)
+                FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
+            ],
+          ));
+          if (context.mounted) AppFlows.showResult(context, result);
+        },
+      ),
     );
   }
 }
@@ -830,123 +1242,21 @@ class _NotesEntry extends StatelessWidget {
     final count = context.watch<AppController>().notes.length;
     final moody = context.moody;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(top: 10),
       child: MoodyCard(
         key: const ValueKey('open-notes'),
+        depth: 2,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const NotesScreen()),
-        ),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())),
         child: Row(
           children: [
-            const Icon(Icons.sticky_note_2_rounded, size: 18, color: AppColors.electricBlue),
+            const Icon(Icons.sticky_note_2_rounded, size: 18, color: AppColors.amber),
             const SizedBox(width: 8),
             Expanded(child: Text('Mis notas', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
             Text('$count', style: AppText.pill.copyWith(color: moody.textSecondary)),
             Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Ajustes
-// -----------------------------------------------------------------------------
-
-class _Settings extends StatelessWidget {
-  const _Settings();
-
-  @override
-  Widget build(BuildContext context) {
-    final prefs = context.watch<DevicePreferences>();
-    final controller = context.read<AppController>();
-    final moody = context.moody;
-    Widget label(String text) => Text(text, style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14));
-    return MoodyCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      depth: 2,
-      child: ExpansionTile(
-        key: const ValueKey('settings-toggle'),
-        tilePadding: EdgeInsets.zero,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        childrenPadding: const EdgeInsets.only(bottom: 10),
-        leading: Icon(Icons.settings_rounded, size: 18, color: moody.textSecondary),
-        title: Text('Ajustes', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
-        children: [
-          Row(
-            children: [
-              Expanded(child: label('Tema')),
-              SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
-                  ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
-                  ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
-                  ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
-                ],
-                selected: {prefs.themeMode},
-                onSelectionChanged: (value) => prefs.setThemeMode(value.first),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: label('Formato de hora')),
-              SegmentedButton<bool>(
-                key: const ValueKey('time-format'),
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
-                  ButtonSegment(value: true, label: Text('24 h')),
-                  ButtonSegment(value: false, label: Text('12 h')),
-                ],
-                selected: {prefs.use24Hours},
-                onSelectionChanged: (value) async {
-                  await prefs.setUse24Hours(value.first);
-                  await controller.notifications?.refreshTexts(controller.tasks);
-                },
-              ),
-            ],
-          ),
-          SwitchListTile(
-            key: const ValueKey('sounds-switch'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: label('Sonidos'),
-            value: prefs.soundsEnabled,
-            onChanged: prefs.setSoundsEnabled,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: label('Vibración'),
-            value: prefs.hapticsEnabled,
-            onChanged: prefs.setHapticsEnabled,
-          ),
-          Wrap(
-            spacing: 4,
-            children: [
-              TextButton.icon(
-                key: const ValueKey('repeat-tutorial'),
-                onPressed: () => showTutorial(context),
-                icon: const Icon(Icons.school_rounded, size: 18),
-                label: const Text('Ver el tutorial'),
-              ),
-              TextButton.icon(
-                key: const ValueKey('repeat-questionnaire'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)),
-                ),
-                icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                label: const Text('Repetir configuración'),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

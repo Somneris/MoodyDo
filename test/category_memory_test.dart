@@ -377,18 +377,21 @@ void main() {
         expect(task.status, TaskStatus.scheduled);
       });
 
-      test('el margen de cortesía aplaza el vencimiento', () async {
-        clock = DateTime(2026, 11, 9, 10, 30);
+      test('una actividad solo se considera atrasada desde el día siguiente', () async {
+        clock = DateTime(2026, 11, 9, 23, 30);
         final app = await controller(tasks: [planned('a', hour: 9, day: 9)]);
-        expect(app.isPastDue(app.taskById('a')!), isFalse, reason: 'terminó a las 10 + 60 min de cortesía');
-        clock = DateTime(2026, 11, 9, 11, 30);
+        expect(app.isPastDue(app.taskById('a')!), isFalse, reason: 'terminó a las 10, pero sigue siendo su día');
+        clock = DateTime(2026, 11, 10, 0, 1);
         expect(app.isPastDue(app.taskById('a')!), isTrue);
       });
 
-      test('una tarea con fecha y sin hora vence al terminar el día', () {
+      test('una tarea con fecha y sin hora, o con límite, vence al terminar ese día', () {
         final dated = Task(id: 'a', title: 'a', scheduledDate: DateTime(2026, 11, 9));
-        expect(dated.isPastDueAt(DateTime(2026, 11, 9, 23), 60), isFalse);
-        expect(dated.isPastDueAt(DateTime(2026, 11, 10, 2), 60), isTrue);
+        expect(dated.isPastDueAt(DateTime(2026, 11, 9, 23)), isFalse);
+        expect(dated.isPastDueAt(DateTime(2026, 11, 10, 2)), isTrue);
+        final limited = Task(id: 'b', title: 'b', deadline: DateTime(2026, 11, 9, 12));
+        expect(limited.isPastDueAt(DateTime(2026, 11, 9, 18)), isFalse);
+        expect(limited.isPastDueAt(DateTime(2026, 11, 10)), isTrue);
       });
     });
 

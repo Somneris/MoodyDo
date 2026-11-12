@@ -3,18 +3,20 @@
 // Usado por: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/energy_calculator.dart, algorithm/energy_estimator.dart,
-//   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
-//   algorithm/profile_stats.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/plan_advisor.dart, algorithm/profile_indicators.dart,
+//   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/slot_scorer.dart, algorithm/streak_calculator.dart,
 //   demo/month_scenario.dart, demo/week_scenario.dart, motion/fly_to_target.dart,
 //   screens/calendar_screen.dart, screens/category_detail_screen.dart,
 //   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
-//   services/input_interpreter_service.dart, services/notification_service.dart,
-//   services/retention_service.dart, services/task_repository.dart,
-//   state/app_controller.dart, sync/sync_service.dart, widgets/day_timeline.dart,
-//   widgets/home_components.dart, widgets/input_bar.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
-//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
+//   screens/profile_screen.dart, services/input_interpreter_service.dart,
+//   services/notification_service.dart, services/retention_service.dart,
+//   services/task_repository.dart, state/app_controller.dart,
+//   sync/sync_service.dart, widgets/activity_list_sheet.dart,
+//   widgets/day_timeline.dart, widgets/home_components.dart,
+//   widgets/input_bar.dart, widgets/moody_dialogs.dart,
+//   widgets/recommendation_panel.dart, widgets/task_fields.dart,
+//   widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
 //   se siguen leyendo.
@@ -376,17 +378,15 @@ class Task {
     return null;
   }
 
-  /// Ya pasó su horario o su límite más el margen de cortesía y sigue abierta.
-  /// Una tarea con fecha pero sin hora se revisa al terminar ese día. No cambia
-  /// su estado: el usuario confirma qué ocurrió.
-  bool isPastDueAt(DateTime now, int graceMinutes) {
+  /// Sigue abierta y ya pasó el día de su horario o de su límite: se pregunta
+  /// por ella al día siguiente, no a los pocos minutos. No cambia su estado: el
+  /// usuario confirma qué ocurrió.
+  bool isPastDueAt(DateTime now) {
     if (!isActive) return false;
-    final date = scheduledDate;
-    final DateTime? planned = scheduledEnd ??
-        (date == null ? null : DateTime(date.year, date.month, date.day + 1));
-    final limits = [?planned, ?deadline];
-    final grace = Duration(minutes: graceMinutes);
-    return limits.any((limit) => limit.add(grace).isBefore(now));
+    DateTime? dayAfter(DateTime? value) =>
+        value == null ? null : DateTime(value.year, value.month, value.day + 1);
+    final limits = [?dayAfter(scheduledEnd ?? scheduledDate), ?dayAfter(deadline)];
+    return limits.any((limit) => !now.isBefore(limit));
   }
 
   /// Datos que faltan para entrar a la planificación; `null` si está completa.

@@ -1,12 +1,12 @@
 // Qué hace: Configuración inicial: nombre, categorías con porcentajes exactos,
 //   sueño, rendimiento y rutinas; luego la preparación del perfil y el tutorial.
-// Usado por: screens/profile_screen.dart, screens/session_gate.dart
+// Usado por: screens/session_gate.dart, screens/settings_screen.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, screens/tutorial_screen.dart, services/haptics.dart,
 //   services/time_format.dart, state/app_controller.dart, theme/app_theme.dart,
 //   widgets/ambient_background.dart, widgets/category_share_editor.dart,
-//   widgets/moody_leaf.dart, widgets/routine_editor.dart, widgets/task_fields.dart,
-//   widgets/ui_kit.dart, paquete provider
+//   widgets/moody_leaf.dart, widgets/preference_editors.dart,
+//   widgets/routine_editor.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Al repetirla se conservan el historial y la memoria. Avisa si una franja
 //   de rendimiento cae en el sueño.
 import 'package:flutter/material.dart';
@@ -23,7 +23,7 @@ import '../widgets/ambient_background.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/moody_leaf.dart';
 import '../widgets/routine_editor.dart';
-import '../widgets/task_fields.dart' show showTimeDialog;
+import '../widgets/preference_editors.dart';
 import '../widgets/ui_kit.dart';
 import 'tutorial_screen.dart';
 
@@ -71,24 +71,11 @@ class OnboardingAnswers {
     return answers;
   }
 
-  SleepWindow get sleep => SleepWindow(
-    bedtimeEarliest: bedMinute,
-    bedtimeLatest: bedMinute,
-    wakeEarliest: wakeMinute,
-    wakeLatest: wakeMinute,
-  );
+  SleepWindow get sleep => sleepAt(bedMinute: bedMinute, wakeMinute: wakeMinute);
 
   /// Horas de sueño.
   double get sleepHours => ((wakeMinute - bedMinute) % (24 * 60)) / 60;
 
-  /// Franjas elegidas que caen sobre todo (más de la mitad) en el sueño.
-  List<ProductivePeriod> get periodsInSleep => [
-    for (final period in ProductivePeriod.values)
-      if (productive.contains(period) &&
-          [for (var hour = period.startHour; hour < period.endHour; hour++) hour * 60 + 30].where(sleep.sleepsAt).length * 2 >
-              period.endHour - period.startHour)
-        period,
-  ];
 
   /// Construye el perfil. Conserva lo que no se pregunta (historial, etc.).
   UserProfile toProfile(UserProfile base) => base.copyWith(
@@ -117,10 +104,6 @@ class OnboardingAnswers {
     return null;
   }
 }
-
-/// Horario de una franja, para mostrarlo junto a su nombre.
-String periodHours(ProductivePeriod period) =>
-    '${TimeFormat.clockMinutes(period.startHour * 60)} – ${TimeFormat.clockMinutes((period.endHour % 24) * 60)}';
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _questions = 5;
@@ -156,27 +139,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Si una franja de rendimiento cae en el sueño, se pregunta qué corregir.
   Future<void> _checkPeriods() async {
-    final clash = _answers.periodsInSleep;
-    if (clash.isEmpty) {
-      _go(4);
-      return;
-    }
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const ValueKey('period-conflict'),
-        title: const Text('Esto no coincide'),
-        content: Text(
-          '${clash.map((p) => '${p.label} (${periodHours(p)})').join(' y ')} cae en tu horario de sueño '
-          '(${TimeFormat.clockMinutes(_answers.bedMinute)} a ${TimeFormat.clockMinutes(_answers.wakeMinute)}). ¿Quieres corregirlo?',
-        ),
-        actions: [
-          TextButton(key: const ValueKey('conflict-keep'), onPressed: () => Navigator.pop(context, 'keep'), child: const Text('Así está bien')),
-          TextButton(key: const ValueKey('conflict-fix-sleep'), onPressed: () => Navigator.pop(context, 'sleep'), child: const Text('Ajustar sueño')),
-          FilledButton(key: const ValueKey('conflict-fix-periods'), onPressed: () => Navigator.pop(context, 'periods'), child: const Text('Cambiar franjas')),
-        ],
-      ),
-    );
+    final choice = await askPeriodConflict(context, _answers.productive, _answers.sleep);
     if (!mounted) return;
     switch (choice) {
       case 'keep':
@@ -397,40 +360,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
         onPrimary: () => _go(3),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _TimeTile(
-                  key: const ValueKey('sleep-bed'),
-                  icon: Icons.bedtime_rounded,
-                  label: 'Me acuesto',
-                  minute: a.bedMinute,
-                  onPick: (minute) => update(() => a.bedMinute = minute),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _TimeTile(
-                  key: const ValueKey('sleep-wake'),
-                  icon: Icons.wb_sunny_rounded,
-                  label: 'Me levanto',
-                  minute: a.wakeMinute,
-                  onPick: (minute) => update(() => a.wakeMinute = minute),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Duermes unas ${a.sleepHours.toStringAsFixed(a.sleepHours % 1 == 0 ? 0 : 1)} h.',
-            key: const ValueKey('sleep-hours'),
-            style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Te propondré actividades de ${TimeFormat.clockMinutes(a.wakeMinute)} a ${TimeFormat.clockMinutes(a.bedMinute)}.',
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary),
+          SleepTimesEditor(
+            bedMinute: a.bedMinute,
+            wakeMinute: a.wakeMinute,
+            onChanged: (bed, wake) => update(() {
+              a.bedMinute = bed;
+              a.wakeMinute = wake;
+            }),
           ),
           if (a.validationError != null && CategoryRules.validate(a.categories) == null)
             Padding(
@@ -444,28 +380,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         why: 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.',
         onPrimary: _checkPeriods,
         children: [
-          for (final period in ProductivePeriod.values)
-            _Option(
-              key: ValueKey('period-${period.name}'),
-              label: period.label,
-              detail: periodHours(period),
-              icon: switch (period) {
-                ProductivePeriod.earlyMorning => Icons.wb_twilight_rounded,
-                ProductivePeriod.morning => Icons.light_mode_rounded,
-                ProductivePeriod.afterNoon => Icons.wb_sunny_rounded,
-                ProductivePeriod.afternoon => Icons.sunny_snowing,
-                ProductivePeriod.night => Icons.nightlight_round,
-                ProductivePeriod.lateNight => Icons.bedtime_rounded,
-              },
-              selected: a.productive.contains(period),
-              onTap: () => update(() {
-                if (a.productive.contains(period)) {
-                  a.productive.remove(period);
-                } else if (a.productive.length < UserProfile.maxProductivePeriods) {
-                  a.productive.add(period);
-                }
-              }),
-            ),
+          PeriodPicker(
+            selected: a.productive,
+            onChanged: (next) => update(() => a.productive = next),
+          ),
         ],
       ),
       _ => _Question(
@@ -526,38 +444,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Hora elegida con una ventana pequeña.
-class _TimeTile extends StatelessWidget {
-  const _TimeTile({super.key, required this.icon, required this.label, required this.minute, required this.onPick});
-
-  final IconData icon;
-  final String label;
-  final int minute;
-  final ValueChanged<int> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return MoodyCard(
-      depth: 2,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      onTap: () async {
-        final picked = await showTimeDialog(context, title: label, hour: minute ~/ 60, minute: minute % 60);
-        final time = picked?.time;
-        if (time != null) onPick(time.hour * 60 + time.minute);
-      },
-      child: Column(
-        children: [
-          Icon(icon, color: AppColors.electricBlue),
-          const SizedBox(height: 4),
-          Text(label, style: AppText.caption.copyWith(color: moody.textSecondary)),
-          Text(TimeFormat.clockMinutes(minute), style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 24)),
         ],
       ),
     );
@@ -691,62 +577,6 @@ class _Question extends StatelessWidget {
           child: SizedBox(width: double.infinity, child: PrimaryButton(label: primaryLabel, onPressed: onPrimary)),
         ),
       ],
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({super.key, required this.label, required this.detail, required this.icon, required this.selected, required this.onTap});
-
-  final String label;
-  final String detail;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.leaf.withValues(alpha: 0.14) : moody.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: selected ? AppColors.leaf : moody.stroke, width: selected ? 1.5 : 1),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: selected ? AppColors.leaf : moody.textSecondary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: AppText.body.copyWith(color: moody.textPrimary)),
-                      Text(detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-                    ],
-                  ),
-                ),
-                AnimatedScale(
-                  scale: selected ? 1 : 0,
-                  duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                  child: const Icon(Icons.check_circle_rounded, color: AppColors.leaf, size: 20),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

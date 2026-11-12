@@ -1,14 +1,14 @@
 // Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
 //   con los datos de los que sale.
 // Usado por: screens/category_detail_screen.dart, screens/profile_screen.dart
-// Depende de: algorithm/category_memory.dart, algorithm/profile_stats.dart,
+// Depende de: algorithm/category_memory.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/user_profile.dart
 // Notas: Dart puro. Describe lo observado sin afirmar causas y calla si la muestra
 //   es insuficiente.
 import 'category_memory.dart';
 import '../models/category.dart';
 import '../models/user_profile.dart';
-import 'profile_stats.dart';
+import 'profile_indicators.dart';
 
 class Insight {
   const Insight({required this.text, required this.evidence, this.category});
@@ -30,42 +30,62 @@ class InsightEngine {
   static const accurateRatio = 0.10;
   static const underestimateRatio = 0.15;
 
-  List<Insight> forProfile(UserProfile profile, {ProfileStats? stats}) => [
-    if (stats != null) ...forStats(stats),
+  List<Insight> forProfile(UserProfile profile, {ProfileIndicators? indicators}) => [
+    if (indicators != null) ...forIndicators(indicators),
     for (final stats in profile.history.categoryStats) ...forCategory(stats),
     ?_hardPeriod(profile),
     ?_productiveMismatch(profile),
   ];
 
-  /// Observaciones sobre el reparto del tiempo, con datos de esta semana y del
-  /// histórico.
-  List<Insight> forStats(ProfileStats stats) {
+  /// Tiempo mínimo de la semana para comparar su reparto, en minutos.
+  static const minWeekMinutes = 120.0;
+
+  /// Agendadas fuera de horario en 30 días desde las que se sugiere revisar.
+  static const outOfHoursPattern = 3;
+
+  /// Observaciones sobre el reparto del tiempo y el horario, con los datos del
+  /// Perfil.
+  List<Insight> forIndicators(ProfileIndicators indicators) {
     final result = <Insight>[];
-    for (final share in stats.weekShares) {
-      final desired = share.desiredPercent;
-      if (desired == null) continue;
-      final difference = share.realPercent - desired;
-      final lower = share.name.toLowerCase();
-      if (difference >= 15) {
-        result.add(Insight(
-          text: 'Has dedicado a $lower más tiempo del que habías previsto esta semana.',
-          evidence: '${share.realPercent.round()} % de tu tiempo en 7 días; querías ${desired.round()} %.',
-          category: share.name,
-        ));
-      } else if (difference <= -15) {
-        result.add(Insight(
-          text: 'Esta semana $lower ha recibido menos tiempo del que querías.',
-          evidence: '${share.realPercent.round()} % de tu tiempo en 7 días; querías ${desired.round()} %.',
-          category: share.name,
-        ));
+    final weekMinutes = indicators.shares.fold<double>(0, (sum, share) => sum + share.minutes);
+    if (indicators.sharesAreWeekly && weekMinutes >= minWeekMinutes) {
+      for (final share in indicators.shares) {
+        final difference = share.difference;
+        if (difference == null) continue;
+        final lower = share.name.toLowerCase();
+        final points = difference.abs().round();
+        if (difference >= 10) {
+          result.add(Insight(
+            text: 'Esta semana dedicaste un $points % más a $lower de lo que habías previsto.',
+            evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
+            category: share.name,
+          ));
+        } else if (difference <= -10) {
+          result.add(Insight(
+            text: 'Esta semana dedicaste un $points % menos a $lower de lo que habías previsto.',
+            evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
+            category: share.name,
+          ));
+        }
       }
     }
-    if (stats.completed >= minSamples && stats.shares.isNotEmpty && stats.shares.first.realPercent >= 60) {
-      final top = stats.shares.first;
+    final shares = indicators.shares;
+    if (indicators.completed.length >= minSamples && shares.isNotEmpty && shares.first.realPercent >= 60) {
+      final top = shares.first;
       result.add(Insight(
-        text: 'Tu distribución de tiempo está favoreciendo a ${top.name.toLowerCase()} sobre las demás.',
+        text: 'Tu tiempo está favoreciendo a ${top.name.toLowerCase()} sobre las demás categorías.',
         evidence: '${top.realPercent.round()} % de tu tiempo registrado.',
         category: top.name,
+      ));
+    }
+    final outside = indicators.outOfHours;
+    if (outside.length >= outOfHoursPattern) {
+      final sleep = outside.where((record) => record.reason == 'sleep').length;
+      result.add(Insight(
+        text: sleep * 2 >= outside.length
+            ? 'Has agendado varias actividades en tu horario de sueño. ¿Sigue siendo tu horario real?'
+            : 'Has agendado varias actividades encima de tus rutinas. ¿Conviene revisarlas?',
+        evidence: '${outside.length} en los últimos 30 días ($sleep en horario de sueño).',
       ));
     }
     return result;

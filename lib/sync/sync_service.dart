@@ -1,7 +1,8 @@
 // Qué hace: Sincroniza por cuenta: cola persistente, subidas que no pisan versiones
 //   más nuevas y descargas incrementales.
-// Usado por: state/app_controller.dart, state/session_controller.dart,
-//   sync/guest_migration.dart, widgets/sync_section.dart
+// Usado por: screens/profile_screen.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/guest_migration.dart,
+//   widgets/sync_section.dart
 // Depende de: models/daily_log.dart, models/task.dart, models/user_profile.dart,
 //   services/daily_log_repository.dart, services/task_repository.dart,
 //   services/user_profile_repository.dart, sync/remote_store.dart

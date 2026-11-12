@@ -4,11 +4,12 @@
 //   main.dart, screens/calendar_screen.dart, screens/category_detail_screen.dart,
 //   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
 //   screens/onboarding_screen.dart, screens/profile_screen.dart,
-//   screens/session_gate.dart, screens/shell_screen.dart,
-//   screens/streak_screen.dart, state/session_controller.dart,
-//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
-//   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
-//   widgets/recommendation_panel.dart, widgets/sync_section.dart
+//   screens/session_gate.dart, screens/settings_screen.dart,
+//   screens/shell_screen.dart, screens/streak_screen.dart,
+//   state/session_controller.dart, widgets/daily_check_in.dart,
+//   widgets/demo_seed_section.dart, widgets/moody_dialogs.dart,
+//   widgets/notifications_panel.dart, widgets/recommendation_panel.dart,
+//   widgets/sync_section.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,
@@ -668,7 +669,7 @@ class AppController extends ChangeNotifier {
   /// No realizada confirmada, o ya pasó su horario o límite.
   bool _wasMissed(Task task) =>
       task.resolution == TaskResolution.notDone ||
-      task.isPastDueAt(now, _profile.graceMinutes);
+      task.isPastDueAt(now);
 
   /// Antes de incumplirse es reprogramar; después, reagendar. Reagendar reabre
   /// la tarea y la deja lista para sumar su nuevo resultado.
@@ -778,7 +779,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// Vencida con margen de cortesía: al completarla se pregunta qué pasó.
-  bool isPastDue(Task task) => task.isPastDueAt(now, _profile.graceMinutes);
+  bool isPastDue(Task task) => task.isPastDueAt(now);
 
   /// Duración sugerida por el historial de la categoría; el usuario la
   /// confirma. Sin datos suficientes es `null` y se le pregunta.

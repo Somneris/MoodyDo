@@ -1,9 +1,10 @@
-// Qué hace: Estado de la cuenta y de la sincronización, y acciones de iniciar y
-//   cerrar sesión.
+// Qué hace: Estado de la sincronización y acciones de la cuenta: entrar, crear
+//   cuenta y cerrar sesión.
 // Usado por: screens/profile_screen.dart
 // Depende de: screens/welcome_screen.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
-//   widgets/sheets.dart, widgets/ui_kit.dart, paquete provider
+//   widgets/sheets.dart, paquete provider
+// Notas: Antes de cerrar sesión intenta enviar lo pendiente.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,6 @@ import '../state/session_controller.dart';
 import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
 import 'sheets.dart';
-import 'ui_kit.dart';
 
 /// Vista compacta del estado de sincronización (para el inicio).
 class SyncBadge extends StatelessWidget {
@@ -62,74 +62,10 @@ class SyncBadge extends StatelessWidget {
   }
 }
 
-/// Cuenta y sincronización en Perfil.
-class SyncSection extends StatelessWidget {
-  const SyncSection({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<AppController>();
-    final session = context.watch<SessionController>();
-    final moody = context.moody;
-    final (icon, color, label) = SyncBadge.syncView(controller);
-    final state = controller.syncState;
-
-    final String title;
-    final String detail;
-    if (controller.isGuest) {
-      title = 'Modo invitado';
-      detail = 'Tus datos se guardan solo en este dispositivo. Con una cuenta puedes llevarlos contigo.';
-    } else {
-      title = session.email ?? 'Cuenta';
-      detail = switch (state?.phase) {
-        SyncPhase.synced when (state?.pending ?? 0) == 0 =>
-          'Todo está guardado en tu cuenta${state?.lastSyncedAt == null ? '' : ' (última vez ${TaskLabels.time(state!.lastSyncedAt!)})'}.',
-        SyncPhase.offline => state?.message ?? 'Sin conexión: tus cambios se enviarán después.',
-        SyncPhase.error => state?.message ?? 'No se pudo sincronizar.',
-        _ => 'Sincronizando con tu cuenta…',
-      };
-    }
-
-    return MoodyCard(
-      key: const ValueKey('sync-section'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      depth: 2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14)),
-              ),
-              Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-          if (!controller.isGuest)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: state?.phase == SyncPhase.syncing ? null : controller.sync?.syncNow,
-                icon: const Icon(Icons.sync_rounded, size: 16),
-                label: const Text('Sincronizar ahora'),
-              ),
-            ),
-          if (controller.isGuest && !session.firebaseConfigured)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Esta compilación no tiene Firebase configurado.',
-                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+/// Acciones de la cuenta que se usan desde el Perfil: entrar, crear cuenta y
+/// cerrar sesión.
+class SyncSection {
+  SyncSection._();
 
   static Future<void> openAuth(BuildContext context, {required bool register}) async {
     final navigator = Navigator.of(context);

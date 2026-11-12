@@ -1,9 +1,10 @@
 // Qué hace: Variables de una actividad en una fila fija (fecha, hora, duración,
 //   prioridad, etc.), categorías con color e icono, satisfacción visual y ventanas
 //   pequeñas de selección.
-// Usado por: screens/onboarding_screen.dart, widgets/day_timeline.dart,
-//   widgets/input_bar.dart, widgets/recommendation_panel.dart,
-//   widgets/routine_editor.dart, widgets/task_sheets.dart
+// Usado por: screens/profile_screen.dart, widgets/day_timeline.dart,
+//   widgets/input_bar.dart, widgets/preference_editors.dart,
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart
 // Notas: Lo usan la barra de creación y el detalle.
