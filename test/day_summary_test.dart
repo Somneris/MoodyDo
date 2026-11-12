@@ -23,7 +23,8 @@ DaySummary _summary({
   List<Task> pastDue = const [],
   List<Task> tomorrow = const [],
   double? energy = 70,
-}) => summarizeDay(today: today, pastDue: pastDue, tomorrow: tomorrow, energy: energy, now: _now, clock: _clock);
+  DateTime? now,
+}) => summarizeDay(today: today, pastDue: pastDue, tomorrow: tomorrow, energy: energy, now: now ?? _now, clock: _clock);
 
 void main() {
   test('an empty day is free, calm and offers tomorrow', () {
@@ -62,5 +63,28 @@ void main() {
     expect(_summary(today: [_task('A')], pastDue: [_task('X'), _task('Y')]).tone, DayTone.bad);
     expect(_summary(today: [_task('A')], energy: 20).tone, DayTone.bad);
     expect(_summary(today: [_task('A')], pastDue: [_task('Vieja')]).detail, contains('«Vieja» quedó pendiente'));
+  });
+
+  test('what already passed without being marked is not shown as next', () {
+    final at3pm = DateTime(2026, 10, 19, 15);
+    final summary = _summary(today: [_task('Clase', hour: 11), _task('Gimnasio', hour: 18)], now: at3pm);
+    expect(summary.title, 'Lo próximo: Gimnasio');
+    expect(summary.detail, contains('«Clase» (11:00) ya pasó y sigue sin marcar'));
+    expect(summary.tone, DayTone.warning);
+  });
+
+  test('when everything passed it says so and asks to mark it', () {
+    final night = DateTime(2026, 10, 19, 21);
+    final summary = _summary(today: [_task('Clase', hour: 11)], now: night);
+    expect(summary.title, 'Ya pasó todo lo de hoy');
+    expect(summary.detail, contains('sigue sin marcar'));
+  });
+
+  test('an activity in progress is shown as now, with what comes after', () {
+    final at1030 = DateTime(2026, 10, 19, 10, 30);
+    final summary = _summary(today: [_task('Clase', hour: 10), _task('Almuerzo', hour: 13)], now: at1030);
+    expect(summary.title, 'Ahora: Clase');
+    expect(summary.detail, contains('Hasta las 11:00'));
+    expect(summary.detail, contains('Después: «Almuerzo»'));
   });
 }

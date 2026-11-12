@@ -147,4 +147,26 @@ void main() {
       expect(interpreter.cleanTitle('Necesito comprar un cuaderno mañana'), 'Comprar un cuaderno mañana');
     });
   });
+
+  group('hora ambigua de hoy', () {
+    InputInterpreterService at(int hour) => InputInterpreterService(clock: () => DateTime(2026, 9, 29, hour));
+
+    test('«hoy a las 9» escrito por la tarde es a las 9 de la noche', () {
+      final task = at(14).interpret('Llamar a mamá hoy a las 9');
+      expect(task.scheduledHour, 21);
+      expect(task.scheduledDate, DateTime(2026, 9, 29));
+    });
+
+    test('por la mañana se mantiene la hora de la mañana', () {
+      expect(at(7).interpret('Llamar a mamá hoy a las 9').scheduledHour, 9);
+    });
+
+    test('si se dice «de la mañana», se respeta aunque ya haya pasado', () {
+      expect(at(14).interpret('Llamar a mamá hoy a las 9 de la mañana').scheduledHour, 9);
+    });
+
+    test('otro día no cambia', () {
+      expect(at(14).interpret('Llamar a mamá mañana a las 9').scheduledHour, 9);
+    });
+  });
 }

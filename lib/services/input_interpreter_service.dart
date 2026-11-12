@@ -95,6 +95,18 @@ class InputInterpreterService {
       final time = _extractTime(dateSearchInput);
       hour = time.hour;
       minute = time.minute;
+      // «hoy a las 9» escrito a las 2 p. m. quiere decir las 9 de la noche:
+      // si la hora de la mañana ya pasó y la de la tarde no, se toma la tarde.
+      if (time.ambiguous && hour != null) {
+        final now = _clock();
+        final today = DateTime(now.year, now.month, now.day);
+        final day = date == null ? today : DateTime(date.year, date.month, date.day);
+        if (day == today) {
+          final morning = DateTime(now.year, now.month, now.day, hour, minute ?? 0);
+          final evening = morning.add(const Duration(hours: 12));
+          if (!morning.isAfter(now) && evening.isAfter(now)) hour += 12;
+        }
+      }
 
       if (time.text != null) {
         title = title.replaceFirst(time.text!, '');
@@ -453,7 +465,7 @@ class InputInterpreterService {
       final hour = int.parse(simple.group(1)!);
       final minute = int.parse(simple.group(2)!);
       if (hour <= 23 && minute <= 59) {
-        return _TimeResult(hour, minute, simple.group(0)!);
+        return _TimeResult(hour, minute, simple.group(0)!, ambiguous: hour >= 1 && hour <= 11);
       }
     }
 
@@ -464,7 +476,7 @@ class InputInterpreterService {
     if (bare != null) {
       final hour = int.parse(bare.group(1)!);
       if (hour >= 0 && hour <= 23) {
-        return _TimeResult(hour, 0, bare.group(0)!);
+        return _TimeResult(hour, 0, bare.group(0)!, ambiguous: hour >= 1 && hour <= 11);
       }
     }
 
@@ -615,7 +627,10 @@ class _TimeResult {
   final int? minute;
   final String? text;
 
-  _TimeResult(this.hour, this.minute, this.text);
+  /// «a las 9» sin mañana, tarde ni a. m./p. m.: puede ser 9 o 21.
+  final bool ambiguous;
+
+  _TimeResult(this.hour, this.minute, this.text, {this.ambiguous = false});
 }
 
 /// Texto normalizado y la posición original de cada carácter.

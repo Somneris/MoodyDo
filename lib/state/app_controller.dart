@@ -235,6 +235,7 @@ class AppController extends ChangeNotifier {
   int get celebration => _celebration;
 
   Future<void> load() async {
+    _scheduleMinuteTick();
     final errors = <String>[];
     try {
       _settings = await settingsRepository.load();
@@ -379,9 +380,26 @@ class AppController extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// Refresca la interfaz al cambiar de minuto, para que lo «próximo», lo
+  /// pasado y los avisos sigan la hora aunque nadie toque la pantalla.
+  Timer? _minuteTimer;
+
+  void _scheduleMinuteTick() {
+    _minuteTimer?.cancel();
+    if (_disposed) return;
+    final current = clock();
+    final wait = Duration(seconds: 60 - current.second, milliseconds: -current.millisecond);
+    _minuteTimer = Timer(wait <= Duration.zero ? const Duration(minutes: 1) : wait, () {
+      if (_disposed) return;
+      notifyListeners();
+      _scheduleMinuteTick();
+    });
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _minuteTimer?.cancel();
     unlockedAchievement.dispose();
     sync?.removeListener(notifyListeners);
     sync?.dispose();

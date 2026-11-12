@@ -69,10 +69,16 @@ DaySummary summarizeDay({
   final busy = open.length >= kBusyActivities || plannedMinutes >= kBusyMinutes;
   final progress = today.isEmpty ? 0.0 : done / today.length;
 
+  // Lo que tenía hora y ya pasó sin marcarse: el resumen lo dice y no lo
+  // sigue mostrando como «lo próximo».
+  final timed = open.where((task) => task.scheduledStart != null).toList()
+    ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+  final passed = timed.where((task) => !_endOf(task).isAfter(now)).toList();
+
   final DayTone tone;
   if (pastDue.length >= 2 || (energy != null && energy < kVeryLowEnergy)) {
     tone = DayTone.bad;
-  } else if (busy || pastDue.length == 1 || (energy != null && energy < kLowEnergy)) {
+  } else if (busy || pastDue.length == 1 || passed.isNotEmpty || (energy != null && energy < kLowEnergy)) {
     tone = DayTone.warning;
   } else if (today.isNotEmpty && (progress >= 0.5 || open.isEmpty)) {
     tone = DayTone.good;
@@ -113,21 +119,54 @@ DaySummary summarizeDay({
     );
   }
 
-  // Lo próximo: primero lo que tiene hora y aún no empieza.
-  final timed = open.where((task) => task.scheduledStart != null).toList()
-    ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
-  final upcoming = timed.where((task) => !task.scheduledStart!.isBefore(now)).toList();
-  final next = upcoming.isNotEmpty ? upcoming.first : (timed.isNotEmpty ? timed.first : open.first);
-  final start = next.scheduledStart;
-  final when = start == null
-      ? 'Sin hora fija'
-      : start.isBefore(now)
-      ? 'Era a las ${_time(start, clock)}'
-      : 'A las ${_time(start, clock)}';
-  final more = open.length - 1;
+  final unmarked = passed.isEmpty
+      ? ''
+      : passed.length == 1
+      ? ' «${passed.single.title}» (${_time(passed.single.scheduledStart!, clock)}) ya pasó y sigue sin marcar.'
+      : ' ${passed.length} actividades ya pasaron y siguen sin marcar.';
+
+  // Lo que está ocurriendo ahora y lo que viene después.
+  final running = timed.where((task) => !task.scheduledStart!.isAfter(now) && _endOf(task).isAfter(now)).toList();
+  final upcoming = timed.where((task) => task.scheduledStart!.isAfter(now)).toList();
+  final untimed = open.where((task) => task.scheduledStart == null).toList();
+
+  if (running.isNotEmpty) {
+    final current = running.first;
+    final end = current.scheduledEnd;
+    final then = upcoming.isEmpty ? '' : ' Después: «${upcoming.first.title}» a las ${_time(upcoming.first.scheduledStart!, clock)}.';
+    return DaySummary(
+      title: 'Ahora: ${current.title}',
+      detail: '${end == null ? 'Empezó a las ${_time(current.scheduledStart!, clock)}' : 'Hasta las ${_time(end, clock)}'}.$then$unmarked$behind',
+      tone: tone,
+    );
+  }
+  if (upcoming.isNotEmpty) {
+    final next = upcoming.first;
+    final more = upcoming.length - 1 + untimed.length;
+    return DaySummary(
+      title: 'Lo próximo: ${next.title}',
+      detail: 'A las ${_time(next.scheduledStart!, clock)}${more > 0 ? ' · y $more más hoy' : ''}.$unmarked$behind',
+      tone: tone,
+    );
+  }
+  if (untimed.isNotEmpty) {
+    final more = untimed.length - 1;
+    return DaySummary(
+      title: 'Lo próximo: ${untimed.first.title}',
+      detail: 'Sin hora fija${more > 0 ? ' · y $more más hoy' : ''}.$unmarked$behind',
+      tone: tone,
+    );
+  }
+  // Solo queda lo que ya pasó sin marcar.
   return DaySummary(
-    title: 'Lo próximo: ${next.title}',
-    detail: '$when${more > 0 ? ' · y $more más hoy' : ''}.$behind',
+    title: 'Ya pasó todo lo de hoy',
+    detail: passed.length == 1
+        ? '«${passed.single.title}» (${_time(passed.single.scheduledStart!, clock)}) sigue sin marcar. ¿La completaste?$behind'
+        : '${passed.length} actividades siguen sin marcar. Márcalas o reprográmalas.$behind',
     tone: tone,
   );
 }
+
+/// Fin de una actividad con hora; sin duración se le da una hora de margen
+/// antes de considerarla pasada.
+DateTime _endOf(Task task) => task.scheduledEnd ?? task.scheduledStart!.add(const Duration(hours: 1));
