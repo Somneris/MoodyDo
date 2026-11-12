@@ -1,5 +1,5 @@
 // Qué hace: Racha de constancia, su regla, actividad reciente y logros.
-// Usado por: screens/profile_screen.dart
+// Usado por: screens/profile_screen.dart, screens/shell_screen.dart
 // Depende de: algorithm/streak_calculator.dart, state/app_controller.dart,
 //   theme/app_theme.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Se abre desde Perfil.

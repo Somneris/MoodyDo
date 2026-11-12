@@ -3,11 +3,14 @@
 // Usado por: screens/session_gate.dart
 // Depende de: motion/fly_to_target.dart, screens/calendar_screen.dart,
 //   screens/flows.dart, screens/home_screen.dart, screens/profile_screen.dart,
-//   services/haptics.dart, services/keyboard_guard.dart, state/app_controller.dart,
-//   state/session_controller.dart, sync/guest_migration.dart, theme/app_theme.dart,
-//   widgets/ambient_background.dart, widgets/app_header.dart,
-//   widgets/bottom_nav.dart, widgets/daily_check_in.dart, widgets/input_bar.dart,
-//   widgets/notifications_panel.dart, widgets/sheets.dart, paquete provider
+//   screens/streak_screen.dart, services/haptics.dart,
+//   services/keyboard_guard.dart, services/notification_service.dart,
+//   state/app_controller.dart, state/session_controller.dart,
+//   sync/guest_migration.dart, theme/app_theme.dart,
+//   widgets/achievement_celebration.dart, widgets/ambient_background.dart,
+//   widgets/app_header.dart, widgets/bottom_nav.dart, widgets/daily_check_in.dart,
+//   widgets/input_bar.dart, widgets/notifications_panel.dart, widgets/sheets.dart,
+//   paquete provider
 // Notas: La sección activa tiene una sola fuente de verdad para que el encabezado
 //   no rebote al saltar de página.
 import 'dart:async';
@@ -16,12 +19,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../motion/fly_to_target.dart';
+import '../services/notification_service.dart';
 import '../services/haptics.dart';
 import '../services/keyboard_guard.dart';
 import '../state/app_controller.dart';
 import '../state/session_controller.dart';
 import '../sync/guest_migration.dart';
 import '../widgets/daily_check_in.dart';
+import '../widgets/achievement_celebration.dart';
 import '../widgets/notifications_panel.dart';
 import '../widgets/sheets.dart';
 import '../theme/app_theme.dart';
@@ -33,6 +38,7 @@ import 'calendar_screen.dart';
 import 'flows.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
+import 'streak_screen.dart';
 
 /// Contenedor principal: fondo ambiental, header, secciones y navegación.
 ///
@@ -68,12 +74,41 @@ class _ShellScreenState extends State<ShellScreen> {
   final _todayListKey = GlobalKey(debugLabel: 'today-list');
   final _pendingListKey = GlobalKey(debugLabel: 'pending-list');
   final _inputBarKey = GlobalKey<InputBarState>(debugLabel: 'input-bar');
+  final _scaffoldKey = GlobalKey<ScaffoldState>(debugLabel: 'shell');
+  StreamSubscription<String>? _taps;
   bool _startupHandled = false;
 
   @override
   void initState() {
     super.initState();
+    _taps = NotificationTaps.stream.listen(_openTaskById);
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleStartup());
+  }
+
+  /// Abre la actividad de una notificación (del sistema o del panel).
+  void _openTaskById(String id) {
+    if (!mounted) return;
+    final controller = context.read<AppController>();
+    if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) _scaffoldKey.currentState!.closeEndDrawer();
+    final task = controller.taskById(id);
+    if (task == null) {
+      AppFlows.showResult(context, const ActionResult.error('Esa actividad ya no existe.'));
+      return;
+    }
+    AppFlows.openTask(context, task);
+  }
+
+  void _openAchievements() {
+    if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) _scaffoldKey.currentState!.closeEndDrawer();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Racha y logros')), body: const StreakScreen())),
+    );
+  }
+
+  void _openNotifications(AppController controller) {
+    dismissKeyboard();
+    controller.notifications?.refreshReached();
+    _scaffoldKey.currentState?.openEndDrawer();
   }
 
   /// Al entrar: ofrecer migrar los datos del invitado (si acaba de iniciar
@@ -89,6 +124,9 @@ class _ShellScreenState extends State<ShellScreen> {
     }
     if (controller.needsDailyCheckIn) await showDailyCheckIn(context);
     if (mounted) await AppFlows.maybeAskLowEnergy(context);
+    // Si la app se abrió tocando una notificación, se muestra esa actividad.
+    final launch = NotificationTaps.takeLaunch();
+    if (launch != null && mounted) _openTaskById(launch);
   }
 
   Future<void> _offerMigration(
@@ -200,6 +238,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   void dispose() {
+    _taps?.cancel();
     _pageController.dispose();
     _selected.dispose();
     _creatingAt.dispose();
@@ -294,7 +333,7 @@ class _ShellScreenState extends State<ShellScreen> {
           energy: controller.displayedEnergy,
           onStreak: () => _showStreakInfo(controller),
           onEnergy: () => AppFlows.openEnergy(context),
-          onNotifications: () => showNotificationsPanel(context),
+          onNotifications: () => _openNotifications(controller),
           notificationBadge: notificationBadge,
         ),
       ),
@@ -304,7 +343,7 @@ class _ShellScreenState extends State<ShellScreen> {
         ? headerFor(index, 0)
         : ListenableBuilder(
             listenable: notificationService,
-            builder: (context, _) => headerFor(index, notificationService.upcomingCount),
+            builder: (context, _) => headerFor(index, notificationService.unreadCount),
           );
 
     final inputBar = Padding(
@@ -344,8 +383,10 @@ class _ShellScreenState extends State<ShellScreen> {
             if (!didPop) _goTo(ShellScreen.homeIndex);
           },
           child: Scaffold(
+            key: _scaffoldKey,
             backgroundColor: context.moody.background,
             resizeToAvoidBottomInset: false,
+            endDrawer: NotificationsDrawer(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements),
             body: AmbientBackground(
               child: Padding(
                 padding: EdgeInsets.only(bottom: keyboard),
@@ -358,6 +399,25 @@ class _ShellScreenState extends State<ShellScreen> {
                       child: Stack(
                         children: [
                           Positioned.fill(child: pages),
+                          // Celebración de un logro recién desbloqueado.
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            top: 8,
+                            child: ValueListenableBuilder(
+                              valueListenable: controller.unlockedAchievement,
+                              builder: (context, achievement, _) => achievement == null
+                                  ? const SizedBox.shrink()
+                                  : AchievementCelebration(
+                                      achievement: achievement,
+                                      onClose: () => controller.unlockedAchievement.value = null,
+                                      onOpen: () {
+                                        controller.unlockedAchievement.value = null;
+                                        _openAchievements();
+                                      },
+                                    ),
+                            ),
+                          ),
                           Positioned(
                             left: 0,
                             right: 0,

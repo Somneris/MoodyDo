@@ -152,6 +152,43 @@ class AppController extends ChangeNotifier {
 
   /// Tras cualquier cambio de estado se concilian las notificaciones con la
   /// agenda. Varios cambios seguidos se agrupan en una sola conciliación.
+  /// Logro recién desbloqueado en esta sesión, para celebrarlo en el Home.
+  final unlockedAchievement = ValueNotifier<Achievement?>(null);
+
+
+  static String _dateKey(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+  /// Guarda el día en que se desbloquea cada logro y celebra los nuevos. Se
+  /// llama en orden tras completar o resolver una actividad (y al cargar, sin
+  /// celebrar), para no pisar otras escrituras del historial.
+  Future<void> _checkAchievements({bool celebrate = true}) async {
+    if (!_profileLoaded || _disposed) return;
+    final known = _profile.history.achievementsUnlocked;
+    final fresh = achievements.where((a) => a.unlocked && !known.containsKey(a.id)).toList();
+    if (fresh.isEmpty) return;
+    final today = _dateKey(now);
+    try {
+      await _saveHistory(_profile.history.copyWith(
+        achievementsUnlocked: {...known, for (final a in fresh) a.id: today},
+      ));
+    } catch (error) {
+      debugPrint('No se pudo guardar el logro: $error');
+      return;
+    }
+    if (!celebrate || _disposed) return;
+    for (final achievement in fresh) {
+      await notifications?.addAchievement(title: 'Logro: ${achievement.title}', body: achievement.description);
+    }
+    unlockedAchievement.value = fresh.first;
+  }
+
+  /// Día en que se desbloqueó un logro, si se conoce.
+  DateTime? achievementDate(String id) {
+    final key = _profile.history.achievementsUnlocked[id];
+    return key == null ? null : DateTime.tryParse(key);
+  }
+
   void _syncNotifications() {
     final service = notifications;
     if (service == null || !isLoaded || _reconcilePending) return;
@@ -238,6 +275,8 @@ class AppController extends ChangeNotifier {
     if (errors.isEmpty) {
       await _backfillMemory();
       await _applyRetention();
+      // Los logros ya cumplidos al abrir se fechan hoy, sin celebrarlos.
+      await _checkAchievements(celebrate: false);
     }
     notifyListeners();
     final sync = this.sync;
@@ -343,6 +382,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unlockedAchievement.dispose();
     sync?.removeListener(notifyListeners);
     sync?.dispose();
     super.dispose();
@@ -787,6 +827,7 @@ class AppController extends ChangeNotifier {
       debugPrint('No se pudo guardar la memoria: $error');
     }
     if (answer == OverdueAnswer.done) _celebration++;
+    if (answer == OverdueAnswer.done) await _checkAchievements();
     notifyListeners();
     return saved;
   }
@@ -970,6 +1011,7 @@ class AppController extends ChangeNotifier {
     }
 
     if (completed) _celebration++;
+    if (completed) await _checkAchievements();
     notifyListeners();
 
     ReplanningProposal? replanning;

@@ -1,12 +1,12 @@
-// Qué hace: Notificaciones locales: mantiene los avisos al día con la agenda, sin
-//   duplicados, con historial interno y aviso diario de atrasos.
-// Usado por: main.dart, state/app_controller.dart, state/session_controller.dart,
-//   widgets/notifications_panel.dart
+// Qué hace: Notificaciones locales: avisos exactos 10 minutos antes, aviso de lo
+//   atrasado a la mañana siguiente e historial con leídas y logros.
+// Usado por: main.dart, screens/shell_screen.dart, state/app_controller.dart,
+//   state/session_controller.dart, widgets/notifications_panel.dart
 // Depende de: models/task.dart, services/task_repository.dart,
 //   services/time_format.dart, paquete flutter_local_notifications, paquete
 //   timezone
-// Notas: Funciona sin conexión y no depende de Firebase. Solo se entregan en
-//   Android.
+// Notas: Funciona sin conexión y con la app cerrada (alarmas exactas). Solo se
+//   entregan en Android.
 import 'dart:async';
 import 'dart:convert';
 
@@ -24,21 +24,45 @@ abstract interface class NotificationScheduler {
   /// `true` si la plataforma puede programar notificaciones (Android).
   bool get supportsScheduling;
 
-  Future<void> schedule({required int id, required String title, required String body, required DateTime at});
+  Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload});
 
-  Future<void> showNow({required int id, required String title, required String body});
+  Future<void> showNow({required int id, required String title, required String body, String? payload});
 
   Future<void> cancel(int id);
 
   Future<void> cancelAll();
 }
 
+/// Toques en una notificación: llevan el id de la actividad que se debe abrir.
+class NotificationTaps {
+  NotificationTaps._();
+
+  static final _controller = StreamController<String>.broadcast();
+
+  /// Actividades tocadas mientras la app estaba abierta o en segundo plano.
+  static Stream<String> get stream => _controller.stream;
+
+  /// Actividad tocada que abrió la app desde cerrada; se consume una vez.
+  static String? pendingLaunch;
+
+  static void add(String? taskId) {
+    if (taskId == null || taskId.isEmpty) return;
+    _controller.add(taskId);
+  }
+
+  static String? takeLaunch() {
+    final value = pendingLaunch;
+    pendingLaunch = null;
+    return value;
+  }
+}
+
 /// Implementación con `flutter_local_notifications` (Android).
 ///
-/// Usa programación inexacta (`inexactAllowWhileIdle`), que no requiere el
-/// permiso de alarmas exactas; Android puede retrasar el aviso unos minutos
-/// para ahorrar batería. El plugin vuelve a programar las notificaciones
-/// tras reiniciar el teléfono (receptor de arranque en el manifiesto).
+/// Usa alarmas exactas (`exactAllowWhileIdle`, permiso `USE_EXACT_ALARM`) para
+/// que el aviso llegue a su hora aunque la app esté cerrada y el teléfono en
+/// reposo. Si el sistema las rechazara, se programa en modo inexacto. El plugin
+/// vuelve a programar los avisos tras reiniciar el teléfono.
 class LocalNotificationScheduler implements NotificationScheduler {
   LocalNotificationScheduler._(this._plugin, this._ready);
 
@@ -51,6 +75,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
     channelDescription: 'Avisos de tareas y eventos programados',
     importance: Importance.high,
     priority: Priority.high,
+    category: AndroidNotificationCategory.reminder,
   );
 
   /// Inicializa el plugin y pide permiso (Android 13+). En otras
@@ -65,10 +90,13 @@ class LocalNotificationScheduler implements NotificationScheduler {
       // Se programan instantes absolutos: no hace falta la zona del sistema.
       tz.setLocalLocation(tz.UTC);
       await plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        ),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        onDidReceiveNotificationResponse: (response) => NotificationTaps.add(response.payload),
       );
+      final launch = await plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        NotificationTaps.pendingLaunch = launch!.notificationResponse?.payload;
+      }
       await plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
@@ -83,19 +111,32 @@ class LocalNotificationScheduler implements NotificationScheduler {
   bool get supportsScheduling => _ready;
 
   @override
-  Future<void> schedule({required int id, required String title, required String body, required DateTime at}) =>
-      _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-        notificationDetails: const NotificationDetails(android: _channel),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
+  Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload}) async {
+    Future<void> zoned(AndroidScheduleMode mode) => _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+      notificationDetails: const NotificationDetails(android: _channel),
+      androidScheduleMode: mode,
+      payload: payload,
+    );
+    try {
+      await zoned(AndroidScheduleMode.exactAllowWhileIdle);
+    } catch (error) {
+      debugPrint('Sin alarmas exactas, se programa en modo inexacto: $error');
+      await zoned(AndroidScheduleMode.inexactAllowWhileIdle);
+    }
+  }
 
   @override
-  Future<void> showNow({required int id, required String title, required String body}) =>
-      _plugin.show(id: id, title: title, body: body, notificationDetails: const NotificationDetails(android: _channel));
+  Future<void> showNow({required int id, required String title, required String body, String? payload}) => _plugin.show(
+    id: id,
+    title: title,
+    body: body,
+    notificationDetails: const NotificationDetails(android: _channel),
+    payload: payload,
+  );
 
   @override
   Future<void> cancel(int id) => _plugin.cancel(id: id);
@@ -110,9 +151,9 @@ class _UnsupportedScheduler implements NotificationScheduler {
   @override
   bool get supportsScheduling => false;
   @override
-  Future<void> schedule({required int id, required String title, required String body, required DateTime at}) async {}
+  Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload}) async {}
   @override
-  Future<void> showNow({required int id, required String title, required String body}) async {}
+  Future<void> showNow({required int id, required String title, required String body, String? payload}) async {}
   @override
   Future<void> cancel(int id) async {}
   @override
@@ -129,11 +170,14 @@ enum NotificationStatus {
   /// Cancelada porque la tarea se completó, se eliminó o cambió.
   cancelled,
 
-  /// Aviso de tareas atrasadas.
+  /// Aviso de actividades atrasadas.
   overdueNotice,
+
+  /// Logro desbloqueado.
+  achievement,
 }
 
-/// Entrada del historial interno de notificaciones.
+/// Entrada del historial de notificaciones.
 class NotificationRecord {
   const NotificationRecord({
     required this.notificationId,
@@ -142,31 +186,45 @@ class NotificationRecord {
     required this.at,
     required this.status,
     required this.updatedAt,
+    this.body = '',
+    this.read = false,
   });
 
   final int notificationId;
   final String? taskId;
   final String title;
+  final String body;
   final DateTime at;
   final NotificationStatus status;
   final DateTime updatedAt;
+  final bool read;
 
-  NotificationRecord copyWith({NotificationStatus? status, DateTime? updatedAt}) => NotificationRecord(
+  /// Ya ocurrió y se muestra en el historial.
+  bool get isFeed =>
+      status == NotificationStatus.reached ||
+      status == NotificationStatus.overdueNotice ||
+      status == NotificationStatus.achievement;
+
+  NotificationRecord copyWith({NotificationStatus? status, DateTime? updatedAt, bool? read}) => NotificationRecord(
     notificationId: notificationId,
     taskId: taskId,
     title: title,
+    body: body,
     at: at,
     status: status ?? this.status,
     updatedAt: updatedAt ?? this.updatedAt,
+    read: read ?? this.read,
   );
 
   Map<String, Object?> toJson() => {
     'notificationId': notificationId,
     'taskId': taskId,
     'title': title,
+    'body': body,
     'at': at.toIso8601String(),
     'status': status.name,
     'updatedAt': updatedAt.toIso8601String(),
+    'read': read,
   };
 
   static NotificationRecord? fromJson(Object? json) {
@@ -179,31 +237,43 @@ class NotificationRecord {
       notificationId: (json['notificationId'] as num).toInt(),
       taskId: json['taskId'] as String?,
       title: '${json['title']}',
+      body: json['body'] as String? ?? '',
       at: at,
       status: status,
       updatedAt: updated,
+      read: json['read'] as bool? ?? false,
     );
   }
 }
 
-/// Mantiene las notificaciones del sistema alineadas con la agenda.
+/// Mantiene las notificaciones del sistema alineadas con la agenda y guarda su
+/// historial para el panel.
 ///
 /// [reconcile] es idempotente: compara lo que debería estar programado
 /// (tareas y eventos pendientes con hora futura) con el historial y solo
 /// programa, actualiza o cancela lo necesario. Nunca notifica tareas
-/// completadas y no duplica avisos. Los avisos de atrasos se limitan a uno
-/// por día local. Funciona sin conexión (todo es local).
+/// completadas y no duplica avisos. El aviso de atrasos se programa para las
+/// 9:00 del día siguiente, así llega aunque la app esté cerrada. Funciona sin
+/// conexión (todo es local).
 class NotificationService extends ChangeNotifier {
   NotificationService({required this.scheduler, required this.storage, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
 
   static const historyKey = 'moodydo.notifications.v1';
   static const overdueDayKey = 'moodydo.notifications.overdue_day.v1';
+
+  /// Aviso inmediato de atrasos (al abrir la app con algo atrasado).
   static const overdueNoticeId = 1;
+
+  /// Aviso de atrasos programado para la mañana siguiente.
+  static const overdueMorningId = 2;
   static const maxHistory = 100;
 
-  /// Antelación del aviso de un evento próximo.
-  static const eventLeadTime = Duration(minutes: 15);
+  /// Antelación de los avisos de tareas y eventos.
+  static const leadTime = Duration(minutes: 10);
+
+  /// Hora del aviso de lo que quedó sin resolver el día anterior.
+  static const overdueMorningHour = 9;
 
   final NotificationScheduler scheduler;
   final TaskStorage storage;
@@ -213,17 +283,31 @@ class NotificationService extends ChangeNotifier {
   bool _started = false;
   Future<void> _queue = Future.value();
 
+  /// Todo el historial, del más reciente al más antiguo.
   List<NotificationRecord> get history => List.unmodifiable(_history.reversed);
-  bool get supported => scheduler.supportsScheduling;
-  int get upcomingCount => _history.where((r) => r.status == NotificationStatus.scheduled).length;
 
-  /// Id estable por tarea (31 bits, distinto del aviso de atrasos).
+  /// Lo que ya llegó (avisos, atrasos y logros), del más reciente al más antiguo.
+  List<NotificationRecord> get feed => [
+    for (final record in _history.reversed)
+      if (record.isFeed) record,
+  ];
+
+  /// Avisos programados que aún no llegan, del más próximo al más lejano.
+  List<NotificationRecord> get upcoming =>
+      _history.where((r) => r.status == NotificationStatus.scheduled && r.notificationId != overdueMorningId).toList()
+        ..sort((a, b) => a.at.compareTo(b.at));
+
+  bool get supported => scheduler.supportsScheduling;
+  int get upcomingCount => upcoming.length;
+  int get unreadCount => feed.where((r) => !r.read).length;
+
+  /// Id estable por tarea (31 bits, distinto de los avisos de atrasos).
   static int idFor(String taskId) {
     var hash = 17;
     for (final unit in taskId.codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
-    return hash <= overdueNoticeId ? hash + 2 : hash;
+    return hash <= overdueMorningId ? hash + 3 : hash;
   }
 
   /// Serializa las conciliaciones para que dos cambios seguidos no programen
@@ -250,6 +334,68 @@ class NotificationService extends ChangeNotifier {
     return _queue;
   }
 
+  /// Pasa al historial los avisos cuya hora ya llegó (por ejemplo, al abrir el
+  /// panel), sin tocar el sistema.
+  Future<void> refreshReached() {
+    _queue = _queue.then((_) async {
+      final now = _clock();
+      var changed = false;
+      _history = [
+        for (final record in _history)
+          if (record.status == NotificationStatus.scheduled && !record.at.isAfter(now))
+            () {
+              changed = true;
+              return record.notificationId == overdueMorningId
+                  ? record.copyWith(status: NotificationStatus.overdueNotice, updatedAt: now)
+                  : record.copyWith(status: NotificationStatus.reached, updatedAt: now);
+            }()
+          else
+            record,
+      ];
+      if (changed) await _save();
+    });
+    return _queue;
+  }
+
+  /// Marca todo el historial como leído.
+  Future<void> markAllRead() {
+    _queue = _queue.then((_) async {
+      _history = [for (final record in _history) record.isFeed ? record.copyWith(read: true) : record];
+      await _save();
+    });
+    return _queue;
+  }
+
+  /// Limpia el historial; los avisos programados siguen en pie.
+  Future<void> clearFeed() {
+    _queue = _queue.then((_) async {
+      _history = _history.where((record) => !record.isFeed).toList();
+      await _save();
+    });
+    return _queue;
+  }
+
+  /// Registra un logro desbloqueado en el historial.
+  Future<void> addAchievement({required String title, required String body}) {
+    _queue = _queue.then((_) async {
+      final now = _clock();
+      _history = [
+        ..._history,
+        NotificationRecord(
+          notificationId: 0,
+          taskId: null,
+          title: title,
+          body: body,
+          at: now,
+          status: NotificationStatus.achievement,
+          updatedAt: now,
+        ),
+      ];
+      await _save();
+    });
+    return _queue;
+  }
+
   Future<void> _reconcile(List<Task> tasks) async {
     final now = _clock();
     if (!_started) {
@@ -258,14 +404,16 @@ class NotificationService extends ChangeNotifier {
       // Al abrir una sesión el sistema puede tener avisos de otra sesión:
       // se limpian y se vuelve a programar solo lo de esta.
       await scheduler.cancelAll();
-      // Las que ya pasaron se marcan como alcanzadas; el resto se retira del
-      // historial y se vuelve a añadir abajo si sigue vigente.
+      // Las que ya pasaron pasan al historial; el resto se retira y se vuelve
+      // a añadir abajo si sigue vigente.
       _history = [
         for (final record in _history)
           if (record.status != NotificationStatus.scheduled)
             record
           else if (!record.at.isAfter(now))
-            record.copyWith(status: NotificationStatus.reached, updatedAt: now),
+            record.notificationId == overdueMorningId
+                ? record.copyWith(status: NotificationStatus.overdueNotice, updatedAt: now)
+                : record.copyWith(status: NotificationStatus.reached, updatedAt: now),
       ];
     }
 
@@ -274,16 +422,16 @@ class NotificationService extends ChangeNotifier {
       final id = task.id;
       final start = task.scheduledStart;
       if (id == null || start == null || !task.isActive || !start.isAfter(now)) continue;
-      // Los eventos avisan un poco antes para poder llegar; las tareas, al empezar.
-      final early = start.subtract(eventLeadTime);
-      desired[idFor(id)] = (task, task.isEvent && early.isAfter(now) ? early : start);
+      // Avisa unos minutos antes para poder prepararse; si ya no hay tiempo, al empezar.
+      final early = start.subtract(leadTime);
+      desired[idFor(id)] = (task, early.isAfter(now) ? early : start);
     }
 
     final next = <NotificationRecord>[];
     final active = <int, NotificationRecord>{};
     for (final record in _history) {
-      if (record.status != NotificationStatus.scheduled) {
-        next.add(record);
+      if (record.status != NotificationStatus.scheduled || record.notificationId == overdueMorningId) {
+        if (record.notificationId != overdueMorningId || record.status != NotificationStatus.scheduled) next.add(record);
         continue;
       }
       final wanted = desired[record.notificationId];
@@ -301,44 +449,72 @@ class NotificationService extends ChangeNotifier {
     if (scheduler.supportsScheduling) {
       for (final entry in desired.entries) {
         if (active.containsKey(entry.key)) continue;
-        final (task, start) = entry.value;
-        await scheduler.schedule(
-          id: entry.key,
-          title: task.isEvent ? 'Evento: ${task.title}' : 'Tarea: ${task.title}',
-          body: _body(task, task.scheduledStart ?? start),
-          at: start,
-        );
+        final (task, at) = entry.value;
+        final title = task.isEvent ? 'Evento: ${task.title}' : 'Tarea: ${task.title}';
+        final body = _body(task, task.scheduledStart!);
+        await scheduler.schedule(id: entry.key, title: title, body: body, at: at, payload: task.id);
         next.add(NotificationRecord(
           notificationId: entry.key,
           taskId: task.id,
           title: task.title,
-          at: start,
+          body: body,
+          at: at,
           status: NotificationStatus.scheduled,
           updatedAt: now,
         ));
       }
 
-      final overdue = tasks.where((task) => task.isOverdueAt(now)).toList();
+      // Lo que ya quedó atrasado (de días anteriores): un aviso al día.
+      final overdue = tasks.where((task) => task.isPastDueAt(now)).toList();
       final today = '${now.year}-${now.month}-${now.day}';
       if (overdue.isNotEmpty && await storage.read(overdueDayKey) != today) {
-        await scheduler.showNow(
-          id: overdueNoticeId,
-          title: overdue.length == 1 ? 'Tienes 1 tarea atrasada' : 'Tienes ${overdue.length} tareas atrasadas',
-          body: overdue.take(3).map((task) => task.title).join(' · '),
-        );
+        final title = overdue.length == 1 ? 'Tienes 1 actividad atrasada' : 'Tienes ${overdue.length} actividades atrasadas';
+        final body = overdue.take(3).map((task) => task.title).join(' · ');
+        await scheduler.showNow(id: overdueNoticeId, title: title, body: body, payload: overdue.length == 1 ? overdue.single.id : null);
         await storage.write(overdueDayKey, today);
         next.add(NotificationRecord(
           notificationId: overdueNoticeId,
-          taskId: null,
-          title: '${overdue.length} atrasada${overdue.length == 1 ? '' : 's'}',
+          taskId: overdue.length == 1 ? overdue.single.id : null,
+          title: title,
+          body: body,
           at: now,
           status: NotificationStatus.overdueNotice,
+          updatedAt: now,
+        ));
+      }
+
+      // Lo de hoy que siga abierto se pregunta mañana a primera hora, aunque la
+      // app esté cerrada.
+      await scheduler.cancel(overdueMorningId);
+      final tomorrow = DateTime(now.year, now.month, now.day + 1, overdueMorningHour);
+      final pendingToday = tasks.where((task) => task.isActive && !task.isPastDueAt(now) && task.isPastDueAt(tomorrow)).toList();
+      if (pendingToday.isNotEmpty) {
+        final title = pendingToday.length == 1 ? '¿Pudiste hacer «${pendingToday.single.title}»?' : '${pendingToday.length} actividades de ayer siguen abiertas';
+        final body = pendingToday.length == 1 ? 'Cuéntame qué pasó para reorganizarla.' : pendingToday.take(3).map((task) => task.title).join(' · ');
+        await scheduler.schedule(
+          id: overdueMorningId,
+          title: title,
+          body: body,
+          at: tomorrow,
+          payload: pendingToday.length == 1 ? pendingToday.single.id : null,
+        );
+        next.add(NotificationRecord(
+          notificationId: overdueMorningId,
+          taskId: pendingToday.length == 1 ? pendingToday.single.id : null,
+          title: title,
+          body: body,
+          at: tomorrow,
+          status: NotificationStatus.scheduled,
           updatedAt: now,
         ));
       }
     }
 
     _history = next.length > maxHistory ? next.sublist(next.length - maxHistory) : next;
+    await _save();
+  }
+
+  Future<void> _save() async {
     await storage.write(historyKey, jsonEncode(_history.map((r) => r.toJson()).toList()));
     notifyListeners();
   }

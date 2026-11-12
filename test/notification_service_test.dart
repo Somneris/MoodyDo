@@ -14,18 +14,26 @@ class FakeScheduler implements NotificationScheduler {
   @override
   final bool supportsScheduling;
   final Map<int, (String, DateTime)> scheduled = {};
+  final Map<int, String?> payloads = {};
   final List<String> shown = [];
   int scheduleCalls = 0;
   int cancelAllCalls = 0;
 
+  /// Lo programado para actividades (sin el aviso de la mañana siguiente).
+  Map<int, (String, DateTime)> get tasks => {
+    for (final entry in scheduled.entries)
+      if (entry.key != NotificationService.overdueMorningId) entry.key: entry.value,
+  };
+
   @override
-  Future<void> schedule({required int id, required String title, required String body, required DateTime at}) async {
-    scheduleCalls++;
+  Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload}) async {
+    if (id != NotificationService.overdueMorningId) scheduleCalls++;
     scheduled[id] = (title, at);
+    payloads[id] = payload;
   }
 
   @override
-  Future<void> showNow({required int id, required String title, required String body}) async => shown.add(title);
+  Future<void> showNow({required int id, required String title, required String body, String? payload}) async => shown.add(title);
 
   @override
   Future<void> cancel(int id) async => scheduled.remove(id);
@@ -56,7 +64,7 @@ void main() {
   NotificationService service(FakeScheduler scheduler, MemoryStorage storage) =>
       NotificationService(scheduler: scheduler, storage: storage, clock: () => now);
 
-  test('schedules each future item once at its start time', () async {
+  test('schedules each future item once, 10 minutes before it starts, with its id', () async {
     final scheduler = FakeScheduler();
     final notifications = service(scheduler, MemoryStorage());
     final agenda = [task('a', hour: 9), task('b', hour: 14, event: true)];
@@ -64,16 +72,33 @@ void main() {
     await notifications.reconcile(agenda);
     await notifications.reconcile(agenda);
 
-    expect(scheduler.scheduled.length, 2);
+    expect(scheduler.tasks.length, 2);
     expect(scheduler.scheduleCalls, 2, reason: 'conciliar de nuevo no duplica');
-    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 9));
+    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 8, 50));
     expect(scheduler.scheduled[NotificationService.idFor('b')]!.$1, startsWith('Evento'));
-    expect(
-      scheduler.scheduled[NotificationService.idFor('b')]!.$2,
-      DateTime(2026, 11, 2, 13, 45),
-      reason: 'un evento próximo avisa antes de empezar',
-    );
+    expect(scheduler.scheduled[NotificationService.idFor('b')]!.$2, DateTime(2026, 11, 2, 13, 50));
+    expect(scheduler.payloads[NotificationService.idFor('a')], 'a', reason: 'tocarla abre la actividad');
     expect(notifications.upcomingCount, 2);
+  });
+
+  test('with less than 10 minutes left it alerts at the start', () async {
+    now = DateTime(2026, 11, 2, 8, 55);
+    final scheduler = FakeScheduler();
+    await service(scheduler, MemoryStorage()).reconcile([task('a', hour: 9)]);
+    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 9));
+  });
+
+  test('what is still open today is asked about the next morning, even with the app closed', () async {
+    final scheduler = FakeScheduler();
+    final notifications = service(scheduler, MemoryStorage());
+    await notifications.reconcile([task('a', hour: 9), task('later', hour: 9, day: 3)]);
+    final morning = scheduler.scheduled[NotificationService.overdueMorningId]!;
+    expect(morning.$2, DateTime(2026, 11, 3, 9));
+    expect(morning.$1, '¿Pudiste hacer «Tarea a»?');
+    expect(scheduler.payloads[NotificationService.overdueMorningId], 'a');
+
+    await notifications.reconcile([task('a', hour: 9, done: true)]);
+    expect(scheduler.scheduled.containsKey(NotificationService.overdueMorningId), isFalse, reason: 'ya no hay nada abierto');
   });
 
   test('changing the time format rewrites pending alerts without duplicating them', () async {
@@ -84,9 +109,8 @@ void main() {
     addTearDown(() => TimeFormat.use24Hours = true);
     TimeFormat.use24Hours = false;
     await notifications.refreshTexts(agenda);
-    expect(scheduler.scheduled.length, 1);
+    expect(scheduler.tasks.length, 1);
     expect(notifications.upcomingCount, 1);
-    expect(notifications.history.where((r) => r.status == NotificationStatus.scheduled), hasLength(1));
   });
 
   test('notes, all-day events and closed activities do not schedule an alert', () async {
@@ -97,7 +121,7 @@ void main() {
       Task(id: 'dia', title: 'Todo el día', type: TaskType.event, allDay: true, scheduledDate: DateTime(2026, 11, 2)),
       task('cancelada', hour: 9).copyWith(resolution: TaskResolution.cancelled),
     ]);
-    expect(scheduler.scheduled, isEmpty);
+    expect(scheduler.tasks, isEmpty);
   });
 
   test('updates when the time changes and cancels when completed or deleted', () async {
@@ -106,7 +130,7 @@ void main() {
     await notifications.reconcile([task('a', hour: 9), task('b', hour: 10)]);
 
     await notifications.reconcile([task('a', hour: 11), task('b', hour: 10, done: true)]);
-    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 11));
+    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 10, 50));
     expect(scheduler.scheduled.containsKey(NotificationService.idFor('b')), isFalse);
 
     await notifications.reconcile(const []);
@@ -124,10 +148,10 @@ void main() {
       Task(id: 'no-time', title: 'Sin hora'),
       Task(id: 'date-only', title: 'Solo fecha', scheduledDate: DateTime(2026, 11, 3)),
     ]);
-    expect(scheduler.scheduled, isEmpty);
+    expect(scheduler.tasks, isEmpty);
   });
 
-  test('marks reached notifications and keeps the history across restarts', () async {
+  test('reached alerts move to the history, keep across restarts and can be read and cleared', () async {
     final storage = MemoryStorage();
     final first = FakeScheduler();
     await service(first, storage).reconcile([task('a', hour: 9)]);
@@ -137,8 +161,29 @@ void main() {
     final restarted = service(second, storage);
     await restarted.reconcile([task('a', hour: 9)]);
     expect(second.cancelAllCalls, 1, reason: 'limpia avisos de otra sesión al iniciar');
-    expect(restarted.history.single.status, NotificationStatus.reached);
-    expect(second.scheduled, isEmpty);
+    final reached = restarted.feed.single;
+    expect(reached.status, NotificationStatus.reached);
+    expect(reached.taskId, 'a');
+    expect(second.tasks, isEmpty);
+    expect(restarted.unreadCount, 1);
+
+    await restarted.addAchievement(title: 'Logro: Primer paso', body: 'Completaste tu primera tarea.');
+    expect(restarted.feed.first.status, NotificationStatus.achievement, reason: 'lo más reciente primero');
+    expect(restarted.unreadCount, 2);
+    await restarted.markAllRead();
+    expect(restarted.unreadCount, 0);
+    await restarted.clearFeed();
+    expect(restarted.feed, isEmpty);
+  });
+
+  test('refreshing moves alerts whose time came to the history', () async {
+    final scheduler = FakeScheduler();
+    final notifications = service(scheduler, MemoryStorage());
+    await notifications.reconcile([task('a', hour: 9)]);
+    expect(notifications.feed, isEmpty);
+    now = DateTime(2026, 11, 2, 9, 5);
+    await notifications.refreshReached();
+    expect(notifications.feed.single.taskId, 'a');
   });
 
   test('overdue notice at most once per local day', () async {
@@ -147,7 +192,7 @@ void main() {
     final overdue = Task(id: 'late', title: 'Informe atrasado', deadline: DateTime(2026, 10, 28));
     await service(scheduler, storage).reconcile([overdue]);
     await service(scheduler, storage).reconcile([overdue]);
-    expect(scheduler.shown, ['Tienes 1 tarea atrasada']);
+    expect(scheduler.shown, ['Tienes 1 actividad atrasada']);
 
     now = DateTime(2026, 11, 3, 8);
     await service(scheduler, storage).reconcile([overdue]);
@@ -162,8 +207,9 @@ void main() {
     expect(notifications.supported, isFalse);
   });
 
-  test('ids are stable and never collide with the overdue notice', () {
+  test('ids are stable and never collide with the overdue notices', () {
     expect(NotificationService.idFor('x'), NotificationService.idFor('x'));
     expect(NotificationService.idFor('x'), isNot(NotificationService.overdueNoticeId));
+    expect(NotificationService.idFor('x'), isNot(NotificationService.overdueMorningId));
   });
 }

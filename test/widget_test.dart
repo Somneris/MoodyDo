@@ -29,6 +29,7 @@ import 'package:moodydo/screens/tutorial_screen.dart';
 import 'package:moodydo/widgets/ui_kit.dart';
 import 'package:moodydo/services/category_style.dart';
 import 'package:moodydo/widgets/sheets.dart';
+import 'package:moodydo/services/notification_service.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
@@ -1110,12 +1111,46 @@ void main() {
     expect(prefs.themeMode, ThemeMode.dark);
   });
 
+  testWidgets('tapping a notification opens its activity', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.addScheduled(title: 'Clase avisada');
+    await _pumpApp(tester, harness);
+    final id = (await harness.tasks.loadTasks()).single.id!;
+    NotificationTaps.add(id);
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskDetailPanel), findsOneWidget);
+    expect(find.text('Clase avisada'), findsWidgets);
+  });
+
+  testWidgets('a new achievement is celebrated, dated and can be opened', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.addScheduled();
+    await _pumpApp(tester, harness);
+    expect(find.byKey(const ValueKey('achievement-celebration')), findsNothing);
+
+    await tester.tap(find.byTooltip('Completar tarea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('feeling-good')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('achievement-celebration')), findsOneWidget);
+    expect(find.text('Primer paso'), findsOneWidget);
+    final unlocked = (await harness.profiles.loadProfile())!.history.achievementsUnlocked;
+    expect(unlocked['first-task'], '2026-10-19', reason: 'se conserva el día');
+    await tester.tap(find.byKey(const ValueKey('achievement-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Racha y logros'), findsOneWidget);
+  });
+
   testWidgets('the header bell opens the notifications history', (tester) async {
     final harness = _Harness();
     await harness.ready();
     await _pumpApp(tester, harness);
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notifications-drawer')), findsOneWidget, reason: 'panel lateral, no una ventana');
     expect(find.text('Notificaciones'), findsWidgets);
   });
 
