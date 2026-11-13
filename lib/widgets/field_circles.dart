@@ -1,7 +1,7 @@
 // Qué hace: Variables de la barra de creación como círculos pequeños: cuándo,
 //   categoría, prioridad y cómo te sientes primero; duración, energía y, en
 //   eventos, si se mueve, aparte y en gris.
-// Usado por: widgets/input_bar.dart
+// Usado por: widgets/input_bar.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Tocar un círculo despliega sus opciones debajo; al elegir se vuelve una

@@ -14,10 +14,10 @@
 //   widgets/field_circles.dart, widgets/home_components.dart,
 //   widgets/input_bar.dart, widgets/leaf_logo.dart, widgets/month_agenda.dart,
 //   widgets/moody_dialogs.dart, widgets/moody_leaf.dart,
-//   widgets/notifications_panel.dart, widgets/preference_editors.dart,
-//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
-//   widgets/sheets.dart, widgets/sync_section.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart, widgets/ui_kit.dart
+//   widgets/notifications_panel.dart, widgets/plan_cards.dart,
+//   widgets/preference_editors.dart, widgets/recommendation_panel.dart,
+//   widgets/routine_editor.dart, widgets/sheets.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/material.dart';
 

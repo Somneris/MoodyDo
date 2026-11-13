@@ -37,15 +37,11 @@ void main() {
     await tester.pumpWidget(MoodyDo(deviceStorage: storage, clock: () => now, ambientMotion: false));
     await tester.pumpAndSettle();
     DateTime? previous = DateTime(2026, 10, 19, 10);
-    const hours = [11, 13, 15];
-    for (var i = 0; i < hours.length; i++) {
+    for (var i = 0; i < 3; i++) {
       final id = (await TaskRepository(storage: scoped).loadTasks()).single.id;
       await tester.tap(find.byKey(ValueKey('task-$id')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detail-reschedule')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('plan-when')), 'hoy a las ${hours[i]}');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
@@ -58,7 +54,6 @@ void main() {
       expect(tasks, hasLength(1), reason: 'sin duplicados en la iteración $i');
       expect(tasks.single.title, 'Recomendada');
       expect(tasks.single.scheduledStart, isNot(previous), reason: 'cambió de horario');
-      expect(tasks.single.scheduledHour, hours[i]);
       expect(tasks.single.rescheduleCount, i + 1);
       expect(tester.takeException(), isNull);
       previous = tasks.single.scheduledStart;

@@ -2,7 +2,7 @@
 //   agenda, la carga del día, la energía y la memoria, y devuelve avisos breves y
 //   hasta tres opciones viables.
 // Usado por: screens/flows.dart, state/app_controller.dart,
-//   widgets/recommendation_panel.dart
+//   widgets/recommendation_panel.dart, widgets/task_sheets.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
@@ -302,6 +302,32 @@ class PlanAdvisor {
     return _explained(decision, sized, agenda, profile, now, energyState);
   }
 
+  /// Para una actividad que la persona ubicó por su cuenta: la opción del
+  /// algoritmo si es claramente mejor (al menos [PlanExplainer.noticeableGap]
+  /// puntos), con la explicación del horario actual comparado. `null` si lo
+  /// elegido ya está bien.
+  PlanOption? betterThan({
+    required Task task,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final start = task.scheduledStart;
+    if (start == null || !task.isActive || task.isEvent || start.isBefore(now)) return null;
+    final memory = CategoryMemory(profile);
+    final sized = task.hasKnownDuration ? task : task.copyWith(durationMinutes: memory.suggestedDuration(task.category) ?? nominalMinutes);
+    final others = agenda.where((other) => other.id != task.id && other.isActive).toList();
+    final slot = AvailableSlot(start: start, end: start.add(Duration(minutes: sized.durationMinutes!)));
+    final scoring = sized.withoutSchedule().copyWith(preferredStartAt: start);
+    final current = scorer.score(task: scoring, slot: slot, profile: profile, agenda: others, now: now, energyState: energyState);
+    final decision = evaluate(draft: task.withoutSchedule().copyWith(preferredStartAt: start), agenda: agenda, profile: profile, now: now, energyState: energyState);
+    final best = decision.best;
+    if (best == null || best.slot == null || best.slot!.start == start) return null;
+    if (best.explanation!.score - current.score < PlanExplainer.noticeableGap) return null;
+    return best;
+  }
+
   /// Añade a cada opción su explicación y, a las que quedan claramente por
   /// debajo de la mejor, en qué pierden.
   PlanDecision _explained(PlanDecision decision, Task draft, Iterable<Task> agenda, UserProfile profile, DateTime now, EnergyState? energyState) {
@@ -327,12 +353,16 @@ class PlanAdvisor {
     }
     final scored = explained.where((option) => option.explanation != null).toList();
     final best = scored.reduce((a, b) => a.explanation!.score >= b.explanation!.score ? a : b);
-    final withComparison = [
-      for (final option in explained)
-        option.explanation == null || identical(option, best)
-            ? option
-            : option.withExplanation(option.explanation!.withComparison(explainer.compare(option.explanation!, best.explanation!))),
-    ];
+    final withComparison = <PlanOption>[];
+    for (final option in explained) {
+      if (option.explanation == null || identical(option, best)) {
+        withComparison.add(option);
+        continue;
+      }
+      final explanation = option.explanation!.withComparison(explainer.compare(option.explanation!, best.explanation!));
+      final keep = option.outsideHours != null || option.kind == PlanOptionKind.moveFlexible;
+      withComparison.add(option.withExplanation(explanation, reason: keep ? option.reason : explainer.contrast(explanation, best.explanation!, option.slot!, best.slot!)));
+    }
     return decision.withOptions(withComparison);
   }
 

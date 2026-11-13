@@ -16,7 +16,7 @@
 //   state/app_controller.dart, sync/sync_service.dart,
 //   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
 //   widgets/field_circles.dart, widgets/home_components.dart,
-//   widgets/input_bar.dart, widgets/moody_dialogs.dart,
+//   widgets/input_bar.dart, widgets/moody_dialogs.dart, widgets/plan_cards.dart,
 //   widgets/recommendation_panel.dart, widgets/task_fields.dart,
 //   widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)

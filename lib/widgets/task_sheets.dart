@@ -1,19 +1,26 @@
-// Qué hace: Panel de detalles de una tarea, evento o nota: se edita en el sitio y
-//   ofrece completar, reprogramar, planificar o eliminar.
+// Qué hace: Detalle de una tarea, evento o nota con el mismo aspecto que la barra:
+//   título centrado, círculos editables y quién eligió el horario (MoodyDo con su
+//   porqué, o la persona con lo que MoodyDo propondría).
 // Usado por: screens/flows.dart
-// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
-//   widgets/sheets.dart, widgets/task_fields.dart, widgets/ui_kit.dart
-// Notas: No guarda nada; devuelve la acción a flows.dart.
+// Depende de: algorithm/plan_advisor.dart, models/task.dart,
+//   services/time_format.dart, theme/app_theme.dart, widgets/field_circles.dart,
+//   widgets/plan_cards.dart, widgets/sheets.dart, widgets/task_fields.dart,
+//   widgets/ui_kit.dart
+// Notas: Con cambios aparecen Guardar y Deshacer cambios; devuelve la acción a
+//   flows.dart.
 import 'package:flutter/material.dart';
 
+import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../services/time_format.dart';
 import '../theme/app_theme.dart';
+import 'field_circles.dart';
+import 'plan_cards.dart';
 import 'sheets.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
 
-enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete, goHome, goCalendar }
+enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete }
 
 /// Resultado del panel de detalles: la acción y la tarea con las ediciones.
 class TaskDetailResult {
@@ -32,15 +39,17 @@ class TaskDetailResult {
 /// muestran en gris. Nada se guarda hasta pulsar "Guardar" (o una acción que
 /// guarda primero las ediciones).
 class TaskDetailPanel extends StatefulWidget {
-  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false});
+  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false, this.better});
 
   final Task task;
   final DateTime? now;
   final List<String> categories;
 
-  /// Se acaba de crear: se muestra para comprobar que todo quedó bien, con
-  /// accesos al Home y al Calendario.
+  /// Se acaba de crear: se muestra para comprobar que todo quedó bien.
   final bool justCreated;
+
+  /// Si la persona eligió el horario y MoodyDo ve uno claramente mejor.
+  final PlanOption? better;
 
   @override
   State<TaskDetailPanel> createState() => _TaskDetailPanelState();
@@ -51,7 +60,16 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
   late final _title = TextEditingController(text: widget.task.title);
   late final _description = TextEditingController(text: widget.task.description ?? '');
   bool _confirmDelete = false;
+  bool _durationUnknown = false;
   String? _error;
+
+  /// Vuelve a como estaba al abrir.
+  void _undo() => setState(() {
+    _draft = widget.task;
+    _title.text = widget.task.title;
+    _description.text = widget.task.description ?? '';
+    _error = null;
+  });
 
   @override
   void dispose() {
@@ -110,36 +128,38 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     final moody = context.moody;
     final task = _current;
     final edited = _edited;
+    final kindColor = task.isNote ? AppColors.amber : (task.isEvent ? AppColors.electricBlue : AppColors.leafDeep);
+    final status = switch (task.status) {
+      TaskStatus.completed => task.isEvent ? 'Asististe' : 'Completada',
+      TaskStatus.notDone => task.isEvent ? 'No asististe' : 'No realizada',
+      TaskStatus.cancelled => 'Cancelada',
+      _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
+    };
     return SheetScaffold(
       title: task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea'),
-      subtitle: switch (task.status) {
-        TaskStatus.completed => task.isEvent ? 'Asististe' : 'Completada',
-        TaskStatus.notDone => task.isEvent ? 'No asististe' : 'No realizada',
-        TaskStatus.cancelled => 'Cancelada',
-        _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
-      },
-      actions: widget.justCreated && !_confirmDelete && !edited
-          ? [
-              TextButton.icon(
-                key: const ValueKey('detail-go-calendar'),
-                onPressed: () => _finish(TaskDetailAction.goCalendar),
-                icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                label: const Text('Ver en calendario'),
-              ),
-              FilledButton.icon(
-                key: const ValueKey('detail-go-home'),
-                onPressed: () => _finish(TaskDetailAction.goHome),
-                icon: const Icon(Icons.home_rounded, size: 18),
-                label: const Text('Ir al inicio'),
-              ),
-            ]
-          : _confirmDelete
+      subtitle: status,
+      actions: _confirmDelete
           ? [
               TextButton(onPressed: () => setState(() => _confirmDelete = false), child: const Text('Conservar')),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.red),
                 onPressed: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, widget.task)),
                 child: const Text('Eliminar definitivamente'),
+              ),
+            ]
+          : edited
+          // Con cambios: guardarlos o volver a como estaba.
+          ? [
+              TextButton.icon(
+                key: const ValueKey('detail-undo'),
+                onPressed: _undo,
+                icon: const Icon(Icons.undo_rounded, size: 18),
+                label: const Text('Deshacer cambios'),
+              ),
+              FilledButton(
+                key: const ValueKey('detail-save'),
+                onPressed: () => _finish(TaskDetailAction.save),
+                child: const Text('Guardar'),
               ),
             ]
           : [
@@ -163,13 +183,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                     icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('Reprogramar'),
                   ),
-                if (edited)
-                  FilledButton(
-                    key: const ValueKey('detail-save'),
-                    onPressed: () => _finish(TaskDetailAction.save),
-                    child: const Text('Guardar'),
-                  )
-                else if (task.isClosed)
+                if (task.isClosed)
                   FilledButton.icon(
                     onPressed: () => _finish(TaskDetailAction.reopen),
                     icon: const Icon(Icons.undo_rounded, size: 18),
@@ -186,22 +200,25 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
             ],
       children: [
         if (widget.justCreated)
-          Container(
-            key: const ValueKey('detail-created'),
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: AppSurfaces.tonal(AppColors.leaf, radius: 14, alpha: 0.12),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.leafDeep, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _createdSummary(task),
-                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+          Center(
+            child: Container(
+              key: const ValueKey('detail-created'),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: AppSurfaces.tonal(AppColors.leaf, radius: 14, alpha: 0.14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: AppColors.leafDeep, size: 16),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      _createdSummary(task),
+                      style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         if (_confirmDelete)
@@ -209,23 +226,49 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               '¿Eliminar "${widget.task.title}"? Esta acción no se puede deshacer.',
+              textAlign: TextAlign.center,
               style: AppText.body.copyWith(color: AppColors.red),
             ),
           ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(task.isNote ? Icons.sticky_note_2_rounded : (task.isEvent ? Icons.event_rounded : Icons.check_circle_outline_rounded), size: 15, color: kindColor),
+          ],
+        ),
         TextField(
           key: const ValueKey('detail-title'),
           controller: _title,
           onChanged: (_) => setState(() {}),
+          textAlign: TextAlign.center,
           textCapitalization: TextCapitalization.sentences,
-          style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 18),
-          decoration: const InputDecoration(isDense: true, hintText: 'Título'),
+          maxLines: null,
+          style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 20),
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'Título',
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+          ),
         ),
+        if (!task.isNote && task.scheduledStart != null)
+          Text(
+            '${TaskLabels.day(task.scheduledStart!, today: widget.now)} · ${TimeFormat.clock(task.scheduledStart!)}'
+            '${task.scheduledEnd != null && task.hasKnownDuration ? '–${TimeFormat.clock(task.scheduledEnd!)}' : ''}',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700),
+          ),
         const SizedBox(height: 10),
         if (!task.isNote || _error != null) ...[
-          TaskFieldsEditor(
+          FieldCircles(
+            key: const ValueKey('detail-fields'),
             task: _draft,
             now: widget.now,
             categories: widget.categories,
+            durationUnknown: _durationUnknown,
+            onDurationUnknown: (value) => setState(() => _durationUnknown = value),
             missing: _error == null ? const {} : {?_missingGroup(task)},
             onChanged: (field, updated) => setState(() {
               _draft = applyTaskField(_draft, updated, field);
@@ -240,30 +283,22 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           onChanged: (_) => setState(() {}),
           minLines: 1,
           maxLines: 3,
+          textAlign: TextAlign.center,
           textCapitalization: TextCapitalization.sentences,
           style: AppText.body.copyWith(color: moody.textPrimary),
           decoration: InputDecoration(
             isDense: true,
-            hintText: 'Sin descripción',
+            hintText: 'Añade una descripción',
             hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
           ),
         ),
-        if (task.aiReason != null && task.aiReason!.trim().isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: AppSurfaces.tonal(AppColors.cyan, radius: 14, alpha: 0.1),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.cyan),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(task.aiReason!, style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 13)),
-                ),
-              ],
-            ),
-          ),
+        if (!task.isNote && task.scheduledStart != null) ...[
+          const SizedBox(height: 8),
+          _Origin(task: widget.task, better: widget.better, now: widget.now),
         ],
         if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
           const SizedBox(height: 8),
@@ -279,15 +314,77 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               if (task.actualDurationMinutes != null) '${task.actualDurationMinutes} min reales',
               if (task.actualSatisfaction != null) 'satisfacción ${task.actualSatisfaction}/5',
             ].join(' · '),
+            textAlign: TextAlign.center,
             style: AppText.caption.copyWith(color: moody.textSecondary),
           ),
         ],
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: AppText.caption.copyWith(color: AppColors.red)),
+            child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
           ),
       ],
+    );
+  }
+}
+
+/// Quién eligió el horario: MoodyDo (con su porqué) o la persona (y, si MoodyDo
+/// ve algo claramente mejor, qué propondría y por qué).
+class _Origin extends StatelessWidget {
+  const _Origin({required this.task, required this.better, required this.now});
+
+  final Task task;
+  final PlanOption? better;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final byAlgorithm = task.generatedByAlgorithm;
+    final reason = task.aiReason?.trim();
+    return Container(
+      key: const ValueKey('detail-origin'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (byAlgorithm ? AppColors.leaf : AppColors.electricBlue).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(byAlgorithm ? Icons.auto_awesome_rounded : Icons.person_rounded, size: 16, color: byAlgorithm ? AppColors.leafDeep : AppColors.electricBlue),
+              const SizedBox(width: 6),
+              Text(
+                byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
+                style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          if (byAlgorithm && reason != null && reason.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(reason, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5)),
+          ],
+          if (!byAlgorithm && better != null && better!.slot != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Si yo lo hubiera elegido, te propondría:',
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+            ),
+            const SizedBox(height: 6),
+            TaskPreviewCard(task: task, start: better!.slot!.start, end: better!.slot!.end, today: now, highlight: true, badge: 'MoodyDo'),
+            const SizedBox(height: 4),
+            Text(
+              better!.reason,
+              key: const ValueKey('detail-better-reason'),
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 12.5),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -298,8 +395,9 @@ Future<TaskDetailResult?> showTaskDetail(
   DateTime? now,
   List<String> categories = const [],
   bool justCreated = false,
+  PlanOption? better,
 }) => showMoodyDialog<TaskDetailResult>(
   context,
   maxWidth: 480,
-  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated),
+  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better),
 );

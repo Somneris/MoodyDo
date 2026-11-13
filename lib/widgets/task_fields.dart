@@ -3,7 +3,7 @@
 //   pequeñas de selección.
 // Usado por: screens/profile_screen.dart, widgets/day_timeline.dart,
 //   widgets/field_circles.dart, widgets/input_bar.dart, widgets/moody_dialogs.dart,
-//   widgets/preference_editors.dart, widgets/recommendation_panel.dart,
+//   widgets/plan_cards.dart, widgets/preference_editors.dart,
 //   widgets/routine_editor.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart

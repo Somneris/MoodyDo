@@ -594,6 +594,29 @@ class AppController extends ChangeNotifier {
     energyState: energyState,
   );
 
+  /// Lo que MoodyDo propondría para una actividad ubicada a mano, si es
+  /// claramente mejor.
+  PlanOption? betterSlotFor(Task task) => planAdvisor.betterThan(
+    task: task,
+    agenda: _tasks,
+    profile: _profile,
+    now: now,
+    energyState: energyState,
+  );
+
+  /// Opciones alrededor de un día elegido en el calendario.
+  PlanDecision planDecisionAround(Task draft, DateTime day) => planAdvisor.evaluateAround(
+    draft: draft,
+    day: day,
+    agenda: _tasks,
+    profile: _profile,
+    now: now,
+    energyState: energyState,
+  );
+
+  /// Actividades activas de un día (para los puntos del calendario del panel).
+  int dayLoad(DateTime day) => tasksOn(day).where((task) => task.isActive).length;
+
   /// Aplica la opción elegida por el usuario y los movimientos que autorizó.
   /// Exige los datos de planificación y nunca mueve un compromiso fijo.
   Future<PlanOutcome> applyPlanOption(Task draft, PlanOption option) async {

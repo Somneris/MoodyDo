@@ -52,8 +52,14 @@ class AppFlows {
   }
 
   /// Envía el borrador al algoritmo y guarda lo que el usuario elija. Devuelve
-  /// `true` si quedó guardado. [askWhen] empieza preguntando cuándo (reprogramar).
-  static Future<bool> plan(BuildContext context, Task draft, {bool askWhen = false}) async {
+  /// `true` si quedó guardado. [startWithOptions] empieza en las opciones de
+  /// MoodyDo (reprogramar). [apply] reemplaza cómo se guarda la elección.
+  static Future<bool> plan(
+    BuildContext context,
+    Task draft, {
+    bool startWithOptions = false,
+    Future<PlanOutcome> Function(Task task, PlanOption option)? apply,
+  }) async {
     final controller = _controller(context);
     if (!controller.profileLoaded) {
       showResult(context, const ActionResult.error('Espera a que se cargue tu perfil.'));
@@ -64,10 +70,12 @@ class AppFlows {
     final choice = await showRecommendationPanel(
       context,
       task: draft,
-      askWhen: askWhen,
+      startWithOptions: startWithOptions,
       now: () => controller.now,
       decide: controller.planDecisionFor,
-      onApply: controller.applyPlanOption,
+      decideAround: controller.planDecisionAround,
+      dayLoad: controller.dayLoad,
+      onApply: apply ?? controller.applyPlanOption,
       onRejected: controller.recordPlanRejected,
     );
     if (choice == null || !context.mounted) return false;
@@ -151,7 +159,7 @@ class AppFlows {
       if (!await _confirmUnfix(context, task) || !context.mounted) return;
       draft = task.copyWith(schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable);
     }
-    await plan(context, draft, askWhen: true);
+    await plan(context, draft, startWithOptions: true);
   }
 
   /// Panel de energía: decir cómo se siente o registrar un descanso.
@@ -253,38 +261,52 @@ class AppFlows {
     }
   }
 
+  /// «¿La hiciste?». Reagendar no cambia nada hasta elegir un horario nuevo:
+  /// si se cierra el panel sin elegir, vuelve la misma pregunta y la tarea
+  /// queda exactamente como estaba.
   static Future<void> _resolveOverdue(BuildContext context, Task task) async {
     final controller = _controller(context);
-    final answer = await showOverdueDialog(context, task);
-    if (answer == null || !context.mounted) return;
-    final result = await controller.resolveOverdue(task, answer);
-    if (!context.mounted) return;
-    showResult(context, result);
-    if (!result.ok) return;
-    if (answer == OverdueAnswer.done) {
-      Haptics.success();
-      unawaited(Sounds.play(AppSound.complete));
-    } else if (answer == OverdueAnswer.notDone) {
-      await plan(context, controller.taskById(task.id) ?? task, askWhen: true);
+    while (context.mounted) {
+      final answer = await showOverdueDialog(context, task);
+      if (answer == null || !context.mounted) return;
+      if (answer == OverdueAnswer.notDone) {
+        final saved = await plan(
+          context,
+          task,
+          startWithOptions: true,
+          apply: (draft, option) async {
+            final resolved = await controller.resolveOverdue(task, OverdueAnswer.notDone);
+            if (!resolved.ok) return PlanOutcome.error(resolved.message);
+            final fresh = controller.taskById(task.id) ?? task;
+            return controller.applyPlanOption(fresh, option);
+          },
+        );
+        if (saved || !context.mounted) return;
+        continue;
+      }
+      final result = await controller.resolveOverdue(task, answer);
+      if (!context.mounted) return;
+      showResult(context, result);
+      if (result.ok && answer == OverdueAnswer.done) {
+        Haptics.success();
+        unawaited(Sounds.play(AppSound.complete));
+      }
+      return;
     }
   }
 
   /// Abre el detalle de una tarea y ejecuta la acción elegida.
   static Future<void> openTask(BuildContext context, Task task, {bool justCreated = false, FlyTargets? targets}) async {
     final controller = _controller(context);
-    final navigation = targets ?? FlyTargets.maybeOf(context);
     final result = await showTaskDetail(
       context,
       controller.taskById(task.id) ?? task,
       now: controller.now,
       categories: controller.activeCategories,
       justCreated: justCreated,
+      better: (task.generatedByAlgorithm || justCreated) ? null : controller.betterSlotFor(controller.taskById(task.id) ?? task),
     );
     if (result == null || !context.mounted) return;
-    if (result.action == TaskDetailAction.goHome || result.action == TaskDetailAction.goCalendar) {
-      navigation?.onNavigate(result.action == TaskDetailAction.goHome ? 1 : 0);
-      return;
-    }
     var current = controller.taskById(task.id) ?? task;
     if (result.action == TaskDetailAction.delete) {
       final deleted = await controller.deleteTask(current);
@@ -298,7 +320,7 @@ class AppFlows {
       current = saved;
     }
     switch (result.action) {
-      case TaskDetailAction.save || TaskDetailAction.delete || TaskDetailAction.goHome || TaskDetailAction.goCalendar:
+      case TaskDetailAction.save || TaskDetailAction.delete:
         return;
       case TaskDetailAction.complete:
         await complete(context, current);

@@ -2,7 +2,7 @@
 //   energía proyectada, la franja productiva, el historial de la categoría, la
 //   carga del día y del siguiente, el límite y el equilibrio; y en qué pierde una
 //   opción frente a la mejor.
-// Usado por: algorithm/plan_advisor.dart
+// Usado por: algorithm/plan_advisor.dart, widgets/plan_cards.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/category_memory.dart, algorithm/slot_scorer.dart, models/task.dart,
 //   models/user_profile.dart, services/time_format.dart
@@ -307,7 +307,7 @@ class PlanExplainer {
         kind: FactKind.tomorrow,
         tone: FactTone.positive,
         text: 'Al día siguiente tienes ${tomorrow.length} actividades (${_hours(tomorrowMinutes)}): mejor adelantarlo.',
-        short: 'al día siguiente tienes mucho',
+        short: 'el día siguiente ya está cargado',
         weight: 5,
       ));
     }
@@ -377,6 +377,20 @@ class PlanExplainer {
     return reasons;
   }
 
+  /// Resumen de una opción que no es la mejor: qué la distingue de la
+  /// recomendada, para que las tres no digan lo mismo.
+  String contrast(SlotExplanation option, SlotExplanation best, AvailableSlot slot, AvailableSlot bestSlot) {
+    final bestPositive = {for (final fact in best.facts) if (fact.tone == FactTone.positive) fact.kind};
+    final bestNegative = {for (final fact in best.facts) if (fact.tone == FactTone.negative) fact.kind};
+    final own = option.facts.where((fact) => fact.tone == FactTone.positive && !bestPositive.contains(fact.kind)).map((fact) => fact.short).take(2).toList();
+    final worse = option.facts.where((fact) => fact.tone == FactTone.negative && !bestNegative.contains(fact.kind)).map((fact) => fact.short).firstOrNull;
+    final when = slot.start.isBefore(bestSlot.start) ? 'más temprano' : 'más tarde';
+    if (own.isNotEmpty && worse != null) return 'A favor: ${own.join(' y ')}. En contra: $worse.';
+    if (own.isNotEmpty) return 'Alternativa $when: ${own.join(' y ')}.';
+    if (worse != null) return 'Alternativa $when, aunque $worse.';
+    return 'Alternativa $when, con condiciones parecidas.';
+  }
+
   static String _summary(List<ExplanationFact> facts) {
     final positives = facts.where((fact) => fact.tone == FactTone.positive).take(2).map((fact) => fact.short).toList();
     if (positives.isEmpty) {
@@ -396,7 +410,7 @@ class PlanExplainer {
   static String _hours(int minutes) {
     if (minutes <= 0) return 'sin duración conocida';
     final hours = minutes / 60;
-    return hours < 1 ? '$minutes min' : '${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} h';
+    return hours < 1 ? '$minutes min' : '${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1).replaceAll('.', ',')} h';
   }
 
   static String _dayName(DateTime date) {

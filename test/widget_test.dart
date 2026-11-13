@@ -34,6 +34,7 @@ import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
 import 'package:moodydo/widgets/moody_leaf.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
+import 'package:moodydo/widgets/plan_cards.dart';
 import 'package:moodydo/widgets/task_sheets.dart';
 
 import 'support/memory_storage.dart';
@@ -413,7 +414,7 @@ void main() {
       expect(_mainFieldWidget(tester).focusNode!.hasFocus, isFalse);
     });
 
-    testWidgets('rescheduling asks when without opening it until the field is tapped', (tester) async {
+    testWidgets('rescheduling shows MoodyDo options and never opens the keyboard', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await harness.addScheduled(title: 'Lectura', hour: 15, flexibility: TaskSchedulingFlexibility.reprogrammable);
@@ -422,11 +423,10 @@ void main() {
       await tester.tap(find.text('Lectura'));
       await tester.pumpAndSettle();
       await _tapKey(tester, 'detail-reschedule');
-      expect(find.byKey(const ValueKey('plan-when')), findsOneWidget);
+      await _settlePlanning(tester);
+      expect(find.byKey(const ValueKey('option-choose-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-other-day')), findsOneWidget);
       expect(visible(tester), isFalse);
-      await tester.tap(find.byKey(const ValueKey('plan-when')));
-      await tester.pump();
-      expect(visible(tester), isTrue);
     });
 
     testWidgets('it opens when tapping the field and when creating from an empty space', (tester) async {
@@ -572,7 +572,7 @@ void main() {
       await _tapKey(tester, 'detail-plan');
       expect(find.text('Elige una categoría.'), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(TaskDetailPanel), matching: find.byKey(const ValueKey('category-row'))),
+        find.descendant(of: find.byType(TaskDetailPanel), matching: find.byKey(const ValueKey('field-category'))),
         findsOneWidget,
         reason: 'muestra los datos que faltan',
       );
@@ -851,9 +851,11 @@ void main() {
 
       expect(find.byKey(const ValueKey('detail-created')), findsOneWidget);
       expect(find.byType(TaskDetailPanel), findsOneWidget);
-      await _tapKey(tester, 'detail-go-calendar');
+      expect(find.byKey(const ValueKey('detail-go-calendar')), findsNothing, reason: 'basta con la X');
+      expect(find.text('Lo recomendó MoodyDo'), findsOneWidget, reason: 'dice quién eligió el horario');
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
       expect(find.byType(TaskDetailPanel), findsNothing);
-      expect(find.byKey(const ValueKey('active-section-Calendario')), findsOneWidget);
     });
   });
 
@@ -913,7 +915,7 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 15);
     });
 
-    testWidgets('23. rescheduling asks when, understands the answer and counts the move', (tester) async {
+    testWidgets('23. rescheduling to another day: the calendar, an opinion about that day and the move counted', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await harness.addScheduled(
@@ -926,17 +928,55 @@ void main() {
       await tester.tap(find.text('Lectura'));
       await tester.pumpAndSettle();
       await _tapKey(tester, 'detail-reschedule');
-      expect(find.text('¿Cuándo quieres hacer esta actividad?'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('plan-when')), 'mañana a las 10');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
       await _settlePlanning(tester);
+      await _tapKey(tester, 'plan-other-day');
+      expect(find.text('Mira tu calendario y dime qué día te gustaría.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('leaf-expression-question')), findsOneWidget);
+      await _tapKey(tester, 'plan-day-2026-10-21');
+      await _settlePlanning(tester);
+      expect(find.textContaining('El miércoles 21'), findsOneWidget, reason: 'opina sobre ese día');
       await tester.tap(find.byKey(const ValueKey('option-choose-0')));
       await tester.pumpAndSettle();
 
       final task = (await harness.tasks.loadTasks()).single;
-      expect(task.scheduledStart, DateTime(2026, 10, 20, 10));
+      expect([20, 21, 22], contains(task.scheduledDate!.day), reason: 'ese día o uno de al lado');
       expect(task.rescheduleCount, 1);
+    });
+
+    testWidgets('the recommended option explains why with real data and can be expanded', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await _pumpApp(tester, harness);
+
+      await _type(tester, 'Repasar apuntes');
+      await _fillRequired(tester);
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      expect(find.text('Recomendada'), findsOneWidget);
+      expect(find.textContaining('Conveniente por'), findsNothing);
+      await _tapKey(tester, 'option-why-0');
+      expect(find.byKey(const ValueKey('score-bars')), findsOneWidget);
+      expect(find.byKey(const ValueKey('option-choose-1')), findsNothing, reason: 'se ocultan las otras');
+      await _tapKey(tester, 'option-why-0');
+      expect(find.byKey(const ValueKey('score-bars')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a free requested time is confirmed with its preview card', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await _pumpApp(tester, harness);
+
+      await _type(tester, 'Repasar apuntes mañana a las 9');
+      await _fillRequired(tester);
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      expect(find.byKey(const ValueKey('plan-change')), findsOneWidget);
+      expect(find.byType(TaskPreviewCard), findsOneWidget);
+      await _tapKey(tester, 'plan-change');
+      await _settlePlanning(tester);
+      expect(find.byKey(const ValueKey('option-choose-0')), findsOneWidget);
+      expect(find.text('Recomendada'), findsOneWidget);
     });
   });
 
@@ -1123,6 +1163,52 @@ void main() {
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.status, TaskStatus.cancelled);
       expect(find.text('Vencida'), findsNothing);
+    });
+
+    testWidgets('choosing to reschedule an overdue task changes nothing until a new time is chosen', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Vencida',
+        category: 'Estudio',
+        importance: 2,
+        satisfaction: 3,
+        durationMinutes: 30,
+        scheduledDate: DateTime(2026, 10, 17),
+        scheduledHour: 10,
+        scheduledMinute: 0,
+        schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
+      ));
+      await _pumpApp(tester, harness);
+      final before = (await harness.tasks.loadTasks()).single;
+
+      await tester.scrollUntilVisible(find.text('Por resolver'), 200, scrollable: _homeScrollable());
+      await tester.drag(_homeScrollable(), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Completar tarea'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('overdue-not-done')));
+      await _settlePlanning(tester);
+      await _settlePlanning(tester);
+      expect(find.byKey(const ValueKey('option-choose-0')), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      var task = (await harness.tasks.loadTasks()).single;
+      expect(task.resolution, before.resolution, reason: 'nada cambió');
+      expect(task.reagendaCount, before.reagendaCount);
+      expect(find.text('¿Llegaste a realizarla?'), findsOneWidget, reason: 'vuelve la pregunta con sus tres opciones');
+
+      await tester.tap(find.byKey(const ValueKey('overdue-not-done')));
+      await _settlePlanning(tester);
+      await _settlePlanning(tester);
+      await tester.tap(find.byKey(const ValueKey('option-choose-0')));
+      await tester.pumpAndSettle();
+      task = (await harness.tasks.loadTasks()).single;
+      expect(task.reagendaCount, before.reagendaCount + 1, reason: 'reagendada solo al elegir horario');
+      expect(task.scheduledStart, isNotNull);
+      expect(task.isActive, isTrue);
     });
   });
 
