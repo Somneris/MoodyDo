@@ -495,13 +495,14 @@ void main() {
   });
 
   group('captura', () {
-    /// El selector de tipo aparece encima de la barra al enfocarla.
+    /// El tipo se elige con el botón de la izquierda: abre una píldora pequeña.
     Future<void> chooseKind(WidgetTester tester, String kind) async {
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField)));
+      await tester.tap(find.byKey(const ValueKey('type-toggle')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('type-selector')), findsOneWidget);
+      expect(find.byKey(const ValueKey('type-menu')), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('type-$kind')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('type-menu')), findsNothing, reason: 'se cierra al elegir');
     }
 
     Future<void> chooseFirstOption(WidgetTester tester) async {
@@ -626,7 +627,7 @@ void main() {
 
       await _type(tester, 'Ordenar la habitación');
       await _tapKey(tester, 'field-duration');
-      await _tapKey(tester, 'duration-none');
+      await _tapKey(tester, 'duration-clear');
       expect(
         find.descendant(of: find.byKey(const ValueKey('field-duration')), matching: find.text('No lo sé')),
         findsOneWidget,
@@ -761,25 +762,27 @@ void main() {
       await _tapKey(tester, 'satisfaction-hard');
 
       expect(_mainFieldWidget(tester).controller!.text, 'Repasar apuntes');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const ValueKey('field-energy')), matching: find.text('Mucha')), findsOneWidget);
+      expect(find.byTooltip('Prioridad: Alta'), findsOneWidget);
+      expect(find.byTooltip('Energía que pide (opcional): Mucha'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsNothing, reason: 'solo el icono con su color');
+      expect(x('field-energy'), lessThan(x('field-duration')), reason: 'la energía va antes de la duración');
 
       // Abrir y cerrar un círculo no cambia nada.
       await _tapKey(tester, 'field-priority');
       await _tapKey(tester, 'field-priority');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsOneWidget);
+      expect(find.byTooltip('Prioridad: Alta'), findsOneWidget);
     });
 
-    testWidgets('the type selector sits above the bar and the save button stays centered', (tester) async {
+    testWidgets('the type button sits on the left and its buttons stay centered with long text', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await _pumpApp(tester, harness);
-      expect(find.byKey(const ValueKey('type-selector')), findsNothing, reason: 'solo al escribir');
 
       await _type(tester, 'Una actividad con un texto bastante largo que ocupa varias líneas en la barra de creación');
       final bar = tester.getRect(find.byKey(const ValueKey('task-input-bar')));
-      final selector = tester.getRect(find.byKey(const ValueKey('type-selector')));
-      expect(selector.bottom, lessThanOrEqualTo(bar.top), reason: 'encima de la barra');
+      final toggle = tester.getCenter(find.byKey(const ValueKey('type-toggle')));
+      expect(toggle.dx, lessThan(bar.left + 40), reason: 'a la izquierda');
+      expect((toggle.dy - bar.center.dy).abs(), lessThan(2), reason: 'centrado');
       final send = tester.getCenter(find.byKey(const ValueKey('plan-send')));
       expect((send.dy - bar.center.dy).abs(), lessThan(2), reason: 'centrado aunque haya varias líneas');
       expect(find.descendant(of: find.byKey(const ValueKey('plan-send')), matching: find.byIcon(Icons.save_rounded)), findsOneWidget);
@@ -995,35 +998,40 @@ void main() {
 
       await tester.tap(find.byTooltip('Completar tarea'));
       await tester.pumpAndSettle();
-      expect(find.text('¿Cómo te sientes para continuar?'), findsOneWidget);
+      final id = (await harness.tasks.loadTasks()).single.id;
+      expect(find.byKey(ValueKey('complete-inline-$id')), findsOneWidget, reason: 'la tarjeta se transforma; no hay ventana');
+      expect(find.byType(Dialog), findsNothing);
       expect(played, [AppSound.complete]);
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue, reason: 'ya está completada');
 
       expect(find.byKey(const ValueKey('feeling-message')), findsOneWidget);
-      expect(find.text('No lo sé'), findsOneWidget, reason: 'la duración real es opcional');
-      await tester.tap(find.byKey(const ValueKey('actual-duration')));
+      final none = tester.widget<ChoiceChip>(find.byKey(const ValueKey('actual-none')));
+      expect(none.selected, isTrue, reason: 'por defecto, «No sé»');
+      await tester.tap(find.byKey(const ValueKey('home-collapse')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('duration-type')));
-      await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('duration-manual')), '75');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('duration-apply')));
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('actual-120')), 120, scrollable: find.descendant(of: find.byKey(const ValueKey('actual-scroll')), matching: find.byType(Scrollable)));
+      await tester.ensureVisible(find.byKey(const ValueKey('actual-120')));
       await tester.pumpAndSettle();
-      expect(find.text('1 h 15 min'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('liked-5')));
+      await tester.tap(find.byKey(const ValueKey('actual-120')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('feeling-good')));
       await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('complete-inline-$id')), findsNothing, reason: 'vuelve a su forma');
 
       var task = (await harness.tasks.loadTasks()).single;
       expect(task.energyFeedback, TaskEnergyFeedback.good);
-      expect(task.actualDurationMinutes, 75);
-      expect(task.actualSatisfaction, 5);
+      expect(task.actualDurationMinutes, 120);
       expect(task.statsRecorded, isTrue);
+      if (find.byKey(const ValueKey('achievement-close')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('achievement-close')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('home-collapse')));
+      await tester.pumpAndSettle();
       expect(find.text('1 de 1 hechas'), findsOneWidget);
       var stats = (await harness.profiles.loadProfile())!.history.categoryStats.single;
       expect(stats.completed, 1);
-      expect(stats.sumError, 15);
+      expect(stats.sumError, 60);
 
       await tester.tap(find.byTooltip('Marcar como pendiente'));
       await tester.pumpAndSettle();
@@ -1071,7 +1079,7 @@ void main() {
       expect(find.byTooltip('Completar tarea'), findsNothing);
       await tester.tap(find.byTooltip('Marcar asistencia'));
       await tester.pumpAndSettle();
-      expect(find.text('Asististe a «Reunión»'), findsOneWidget);
+      expect(find.text('Asististe. ¿Cómo te sientes?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('feeling-same')));
       await tester.pumpAndSettle();
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue);
@@ -1375,6 +1383,9 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+    await tester.pumpAndSettle();
+    // El aviso de «rutina guardada» se va solo; no debe tapar la barra.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await _type(tester, 'Llamar al banco hoy a las 15:00');
     await _setDuration(tester, 30);
@@ -2273,5 +2284,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('moody-topic')), findsOneWidget);
     expect(find.textContaining('prioridad 22 %'), findsOneWidget, reason: 'las cifras son las del código');
+  });
+
+  testWidgets('the streak button opens the streak page and an achievement explains how to get it', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byKey(const ValueKey('header-streak')));
+    await tester.pumpAndSettle();
+    expect(find.text('Racha y logros'), findsOneWidget, reason: 'va directo a la página, sin aviso');
+    await tester.tap(find.byKey(const ValueKey('milestone-streak-3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('achievement-detail')), findsOneWidget);
+    expect(find.text('Mantén una racha de 3 días.'), findsOneWidget);
+    expect(find.textContaining('Llevas'), findsOneWidget);
   });
 }

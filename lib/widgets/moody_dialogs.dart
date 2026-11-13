@@ -1,7 +1,8 @@
 // Qué hace: Diálogos breves: finalización (sentimiento, ¿te gustó?, tiempo real),
 //   qué pasó con una atrasada, energía baja, descansos y el panel pequeño de
 //   energía con «¿Cómo te sientes?».
-// Usado por: screens/flows.dart, screens/home_screen.dart
+// Usado por: screens/flows.dart, screens/home_screen.dart,
+//   widgets/home_components.dart
 // Depende de: algorithm/algorithm_topics.dart, models/category.dart,
 //   models/daily_log.dart, models/task.dart, state/app_controller.dart,
 //   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,

@@ -1,11 +1,13 @@
-// Qué hace: Variables de la barra de creación como círculos pequeños: cuándo,
-//   categoría, prioridad y cómo te sientes primero; duración, energía y, en
-//   eventos, si se mueve, aparte y en gris.
+// Qué hace: Variables de la barra como círculos pequeños: cuándo, categoría,
+//   prioridad y cómo te sientes; aparte y en gris, energía, duración y (eventos) si
+//   se mueve. Al elegir queda el icono en su color; la fecha, la hora y la duración
+//   muestran texto.
 // Usado por: widgets/input_bar.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart
-// Notas: Tocar un círculo despliega sus opciones debajo; al elegir se vuelve una
-//   píldora de color.
+// Notas: Las opciones se despliegan debajo en una fila desplazable; la duración usa
+//   una rueda con una X para borrar.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
@@ -139,9 +141,13 @@ class _FieldCirclesState extends State<FieldCircles> {
     _setDuration(picked.cleared ? null : picked.minutes);
   }
 
-  void _setDuration(int? minutes) {
+  void _setDuration(int? minutes, {bool close = true}) {
     widget.onDurationUnknown?.call(minutes == null);
-    _set(TaskField.duration, minutes == null ? task.copyWith(clearDurationMinutes: true) : task.copyWith(durationMinutes: minutes));
+    _set(
+      TaskField.duration,
+      minutes == null ? task.copyWith(clearDurationMinutes: true) : task.copyWith(durationMinutes: minutes),
+      close: close,
+    );
   }
 
   // --- Construcción -----------------------------------------------------------
@@ -162,6 +168,7 @@ class _FieldCirclesState extends State<FieldCircles> {
         icon: Icons.schedule_rounded,
         tooltip: 'Fecha y hora',
         value: _whenLabel,
+        showText: true,
         color: AppColors.electricBlue,
         open: _open == _Circle.when,
         missing: whenMissing,
@@ -199,27 +206,32 @@ class _FieldCirclesState extends State<FieldCircles> {
       ),
     ];
     final optional = <Widget>[
+      _Pill(
+        key: const ValueKey('field-energy'),
+        icon: Icons.bolt_rounded,
+        tooltip: 'Energía que pide (opcional)',
+        value: energy?.label,
+        color: switch (energy) {
+          EnergyDemand.low => AppColors.leafDeep,
+          EnergyDemand.high => AppColors.flame,
+          _ => AppColors.amber,
+        },
+        optional: true,
+        open: _open == _Circle.energy,
+        onTap: () => _toggle(_Circle.energy),
+      ),
       if (!isEvent)
         _Pill(
           key: const ValueKey('field-duration'),
           icon: Icons.timelapse_rounded,
           tooltip: 'Duración (opcional)',
           value: task.hasKnownDuration ? formatDuration(task.durationMinutes!) : (widget.durationUnknown ? 'No lo sé' : null),
+          showText: true,
           color: AppColors.cyan,
           optional: true,
           open: _open == _Circle.duration,
           onTap: () => _toggle(_Circle.duration),
         ),
-      _Pill(
-        key: const ValueKey('field-energy'),
-        icon: Icons.bolt_rounded,
-        tooltip: 'Energía que pide (opcional)',
-        value: energy?.label,
-        color: AppColors.amber,
-        optional: true,
-        open: _open == _Circle.energy,
-        onTap: () => _toggle(_Circle.energy),
-      ),
       if (isEvent)
         _Pill(
           key: const ValueKey('field-flexibility'),
@@ -280,7 +292,20 @@ class _FieldCirclesState extends State<FieldCircles> {
 
   Widget _options(BuildContext context, _Circle circle) {
     final moody = context.moody;
-    Widget row(List<Widget> children) => Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: children);
+    Widget row(List<Widget> children) => LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 6), children[i]],
+            ],
+          ),
+        ),
+      ),
+    );
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 4, top: 2),
       child: Text(text, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
@@ -397,22 +422,12 @@ class _FieldCirclesState extends State<FieldCircles> {
             ),
         ]);
       case _Circle.duration:
-        return row([
-          for (final minutes in const [15, 30, 45, 60, 90])
-            _Option(
-              key: ValueKey('duration-$minutes'),
-              text: formatDuration(minutes),
-              selected: task.durationMinutes == minutes,
-              onTap: () => _setDuration(minutes),
-            ),
-          _Option(key: const ValueKey('duration-other'), icon: Icons.tune_rounded, text: 'Otra', onTap: _pickDuration),
-          _Option(
-            key: const ValueKey('duration-none'),
-            text: 'No lo sé',
-            selected: widget.durationUnknown && !task.hasKnownDuration,
-            onTap: () => _setDuration(null),
-          ),
-        ]);
+        return _InlineDuration(
+          minutes: task.durationMinutes,
+          onChanged: (minutes) => _setDuration(minutes, close: false),
+          onClear: () => _setDuration(null),
+          onType: _pickDuration,
+        );
       case _Circle.energy:
         return row([
           for (final level in EnergyDemand.values)
@@ -460,7 +475,12 @@ class _Pill extends StatelessWidget {
     required this.onTap,
     this.optional = false,
     this.missing = false,
+    this.showText = false,
   });
+
+  /// Muestra el valor como texto (fecha, hora, duración). Lo demás se reconoce
+  /// por el icono y su color.
+  final bool showText;
 
   final IconData icon;
   final String tooltip;
@@ -475,10 +495,11 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final filled = value != null;
+    final withText = filled && showText;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 220));
     final foreground = filled ? color : moody.textMuted.withValues(alpha: optional ? 0.55 : 1);
     return Tooltip(
-      message: tooltip,
+      message: filled ? '$tooltip: $value' : tooltip,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -489,10 +510,10 @@ class _Pill extends StatelessWidget {
             curve: Curves.easeOutCubic,
             height: 34,
             constraints: const BoxConstraints(minWidth: 34),
-            padding: EdgeInsets.symmetric(horizontal: filled ? 9 : 0),
+            padding: EdgeInsets.symmetric(horizontal: withText ? 9 : 0),
             decoration: BoxDecoration(
               color: filled
-                  ? color.withValues(alpha: 0.14)
+                  ? color.withValues(alpha: 0.16)
                   : moody.surfaceSunken.withValues(alpha: optional ? 0.5 : 1),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
@@ -511,9 +532,9 @@ class _Pill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (!filled) const SizedBox(width: 8),
-                  Icon(icon, size: 17, color: foreground),
-                  if (filled) ...[
+                  if (!withText) const SizedBox(width: 8),
+                  Icon(icon, size: filled && !withText ? 19 : 17, color: foreground),
+                  if (withText) ...[
                     const SizedBox(width: 4),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 120),
@@ -574,6 +595,95 @@ class _Option extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Rueda pequeña de horas y minutos (de 5 en 5) que guarda al moverse, con una
+/// X para borrar y la opción de escribirla.
+class _InlineDuration extends StatefulWidget {
+  const _InlineDuration({required this.minutes, required this.onChanged, required this.onClear, required this.onType});
+
+  final int? minutes;
+  final ValueChanged<int?> onChanged;
+  final VoidCallback onClear;
+  final VoidCallback onType;
+
+  @override
+  State<_InlineDuration> createState() => _InlineDurationState();
+}
+
+class _InlineDurationState extends State<_InlineDuration> {
+  late int _hours = (widget.minutes ?? 0) ~/ 60;
+  late int _minutes = ((widget.minutes ?? 0) % 60) ~/ 5 * 5;
+  late final _hourController = FixedExtentScrollController(initialItem: _hours);
+  late final _minuteController = FixedExtentScrollController(initialItem: _minutes ~/ 5);
+
+  @override
+  void dispose() {
+    _hourController.dispose();
+    _minuteController.dispose();
+    super.dispose();
+  }
+
+  void _emit() {
+    final total = _hours * 60 + _minutes;
+    widget.onChanged(total == 0 ? null : total);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 15);
+    Widget wheel(FixedExtentScrollController controller, int count, String Function(int) label, ValueChanged<int> onSelected, String key) => SizedBox(
+      width: 74,
+      height: 96,
+      child: CupertinoPicker(
+        key: ValueKey(key),
+        scrollController: controller,
+        itemExtent: 30,
+        selectionOverlay: CupertinoPickerDefaultSelectionOverlay(background: AppColors.cyan.withValues(alpha: 0.12)),
+        onSelectedItemChanged: onSelected,
+        children: [for (var i = 0; i < count; i++) Center(child: Text(label(i), style: style()))],
+      ),
+    );
+    return Row(
+      key: const ValueKey('duration-inline'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        wheel(_hourController, 16, (i) => '$i h', (i) {
+          _hours = i;
+          _emit();
+        }, 'duration-hours-inline'),
+        wheel(_minuteController, 12, (i) => '${i * 5} min', (i) {
+          _minutes = i * 5;
+          _emit();
+        }, 'duration-minutes-inline'),
+        const SizedBox(width: 4),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: const ValueKey('duration-clear'),
+              tooltip: 'Borrar duración',
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                _hourController.jumpToItem(0);
+                _minuteController.jumpToItem(0);
+                widget.onClear();
+              },
+              icon: Icon(Icons.close_rounded, color: moody.textMuted),
+            ),
+            IconButton(
+              key: const ValueKey('duration-other'),
+              tooltip: 'Escribirla',
+              visualDensity: VisualDensity.compact,
+              onPressed: widget.onType,
+              icon: Icon(Icons.keyboard_rounded, color: moody.textMuted, size: 20),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

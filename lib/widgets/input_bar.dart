@@ -413,13 +413,6 @@ class InputBarState extends State<InputBar> {
                     )
                   : const SizedBox.shrink(key: ValueKey('input-empty')),
             ),
-            AnimatedSize(
-              duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
-              curve: Curves.easeOutCubic,
-              child: _expanded || _focusNode.hasFocus
-                  ? Padding(padding: const EdgeInsets.only(bottom: 8), child: _typeSelector(context, moody))
-                  : const SizedBox(width: double.infinity),
-            ),
             _bar(context, moody, draft),
           ],
         ),
@@ -487,57 +480,6 @@ class InputBarState extends State<InputBar> {
     );
   }
 
-  /// Tarea, evento o nota: tres píldoras encima de la barra.
-  Widget _typeSelector(BuildContext context, MoodyColors moody) => Center(
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Container(
-      key: const ValueKey('type-selector'),
-      padding: const EdgeInsets.all(3),
-      decoration: AppSurfaces.raised(context, radius: 20, depth: 3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final kind in EntryKind.values)
-            Semantics(
-              button: true,
-              selected: _kind == kind,
-              child: GestureDetector(
-                key: ValueKey('type-${kind.name}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _choose(kind),
-                child: AnimatedContainer(
-                  duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: _kind == kind ? kind.color.withValues(alpha: 0.16) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(kind.icon, size: 16, color: _kind == kind ? kind.color : moody.textMuted),
-                      const SizedBox(width: 5),
-                      Text(
-                        kind.label,
-                        style: AppText.pill.copyWith(
-                          fontSize: 12.5,
-                          color: _kind == kind ? moody.textPrimary : moody.textSecondary,
-                          fontWeight: _kind == kind ? FontWeight.w800 : FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-    ),
-  );
-
   Widget _bar(BuildContext context, MoodyColors moody, Task draft) {
     final ready = _missingFields(draft).isEmpty;
     return Container(
@@ -548,7 +490,8 @@ class InputBarState extends State<InputBar> {
         // Los botones quedan centrados aunque el texto ocupe varias líneas.
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const SizedBox(width: 10),
+          _TypeToggle(kind: _kind, onChoose: _choose),
+          const SizedBox(width: 8),
           Expanded(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.25),
@@ -660,6 +603,118 @@ class _PartChip extends StatelessWidget {
             icon: Icon(Icons.close_rounded, color: moody.textSecondary),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Botón del tipo a la izquierda de la barra. Al tocarlo aparece encima una
+/// píldora pequeña con tarea, evento y nota.
+class _TypeToggle extends StatefulWidget {
+  const _TypeToggle({required this.kind, required this.onChoose});
+
+  final EntryKind kind;
+  final ValueChanged<EntryKind> onChoose;
+
+  @override
+  State<_TypeToggle> createState() => _TypeToggleState();
+}
+
+class _TypeToggleState extends State<_TypeToggle> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+
+  void _pick(EntryKind kind) {
+    _portal.hide();
+    widget.onChoose(kind);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final kind = widget.kind;
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) => CompositedTransformFollower(
+          link: _link,
+          targetAnchor: Alignment.topLeft,
+          followerAnchor: Alignment.bottomLeft,
+          offset: const Offset(-4, -10),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: TapRegion(
+              onTapOutside: (_) => _portal.hide(),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.6, end: 1),
+                duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                curve: Curves.easeOutBack,
+                builder: (context, value, child) => Transform.scale(
+                  scale: value,
+                  alignment: Alignment.bottomLeft,
+                  child: Opacity(opacity: ((value - 0.6) / 0.4).clamp(0.0, 1.0), child: child),
+                ),
+                child: Material(
+                  color: moody.surface,
+                  elevation: 6,
+                  shadowColor: Colors.black26,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    key: const ValueKey('type-menu'),
+                    padding: const EdgeInsets.all(4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final option in EntryKind.values)
+                          Tooltip(
+                            message: option.label,
+                            child: InkResponse(
+                              key: ValueKey('type-${option.name}'),
+                              radius: 24,
+                              onTap: () => _pick(option),
+                              child: AnimatedContainer(
+                                duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
+                                margin: const EdgeInsets.symmetric(horizontal: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: option == kind ? option.color.withValues(alpha: 0.16) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(option.icon, color: option.color, size: 22),
+                                    const SizedBox(height: 2),
+                                    Text(option.label, style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 11, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        child: Tooltip(
+          message: 'Tipo: ${kind.label}',
+          child: InkResponse(
+            key: const ValueKey('type-toggle'),
+            radius: 24,
+            onTap: _portal.toggle,
+            child: AnimatedContainer(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: kind.color.withValues(alpha: 0.14)),
+              child: Icon(kind.icon, color: kind.color, size: 21),
+            ),
+          ),
+        ),
       ),
     );
   }

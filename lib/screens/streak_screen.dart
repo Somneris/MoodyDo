@@ -1,10 +1,11 @@
 // Qué hace: Racha y logros: número grande de días seguidos, el mejor día con sus
-//   actividades y los logros como hitos con el día en que se consiguieron.
+//   actividades y los logros como hitos; cada logro explica cómo conseguirlo,
+//   cuánto falta y cuándo se consiguió.
 // Usado por: screens/profile_screen.dart, screens/shell_screen.dart
 // Depende de: algorithm/profile_indicators.dart, algorithm/streak_calculator.dart,
 //   screens/flows.dart, services/time_format.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/activity_list_sheet.dart, widgets/ui_kit.dart,
-//   paquete provider
+//   theme/app_theme.dart, widgets/activity_list_sheet.dart, widgets/sheets.dart,
+//   widgets/ui_kit.dart, paquete provider
 // Notas: Se abre desde la racha del encabezado, del Perfil o de la celebración de
 //   un logro.
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/activity_list_sheet.dart';
+import '../widgets/sheets.dart';
 import '../widgets/ui_kit.dart';
 import 'flows.dart';
 
@@ -192,8 +194,9 @@ class _Milestone extends StatelessWidget {
     return SizedBox(
       key: ValueKey('milestone-${achievement.id}'),
       width: 116,
-      child: Tooltip(
-        message: achievement.description,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _showAchievement(context, achievement, date, today),
         child: Column(
           children: [
             SizedBox(
@@ -241,3 +244,49 @@ class _Milestone extends StatelessWidget {
     );
   }
 }
+
+/// Cómo se consigue un logro, cuánto falta y, si ya se consiguió, cuándo.
+Future<void> _showAchievement(BuildContext context, Achievement achievement, DateTime? date, DateTime today) => showMoodySheet<void>(
+  context,
+  builder: (sheetContext) {
+    final moody = sheetContext.moody;
+    final unlocked = achievement.unlocked;
+    final progress = achievement.progress.clamp(0, achievement.goal);
+    return SheetScaffold(
+      title: achievement.title,
+      children: [
+        Column(
+          key: const ValueKey('achievement-detail'),
+          children: [
+            Icon(
+              unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
+              size: 48,
+              color: unlocked ? AppColors.amber : moody.textMuted,
+            ),
+            const SizedBox(height: 8),
+            Text('Cómo conseguirlo', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(achievement.description, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textPrimary)),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: achievement.ratio,
+                minHeight: 8,
+                color: unlocked ? AppColors.amber : AppColors.leaf,
+                backgroundColor: moody.surfaceSunken,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              unlocked
+                  ? (date == null ? 'Conseguido' : 'Conseguido ${TaskLabels.day(date, today: today).toLowerCase()}')
+                  : 'Llevas $progress de ${achievement.goal}',
+              style: AppText.caption.copyWith(color: unlocked ? AppColors.amber : moody.textSecondary, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ],
+    );
+  },
+);

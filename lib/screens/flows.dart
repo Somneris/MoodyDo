@@ -7,8 +7,9 @@
 // Depende de: algorithm/plan_advisor.dart, models/task.dart,
 //   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
 //   state/app_controller.dart, widgets/daily_check_in.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
-//   widgets/sheets.dart, widgets/task_sheets.dart, paquete provider
+//   widgets/home_components.dart, widgets/moody_dialogs.dart,
+//   widgets/recommendation_panel.dart, widgets/sheets.dart,
+//   widgets/task_sheets.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
 //   algoritmo.
 import 'dart:async';
@@ -23,6 +24,7 @@ import '../services/sound_service.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
 import '../widgets/daily_check_in.dart';
+import '../widgets/home_components.dart' show InlineCompletion;
 import '../widgets/moody_dialogs.dart';
 import '../widgets/recommendation_panel.dart';
 import '../widgets/sheets.dart';
@@ -238,7 +240,10 @@ class AppFlows {
     Haptics.success();
     unawaited(Sounds.play(AppSound.complete));
     final current = controller.taskById(task.id) ?? task;
-    final feeling = await showFeelingDialog(context, current);
+    // Primero en la propia tarjeta; si no está a la vista, en una ventana.
+    final (answeredInline, inline) = await InlineCompletion.ask(current);
+    if (!context.mounted) return;
+    final feeling = answeredInline ? inline : await showFeelingDialog(context, current);
     if (!context.mounted) return;
     if (feeling?.cancelled ?? false) {
       await reopen(context, controller.taskById(task.id) ?? current);

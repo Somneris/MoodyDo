@@ -282,18 +282,6 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   /// La racha es constancia: se explica sin presionar y su detalle está en Perfil.
-  void _showStreakInfo(AppController controller) {
-    final days = controller.streak.currentStreak;
-    AppFlows.showResult(
-      context,
-      ActionResult(
-        days == 0
-            ? 'Tu racha crece cada día que completas algo.'
-            : '$days ${days == 1 ? 'día' : 'días'} de constancia. Cuenta los días con algo completado.',
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -330,7 +318,7 @@ class _ShellScreenState extends State<ShellScreen> {
           sectionTitle: ShellScreen.sectionTitles[index],
           isHome: index == ShellScreen.homeIndex,
           streakDays: controller.streak.currentStreak,
-          onStreak: () => _showStreakInfo(controller),
+          onStreak: _openAchievements,
           onNotifications: () => _openNotifications(controller),
           notificationBadge: notificationBadge,
         ),

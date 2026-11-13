@@ -1,13 +1,17 @@
 // Qué hace: Tarjeta simple de una tarea o evento y su control para completarla.
-// Usado por: screens/category_detail_screen.dart, screens/home_screen.dart,
-//   screens/quick_lists_screen.dart, widgets/day_timeline.dart
+// Usado por: screens/category_detail_screen.dart, screens/flows.dart,
+//   screens/home_screen.dart, screens/quick_lists_screen.dart,
+//   widgets/day_timeline.dart
 // Depende de: models/task.dart, motion/completion_burst.dart, theme/app_theme.dart,
-//   widgets/ui_kit.dart
+//   widgets/moody_dialogs.dart, widgets/ui_kit.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
 import '../motion/completion_burst.dart';
 import '../theme/app_theme.dart';
+import 'moody_dialogs.dart';
 import 'ui_kit.dart';
 
 class TaskTile extends StatelessWidget {
@@ -50,13 +54,7 @@ class TaskTile extends StatelessWidget {
       if (task.deadline != null && !task.isEvent) 'Límite ${TaskLabels.day(task.deadline!)}',
       if (!task.isEvent && !task.hasKnownDuration && !done) 'Sin duración',
     ].where((part) => part.isNotEmpty).join(' · ');
-    return MoodyCard(
-      key: ValueKey('task-${task.id}'),
-      radius: 16,
-      depth: 2,
-      padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
-      onTap: onOpen,
-      child: Row(
+    final row = Row(
         children: [
           Container(
             width: 4,
@@ -117,6 +115,195 @@ class TaskTile extends StatelessWidget {
             ),
           const SizedBox(width: 6),
           CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
+        ],
+      );
+    return MoodyCard(
+      key: ValueKey('task-${task.id}'),
+      radius: 16,
+      depth: 2,
+      padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+      onTap: onOpen,
+      // Al completarla, la tarjeta se transforma y pregunta ahí mismo.
+      child: ValueListenableBuilder<InlineCompletionRequest?>(
+        valueListenable: InlineCompletion.current,
+        builder: (context, request, _) {
+          final asking = request != null && request.taskId == task.id && done;
+          if (asking) request.claimed = true;
+          return AnimatedSize(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                if (asking) _InlineCompletionPanel(key: ValueKey('complete-inline-${task.id}'), task: task, onDone: request.answer),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Pedido para completar dentro de la tarjeta: la tarjeta de esa actividad lo
+/// toma y responde ahí mismo; si ninguna está a la vista, se usa la ventana.
+class InlineCompletionRequest {
+  InlineCompletionRequest(this.taskId);
+
+  final String? taskId;
+  final _completer = Completer<FeelingResult?>();
+  bool claimed = false;
+
+  void answer(FeelingResult? result) {
+    if (InlineCompletion.current.value == this) InlineCompletion.current.value = null;
+    if (!_completer.isCompleted) _completer.complete(result);
+  }
+}
+
+class InlineCompletion {
+  static final current = ValueNotifier<InlineCompletionRequest?>(null);
+
+  /// `(true, resultado)` si una tarjeta respondió; `(false, null)` si ninguna
+  /// estaba a la vista.
+  static Future<(bool, FeelingResult?)> ask(Task task) async {
+    current.value?.answer(null);
+    final request = InlineCompletionRequest(task.id);
+    current.value = request;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!request.claimed) {
+      if (current.value == request) current.value = null;
+      return (false, null);
+    }
+    return (true, await request._completer.future);
+  }
+}
+
+/// Tiempo real que se puede elegir: «No sé», de 5 en 5 hasta una hora y luego
+/// en horas hasta 15.
+const List<int?> kActualMinutes = [null, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900];
+
+class _InlineCompletionPanel extends StatefulWidget {
+  const _InlineCompletionPanel({super.key, required this.task, required this.onDone});
+
+  final Task task;
+  final ValueChanged<FeelingResult?> onDone;
+
+  @override
+  State<_InlineCompletionPanel> createState() => _InlineCompletionPanelState();
+}
+
+class _InlineCompletionPanelState extends State<_InlineCompletionPanel> {
+  int? _minutes;
+
+  @override
+  void initState() {
+    super.initState();
+    // Que la tarjeta quede a la vista y no detrás de la barra.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.maybeOf(context)?.position.ensureVisible(
+        context.findRenderObject()!,
+        alignment: 0.4,
+        duration: AppMotion.duration(context, const Duration(milliseconds: 280)),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  String _label(int? minutes) => minutes == null ? 'No sé' : (minutes < 60 ? '$minutes min' : '${minutes ~/ 60} h');
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final task = widget.task;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const SizedBox(width: 40),
+              Expanded(
+                child: Text(
+                  task.isEvent ? 'Asististe. ¿Cómo te sientes?' : '¡Bien hecho! ¿Cómo te sientes?',
+                  key: const ValueKey('feeling-message'),
+                  textAlign: TextAlign.center,
+                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14.5),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('feeling-cancel'),
+                tooltip: task.isEvent ? 'No asistí' : 'No la completé',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => widget.onDone(const FeelingResult.cancel()),
+                icon: Icon(Icons.close_rounded, color: moody.textMuted, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final (key, feedback, icon, color, text) in const [
+                ('feeling-good', TaskEnergyFeedback.good, Icons.sentiment_very_satisfied_rounded, AppColors.leafDeep, 'Con energía'),
+                ('feeling-same', TaskEnergyFeedback.normal, Icons.sentiment_neutral_rounded, AppColors.electricBlue, 'Igual'),
+                ('feeling-tired', TaskEnergyFeedback.tired, Icons.sentiment_dissatisfied_rounded, AppColors.flame, 'Cansado'),
+              ])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Material(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        key: ValueKey(key),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => widget.onDone(FeelingResult(feedback, actualMinutes: _minutes)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: [
+                              Icon(icon, color: color, size: 26),
+                              Text(text, style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '¿Cuánto te tomó? (opcional)',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              key: const ValueKey('actual-scroll'),
+              scrollDirection: Axis.horizontal,
+              itemCount: kActualMinutes.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final minutes = kActualMinutes[index];
+                final selected = _minutes == minutes;
+                return ChoiceChip(
+                  key: ValueKey('actual-${minutes ?? 'none'}'),
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  label: Text(_label(minutes)),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _minutes = minutes),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
