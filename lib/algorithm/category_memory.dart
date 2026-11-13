@@ -1,9 +1,10 @@
 // Qué hace: Memoria del algoritmo por categoría: suma los resultados reales de las
 //   tareas y deduce márgenes, duraciones sugeridas y patrones.
-// Usado por: algorithm/algorithm_topics.dart, algorithm/insights.dart,
-//   algorithm/placement_advisor.dart, algorithm/plan_advisor.dart,
-//   algorithm/plan_explainer.dart, screens/algorithm_tour_screen.dart,
-//   screens/category_detail_screen.dart, state/app_controller.dart
+// Usado por: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
+//   algorithm/insights.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
+//   screens/algorithm_tour_screen.dart, screens/category_detail_screen.dart,
+//   state/app_controller.dart
 // Depende de: models/category.dart, models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Cada categoría aprende por separado y las conclusiones exigen
 //   una muestra mínima.
@@ -184,6 +185,14 @@ class CategoryMemory {
       );
     }
     final feedback = task.energyFeedback;
+    final before = task.energyBeforeTask;
+    final after = task.energyAfterTask;
+    if (before != null && after != null && before >= after) {
+      next = next.copyWith(
+        energySpentSum: next.energySpentSum + sign * (before - after),
+        energySpentCount: _atLeastZero(next.energySpentCount + sign),
+      );
+    }
     return next.copyWith(
       investedMinutes: next.investedMinutes + sign * (actual ?? estimated ?? 0),
       completed: _atLeastZero(next.completed + sign),

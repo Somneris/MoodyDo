@@ -7,11 +7,12 @@
 //   screens/algorithm_tour_screen.dart, screens/tutorial_screen.dart,
 //   widgets/plan_cards.dart
 // Depende de: algorithm/available_slot_generator.dart,
-//   algorithm/energy_calculator.dart, models/energy_state.dart, models/task.dart,
-//   models/user_profile.dart
+//   algorithm/energy_calculator.dart, algorithm/energy_curve.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Los pesos están en SlotScoringWeights y deben sumar 1.
 import 'available_slot_generator.dart';
 import 'energy_calculator.dart';
+import 'energy_curve.dart';
 import '../models/energy_state.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
@@ -173,6 +174,7 @@ class SlotScorer {
     final energy = _energyScore(
       task: task,
       slot: slot,
+      profile: profile,
       energyState: energyState,
       neutralizedInputs: neutralizedInputs,
     );
@@ -387,9 +389,13 @@ class SlotScorer {
     return (1 - (remaining / horizon).clamp(0, 1)) * 100;
   }
 
+  /// Energía que quedaría tras hacerla a esa hora, según la curva del día y
+  /// el gasto que esa categoría suele tener (no se pregunta al crearla). Lo
+  /// importante pide más margen.
   _EnergyScore _energyScore({
     required Task task,
     required AvailableSlot slot,
+    required UserProfile profile,
     required EnergyState? energyState,
     required List<String> neutralizedInputs,
   }) {
@@ -397,28 +403,17 @@ class SlotScorer {
       neutralizedInputs.add('energyState');
       return const _EnergyScore(neutralScore);
     }
-    if (task.complexity == null || task.complexity! <= 0) {
-      neutralizedInputs.add('task.complexity');
-      return const _EnergyScore(neutralScore);
-    }
-
-    try {
-      final projectedEnergy = energyCalculator
-          .update(state: energyState, at: slot.start)
-          .energyAfter;
-      final taskCost = energyCalculator.estimateTaskCost(task);
-      final compatibility = taskCost == 0
-          ? 100.0
-          : (projectedEnergy / taskCost * 100).clamp(0, 100).toDouble();
-      return _EnergyScore(
-        compatibility,
-        projectedEnergy: projectedEnergy,
-        taskCost: taskCost,
-      );
-    } on ArgumentError {
-      neutralizedInputs.add('energyState.updatedAt');
-      return const _EnergyScore(neutralScore);
-    }
+    final curve = EnergyCurve(profile);
+    final now = energyState.updatedAt;
+    final sameDay = now.year == slot.start.year && now.month == slot.start.month && now.day == slot.start.day;
+    final projected = sameDay && !slot.start.isBefore(now)
+        ? (energyState.currentEnergy - (curve.decayUntil(slot.start) - curve.decayUntil(now))).clamp(0, 100).toDouble()
+        : curve.projected(slot.start);
+    final cost = curve.expectedSpend(task);
+    final need = task.importance == 3 ? 60.0 : 45.0;
+    final left = projected - cost;
+    final score = ((left - EnergyCurve.endOfDay) / (need - EnergyCurve.endOfDay) * 100).clamp(0, 100).toDouble();
+    return _EnergyScore(score, projectedEnergy: projected, taskCost: cost);
   }
 
   double _preferenceScore({

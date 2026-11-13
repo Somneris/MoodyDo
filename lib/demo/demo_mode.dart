@@ -59,9 +59,8 @@ AppController createWeekDemoController(DateTime Function() clock) {
     for (final log in WeekScenario.dailyLogs()) {
       await logs.save(log);
     }
-    await logs.save(DailyLog(dateKey: DailyLog.keyFor(clock()), energy: 72, updatedAt: clock()));
+    await logs.save(DailyLog(dateKey: DailyLog.keyFor(clock()), energy: 85, updatedAt: clock()));
     await controller.load();
-    await controller.reportEnergy(72);
   }();
   return controller;
 }
@@ -90,7 +89,7 @@ AppController createDemoController() {
     }
     simulated = null;
     await controller.setDisplayName('Santiago');
-    await controller.reportEnergy(72);
+    await controller.saveDailyCheckIn(energy: 85);
   }();
   return controller;
 }

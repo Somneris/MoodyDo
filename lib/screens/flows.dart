@@ -7,10 +7,9 @@
 // Depende de: algorithm/plan_advisor.dart, models/task.dart,
 //   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
 //   services/time_format.dart, state/app_controller.dart,
-//   widgets/daily_check_in.dart, widgets/home_components.dart,
-//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
-//   widgets/sheets.dart, widgets/task_sheets.dart, widgets/ui_kit.dart, paquete
-//   provider
+//   widgets/completion_dialog.dart, widgets/moody_dialogs.dart,
+//   widgets/plan_conversation.dart, widgets/sheets.dart, widgets/task_sheets.dart,
+//   widgets/ui_kit.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
 //   algoritmo.
 import 'dart:async';
@@ -25,8 +24,7 @@ import '../services/sound_service.dart';
 import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
-import '../widgets/daily_check_in.dart';
-import '../widgets/home_components.dart' show InlineCompletion;
+import '../widgets/completion_dialog.dart';
 import '../widgets/moody_dialogs.dart';
 import '../widgets/plan_conversation.dart';
 import '../widgets/sheets.dart';
@@ -162,42 +160,23 @@ class AppFlows {
   /// Panel de energía: decir cómo se siente o registrar un descanso.
   static Future<void> openEnergy(BuildContext context) async {
     final controller = _controller(context);
-    final choice = await showEnergyPanel(context, controller.displayedEnergy);
-    if (!context.mounted) return;
-    if (choice == EnergyPanelAction.report) {
-      await showDailyCheckIn(context, editing: true);
-    } else if (choice is FeelChoice) {
-      // Un ajuste pequeño según cómo se siente; el registro diario lo guarda.
-      final energy = ((controller.displayedEnergy ?? 60) + choice.delta).clamp(0.0, 100.0);
-      final result = await controller.saveDailyCheckIn(energy: energy, mood: choice.mood);
-      if (context.mounted) {
-        showResult(context, result.ok ? ActionResult('Gracias. Tu energía queda en ${energy.round()} %.') : result);
-      }
-    } else if (choice is RestChoice) {
-      await controller.registerRest(choice.kind, choice.minutes);
-      if (context.mounted) showResult(context, const ActionResult('Descanso registrado.'));
-    }
+    final choice = await showEnergyPanel(context);
+    if (choice == null || !context.mounted) return;
+    await controller.registerRest(choice.kind, choice.minutes);
+    if (context.mounted) showResult(context, const ActionResult('Descanso registrado.'));
   }
 
-  /// Pregunta por energía baja, una sola vez por día.
+  /// Con poca energía cerca de la hora de dormir y cosas pendientes, propone
+  /// descansar o mover algo (una vez por día). Nunca bloquea ni mueve nada
+  /// por su cuenta.
   static Future<void> maybeAskLowEnergy(BuildContext context) async {
     final controller = _controller(context);
-    if (!controller.needsLowEnergyCheck) return;
-    unawaited(Sounds.play(AppSound.notice));
-    final answer = await showLowEnergyDialog(context);
+    final next = controller.lowEnergyOffer;
+    if (next == null) return;
+    await controller.markLowEnergyOffered();
     if (!context.mounted) return;
-    await controller.answerLowEnergy(answer ?? TaskEnergyFeedback.normal);
-    if (answer == TaskEnergyFeedback.tired && context.mounted) await _offerSlowDown(context);
-  }
-
-  /// Con cansancio y tareas exigentes por delante, ofrece descansar o moverlas.
-  /// Nunca bloquea ni mueve nada por su cuenta.
-  static Future<void> _offerSlowDown(BuildContext context) async {
-    final controller = _controller(context);
-    final demanding = controller.demandingPendingToday;
-    if (demanding.isEmpty) return;
-    final next = demanding.first;
-    final choice = await showSlowDownDialog(context, next);
+    unawaited(Sounds.play(AppSound.notice));
+    final choice = await showSlowDownDialog(context, next, energy: controller.displayedEnergy ?? 0);
     if (!context.mounted) return;
     switch (choice) {
       case SlowDownChoice.rest:
@@ -235,31 +214,23 @@ class AppFlows {
     Haptics.success();
     unawaited(Sounds.play(AppSound.complete));
     final current = controller.taskById(task.id) ?? task;
-    // Primero en la propia tarjeta; si no está a la vista, en una ventana.
-    final (answeredInline, inline) = await InlineCompletion.ask(current);
+    final feeling = await showFeelingDialog(context, current);
     if (!context.mounted) return;
-    final feeling = answeredInline ? inline : await showFeelingDialog(context, current);
-    if (!context.mounted) return;
-    if (feeling?.cancelled ?? false) {
+    if (feeling == null || feeling.cancelled) {
       await reopen(context, controller.taskById(task.id) ?? current);
       return;
     }
-    // Cerrar el diálogo equivale a "igual": no cambia la energía.
-    final feedback = feeling?.feedback ?? TaskEnergyFeedback.normal;
+    final feedback = feeling.feedback;
     final result = await controller.recordAttempt(
       controller.taskById(task.id) ?? current,
       feedback: feedback,
-      actualDurationMinutes: feeling?.actualMinutes,
-      actualSatisfaction: feeling?.actualSatisfaction,
+      actualDurationMinutes: feeling.actualMinutes,
+      actualSatisfaction: feeling.actualSatisfaction,
     );
     if (!context.mounted) return;
     if (!result.ok) showResult(context, result);
     if (result.ok) controller.say(current.isEvent ? '¡Qué bien que fuiste!' : '¡Bien hecho!');
-    if (feedback == TaskEnergyFeedback.tired) {
-      await _offerSlowDown(context);
-    } else {
-      await maybeAskLowEnergy(context);
-    }
+    await maybeAskLowEnergy(context);
   }
 
   /// «¿La hiciste?». Reagendar no cambia nada hasta elegir un horario nuevo:

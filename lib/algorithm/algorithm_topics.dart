@@ -4,12 +4,12 @@
 // Usado por: screens/profile_screen.dart, widgets/moody_badge.dart,
 //   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
 //   widgets/task_sheets.dart
-// Depende de: algorithm/category_memory.dart, algorithm/energy_estimator.dart,
+// Depende de: algorithm/category_memory.dart, algorithm/energy_curve.dart,
 //   algorithm/insights.dart, algorithm/plan_advisor.dart,
 //   algorithm/plan_explainer.dart, algorithm/slot_scorer.dart
 // Notas: Las cifras salen de las constantes reales del código.
 import 'category_memory.dart';
-import 'energy_estimator.dart';
+import 'energy_curve.dart';
 import 'insights.dart';
 import 'plan_advisor.dart';
 import 'plan_explainer.dart';
@@ -64,13 +64,16 @@ TopicText topicText(AlgorithmTopic topic) {
       );
     case AlgorithmTopic.energy:
       return TopicText(
-        title: 'Cómo estimo tu energía',
-        what: 'Es una estimación para planificar, no una medición. Lo que tú dices siempre manda.',
+        title: 'Cómo calculo tu energía',
+        what: 'Son reglas fijas, como en un juego: no te la pregunto durante el día.',
         rule:
-            'Parto de lo que reportas o de las horas que pudiste dormir; baja con las horas despierto y con el esfuerzo de cada tarea, '
-            'y sube ${EnergyEstimator.productiveBonus.round()} puntos en tus franjas productivas. Tras una tarea: con energía +${EnergyEstimator.goodResponse.round()}, '
-            'cansado ${EnergyEstimator.tiredResponse.round()}. Un descanso recupera hasta ${EnergyEstimator.maxRecovery.round()} puntos.',
-        check: 'Di cómo te sientes en el panel de energía y mira cómo cambian las recomendaciones de la tarde.',
+            'Empiezas con ${EnergyCurve.morningGreat.round()} %, ${EnergyCurve.morningNormal.round()} % o ${EnergyCurve.morningTired.round()} % según «¿Cómo amaneciste?» '
+            'y bajas en línea recta hasta ${EnergyCurve.endOfDay.round()} % a tu hora de dormir. En tus franjas productivas (modo Focus) bajas a la mitad. '
+            'Completar una tarea gasta ${EnergyCurve.taskCost.round()} %; un evento ${EnergyCurve.eventBase.round()} % más ${EnergyCurve.eventPerHour.round()} % por hora '
+            '(hasta ${EnergyCurve.eventMax.round()} %). Terminar «normal» gasta un 25 % más y «aburrida», un 50 % más. '
+            'Descansar suma ${EnergyCurve.restPer30.round()} % cada 30 minutos, hasta ${EnergyCurve.restMaxPerDay.round()} % al día. '
+            'Al recomendar, comparo la energía que tendrás en cada momento con lo que suele gastar esa categoría.',
+        check: 'Abre el panel de energía: verás la curva del día, cuánto baja por hora y lo que gastaste hoy.',
       );
     case AlgorithmTopic.quality:
       return const TopicText(

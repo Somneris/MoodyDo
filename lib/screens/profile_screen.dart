@@ -1322,32 +1322,26 @@ class _SleepEditor extends StatefulWidget {
 }
 
 class _SleepEditorState extends State<_SleepEditor> {
-  late final SleepWindow? _initial = context.read<AppController>().profile.sleepWindow;
-  late int _bed = _initial?.bedMinute ?? 23 * 60;
-  late int _wake = _initial?.wakeMinute ?? 7 * 60;
+  late SleepWindow _sleep = context.read<AppController>().profile.sleepWindow ?? sleepAt(bedMinute: 23 * 60, wakeMinute: 7 * 60);
 
   @override
   Widget build(BuildContext context) {
     final profile = context.read<AppController>().profile;
-    final hours = ((_wake - _bed) % (24 * 60)) / 60;
+    final hours = _sleep.midHours;
     return _EditorPage(
       title: 'Descanso',
       why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
       onSave: hours < 3 || hours > 14
           ? null
           : () async {
-              final sleep = sleepAt(bedMinute: _bed, wakeMinute: _wake);
+              final sleep = _sleep;
               final choice = await askPeriodConflict(context, profile.productivePeriods, sleep);
               if (choice != 'keep' || !context.mounted) return;
               await _save(context, profile.copyWith(sleepWindow: sleep));
             },
       child: SleepTimesEditor(
-        bedMinute: _bed,
-        wakeMinute: _wake,
-        onChanged: (bed, wake) => setState(() {
-          _bed = bed;
-          _wake = wake;
-        }),
+        sleep: _sleep,
+        onChanged: (sleep) => setState(() => _sleep = sleep),
       ),
     );
   }

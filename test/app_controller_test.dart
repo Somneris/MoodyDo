@@ -176,15 +176,15 @@ void main() {
     expect(controller.tasks.map((t) => t.title), ['Persistente']);
   });
 
-  test('energy level and theme persist across restarts', () async {
+  test('morning energy persists across restarts', () async {
     final storage = MemoryStorage();
     final controller = controllerFor(storage);
     await controller.load();
-    await controller.reportEnergy(70);
+    await controller.saveDailyCheckIn(energy: 70);
 
     final restarted = controllerFor(storage);
     await restarted.load();
-    expect(restarted.energyState!.currentEnergy, 70);
+    expect(restarted.morningEnergy, 70);
   });
 
   test('streak counts consecutive active days', () {

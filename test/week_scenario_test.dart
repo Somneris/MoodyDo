@@ -4,6 +4,7 @@
 // prueba en widget_test.dart y el funcionamiento sin conexión en
 // sync_service_test.dart; aquí se cubre la persistencia local sin red.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/algorithm/energy_curve.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';
 import 'package:moodydo/algorithm/plan_advisor.dart';
 import 'package:moodydo/algorithm/schedule_recommendation_engine.dart';
@@ -146,9 +147,8 @@ void main() {
     final tired = scoreAt(hard, start, energy: EnergyState(currentEnergy: 10, updatedAt: now));
     expect(energetic.energyCompatibility, greaterThan(tired.energyCompatibility));
     expect(energetic.score, greaterThan(tired.score));
-    // Sin dificultad declarada, la energía no se usa (entrada neutralizada).
-    final unknown = scoreAt(byId('cuaderno'), start, energy: energyFor(5));
-    expect(unknown.neutralizedInputs, contains('task.complexity'));
+    // La dificultad ya no se pide: el gasto esperado sale del tipo o del historial.
+    expect(energetic.estimatedTaskEnergyCost, EnergyCurve.baseSpend(hard));
   });
 
   test('6. la satisfacción esperada interviene en la puntuación', () {
@@ -260,7 +260,7 @@ void main() {
     test('9. reprogramar la misma tarea repetidas veces no duplica ni solapa', () async {
       final controller = controllerFor();
       await controller.load();
-      await controller.reportEnergy(WeekScenario.energyByDay[0]);
+      await controller.saveDailyCheckIn(energy: WeekScenario.energyByDay[0]);
       final id = '${WeekScenario.idPrefix}proyecto-final';
       final starts = <DateTime>{};
       for (var round = 0; round < 6; round++) {

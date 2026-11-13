@@ -44,9 +44,12 @@ class OnboardingScreen extends StatefulWidget {
 class OnboardingAnswers {
   List<CategoryPreference> categories = CategoryRules.defaults();
 
-  /// Horas habituales de acostarse y levantarse, en minutos del día.
-  int bedMinute = 23 * 60;
-  int wakeMinute = 7 * 60;
+  /// Márgenes de sueño (acostarse y levantarse).
+  SleepWindow sleep = sleepAt(bedMinute: 23 * 60, wakeMinute: 7 * 60);
+
+  /// Horas habituales (mitad de cada margen), en minutos del día.
+  int get bedMinute => sleep.bedMinute;
+  int get wakeMinute => sleep.wakeMinute;
   Set<ProductivePeriod> productive = {};
 
   /// Actividades fijas. Sin horas impuestas: las escribe el usuario, o las omite.
@@ -59,11 +62,7 @@ class OnboardingAnswers {
     final answers = OnboardingAnswers();
     if (profile.categories.isNotEmpty) answers.categories = profile.categories;
     final sleep = profile.sleepWindow;
-    if (sleep != null) {
-      answers
-        ..bedMinute = sleep.bedMinute
-        ..wakeMinute = sleep.wakeMinute;
-    }
+    if (sleep != null) answers.sleep = sleep;
     answers.productive = {...profile.productivePeriods};
     answers.routines = [
       for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name),
@@ -71,10 +70,8 @@ class OnboardingAnswers {
     return answers;
   }
 
-  SleepWindow get sleep => sleepAt(bedMinute: bedMinute, wakeMinute: wakeMinute);
-
-  /// Horas de sueño.
-  double get sleepHours => ((wakeMinute - bedMinute) % (24 * 60)) / 60;
+  /// Horas de sueño (con las horas habituales).
+  double get sleepHours => sleep.midHours;
 
 
   /// Construye el perfil. Conserva lo que no se pregunta (historial, etc.).
@@ -88,8 +85,8 @@ class OnboardingAnswers {
     ],
     questionnaire: {
       'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
-      'acuesta': TimeFormat.clockMinutes(bedMinute),
-      'levanta': TimeFormat.clockMinutes(wakeMinute),
+      'acuesta': '${TimeFormat.clockMinutes(sleep.bedtimeEarliest)}–${TimeFormat.clockMinutes(sleep.bedtimeLatest)}',
+      'levanta': '${TimeFormat.clockMinutes(sleep.wakeEarliest)}–${TimeFormat.clockMinutes(sleep.wakeLatest)}',
       'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
       'rutinas': routines.isEmpty
           ? 'Ninguna'
@@ -361,12 +358,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onPrimary: () => _go(3),
         children: [
           SleepTimesEditor(
-            bedMinute: a.bedMinute,
-            wakeMinute: a.wakeMinute,
-            onChanged: (bed, wake) => update(() {
-              a.bedMinute = bed;
-              a.wakeMinute = wake;
-            }),
+            sleep: a.sleep,
+            onChanged: (sleep) => update(() => a.sleep = sleep),
           ),
           if (a.validationError != null && CategoryRules.validate(a.categories) == null)
             Padding(

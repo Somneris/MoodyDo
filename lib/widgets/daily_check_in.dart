@@ -1,24 +1,40 @@
-// Qué hace: Panel del registro diario de energía y ánimo.
-// Usado por: screens/flows.dart, screens/shell_screen.dart
-// Depende de: models/daily_log.dart, services/haptics.dart,
-//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_leaf.dart,
-//   widgets/sheets.dart, paquete provider
+// Qué hace: «¿Cómo amaneciste?»: tres caritas que fijan la energía con que empieza
+//   el día (100, 85 o 70 %).
+// Usado por: screens/shell_screen.dart
+// Depende de: algorithm/energy_curve.dart, models/daily_log.dart,
+//   services/haptics.dart, state/app_controller.dart, theme/app_theme.dart,
+//   widgets/completion_dialog.dart, widgets/moody_leaf.dart, widgets/sheets.dart,
+//   paquete provider
+// Notas: Es la única pregunta de energía del día y se puede omitir.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/energy_curve.dart';
 import '../models/daily_log.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
+import 'completion_dialog.dart' show FloatingFace;
 import 'moody_leaf.dart';
 import 'sheets.dart';
 
-/// Registro de inicio del día: energía (obligatoria si se guarda) y ánimo
-/// opcional. Se puede omitir sin bloquear el acceso a la app.
+/// Las tres respuestas a «¿Cómo amaneciste?», con la energía con que empieza
+/// el día.
+const kWakeFaces = [
+  ('wake-great', DailyMood.great, EnergyCurve.morningGreat, Icons.sentiment_very_satisfied_rounded, AppColors.electricBlue, 'Superbién'),
+  ('wake-normal', DailyMood.neutral, EnergyCurve.morningNormal, Icons.sentiment_satisfied_rounded, AppColors.leafDeep, 'Normal'),
+  ('wake-tired', DailyMood.tired, EnergyCurve.morningTired, Icons.bedtime_rounded, kWakeTired, 'Cansado'),
+];
+
+const kWakeTired = Color(0xFFC9752E);
+
+/// «¿Cómo amaneciste?»: una sola pregunta al empezar el día, opcional. Fija la
+/// energía de partida (100, 85 o 70); el resto del día la energía no se
+/// pregunta.
 class DailyCheckInPanel extends StatefulWidget {
   const DailyCheckInPanel({super.key, this.editing = false});
 
-  /// Modificar el registro de hoy desde el inicio.
+  /// Cambiar la respuesta de hoy.
   final bool editing;
 
   @override
@@ -26,43 +42,19 @@ class DailyCheckInPanel extends StatefulWidget {
 }
 
 class _DailyCheckInPanelState extends State<DailyCheckInPanel> {
-  late double _energy;
-  DailyMood? _mood;
   bool _saving = false;
   String? _error;
+  String? _chosen;
 
-  @override
-  void initState() {
-    super.initState();
-    final today = context.read<AppController>().todayLog;
-    _energy = today?.energy ?? 60;
-    _mood = today?.mood;
-  }
-
-  static String _energyLabel(double value) => switch (value) {
-    >= 80 => 'Con mucha energía',
-    >= 60 => 'Bien',
-    >= 40 => 'Normal',
-    >= 20 => 'Algo cansado',
-    _ => 'Muy cansado',
-  };
-
-  static (IconData, String) _moodView(DailyMood mood) => switch (mood) {
-    DailyMood.great => (Icons.sentiment_very_satisfied_rounded, 'Genial'),
-    DailyMood.good => (Icons.sentiment_satisfied_alt_rounded, 'Bien'),
-    DailyMood.neutral => (Icons.sentiment_neutral_rounded, 'Normal'),
-    DailyMood.low => (Icons.sentiment_dissatisfied_rounded, 'Bajo'),
-    DailyMood.stressed => (Icons.sentiment_very_dissatisfied_rounded, 'Estresado'),
-    DailyMood.tired => (Icons.bedtime_rounded, 'Cansado'),
-  };
-
-  Future<void> _save() async {
+  Future<void> _answer(String key, DailyMood mood, double energy) async {
+    Haptics.selection();
     setState(() {
+      _chosen = key;
       _saving = true;
       _error = null;
     });
     final navigator = Navigator.of(context);
-    final result = await context.read<AppController>().saveDailyCheckIn(energy: _energy, mood: _mood);
+    final result = await context.read<AppController>().saveDailyCheckIn(energy: energy, mood: mood);
     if (!mounted) return;
     if (!result.ok) {
       setState(() {
@@ -89,80 +81,65 @@ class _DailyCheckInPanelState extends State<DailyCheckInPanel> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return SheetScaffold(
-      title: widget.editing ? 'Tu energía de hoy' : '¡Buen día! ¿Cómo empiezas?',
-      subtitle: 'Ajusta las recomendaciones de hoy. Tarda unos segundos.',
-      actions: [
-        if (!widget.editing)
-          TextButton(
-            key: const ValueKey('check-in-skip'),
-            onPressed: _saving ? null : _skip,
-            child: const Text('Omitir hoy'),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Center(child: MoodyLeaf(size: 64)),
+          const SizedBox(height: 8),
+          Text(
+            widget.editing ? '¿Cómo amaneciste hoy?' : '¡Buen día! ¿Cómo amaneciste?',
+            textAlign: TextAlign.center,
+            style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 19),
           ),
-        FilledButton(
-          key: const ValueKey('check-in-save'),
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Guardar'),
-        ),
-      ],
-      children: [
-        Center(child: MoodyLeaf(size: 120, energy: _energy / 100, pulseToken: (_energy / 10).round())),
-        Center(
-          child: Text(
-            '${_energy.round()}%',
-            style: AppText.metric.copyWith(fontSize: 34, color: moody.textPrimary),
+          const SizedBox(height: 4),
+          Text(
+            'Con esto empieza tu energía de hoy. No vuelvo a preguntarte en el día.',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary),
           ),
-        ),
-        Center(child: Text(_energyLabel(_energy), style: AppText.body.copyWith(color: AppColors.leaf))),
-        Slider(
-          key: const ValueKey('check-in-energy'),
-          value: _energy,
-          min: 0,
-          max: 100,
-          divisions: 20,
-          label: '${_energy.round()}%',
-          semanticFormatterCallback: (value) => 'Energía ${value.round()} por ciento',
-          onChanged: (value) {
-            if ((value / 10).round() != (_energy / 10).round()) Haptics.selection();
-            setState(() => _energy = value);
-          },
-        ),
-        const SizedBox(height: 6),
-        Text('Ánimo (opcional)', style: AppText.caption.copyWith(color: moody.textSecondary)),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final mood in DailyMood.values)
-              ChoiceChip(
-                avatar: Icon(_moodView(mood).$1, size: 18),
-                label: Text(_moodView(mood).$2),
-                selected: _mood == mood,
-                onSelected: (selected) => setState(() => _mood = selected ? mood : null),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              for (final (i, (key, mood, energy, icon, color, label)) in kWakeFaces.indexed)
+                Expanded(
+                  child: FloatingFace(
+                    key: ValueKey(key),
+                    icon: icon,
+                    color: color,
+                    label: '$label\n${energy.round()} %',
+                    phase: i / 3,
+                    selected: _chosen == key,
+                    onTap: _saving ? () {} : () => _answer(key, mood, energy),
+                  ),
+                ),
+            ],
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
+            ),
+          const SizedBox(height: 12),
+          if (!widget.editing)
+            Center(
+              child: TextButton(
+                key: const ValueKey('check-in-skip'),
+                onPressed: _saving ? null : _skip,
+                child: const Text('Omitir hoy (empiezo con 100 %)'),
               ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'El ánimo se guarda en tu historial; no cambia las recomendaciones.',
-          style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: AppText.caption.copyWith(color: AppColors.red)),
-          ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }
 
-Future<bool?> showDailyCheckIn(BuildContext context, {bool editing = false}) =>
-    showMoodyDialog<bool>(
-      context,
-      barrierDismissible: editing,
-      builder: (_) => DailyCheckInPanel(editing: editing),
-    );
+Future<bool?> showDailyCheckIn(BuildContext context, {bool editing = false}) => showMoodyDialog<bool>(
+  context,
+  maxWidth: 420,
+  barrierDismissible: editing,
+  builder: (_) => DailyCheckInPanel(editing: editing),
+);

@@ -86,6 +86,8 @@ class CategoryStats {
     this.rejected = 0,
     this.energyGood = 0,
     this.energySame = 0,
+    this.energySpentSum = 0,
+    this.energySpentCount = 0,
     this.energyTired = 0,
     this.satisfactionSum = 0,
     this.satisfactionCount = 0,
@@ -122,6 +124,13 @@ class CategoryStats {
   /// Respuestas a "¿Cómo te sientes para continuar?".
   final int energyGood;
   final int energySame;
+
+  /// Energía gastada al completar (suma y cuántas), para estimar el gasto
+  /// esperado de la categoría sin preguntarlo.
+  final double energySpentSum;
+  final int energySpentCount;
+
+  double? get averageEnergySpent => energySpentCount == 0 ? null : energySpentSum / energySpentCount;
   final int energyTired;
 
   /// Satisfacción esperada de las tareas registradas (escala 1–5).
@@ -200,6 +209,8 @@ class CategoryStats {
     int? rejected,
     int? energyGood,
     int? energySame,
+    double? energySpentSum,
+    int? energySpentCount,
     int? energyTired,
     double? satisfactionSum,
     int? satisfactionCount,
@@ -222,6 +233,8 @@ class CategoryStats {
     rejected: rejected ?? this.rejected,
     energyGood: energyGood ?? this.energyGood,
     energySame: energySame ?? this.energySame,
+    energySpentSum: energySpentSum ?? this.energySpentSum,
+    energySpentCount: energySpentCount ?? this.energySpentCount,
     energyTired: energyTired ?? this.energyTired,
     satisfactionSum: satisfactionSum ?? this.satisfactionSum,
     satisfactionCount: satisfactionCount ?? this.satisfactionCount,
@@ -246,6 +259,8 @@ class CategoryStats {
     'rejected': rejected,
     'energyGood': energyGood,
     'energySame': energySame,
+    'energySpentSum': energySpentSum,
+    'energySpentCount': energySpentCount,
     'energyTired': energyTired,
     'satisfactionSum': satisfactionSum,
     'satisfactionCount': satisfactionCount,
@@ -270,6 +285,8 @@ class CategoryStats {
     rejected: _int(json['rejected']),
     energyGood: _int(json['energyGood']),
     energySame: _int(json['energySame']),
+    energySpentSum: _double(json['energySpentSum']),
+    energySpentCount: _int(json['energySpentCount']),
     energyTired: _int(json['energyTired']),
     satisfactionSum: _double(json['satisfactionSum']),
     satisfactionCount: _int(json['satisfactionCount']),

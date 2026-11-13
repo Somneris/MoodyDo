@@ -297,7 +297,7 @@ void main() {
       expect(controller.dailyLogs, hasLength(1));
       expect(controller.todayLog!.energy, 80);
       expect(controller.todayLog!.mood, isNull);
-      expect(controller.energyState!.currentEnergy, 80, reason: 'la energía alimenta el día');
+      expect(controller.morningEnergy, 80, reason: 'la energía de la mañana es el punto de partida');
 
       clock = DateTime(2026, 10, 20, 7);
       expect(controller.needsDailyCheckIn, isTrue, reason: 'nuevo día local');

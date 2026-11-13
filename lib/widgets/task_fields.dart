@@ -2,10 +2,9 @@
 //   prioridad, etc.), categorías con color e icono, satisfacción visual y ventanas
 //   pequeñas de selección.
 // Usado por: screens/profile_screen.dart, widgets/day_timeline.dart,
-//   widgets/field_circles.dart, widgets/input_bar.dart, widgets/moody_dialogs.dart,
-//   widgets/plan_cards.dart, widgets/plan_conversation.dart,
-//   widgets/preference_editors.dart, widgets/routine_editor.dart,
-//   widgets/task_sheets.dart
+//   widgets/field_circles.dart, widgets/input_bar.dart, widgets/plan_cards.dart,
+//   widgets/plan_conversation.dart, widgets/preference_editors.dart,
+//   widgets/routine_editor.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart
 // Notas: Lo usan la barra de creación y el detalle.
 import 'package:flutter/cupertino.dart';

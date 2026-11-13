@@ -2,7 +2,7 @@
 // Usado por: demo/demo_mode.dart, demo/month_scenario.dart,
 //   demo/week_scenario.dart, services/daily_log_repository.dart,
 //   services/retention_service.dart, state/app_controller.dart,
-//   sync/sync_service.dart, widgets/daily_check_in.dart, widgets/moody_dialogs.dart
+//   sync/sync_service.dart, widgets/daily_check_in.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 enum DailyMood { great, good, neutral, low, stressed, tired }
 
@@ -12,6 +12,7 @@ class DailyLog {
     this.energy,
     this.mood,
     this.skipped = false,
+    this.restMinutes = 0,
     required this.updatedAt,
   }) : assert(energy == null || (energy >= 0 && energy <= 100));
 
@@ -23,6 +24,9 @@ class DailyLog {
 
   /// El usuario decidió omitir el registro de hoy (no se vuelve a preguntar).
   final bool skipped;
+
+  /// Minutos de descanso registrados ese día.
+  final int restMinutes;
   final DateTime updatedAt;
 
   /// Clave del día local. Se calcula con la fecha local del dispositivo, de
@@ -41,6 +45,7 @@ class DailyLog {
     double? energy,
     DailyMood? mood,
     bool? skipped,
+    int? restMinutes,
     DateTime? updatedAt,
     bool clearMood = false,
   }) => DailyLog(
@@ -48,6 +53,7 @@ class DailyLog {
     energy: energy ?? this.energy,
     mood: clearMood ? null : mood ?? this.mood,
     skipped: skipped ?? this.skipped,
+    restMinutes: restMinutes ?? this.restMinutes,
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
@@ -56,6 +62,7 @@ class DailyLog {
     'energy': energy,
     'mood': mood?.name,
     'skipped': skipped,
+    'restMinutes': restMinutes,
     'updatedAt': updatedAt.toUtc().toIso8601String(),
   };
 
@@ -73,6 +80,7 @@ class DailyLog {
       energy: (json['energy'] as num?)?.toDouble(),
       mood: mood,
       skipped: json['skipped'] == true,
+      restMinutes: (json['restMinutes'] as num?)?.toInt() ?? 0,
       updatedAt: updatedAt.toLocal(),
     );
   }

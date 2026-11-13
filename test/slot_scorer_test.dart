@@ -1,8 +1,8 @@
 // Cubre: la función de puntuación: normalización, pesos, energía, urgencia y hora
 // deseada.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/algorithm/energy_curve.dart';
 import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/energy_calculator.dart';
 import 'package:moodydo/algorithm/slot_scorer.dart';
 import 'package:moodydo/models/energy_state.dart';
 import 'package:moodydo/models/task.dart';
@@ -84,50 +84,30 @@ void main() {
     },
   );
 
-  test('energy compatibility reuses projected energy and task cost rules', () {
-    final energyScorer = SlotScorer(
-      energyCalculator: const EnergyCalculator(
-        rules: EnergyRules(
-          timeWearPerHour: 0,
-          taskCostPerComplexityPoint: 10,
-          positiveMoodCostMultiplier: 1,
-          neutralMoodCostMultiplier: 1,
-          negativeMoodCostMultiplier: 1,
-          recoveryPerHour: 0,
-        ),
-      ),
-    );
+  test('energy compatibility compares the window energy with the expected spend', () {
     final enough = evaluate(
       task: _task(complexity: 2),
-      energyState: EnergyState(currentEnergy: 30, updatedAt: now),
-      usingScorer: energyScorer,
+      energyState: EnergyState(currentEnergy: 70, updatedAt: now),
     );
     final insufficient = evaluate(
       task: _task(complexity: 2),
       energyState: EnergyState(currentEnergy: 10, updatedAt: now),
-      usingScorer: energyScorer,
     );
 
-    expect(enough.energyCompatibility, 100);
-    expect(enough.projectedEnergy, 30);
-    expect(enough.estimatedTaskEnergyCost, 20);
-    expect(insufficient.energyCompatibility, 50);
-    expect(insufficient.isTemporallyValid, isTrue);
+    expect(enough.energyCompatibility, greaterThan(insufficient.energyCompatibility));
+    expect(enough.projectedEnergy, lessThanOrEqualTo(70), reason: 'la curva baja con las horas');
+    expect(enough.estimatedTaskEnergyCost, EnergyCurve.taskCost, reason: 'sin historial, el gasto base de una tarea');
+    expect(insufficient.energyCompatibility, lessThan(20));
+    expect(insufficient.isTemporallyValid, isTrue, reason: 'la energía no descarta horarios');
   });
 
   test(
     'uses neutral energy compatibility when required data is unavailable',
     () {
       final noState = evaluate(task: _task(complexity: 2));
-      final noComplexity = evaluate(
-        task: _task(complexity: null),
-        energyState: EnergyState(currentEnergy: 50, updatedAt: now),
-      );
 
       expect(noState.energyCompatibility, 50);
-      expect(noComplexity.energyCompatibility, 50);
       expect(noState.neutralizedInputs, contains('energyState'));
-      expect(noComplexity.neutralizedInputs, contains('task.complexity'));
     },
   );
 

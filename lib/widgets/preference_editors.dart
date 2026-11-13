@@ -25,12 +25,13 @@ IconData periodIcon(ProductivePeriod period) => switch (period) {
   ProductivePeriod.lateNight => Icons.bedtime_rounded,
 };
 
-/// Sueño con una sola hora de acostarse y de levantarse.
-SleepWindow sleepAt({required int bedMinute, required int wakeMinute}) => SleepWindow(
-  bedtimeEarliest: bedMinute,
-  bedtimeLatest: bedMinute,
-  wakeEarliest: wakeMinute,
-  wakeLatest: wakeMinute,
+/// Sueño con márgenes de media hora a cada lado de la hora de acostarse y
+/// de levantarse.
+SleepWindow sleepAt({required int bedMinute, required int wakeMinute, int margin = 30}) => SleepWindow(
+  bedtimeEarliest: (bedMinute - margin) % (24 * 60),
+  bedtimeLatest: (bedMinute + margin) % (24 * 60),
+  wakeEarliest: (wakeMinute - margin) % (24 * 60),
+  wakeLatest: (wakeMinute + margin) % (24 * 60),
 );
 
 /// Franjas elegidas que caen sobre todo (más de la mitad) en el sueño.
@@ -66,51 +67,116 @@ Future<String?> askPeriodConflict(BuildContext context, Set<ProductivePeriod> pe
 }
 
 /// Horas de acostarse y levantarse, cada una con una ventana pequeña.
+/// Márgenes de sueño: «me acuesto entre … y …» y «me levanto entre … y …».
+/// La energía empieza en 100 % a mitad del margen de levantarse y llega a
+/// 5 % a mitad del de acostarse.
 class SleepTimesEditor extends StatelessWidget {
-  const SleepTimesEditor({super.key, required this.bedMinute, required this.wakeMinute, required this.onChanged});
+  const SleepTimesEditor({super.key, required this.sleep, required this.onChanged});
 
-  final int bedMinute;
-  final int wakeMinute;
-  final void Function(int bedMinute, int wakeMinute) onChanged;
+  final SleepWindow sleep;
+  final ValueChanged<SleepWindow> onChanged;
+
+  SleepWindow _with({int? bedFrom, int? bedTo, int? wakeFrom, int? wakeTo}) => SleepWindow(
+    bedtimeEarliest: bedFrom ?? sleep.bedtimeEarliest,
+    bedtimeLatest: bedTo ?? sleep.bedtimeLatest,
+    wakeEarliest: wakeFrom ?? sleep.wakeEarliest,
+    wakeLatest: wakeTo ?? sleep.wakeLatest,
+  );
+
+  /// Al mover un extremo más allá del otro, el otro lo acompaña (un margen
+  /// nunca queda al revés ni mayor de 3 horas).
+  static (int, int) _ordered(int from, int to, {required bool movedFrom}) {
+    final span = (to - from) % (24 * 60);
+    if (span <= 180) return (from, to);
+    return movedFrom ? (from, from) : (to, to);
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final hours = ((wakeMinute - bedMinute) % (24 * 60)) / 60;
-    return Column(
+    final hours = sleep.midHours;
+    String h(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+    Widget range({
+      required String label,
+      required IconData icon,
+      required String keyPrefix,
+      required int from,
+      required int to,
+      required void Function(int from, int to) onPick,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Row(
+          children: [
+            Icon(icon, size: 18, color: AppColors.electricBlue),
+            const SizedBox(width: 6),
+            Text(label, style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800)),
+          ],
+        ),
+        const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
               child: _TimeTile(
-                key: const ValueKey('sleep-bed'),
-                icon: Icons.bedtime_rounded,
-                label: 'Me acuesto',
-                minute: bedMinute,
-                onPick: (minute) => onChanged(minute, wakeMinute),
+                key: ValueKey('$keyPrefix-from'),
+                label: 'Desde',
+                minute: from,
+                onPick: (minute) {
+                  final (a, b) = _ordered(minute, to, movedFrom: true);
+                  onPick(a, b);
+                },
               ),
             ),
-            const SizedBox(width: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text('y', style: AppText.body.copyWith(color: moody.textSecondary)),
+            ),
             Expanded(
               child: _TimeTile(
-                key: const ValueKey('sleep-wake'),
-                icon: Icons.wb_sunny_rounded,
-                label: 'Me levanto',
-                minute: wakeMinute,
-                onPick: (minute) => onChanged(bedMinute, minute),
+                key: ValueKey('$keyPrefix-to'),
+                label: 'Hasta',
+                minute: to,
+                onPick: (minute) {
+                  final (a, b) = _ordered(from, minute, movedFrom: false);
+                  onPick(a, b);
+                },
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        range(
+          label: 'Me acuesto entre',
+          icon: Icons.bedtime_rounded,
+          keyPrefix: 'sleep-bed',
+          from: sleep.bedtimeEarliest,
+          to: sleep.bedtimeLatest,
+          onPick: (from, to) => onChanged(_with(bedFrom: from, bedTo: to)),
+        ),
+        const SizedBox(height: 14),
+        range(
+          label: 'Me levanto entre',
+          icon: Icons.wb_sunny_rounded,
+          keyPrefix: 'sleep-wake',
+          from: sleep.wakeEarliest,
+          to: sleep.wakeLatest,
+          onPick: (from, to) => onChanged(_with(wakeFrom: from, wakeTo: to)),
+        ),
+        const SizedBox(height: 14),
         Text(
-          'Duermes unas ${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} h.',
+          sleep.minHours == sleep.maxHours ? 'Duermes unas ${h(hours)} h.' : 'Duermes entre ${h(sleep.minHours)} y ${h(sleep.maxHours)} h.',
           key: const ValueKey('sleep-hours'),
+          textAlign: TextAlign.center,
           style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 2),
         Text(
-          'Te propondré actividades de ${TimeFormat.clockMinutes(wakeMinute)} a ${TimeFormat.clockMinutes(bedMinute)}.',
+          'Tu energía empieza en 100 % a las ${TimeFormat.clockMinutes(sleep.wakeMinute)} y llega a 5 % a las '
+          '${TimeFormat.clockMinutes(sleep.bedMinute)}. Te propondré actividades en ese tiempo.',
           textAlign: TextAlign.center,
           style: AppText.caption.copyWith(color: moody.textSecondary),
         ),
@@ -120,9 +186,8 @@ class SleepTimesEditor extends StatelessWidget {
 }
 
 class _TimeTile extends StatelessWidget {
-  const _TimeTile({super.key, required this.icon, required this.label, required this.minute, required this.onPick});
+  const _TimeTile({super.key, required this.label, required this.minute, required this.onPick});
 
-  final IconData icon;
   final String label;
   final int minute;
   final ValueChanged<int> onPick;
@@ -132,7 +197,7 @@ class _TimeTile extends StatelessWidget {
     final moody = context.moody;
     return MoodyCard(
       depth: 2,
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       onTap: () async {
         final picked = await showTimeDialog(context, title: label, hour: minute ~/ 60, minute: minute % 60);
         final time = picked?.time;
@@ -140,10 +205,8 @@ class _TimeTile extends StatelessWidget {
       },
       child: Column(
         children: [
-          Icon(icon, color: AppColors.electricBlue),
-          const SizedBox(height: 4),
-          Text(label, style: AppText.caption.copyWith(color: moody.textSecondary)),
-          Text(TimeFormat.clockMinutes(minute), style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 24)),
+          Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+          Text(TimeFormat.clockMinutes(minute), style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 22)),
         ],
       ),
     );

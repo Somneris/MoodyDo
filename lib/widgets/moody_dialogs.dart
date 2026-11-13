@@ -1,19 +1,17 @@
-// Qué hace: Diálogos breves: finalización (sentimiento, ¿te gustó?, tiempo real),
-//   qué pasó con una atrasada, energía baja, descansos y el panel pequeño de
-//   energía con «¿Cómo te sientes?».
-// Usado por: screens/flows.dart, screens/home_screen.dart,
-//   widgets/home_components.dart
-// Depende de: algorithm/algorithm_topics.dart, models/category.dart,
-//   models/daily_log.dart, models/task.dart, state/app_controller.dart,
+// Qué hace: Diálogos breves: qué pasó con una atrasada, bajar el ritmo cerca de
+//   dormir, la escala de color de la energía y el panel de energía (curva del día,
+//   modo Focus, cuánto baja por hora, lo gastado hoy y descansos).
+// Usado por: screens/flows.dart, screens/home_screen.dart
+// Depende de: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
+//   models/category.dart, models/task.dart, state/app_controller.dart,
 //   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,
-//   widgets/sheets.dart, widgets/task_fields.dart
-// Notas: Solo preguntan; flows.dart aplica el resultado. La X de la finalización la
-//   deshace.
+//   widgets/sheets.dart, paquete provider
+// Notas: Solo preguntan o informan; flows.dart aplica el resultado.
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../algorithm/algorithm_topics.dart';
-import '../models/daily_log.dart';
-
+import '../algorithm/energy_curve.dart';
 import '../models/category.dart';
 import '../models/task.dart';
 import '../state/app_controller.dart';
@@ -21,7 +19,6 @@ import '../theme/app_theme.dart';
 import 'moody_leaf.dart';
 import 'moody_badge.dart';
 import 'sheets.dart';
-import 'task_fields.dart';
 
 /// Marco común: esfera, mensaje breve y contenido.
 class _OrbDialog extends StatelessWidget {
@@ -95,185 +92,6 @@ class _ChoiceButton extends StatelessWidget {
   );
 }
 
-/// Respuesta a "¿Cómo te sientes para continuar?".
-class FeelingResult {
-  const FeelingResult(this.feedback, {this.actualMinutes, this.actualSatisfaction}) : cancelled = false;
-
-  /// La X: no se quería completar, así que vuelve a quedar pendiente.
-  const FeelingResult.cancel()
-      : feedback = TaskEnergyFeedback.normal,
-        actualMinutes = null,
-        actualSatisfaction = null,
-        cancelled = true;
-
-  final bool cancelled;
-
-  /// Si le gustó hacerla (escala 1–5); es opcional.
-  final int? actualSatisfaction;
-
-  final TaskEnergyFeedback feedback;
-
-  /// Tiempo real indicado por el usuario; es opcional («No lo sé» lo deja vacío).
-  final int? actualMinutes;
-}
-
-class _FeelingDialog extends StatefulWidget {
-  const _FeelingDialog({required this.task});
-
-  final Task task;
-
-  @override
-  State<_FeelingDialog> createState() => _FeelingDialogState();
-}
-
-class _FeelingDialogState extends State<_FeelingDialog> {
-  int? _minutes;
-  int? _liked;
-
-  void _answer(TaskEnergyFeedback feedback) =>
-      Navigator.pop(context, FeelingResult(feedback, actualMinutes: _minutes, actualSatisfaction: _liked));
-
-  Future<void> _pickMinutes() async {
-    final picked = await showDurationDialog(context, minutes: _minutes ?? widget.task.durationMinutes);
-    if (picked == null || !mounted) return;
-    setState(() => _minutes = picked.value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final task = widget.task;
-    final estimated = task.durationMinutes;
-    final label = AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 12, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const SizedBox(width: 40),
-              const Spacer(),
-              const MoodyLeaf(size: 56, mood: LeafMood.good),
-              const Spacer(),
-              IconButton(
-                key: const ValueKey('feeling-cancel'),
-                tooltip: task.isEvent ? 'No asistí' : 'No la completé',
-                onPressed: () => Navigator.pop(context, const FeelingResult.cancel()),
-                icon: Icon(Icons.close_rounded, color: moody.textMuted),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  task.isEvent ? 'Asististe a «${task.title}»' : '¡Bien hecho! «${task.title}» está lista',
-                  key: const ValueKey('feeling-message'),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '¿Cómo te sientes para continuar?',
-                  textAlign: TextAlign.center,
-                  style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 18),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    for (final (key, feedback, icon, color, text) in const [
-                      ('feeling-good', TaskEnergyFeedback.good, Icons.sentiment_very_satisfied_rounded, AppColors.leafDeep, 'Con energía'),
-                      ('feeling-same', TaskEnergyFeedback.normal, Icons.sentiment_neutral_rounded, AppColors.electricBlue, 'Igual'),
-                      ('feeling-tired', TaskEnergyFeedback.tired, Icons.sentiment_dissatisfied_rounded, AppColors.flame, 'Cansado'),
-                    ])
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Material(
-                            color: color.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              key: ValueKey(key),
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => _answer(feedback),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                                child: Column(
-                                  children: [
-                                    Icon(icon, color: color, size: 30),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      text,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Elegir cómo te sientes guarda la respuesta. Lo de abajo es opcional y se elige antes.',
-                  textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
-                ),
-                const SizedBox(height: 12),
-                Text(task.isEvent ? '¿Te gustó?' : '¿Te gustó hacerla?', textAlign: TextAlign.center, style: label),
-                const SizedBox(height: 6),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  children: [
-                    for (final (score, text) in const [(5, 'Sí'), (3, 'Más o menos'), (1, 'No')])
-                      ChoiceChip(
-                        key: ValueKey('liked-$score'),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        label: Text(text),
-                        selected: _liked == score,
-                        onSelected: (selected) => setState(() => _liked = selected ? score : null),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text('¿Cuánto te tomó?', textAlign: TextAlign.center, style: label),
-                const SizedBox(height: 6),
-                Center(
-                  child: ActionChip(
-                    key: const ValueKey('actual-duration'),
-                    avatar: const Icon(Icons.timer_outlined, size: 18),
-                    label: Text(
-                      _minutes == null
-                          ? 'No lo sé'
-                          : '${formatDuration(_minutes!)}${_minutes == estimated ? ' (lo previsto)' : ''}',
-                    ),
-                    onPressed: _pickMinutes,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Future<FeelingResult?> showFeelingDialog(BuildContext context, Task task) =>
-    showMoodyDialog<FeelingResult>(context, maxWidth: 420, builder: (_) => _FeelingDialog(task: task));
-
 /// "¿Llegaste a realizarla?". Si ya se había reagendado, lo recuerda sin culpar.
 Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task) =>
     showMoodyDialog<OverdueAnswer>(
@@ -311,16 +129,16 @@ Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task) =>
       ),
     );
 
-/// Qué hacer si está muy cansado y quedan tareas exigentes.
+/// Qué hacer si queda poca energía cerca de dormir y aún hay pendientes.
 enum SlowDownChoice { rest, reorganize }
 
-Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next) =>
+Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next, {required double energy}) =>
     showMoodyDialog<SlowDownChoice>(
       context,
       maxWidth: 420,
       builder: (dialogContext) => _OrbDialog(
-        message: '¿Bajamos el ritmo?',
-        subtitle: 'Aún tienes «${next.title}», que pide bastante energía.',
+        message: 'Te queda poca energía. ¿Movemos algo para mañana y descansas?',
+        subtitle: 'Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %) y aún tienes «${next.title}».',
         children: [
           _ChoiceButton(
             key: const ValueKey('slow-rest'),
@@ -333,7 +151,7 @@ Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next) =>
             key: const ValueKey('slow-reorganize'),
             icon: Icons.event_repeat_rounded,
             color: AppColors.electricBlue,
-            label: 'Buscarle otro momento',
+            label: 'Mover «${next.title}»',
             onTap: () => Navigator.pop(dialogContext, SlowDownChoice.reorganize),
           ),
           TextButton(
@@ -345,42 +163,6 @@ Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next) =>
       ),
     );
 
-/// "Tu energía estimada parece baja". Se pregunta una sola vez por día.
-Future<TaskEnergyFeedback?> showLowEnergyDialog(BuildContext context) =>
-    showMoodyDialog<TaskEnergyFeedback>(
-      context,
-      maxWidth: 420,
-      builder: (dialogContext) => _OrbDialog(
-        message: 'Tu energía estimada parece baja. ¿Cómo te sientes ahora?',
-        children: [
-          _ChoiceButton(
-            key: const ValueKey('low-good'),
-            icon: Icons.sentiment_satisfied_rounded,
-            color: AppColors.leafDeep,
-            label: 'Estoy bien',
-            onTap: () => Navigator.pop(dialogContext, TaskEnergyFeedback.good),
-          ),
-          _ChoiceButton(
-            key: const ValueKey('low-some'),
-            icon: Icons.sentiment_neutral_rounded,
-            color: AppColors.amber,
-            label: 'Estoy algo cansado',
-            onTap: () => Navigator.pop(dialogContext, TaskEnergyFeedback.normal),
-          ),
-          _ChoiceButton(
-            key: const ValueKey('low-very'),
-            icon: Icons.sentiment_dissatisfied_rounded,
-            color: AppColors.flame,
-            label: 'Estoy muy cansado',
-            onTap: () => Navigator.pop(dialogContext, TaskEnergyFeedback.tired),
-          ),
-        ],
-      ),
-    );
-
-/// Qué eligió el usuario en el panel de energía.
-enum EnergyPanelAction { report }
-
 class RestChoice {
   const RestChoice(this.kind, this.minutes);
 
@@ -388,37 +170,157 @@ class RestChoice {
   final int minutes;
 }
 
-/// "¿Cómo te sientes?": el ánimo y el pequeño ajuste de energía que implica.
-class FeelChoice {
-  const FeelChoice(this.mood, this.delta);
+/// Café anaranjado de la escala de energía (hacia el 35 %).
+const kEnergyBrown = Color(0xFFC9752E);
 
-  final DailyMood mood;
-  final double delta;
-}
-
-/// Opciones de ánimo con su ajuste de energía, de mejor a peor.
-const kFeelings = [
-  (DailyMood.great, 'Genial', Icons.sentiment_very_satisfied_rounded, 10.0),
-  (DailyMood.good, 'Bien', Icons.sentiment_satisfied_alt_rounded, 5.0),
-  (DailyMood.neutral, 'Normal', Icons.sentiment_neutral_rounded, 0.0),
-  (DailyMood.low, 'Bajo', Icons.sentiment_dissatisfied_rounded, -5.0),
-  (DailyMood.stressed, 'Estresado', Icons.sentiment_very_dissatisfied_rounded, -5.0),
-  (DailyMood.tired, 'Cansado', Icons.bedtime_rounded, -10.0),
-];
-
-/// Color de un nivel de energía: verde, amarillo o rojo.
+/// Color de un nivel de energía, en escala continua y sin alarmas: azul
+/// (100 %) → verde (65 %) → café anaranjado (35 %) → rojo solo cerca del 15 %.
 Color energyColor(double? energy) {
   if (energy == null) return AppColors.moodNeutral;
-  if (energy >= 60) return AppColors.leaf;
-  if (energy >= 35) return AppColors.amber;
-  return AppColors.red;
+  const stops = [
+    (100.0, AppColors.electricBlue),
+    (65.0, AppColors.leaf),
+    (35.0, kEnergyBrown),
+    (15.0, AppColors.red),
+  ];
+  if (energy >= stops.first.$1) return stops.first.$2;
+  for (var i = 0; i < stops.length - 1; i++) {
+    final (high, highColor) = stops[i];
+    final (low, lowColor) = stops[i + 1];
+    if (energy >= low) return Color.lerp(lowColor, highColor, (energy - low) / (high - low))!;
+  }
+  return stops.last.$2;
 }
 
-/// Panel pequeño de energía, bajo la barra del Home.
-class _EnergyPanel extends StatefulWidget {
-  const _EnergyPanel({required this.energy});
+/// «6,6»: los decimales con coma.
+String _rate(double value) => value.toStringAsFixed(1).replaceAll('.', ',');
 
-  final double? energy;
+/// La curva del día: de despertar a dormir, con las franjas Focus sombreadas
+/// y un punto en la hora actual.
+class EnergyDayCurve extends StatelessWidget {
+  const EnergyDayCurve({super.key, required this.curve, required this.now, required this.start, required this.current});
+
+  final EnergyCurve curve;
+  final DateTime now;
+  final double start;
+  final double? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final (wake, bed) = curve.awakeRange;
+    String hour(int minute) => '${(minute ~/ 60) % 24}:${(minute % 60).toString().padLeft(2, '0')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 74,
+          child: CustomPaint(
+            key: const ValueKey('energy-curve'),
+            painter: _CurvePainter(
+              curve: curve,
+              day: DateTime(now.year, now.month, now.day),
+              nowMinute: now.hour * 60 + now.minute,
+              start: start,
+              current: current,
+              grid: moody.surfaceSunken,
+              focusColor: AppColors.cyan.withValues(alpha: 0.12),
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Text(hour(wake), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 10.5)),
+            const Spacer(),
+            Text(hour(bed), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 10.5)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CurvePainter extends CustomPainter {
+  _CurvePainter({
+    required this.curve,
+    required this.day,
+    required this.nowMinute,
+    required this.start,
+    required this.current,
+    required this.grid,
+    required this.focusColor,
+  });
+
+  final EnergyCurve curve;
+  final DateTime day;
+  final int nowMinute;
+  final double start;
+  final double? current;
+  final Color grid;
+  final Color focusColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (wake, bed) = curve.awakeRange;
+    final span = (bed - wake).clamp(1, 24 * 60);
+    double x(int minute) => (minute - wake) / span * size.width;
+    double y(double energy) => size.height - energy / 100 * size.height;
+
+    // Franjas Focus.
+    for (final period in curve.profile.productivePeriods) {
+      final from = (period.startHour * 60).clamp(wake, bed);
+      final to = (period.endHour * 60).clamp(wake, bed);
+      if (to > from) canvas.drawRect(Rect.fromLTRB(x(from), 0, x(to), size.height), Paint()..color = focusColor);
+    }
+    canvas.drawLine(
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+      Paint()
+        ..color = grid
+        ..strokeWidth = 1,
+    );
+
+    // La curva sin gastos, coloreada por tramos con la escala de energía.
+    const step = 15;
+    Offset? previous;
+    var previousEnergy = start;
+    for (var minute = wake; minute <= bed; minute += step) {
+      // El último punto un minuto antes de dormir (si es medianoche, no salta al día siguiente).
+      final energy = curve.at(day.add(Duration(minutes: minute.clamp(wake, bed - 1))), start: start);
+      final point = Offset(x(minute), y(energy));
+      if (previous != null) {
+        canvas.drawLine(
+          previous,
+          point,
+          Paint()
+            ..color = energyColor((energy + previousEnergy) / 2)
+            ..strokeWidth = 2.5
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      previous = point;
+      previousEnergy = energy;
+    }
+
+    final value = current;
+    if (value != null && nowMinute >= wake && nowMinute <= bed) {
+      final point = Offset(x(nowMinute), y(value));
+      final color = energyColor(value);
+      canvas.drawCircle(point, 9, Paint()..color = color.withValues(alpha: 0.25));
+      canvas.drawCircle(point, 5, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CurvePainter old) => old.current != current || old.nowMinute != nowMinute || old.start != start;
+}
+
+/// Panel de energía (informativo), bajo el encabezado del Home: la curva del
+/// día, cuánto baja por hora (normal y en Focus), lo gastado hoy y las reglas.
+/// La energía no se pregunta; solo se pueden registrar descansos.
+class _EnergyPanel extends StatefulWidget {
+  const _EnergyPanel();
 
   @override
   State<_EnergyPanel> createState() => _EnergyPanelState();
@@ -430,15 +332,14 @@ class _EnergyPanelState extends State<_EnergyPanel> {
   bool _info = false;
 
   static const _labels = {
-    RestKind.sleep: 'Dormí',
     RestKind.nap: 'Siesta',
     RestKind.pause: 'Pausa',
   };
 
   static const _minutes = {
-    RestKind.sleep: [240, 360, 420, 480, 540],
-    RestKind.nap: [15, 20, 30, 45, 60, 90],
-    RestKind.pause: [5, 10, 15, 20, 30],
+    RestKind.sleep: [30, 60],
+    RestKind.nap: [15, 20, 30, 45, 60],
+    RestKind.pause: [10, 15, 20, 30],
   };
 
   String _duration(int minutes) => minutes >= 60
@@ -448,9 +349,20 @@ class _EnergyPanelState extends State<_EnergyPanel> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final energy = widget.energy;
+    final controller = context.watch<AppController>();
+    final now = controller.now;
+    final energy = controller.displayedEnergy;
+    final curve = controller.energyCurve;
+    final start = controller.morningEnergy;
+    final focus = curve.inFocus(now);
+    final normalRate = curve.ratePerHour(start: start);
+    final focusRate = curve.focusRatePerHour(start: start);
+    final spent = controller.spentToday;
+    final done = controller.spentTodayTasks.length;
+    final rest = ((controller.todayLog?.restMinutes ?? 0) / 30 * EnergyCurve.restPer30).clamp(0, EnergyCurve.restMaxPerDay);
     final color = energyColor(energy);
     final kind = _kind;
+    final caption = AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5);
     return Material(
       key: const ValueKey('energy-panel'),
       color: moody.surface,
@@ -474,68 +386,91 @@ class _EnergyPanelState extends State<_EnergyPanel> {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('de energía estimada', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary)),
+                  child: Text(
+                    energy == null ? 'de energía' : 'energía ${EnergyCurve.levelWord(energy)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700),
+                  ),
                 ),
                 const MoodyBadge(topic: AlgorithmTopic.energy, compact: true),
                 IconButton(
                   key: const ValueKey('energy-info'),
-                  tooltip: 'Cómo se estima',
+                  tooltip: 'Las reglas',
                   onPressed: () => setState(() => _info = !_info),
                   icon: Icon(Icons.info_outline_rounded, color: moody.textMuted, size: 20),
                 ),
               ],
             ),
+            if (focus)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, right: 8),
+                child: Container(
+                  key: const ValueKey('energy-focus'),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.cyan.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.cyan.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.center_focus_strong_rounded, size: 16, color: AppColors.cyan),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Modo Focus: es una de tus franjas productivas y la energía baja a la mitad.',
+                          style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: LinearProgressIndicator(value: (energy ?? 0) / 100, minHeight: 8, color: color, backgroundColor: moody.surfaceSunken),
-              ),
+              child: EnergyDayCurve(curve: curve, now: now, start: start, current: energy),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              focus
+                  ? 'Ahora baja ${_rate(focusRate)} % por hora (Focus). Fuera de Focus, ${_rate(normalRate)} %.'
+                  : 'Ahora baja ${_rate(normalRate)} % por hora. En Focus, ${_rate(focusRate)} %.',
+              key: const ValueKey('energy-rate'),
+              style: caption,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              done == 0
+                  ? 'Hoy aún no has gastado energía en actividades.'
+                  : 'Hoy gastaste ${spent.round()} % en $done ${done == 1 ? 'actividad' : 'actividades'}'
+                      '${rest > 0 ? ' y recuperaste ${rest.round()} % descansando' : ''}.',
+              key: const ValueKey('energy-spent'),
+              style: caption,
             ),
             if (_info)
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
                 child: Text(
-                  'Parte de tus horas de sueño, baja con el paso del día y con el esfuerzo de lo que completas, y sube con tus descansos. '
-                  'Lo que me digas aquí la corrige.',
+                  'Empiezas el día con ${EnergyCurve.morningGreat.round()} % (o lo que digas en «¿Cómo amaneciste?») y llegas a '
+                  '${EnergyCurve.endOfDay.round()} % a la hora de dormir. En tus franjas productivas baja a la mitad. '
+                  'Completar una tarea gasta ${EnergyCurve.taskCost.round()} %; un evento ${EnergyCurve.eventBase.round()} % '
+                  'más ${EnergyCurve.eventPerHour.round()} % por hora (hasta ${EnergyCurve.eventMax.round()} %). '
+                  'Si terminas «normal» el gasto sube un 25 % y si terminas aburrido, un 50 %. '
+                  'Descansar suma ${EnergyCurve.restPer30.round()} % cada 30 minutos, hasta ${EnergyCurve.restMaxPerDay.round()} % al día.',
                   key: const ValueKey('energy-explanation'),
                   style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
                 ),
               ),
-            const SizedBox(height: 12),
-            Text('¿Cómo te sientes?', style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (mood, label, icon, delta) in kFeelings)
-                  ActionChip(
-                    key: ValueKey('feel-${mood.name}'),
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(icon, size: 16),
-                    label: Text(label),
-                    onPressed: () => Navigator.pop(context, FeelChoice(mood, delta)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              overflowAlignment: OverflowBarAlignment.start,
-              children: [
-                TextButton.icon(
-                  key: const ValueKey('energy-rest'),
-                  onPressed: () => setState(() => _resting = !_resting),
-                  icon: const Icon(Icons.self_improvement_rounded, size: 18),
-                  label: const Text('Tomar un descanso'),
-                ),
-                TextButton(
-                  key: const ValueKey('energy-report'),
-                  onPressed: () => Navigator.pop(context, EnergyPanelAction.report),
-                  child: const Text('Ajustar exacto'),
-                ),
-              ],
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('energy-rest'),
+                onPressed: () => setState(() => _resting = !_resting),
+                icon: const Icon(Icons.self_improvement_rounded, size: 18),
+                label: const Text('Registrar un descanso'),
+              ),
             ),
             if (_resting) ...[
               Wrap(
@@ -562,7 +497,7 @@ class _EnergyPanelState extends State<_EnergyPanel> {
                       ActionChip(
                         key: ValueKey('rest-minutes-$minutes'),
                         visualDensity: VisualDensity.compact,
-                        label: Text(_duration(minutes)),
+                        label: Text('${_duration(minutes)} · +${(minutes / 30 * EnergyCurve.restPer30).round()} %'),
                         onPressed: () => Navigator.pop(context, RestChoice(kind, minutes)),
                       ),
                   ],
@@ -577,9 +512,8 @@ class _EnergyPanelState extends State<_EnergyPanel> {
 }
 
 /// Abre el panel de energía bajo el encabezado, sin oscurecer la pantalla.
-/// Devuelve [EnergyPanelAction.report], un [RestChoice], un [FeelChoice] o
-/// `null`.
-Future<Object?> showEnergyPanel(BuildContext context, double? energy) => showGeneralDialog<Object>(
+/// Devuelve un [RestChoice] o `null`.
+Future<RestChoice?> showEnergyPanel(BuildContext context) => showGeneralDialog<RestChoice>(
   context: context,
   barrierDismissible: true,
   barrierLabel: 'Cerrar',
@@ -590,7 +524,7 @@ Future<Object?> showEnergyPanel(BuildContext context, double? energy) => showGen
       alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 64, 16, 0),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: _EnergyPanel(energy: energy)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: const _EnergyPanel()),
       ),
     ),
   ),

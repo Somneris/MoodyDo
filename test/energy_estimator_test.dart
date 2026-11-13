@@ -1,6 +1,7 @@
 // Cubre: la estimación de energía: punto de partida sin asumir 100 %, reporte que
 // manda, franja productiva, respuestas tras las tareas y descansos aprendidos.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/algorithm/energy_curve.dart';
 import 'package:moodydo/algorithm/energy_calculator.dart';
 import 'package:moodydo/algorithm/energy_estimator.dart';
 import 'package:moodydo/models/category.dart';
@@ -148,44 +149,45 @@ void main() {
       clock = now;
     });
 
-    test('26. un descanso seguido de un reporte enseña cuánto recupera', () async {
+    test('26. un descanso suma 8 % cada 30 minutos, hasta 16 % al día', () async {
       final app = await controller();
-      await app.reportEnergy(40);
+      await app.saveDailyCheckIn(energy: 70);
+      final before = app.displayedEnergy!;
       await app.registerRest(RestKind.nap, 30);
-      expect(app.displayedEnergy, greaterThan(40));
-      clock = clock.add(const Duration(minutes: 20));
-      await app.reportEnergy(60);
-      final stats = app.profile.history.restStats.single;
-      expect(stats.count, 1);
-      expect(stats.observedSamples, 1);
-      expect(stats.averageRecoveryPerHour, 40);
-      // Otro reporte ya no se atribuye a ese descanso.
-      await app.reportEnergy(70);
-      expect(app.profile.history.restStats.single.observedSamples, 1);
+      expect(app.displayedEnergy, closeTo(before + EnergyCurve.restPer30, 0.001));
+      await app.registerRest(RestKind.pause, 60);
+      expect(app.displayedEnergy, closeTo(before + EnergyCurve.restMaxPerDay, 0.001), reason: 'tope diario');
+      expect(app.profile.history.restStats.map((s) => s.count).fold(0, (a, b) => a + b), 2);
     });
 
-    test('26. cansado baja la estimación y se registra en la categoría', () async {
+    test('26. terminar aburrido gasta más y queda en la categoría', () async {
       final app = await controller();
-      await app.reportEnergy(70);
+      await app.saveDailyCheckIn(energy: 85);
       await app.addTask(Task(id: null, title: 'x', category: 'Estudio', schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable));
       final task = app.tasks.single;
+      final before = app.displayedEnergy!;
       await app.markDone(task);
       await app.recordAttempt(app.taskById(task.id)!, feedback: TaskEnergyFeedback.tired);
-      expect(app.displayedEnergy, lessThan(70));
-      expect(app.profile.history.categoryStats.single.energyTired, 1);
+      expect(app.displayedEnergy, closeTo(before - EnergyCurve.taskCost * 1.5, 0.001));
+      expect(app.lastSpend.value!.amount, closeTo(4.5, 0.001));
+      final stats = app.profile.history.categoryStats.single;
+      expect(stats.energyTired, 1);
+      expect(stats.energySpentCount, 1);
+      expect(stats.averageEnergySpent, closeTo(4.5, 0.001));
       expect(app.tasks.single.isCompleted, isTrue);
     });
 
-    test('la pregunta de energía baja sale una vez por día', () async {
+    test('cerca de dormir, con poca energía y pendientes, ofrece bajar el ritmo una vez por día', () async {
       final app = await controller();
-      await app.reportEnergy(15);
-      expect(app.needsLowEnergyCheck, isTrue);
-      await app.answerLowEnergy(TaskEnergyFeedback.tired);
-      expect(app.needsLowEnergyCheck, isFalse);
-      expect(app.displayedEnergy, lessThan(15));
-      clock = clock.add(const Duration(days: 1));
-      await app.reportEnergy(10);
-      expect(app.needsLowEnergyCheck, isTrue, reason: 'es otra situación, otro día');
+      await app.saveDailyCheckIn(energy: 70);
+      await app.addTask(Task(id: null, title: 'Repasar', category: 'Estudio', scheduledDate: DateTime(2026, 11, 9), schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable));
+      expect(app.lowEnergyOffer, isNull, reason: 'en la mañana hay energía');
+      final (_, bed) = app.energyCurve.awakeRange;
+      clock = DateTime(2026, 11, 9).add(Duration(minutes: bed - 60));
+      expect(app.displayedEnergy, lessThan(EnergyEstimator.lowEnergy));
+      expect(app.lowEnergyOffer?.title, 'Repasar');
+      await app.markLowEnergyOffered();
+      expect(app.lowEnergyOffer, isNull, reason: 'una vez por día');
     });
 
     test('completar sin responder queda en la memoria en la siguiente carga', () async {
