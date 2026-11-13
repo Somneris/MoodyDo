@@ -187,7 +187,7 @@ class AppSurfaces {
     return BoxDecoration(
       color: color ?? moody.surface,
       borderRadius: BorderRadius.circular(radius),
-      border: moody.isDark || outlined ? Border.all(color: moody.stroke) : null,
+      border: outlined ? Border.all(color: moody.stroke) : null,
       boxShadow: depth <= 0
           ? null
           : [

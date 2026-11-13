@@ -401,6 +401,7 @@ class AppController extends ChangeNotifier {
     _disposed = true;
     _minuteTimer?.cancel();
     unlockedAchievement.dispose();
+    leafSay.dispose();
     sync?.removeListener(notifyListeners);
     sync?.dispose();
     super.dispose();
@@ -593,6 +594,12 @@ class AppController extends ChangeNotifier {
     now: now,
     energyState: energyState,
   );
+
+  /// Lo que dice la hoja del Home en un globo (saludo, felicitación, aviso).
+  final ValueNotifier<LeafSay?> leafSay = ValueNotifier(null);
+  int _sayCount = 0;
+
+  void say(String text, {SayTone tone = SayTone.happy}) => leafSay.value = LeafSay(text, tone, ++_sayCount);
 
   /// Lo que MoodyDo propondría para una actividad ubicada a mano, si es
   /// claramente mejor.
@@ -1389,4 +1396,17 @@ class AppController extends ChangeNotifier {
       debugPrint('No se pudieron guardar las preferencias: $error');
     }
   }
+}
+
+/// Tono de lo que dice la hoja; el Home lo traduce a su gesto.
+enum SayTone { happy, worried, sad, thinking }
+
+class LeafSay {
+  const LeafSay(this.text, this.tone, this.id);
+
+  final String text;
+  final SayTone tone;
+
+  /// Distingue dos mensajes iguales seguidos.
+  final int id;
 }

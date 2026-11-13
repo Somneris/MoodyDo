@@ -6,10 +6,11 @@
 //   screens/shell_screen.dart, screens/streak_screen.dart
 // Depende de: algorithm/plan_advisor.dart, models/task.dart,
 //   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
-//   state/app_controller.dart, widgets/daily_check_in.dart,
-//   widgets/home_components.dart, widgets/moody_dialogs.dart,
-//   widgets/recommendation_panel.dart, widgets/sheets.dart,
-//   widgets/task_sheets.dart, paquete provider
+//   services/time_format.dart, state/app_controller.dart,
+//   widgets/daily_check_in.dart, widgets/home_components.dart,
+//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
+//   widgets/sheets.dart, widgets/task_sheets.dart, widgets/ui_kit.dart, paquete
+//   provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
 //   algoritmo.
 import 'dart:async';
@@ -21,6 +22,7 @@ import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../services/haptics.dart';
 import '../services/sound_service.dart';
+import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
 import '../widgets/daily_check_in.dart';
@@ -29,6 +31,7 @@ import '../widgets/moody_dialogs.dart';
 import '../widgets/recommendation_panel.dart';
 import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
+import '../widgets/ui_kit.dart' show TaskLabels;
 
 /// Flujos de interacción reutilizados por varias pantallas. Coordinan hojas,
 /// confirmaciones y mensajes; las reglas viven en [AppController].
@@ -83,6 +86,8 @@ class AppFlows {
     if (choice == null || !context.mounted) return false;
     final outcome = choice.outcome;
     showResult(context, outcome);
+    final start = outcome.task?.scheduledStart;
+    if (start != null) controller.say('Listo: ${TaskLabels.day(start, today: controller.now).toLowerCase()} a las ${TimeFormat.clock(start)}');
     unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
     final task = outcome.task;
     final freed = outcome.freed;
@@ -259,6 +264,7 @@ class AppFlows {
     );
     if (!context.mounted) return;
     if (!result.ok) showResult(context, result);
+    if (result.ok) controller.say(current.isEvent ? '¡Qué bien que fuiste!' : '¡Bien hecho!');
     if (feedback == TaskEnergyFeedback.tired) {
       await _offerSlowDown(context);
     } else {

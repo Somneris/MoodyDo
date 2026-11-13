@@ -3,7 +3,7 @@
 //   screens/home_screen.dart, screens/quick_lists_screen.dart,
 //   widgets/day_timeline.dart
 // Depende de: models/task.dart, motion/completion_burst.dart, theme/app_theme.dart,
-//   widgets/moody_dialogs.dart, widgets/ui_kit.dart
+//   widgets/moody_dialogs.dart, widgets/plan_cards.dart, widgets/ui_kit.dart
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +12,7 @@ import '../models/task.dart';
 import '../motion/completion_burst.dart';
 import '../theme/app_theme.dart';
 import 'moody_dialogs.dart';
+import 'plan_cards.dart';
 import 'ui_kit.dart';
 
 class TaskTile extends StatelessWidget {
@@ -40,20 +41,20 @@ class TaskTile extends StatelessWidget {
     if (start == null) {
       return task.scheduledDate != null && showDay ? TaskLabels.day(task.scheduledDate!) : 'Sin hora';
     }
-    if (showDay) return '${TaskLabels.day(start)} · ${TaskLabels.time(start)}';
-    return hideTime ? '' : TaskLabels.time(start);
+    final end = task.scheduledEnd;
+    final range = end != null && task.hasKnownDuration ? '${TaskLabels.time(start)} – ${TaskLabels.time(end)}' : TaskLabels.time(start);
+    if (showDay) return '${TaskLabels.day(start)} · $range';
+    return hideTime ? '' : range;
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final done = task.isCompleted;
-    final meta = [
-      _when(),
-      if (task.category != null && task.category!.trim().isNotEmpty) task.category!,
+    final when = _when();
+    final extra = [
       if (task.deadline != null && !task.isEvent) 'Límite ${TaskLabels.day(task.deadline!)}',
-      if (!task.isEvent && !task.hasKnownDuration && !done) 'Sin duración',
-    ].where((part) => part.isNotEmpty).join(' · ');
+    ].join(' · ');
     final row = Row(
         children: [
           Container(
@@ -69,6 +70,12 @@ class TaskTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (when.isNotEmpty)
+                  Text(
+                    when,
+                    key: ValueKey('task-when-${task.id}'),
+                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
                 Text.rich(
                   TextSpan(
                     text: task.title,
@@ -95,24 +102,21 @@ class TaskTile extends StatelessWidget {
                     decorationColor: moody.textMuted,
                   ),
                 ),
-                if (meta.isNotEmpty)
-                  Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
-                  ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(child: TaskMetaRow(task: task, size: 14)),
+                    if (extra.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
-          if (task.importance == 3 && !done)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Tooltip(
-                message: 'Prioridad alta',
-                child: Icon(Icons.flag_rounded, size: 18, color: AppColors.priority(3)),
-              ),
-            ),
           const SizedBox(width: 6),
           CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
         ],

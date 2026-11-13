@@ -1,21 +1,22 @@
-// Qué hace: Dibuja un día de dos formas: la línea de tiempo de Home y la rejilla de
-//   24 horas del Calendario.
+// Qué hace: Dibuja un día de dos formas: la línea del Home (una línea con un punto
+//   por actividad, la hora dentro de la tarjeta y huecos mínimos) y la rejilla
+//   compacta del Calendario.
 // Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
 //   state/app_controller.dart
-// Depende de: models/task.dart, services/time_format.dart, theme/app_theme.dart,
-//   widgets/home_components.dart, widgets/task_fields.dart, widgets/ui_kit.dart
-// Notas: Solo presenta; crear, abrir y completar llegan como funciones.
+// Depende de: models/task.dart, services/haptics.dart, services/time_format.dart,
+//   theme/app_theme.dart, widgets/home_components.dart, widgets/task_fields.dart,
+//   widgets/ui_kit.dart
+// Notas: Crear pide mantener presionado un espacio libre; un toque simple solo
+//   abre.
 import 'package:flutter/material.dart';
 
 import '../models/task.dart';
+import '../services/haptics.dart';
 import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 import 'home_components.dart';
 import 'task_fields.dart' show formatDuration;
 import 'ui_kit.dart';
-
-/// Ancho de la columna de horas; "10:30 p. m." ocupa más que "22:30".
-double get _timeColumn => TimeFormat.use24Hours ? 50 : 70;
 
 /// Bloque de una rutina fija de ese día, en minutos desde medianoche.
 class RoutineBlock {
@@ -90,7 +91,7 @@ class DayTimeline extends StatelessWidget {
         start: start,
         end: end,
         creating: creatingAt != null && !creatingAt!.isBefore(start) && creatingAt!.isBefore(end),
-        onTap: () => onCreateAt(start),
+        onCreate: () => onCreateAt(start),
       ));
     }
 
@@ -126,6 +127,48 @@ class DayTimeline extends StatelessWidget {
   }
 }
 
+/// Línea vertical fina con un punto: une las filas de la línea del día.
+class _Rail extends StatelessWidget {
+  const _Rail({required this.child, this.dot, this.filled = false});
+
+  final Widget child;
+  final Color? dot;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 18,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(width: 1.5, color: moody.stroke),
+                if (dot != null)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled ? dot : moody.background,
+                      border: Border.all(color: dot!, width: 2),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
 class _TimedRow extends StatelessWidget {
   const _TimedRow({required this.task, required this.onOpen, required this.onToggle});
 
@@ -135,23 +178,12 @@ class _TimedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: _timeColumn,
-            child: Text(
-              TaskLabels.time(task.scheduledStart!),
-              style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800),
-            ),
-          ),
-          Expanded(
-            child: TaskTile(task: task, onOpen: onOpen, onToggleComplete: onToggle, hideTime: true),
-          ),
-        ],
+    return _Rail(
+      dot: task.isEvent ? AppColors.electricBlue : AppColors.leafDeep,
+      filled: task.isCompleted,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: TaskTile(task: task, onOpen: onOpen, onToggleComplete: onToggle),
       ),
     );
   }
@@ -166,72 +198,55 @@ class _RoutineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     String clock(int minutes) => TimeFormat.clockMinutes(minutes);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: _timeColumn,
-            child: Text(clock(routine.start), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12)),
+    return _Rail(
+      dot: moody.textMuted,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: AppSurfaces.sunken(context, radius: 10),
+          child: Text(
+            '${routine.name} · ${clock(routine.start)}–${clock(routine.end)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
           ),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: AppSurfaces.sunken(context, radius: 10),
-              child: Text(
-                '${routine.name} · hasta ${clock(routine.end)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Espacio libre: visible y tocable, pero sin el peso de una actividad.
+/// Espacio libre: una línea mínima («42 min libres»). Mantener presionado crea
+/// una actividad ahí.
 class _FreeRow extends StatelessWidget {
-  const _FreeRow({required this.start, required this.end, required this.onTap, this.creating = false});
+  const _FreeRow({required this.start, required this.end, required this.onCreate, this.creating = false});
 
   final DateTime start;
   final DateTime end;
-  final VoidCallback onTap;
+  final VoidCallback onCreate;
   final bool creating;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final color = creating ? AppColors.electricBlue : moody.textMuted;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: InkWell(
-        key: ValueKey('free-${TaskLabels.time(start)}'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: SizedBox(
-          height: 26,
-          child: Row(
-            children: [
-              SizedBox(
-                width: _timeColumn,
-                child: Text(TaskLabels.time(start), style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12)),
-              ),
-              Icon(Icons.add_rounded, size: 14, color: color),
-              const SizedBox(width: 4),
-              Text(
-                creating ? 'Nueva actividad aquí' : 'Libre · ${formatDuration(end.difference(start).inMinutes)}',
-                style: AppText.caption.copyWith(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: creating ? FontWeight.w800 : FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Container(height: 1, color: creating ? AppColors.electricBlue : moody.stroke)),
-            ],
+    return _Rail(
+      child: Tooltip(
+        message: 'Mantén presionado para crear aquí',
+        child: InkWell(
+          key: ValueKey('free-${TaskLabels.time(start)}'),
+          borderRadius: BorderRadius.circular(8),
+          onLongPress: () {
+            Haptics.selection();
+            onCreate();
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6, left: 4),
+            child: Text(
+              creating ? 'Nueva actividad aquí' : '${formatDuration(end.difference(start).inMinutes)} libres',
+              style: AppText.caption.copyWith(color: color, fontSize: 11.5, fontWeight: creating ? FontWeight.w800 : FontWeight.w600),
+            ),
           ),
         ),
       ),
@@ -260,9 +275,10 @@ class DayGrid extends StatelessWidget {
   /// Abre una rutina para modificarla. Sin él, tocarla crea encima.
   final ValueChanged<RoutineBlock>? onOpenRoutine;
 
-  static const hourHeight = 60.0;
+  /// Alto de una hora: compacto, para recorrer el día con poco desplazamiento.
+  static const hourHeight = 42.0;
   static double get _labelWidth => TimeFormat.use24Hours ? 44.0 : 50.0;
-  static const _minimumBlock = 28.0;
+  static const _minimumBlock = 22.0;
 
   final DateTime day;
   final List<Task> tasks;
@@ -291,7 +307,9 @@ class DayGrid extends StatelessWidget {
           final area = constraints.maxWidth - _labelWidth;
           return GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onTapUp: (details) {
+            // Crear pide mantener presionado: un toque simple no crea nada.
+            onLongPressStart: (details) {
+              Haptics.selection();
               final minutes = (details.localPosition.dy / hourHeight * 60).floor();
               final snapped = (minutes ~/ 30 * 30).clamp(0, 23 * 60 + 30);
               onCreateAt(midnight.add(Duration(minutes: snapped)));
@@ -496,13 +514,23 @@ class _GridBlock extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  task.title,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (task.scheduledStart != null)
+                        TextSpan(
+                          text: '${TimeFormat.clock(task.scheduledStart!)}  ',
+                          style: TextStyle(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 11),
+                        ),
+                      TextSpan(text: task.title),
+                    ],
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.caption.copyWith(
                     color: done ? moody.textMuted : moody.textPrimary,
                     fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
                     decoration: done ? TextDecoration.lineThrough : null,
                   ),
                 ),

@@ -1,18 +1,18 @@
 // Qué hace: Componentes base: tarjeta, botón principal con relieve, chips, estados
 //   vacíos y etiquetas de los datos.
 // Usado por: main.dart, screens/calendar_screen.dart,
-//   screens/category_detail_screen.dart, screens/home_screen.dart,
-//   screens/notes_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, screens/quick_lists_screen.dart,
-//   screens/settings_screen.dart, screens/streak_screen.dart,
-//   screens/tutorial_screen.dart, widgets/activity_list_sheet.dart,
-//   widgets/day_timeline.dart, widgets/demo_seed_section.dart,
-//   widgets/field_circles.dart, widgets/home_components.dart,
-//   widgets/input_bar.dart, widgets/month_agenda.dart,
-//   widgets/notifications_panel.dart, widgets/plan_cards.dart,
-//   widgets/preference_editors.dart, widgets/recommendation_panel.dart,
-//   widgets/routine_editor.dart, widgets/sheets.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart
+//   screens/category_detail_screen.dart, screens/flows.dart,
+//   screens/home_screen.dart, screens/notes_screen.dart,
+//   screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   screens/quick_lists_screen.dart, screens/settings_screen.dart,
+//   screens/streak_screen.dart, screens/tutorial_screen.dart,
+//   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
+//   widgets/demo_seed_section.dart, widgets/field_circles.dart,
+//   widgets/home_components.dart, widgets/input_bar.dart,
+//   widgets/month_agenda.dart, widgets/notifications_panel.dart,
+//   widgets/plan_cards.dart, widgets/preference_editors.dart,
+//   widgets/recommendation_panel.dart, widgets/routine_editor.dart,
+//   widgets/sheets.dart, widgets/task_fields.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/category_style.dart,
 //   services/time_format.dart, theme/app_theme.dart
 import 'package:flutter/material.dart';
