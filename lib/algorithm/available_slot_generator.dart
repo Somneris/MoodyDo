@@ -1,8 +1,8 @@
 // Qué hace: Calcula los espacios libres donde cabe una tarea: disponibilidad menos
 //   rutinas, eventos y tareas agendadas, recortada a ahora y a su fecha límite.
 // Usado por: algorithm/agenda_replanner.dart, algorithm/plan_advisor.dart,
-//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
-//   demo/month_scenario.dart, state/app_controller.dart
+//   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/slot_scorer.dart, demo/month_scenario.dart, state/app_controller.dart
 // Depende de: models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Es la restricción dura del algoritmo: lo que no sale de aquí no
 //   se recomienda.

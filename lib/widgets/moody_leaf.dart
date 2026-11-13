@@ -48,6 +48,21 @@ enum LeafMood {
 /// - [pulseToken]: cada cambio dispara un destello.
 ///
 /// Con el movimiento desactivado se dibuja un único fotograma estático.
+/// Gesto de la hoja: una burbuja pequeña con un icono que dice qué está
+/// haciendo o cómo ve la situación.
+enum LeafExpression {
+  thinking(Icons.more_horiz_rounded, AppColors.electricBlue),
+  happy(Icons.check_rounded, AppColors.leafDeep),
+  question(Icons.question_mark_rounded, AppColors.electricBlue),
+  worried(Icons.priority_high_rounded, AppColors.amber),
+  sad(Icons.sentiment_dissatisfied_rounded, AppColors.red);
+
+  const LeafExpression(this.icon, this.color);
+
+  final IconData icon;
+  final Color color;
+}
+
 class MoodyLeaf extends StatefulWidget {
   const MoodyLeaf({
     super.key,
@@ -59,8 +74,12 @@ class MoodyLeaf extends StatefulWidget {
     this.onTap,
     this.thinking = false,
     this.ambient = false,
+    this.expression,
     this.semanticLabel = 'Hoja de MoodyDo',
   });
+
+  /// Icono que acompaña a la hoja; `null` sin burbuja.
+  final LeafExpression? expression;
 
   /// Partículas que flotan alrededor y balanceo de viento más marcado. Se usa
   /// en el Home, donde la hoja «está viva».
@@ -161,10 +180,43 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
         ),
       ),
     );
+    final bubble = widget.size * 0.3;
+    final expression = widget.expression;
+    final withExpression = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        leaf,
+        Positioned(
+          right: widget.size * 0.04,
+          bottom: widget.size * 0.06,
+          child: AnimatedSwitcher(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+              child: child,
+            ),
+            child: expression == null
+                ? const SizedBox.shrink(key: ValueKey('no-expression'))
+                : Container(
+                    key: ValueKey('leaf-expression-${expression.name}'),
+                    width: bubble.clamp(16.0, 34.0),
+                    height: bubble.clamp(16.0, 34.0),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: context.moody.surface,
+                      border: Border.all(color: expression.color.withValues(alpha: 0.5), width: 1.4),
+                      boxShadow: [BoxShadow(color: expression.color.withValues(alpha: 0.25), blurRadius: 8)],
+                    ),
+                    child: Icon(expression.icon, size: (bubble * 0.6).clamp(10.0, 20.0), color: expression.color),
+                  ),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       label: widget.semanticLabel,
       button: widget.onTap != null,
-      child: widget.onTap == null ? leaf : GestureDetector(onTap: _tap, child: leaf),
+      child: widget.onTap == null ? withExpression : GestureDetector(onTap: _tap, child: withExpression),
     );
   }
 }

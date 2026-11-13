@@ -5,14 +5,15 @@
 //   widgets/recommendation_panel.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
-//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
-//   models/energy_state.dart, models/task.dart, models/user_profile.dart,
-//   services/time_format.dart
+//   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/slot_scorer.dart, models/energy_state.dart, models/task.dart,
+//   models/user_profile.dart, services/time_format.dart
 // Notas: Dart puro y determinista. Nunca aplica cambios ni propone mover un
 //   compromiso fijo.
 import 'agenda_replanner.dart';
 import 'available_slot_generator.dart';
 import 'category_memory.dart';
+import 'plan_explainer.dart';
 import 'schedule_recommendation_engine.dart';
 import 'slot_scorer.dart';
 import '../models/energy_state.dart';
@@ -67,11 +68,29 @@ class PlanOption {
     this.moves = const [],
     this.score,
     this.outsideHours,
+    this.explanation,
   });
 
   final PlanOptionKind kind;
   final String label;
+
+  /// Resumen breve de por qué conviene (o no) este horario.
   final String reason;
+
+  /// Hechos y puntaje detrás del horario, para mostrar «por qué».
+  final SlotExplanation? explanation;
+
+  PlanOption withExplanation(SlotExplanation value, {String? reason}) => PlanOption(
+    kind: kind,
+    label: label,
+    reason: reason ?? this.reason,
+    slot: slot,
+    date: date,
+    moves: moves,
+    score: value.score,
+    outsideHours: outsideHours,
+    explanation: value,
+  );
 
   /// Horario resultante; `null` en [PlanOptionKind.dateOnly].
   final AvailableSlot? slot;
@@ -121,6 +140,28 @@ class PlanDecision {
   /// Tamaño nominal con que se buscó horario porque la tarea no tiene
   /// duración. No se guarda en la tarea.
   final int? estimatedDuration;
+
+  /// La misma decisión con otras opciones (por ejemplo, ya explicadas).
+  PlanDecision withOptions(List<PlanOption> value) => PlanDecision(
+    status: status,
+    message: message,
+    notices: notices,
+    options: value,
+    conflicts: conflicts,
+    previous: previous,
+    next: next,
+    marginMinutes: marginMinutes,
+    suggestedDuration: suggestedDuration,
+    overloaded: overloaded,
+    estimatedDuration: estimatedDuration,
+  );
+
+  /// La opción con mejor puntaje, la que se resalta como recomendada.
+  PlanOption? get best {
+    final scored = options.where((option) => option.explanation != null).toList();
+    if (scored.isEmpty) return null;
+    return scored.reduce((a, b) => a.explanation!.score >= b.explanation!.score ? a : b);
+  }
 
   /// La misma decisión, recordando el tamaño nominal usado para buscar.
   PlanDecision withEstimate(int estimate) => PlanDecision(
@@ -176,8 +217,126 @@ class PlanAdvisor {
   final ScheduleRecommendationEngine engine;
   final SlotScorer scorer;
 
-  /// Analiza [draft]. Su horario, o `preferredStartAt`, es lo que pide el usuario.
+  final PlanExplainer explainer = const PlanExplainer();
+
+  /// Analiza [draft]. Su horario, o `preferredStartAt`, es lo que pide el
+  /// usuario. Cada opción con horario lleva su explicación con datos reales.
   PlanDecision evaluate({
+    required Task draft,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final decision = _decide(draft: draft, agenda: agenda, profile: profile, now: now, energyState: energyState);
+    return _explained(decision, draft, agenda, profile, now, energyState);
+  }
+
+  /// Busca alrededor de [day] (el día anterior si no pasó, ese día y el
+  /// siguiente) y explica cómo está ese día. Sirve cuando la persona elige un
+  /// día en el calendario en lugar de una hora.
+  PlanDecision evaluateAround({
+    required Task draft,
+    required DateTime day,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    EnergyState? energyState,
+  }) {
+    final memory = CategoryMemory(profile);
+    final sized = draft.hasKnownDuration ? draft : draft.copyWith(durationMinutes: memory.suggestedDuration(draft.category) ?? nominalMinutes);
+    final others = agenda.where((task) => task.id != draft.id && task.isActive).toList();
+    final margin = memory.marginFor(draft.category);
+    final base = sized.withoutSchedule();
+    final target = DateTime(day.year, day.month, day.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final days = [
+      if (target.subtract(const Duration(days: 1)).compareTo(today) >= 0) target.subtract(const Duration(days: 1)),
+      target,
+      target.add(const Duration(days: 1)),
+    ];
+    final found = [
+      for (final candidate in days)
+        ..._recommend(base, others, profile, now, energyState, margin, onlyOnDate: candidate).take(2),
+    ]..sort((a, b) => b.breakdown.score.compareTo(a.breakdown.score));
+    final picked = <ScheduleRecommendation>[];
+    final onTarget = found.where((option) => _sameDate(option.slot.start, target)).firstOrNull;
+    for (final option in found) {
+      if (picked.length == _maxOptions) break;
+      if (picked.any((p) => p.slot.start == option.slot.start)) continue;
+      picked.add(option);
+    }
+    if (onTarget != null && !picked.contains(onTarget)) {
+      if (picked.length == _maxOptions) picked.removeLast();
+      picked.add(onTarget);
+    }
+    final sameDay = others.where((task) => _sameDate(task.scheduledDate, target)).toList();
+    final dayName = _dayName(target);
+    final load = sameDay.isEmpty
+        ? '$dayName lo tienes libre.'
+        : sameDay.length == 1
+        ? '$dayName solo tienes «${sameDay.single.title}».'
+        : '$dayName tienes ${sameDay.length} actividades: ${sameDay.take(3).map((task) => '«${task.title}»').join(', ')}${sameDay.length > 3 ? '…' : ''}.';
+    if (picked.isEmpty) {
+      return PlanDecision(status: PlanStatus.noRoom, message: '$load No encuentro un espacio ni ese día ni los de al lado.');
+    }
+    final best = picked.reduce((a, b) => a.breakdown.score >= b.breakdown.score ? a : b);
+    final advice = _sameDate(best.slot.start, target)
+        ? 'Te propongo a las ${TimeFormat.clock(best.slot.start)}.'
+        : 'Te recomiendo mejor ${_dayName(best.slot.start).toLowerCase()} a las ${TimeFormat.clock(best.slot.start)}.';
+    final decision = PlanDecision(
+      status: PlanStatus.free,
+      message: '$load $advice',
+      options: [
+        for (final option in picked)
+          PlanOption(
+            kind: PlanOptionKind.recommended,
+            label: _formatSlot(option.slot),
+            reason: option.explanation,
+            slot: option.slot,
+            score: option.breakdown.score,
+          ),
+      ],
+      marginMinutes: margin,
+    );
+    return _explained(decision, sized, agenda, profile, now, energyState);
+  }
+
+  /// Añade a cada opción su explicación y, a las que quedan claramente por
+  /// debajo de la mejor, en qué pierden.
+  PlanDecision _explained(PlanDecision decision, Task draft, Iterable<Task> agenda, UserProfile profile, DateTime now, EnergyState? energyState) {
+    if (decision.options.every((option) => option.slot == null)) return decision;
+    final memory = CategoryMemory(profile);
+    final sized = draft.hasKnownDuration ? draft : draft.copyWith(durationMinutes: memory.suggestedDuration(draft.category) ?? nominalMinutes);
+    final requested = draft.preferredStartAt ?? draft.scheduledStart;
+    final others = agenda.where((task) => task.id != draft.id && task.isActive).toList();
+    final scoring = requested == null ? sized.withoutSchedule() : sized.withoutSchedule().copyWith(preferredStartAt: requested);
+    final explained = <PlanOption>[];
+    for (final option in decision.options) {
+      final slot = option.slot;
+      if (slot == null) {
+        explained.add(option);
+        continue;
+      }
+      final breakdown = scorer.score(task: scoring, slot: slot, profile: profile, agenda: others, now: now, energyState: energyState);
+      final explanation = explainer.explain(task: scoring, slot: slot, breakdown: breakdown, agenda: others, profile: profile, now: now, requested: requested);
+      // Lo que el usuario debe saber antes (rutina, sueño, mover otra) se
+      // conserva; si no, el resumen de los hechos es la razón.
+      final keep = option.outsideHours != null || option.kind == PlanOptionKind.moveFlexible;
+      explained.add(option.withExplanation(explanation, reason: keep ? option.reason : explanation.summary));
+    }
+    final scored = explained.where((option) => option.explanation != null).toList();
+    final best = scored.reduce((a, b) => a.explanation!.score >= b.explanation!.score ? a : b);
+    final withComparison = [
+      for (final option in explained)
+        option.explanation == null || identical(option, best)
+            ? option
+            : option.withExplanation(option.explanation!.withComparison(explainer.compare(option.explanation!, best.explanation!))),
+    ];
+    return decision.withOptions(withComparison);
+  }
+
+  PlanDecision _decide({
     required Task draft,
     required Iterable<Task> agenda,
     required UserProfile profile,
@@ -196,7 +355,7 @@ class PlanAdvisor {
     // la tarea se guarda sin duración, a la hora elegida.
     if (!draft.hasKnownDuration && !draft.isEvent) {
       final nominal = memory.suggestedDuration(draft.category) ?? nominalMinutes;
-      final decision = evaluate(
+      final decision = _decide(
         draft: draft.copyWith(durationMinutes: nominal),
         agenda: agenda,
         profile: profile,
@@ -825,6 +984,11 @@ class PlanAdvisor {
 
   static bool _sameDate(DateTime? date, DateTime other) =>
       date != null && date.year == other.year && date.month == other.month && date.day == other.day;
+
+  static String _dayName(DateTime day) {
+    const names = ['El lunes', 'El martes', 'El miércoles', 'El jueves', 'El viernes', 'El sábado', 'El domingo'];
+    return '${names[day.weekday - 1]} ${day.day}';
+  }
 
   static String _formatSlot(AvailableSlot slot) {
     const days = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];

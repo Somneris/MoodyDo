@@ -1,14 +1,14 @@
 // Qué hace: Formatea horas en 12 o 24 horas según la preferencia del usuario.
 // Usado por: algorithm/agenda_replanner.dart, algorithm/plan_advisor.dart,
-//   main.dart, screens/home_screen.dart, screens/notes_screen.dart,
-//   screens/onboarding_screen.dart, screens/profile_screen.dart,
-//   screens/quick_lists_screen.dart, screens/streak_screen.dart,
-//   services/notification_service.dart, state/device_preferences.dart,
-//   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
-//   widgets/field_circles.dart, widgets/input_bar.dart, widgets/month_agenda.dart,
-//   widgets/notifications_panel.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart, widgets/ui_kit.dart
+//   algorithm/plan_explainer.dart, main.dart, screens/home_screen.dart,
+//   screens/notes_screen.dart, screens/onboarding_screen.dart,
+//   screens/profile_screen.dart, screens/quick_lists_screen.dart,
+//   screens/streak_screen.dart, services/notification_service.dart,
+//   state/device_preferences.dart, widgets/activity_list_sheet.dart,
+//   widgets/day_timeline.dart, widgets/field_circles.dart, widgets/input_bar.dart,
+//   widgets/month_agenda.dart, widgets/notifications_panel.dart,
+//   widgets/preference_editors.dart, widgets/routine_editor.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Dart puro. Toda hora visible pasa por aquí.
 class TimeFormat {
