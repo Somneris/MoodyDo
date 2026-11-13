@@ -4,7 +4,7 @@
 //   screens/shell_screen.dart, screens/tutorial_screen.dart,
 //   screens/welcome_screen.dart, widgets/achievement_celebration.dart,
 //   widgets/daily_check_in.dart, widgets/day_timeline.dart,
-//   widgets/recommendation_panel.dart
+//   widgets/plan_conversation.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

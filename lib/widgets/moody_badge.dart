@@ -1,7 +1,7 @@
 // Qué hace: Insignia «Moody» (hojita y texto) que marca lo propio del algoritmo y,
 //   al tocarla, explica cómo funciona esa parte.
 // Usado por: screens/profile_screen.dart, widgets/moody_dialogs.dart,
-//   widgets/recommendation_panel.dart, widgets/task_sheets.dart
+//   widgets/plan_conversation.dart, widgets/task_sheets.dart
 // Depende de: algorithm/algorithm_topics.dart, theme/app_theme.dart,
 //   widgets/leaf_logo.dart, widgets/sheets.dart
 // Notas: Lo complementario (intérprete, notificaciones, racha) no la lleva.

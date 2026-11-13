@@ -18,7 +18,7 @@
 //   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
 //   widgets/field_circles.dart, widgets/home_components.dart,
 //   widgets/input_bar.dart, widgets/moody_dialogs.dart, widgets/plan_cards.dart,
-//   widgets/recommendation_panel.dart, widgets/task_fields.dart,
+//   widgets/plan_conversation.dart, widgets/task_fields.dart,
 //   widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
@@ -398,12 +398,23 @@ class Task {
   String? validateForPlanning() {
     final basic = validate();
     if (basic != null) return basic;
-    if (category == null || category!.trim().isEmpty) return 'Elige una categoría.';
     if (importance == null) return 'Elige la prioridad.';
-    if (satisfaction == null) return '¿Cómo te hace sentir esta actividad?';
+    if (needsCategory && (category == null || category!.trim().isEmpty)) return 'Elige una categoría.';
+    if (needsSatisfaction && satisfaction == null) return '¿Cómo te hace sentir esta actividad?';
     if (isEvent && !allDay && !hasKnownDuration) return '¿A qué hora termina?';
     return null;
   }
+
+  /// Categoría que no la necesita: lo cotidiano.
+  static const routineCategory = 'Deberes personales';
+
+  /// Una tarea rápida (importancia baja) se guarda sin categoría ni
+  /// satisfacción; un evento, o algo de importancia media o alta, las pide.
+  bool get needsCategory => isEvent || (importance ?? 2) >= 2;
+
+  /// La satisfacción se pide cuando importa (media o alta), salvo en lo
+  /// cotidiano («Deberes personales»).
+  bool get needsSatisfaction => isEvent || ((importance ?? 2) >= 2 && category != routineCategory);
 
   /// Copia sin horario asignado, usada para buscar un horario nuevo.
   Task withoutSchedule() => copyWith(

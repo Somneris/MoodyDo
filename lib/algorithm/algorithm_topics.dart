@@ -2,7 +2,7 @@
 //   calidad, recomendaciones, memoria, origen y vencidas): qué hace, su regla y
 //   cómo comprobarlo.
 // Usado por: screens/profile_screen.dart, widgets/moody_badge.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
+//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
 //   widgets/task_sheets.dart
 // Depende de: algorithm/category_memory.dart, algorithm/energy_estimator.dart,
 //   algorithm/insights.dart, algorithm/plan_advisor.dart,

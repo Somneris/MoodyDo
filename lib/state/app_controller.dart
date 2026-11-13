@@ -9,12 +9,13 @@
 //   screens/streak_screen.dart, state/session_controller.dart,
 //   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
 //   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
-//   widgets/recommendation_panel.dart, widgets/sync_section.dart
+//   widgets/plan_conversation.dart, widgets/sync_section.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,
-//   algorithm/energy_estimator.dart, algorithm/plan_advisor.dart,
-//   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/energy_estimator.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
+//   algorithm/schedule_recommendation_engine.dart,
 //   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart,
 //   services/app_settings_repository.dart, services/category_style.dart,
@@ -33,6 +34,7 @@ import '../algorithm/category_memory.dart';
 import '../algorithm/category_rules.dart';
 import '../algorithm/energy_calculator.dart';
 import '../algorithm/energy_estimator.dart';
+import '../algorithm/placement_advisor.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
 import '../algorithm/schedule_recommendation_engine.dart';
@@ -201,6 +203,9 @@ class AppController extends ChangeNotifier {
   final ScheduleRecommendationEngine recommendationEngine;
   final AgendaReplanner replanner;
   final PlanAdvisor planAdvisor;
+
+  /// Recomienda dónde (día, jornada y posición) y revisa horarios.
+  final PlacementAdvisor placementAdvisor = PlacementAdvisor();
   final EnergyCalculator energyCalculator;
   final EnergyEstimator energyEstimator;
   final RetentionService retention;

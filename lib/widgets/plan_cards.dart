@@ -2,7 +2,7 @@
 //   guardada), la fila de prioridad, categoría y satisfacción, los hechos con
 //   iconos, las barras del puntaje, la línea del día animada y el mes compacto para
 //   elegir día.
-// Usado por: widgets/home_components.dart, widgets/recommendation_panel.dart,
+// Usado por: widgets/home_components.dart, widgets/plan_conversation.dart,
 //   widgets/task_sheets.dart
 // Depende de: algorithm/plan_explainer.dart, algorithm/slot_scorer.dart,
 //   models/task.dart, services/time_format.dart, theme/app_theme.dart,

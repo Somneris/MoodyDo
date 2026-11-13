@@ -46,10 +46,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
       expect(tester.takeException(), isNull);
-      final option = find.byKey(const ValueKey('option-choose-0'));
-      expect(option, findsOneWidget);
-      await tester.tap(option);
-      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+      // La conversación: hoy, que Moody elija la jornada, la primera ubicación
+      // y la hora propuesta.
+      for (final key in ['day-today', 'part-any', 'placement-0', 'placement-choose', 'time-apply']) {
+        final finder = find.byKey(ValueKey(key));
+        expect(finder, findsOneWidget, reason: key);
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+      }
       final tasks = await TaskRepository(storage: scoped).loadTasks();
       expect(tasks, hasLength(1), reason: 'sin duplicados en la iteración $i');
       expect(tasks.single.title, 'Recomendada');

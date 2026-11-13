@@ -207,6 +207,8 @@ class InputBarState extends State<InputBar> {
       scheduledMinute: base.scheduledMinute,
       deadline: _type == TaskType.task ? base.deadline : null,
       durationMinutes: base.durationMinutes,
+      // Una tarea empieza con importancia media: un toque la cambia.
+      importance: _type == TaskType.task ? 2 : null,
       // Tareas flexibles y eventos obligatorios por defecto; se puede cambiar.
       schedulingFlexibility: _type == TaskType.event
           ? TaskSchedulingFlexibility.fixed
@@ -245,9 +247,9 @@ class InputBarState extends State<InputBar> {
   List<(String, FieldGroup?)> _missingFields(Task draft) => [
     if (draft.title.trim().isEmpty) ('qué quieres hacer', null),
     if (_kind != EntryKind.note) ...[
-      if (draft.category == null) ('la categoría', FieldGroup.category),
       if (draft.importance == null) ('la prioridad', FieldGroup.priority),
-      if (draft.satisfaction == null) ('cómo te sientes con ella', FieldGroup.satisfaction),
+      if (draft.needsCategory && draft.category == null) ('la categoría', FieldGroup.category),
+      if (draft.needsSatisfaction && draft.satisfaction == null) ('cómo te sientes con ella', FieldGroup.satisfaction),
       if (draft.isEvent) ...[
         if (draft.scheduledDate == null) ('la fecha', FieldGroup.time),
         if (!draft.allDay && draft.scheduledHour == null) ('la hora de inicio', FieldGroup.time),

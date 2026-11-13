@@ -8,7 +8,7 @@
 //   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
 //   services/time_format.dart, state/app_controller.dart,
 //   widgets/daily_check_in.dart, widgets/home_components.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
+//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
 //   widgets/sheets.dart, widgets/task_sheets.dart, widgets/ui_kit.dart, paquete
 //   provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
@@ -28,7 +28,7 @@ import '../motion/fly_to_target.dart';
 import '../widgets/daily_check_in.dart';
 import '../widgets/home_components.dart' show InlineCompletion;
 import '../widgets/moody_dialogs.dart';
-import '../widgets/recommendation_panel.dart';
+import '../widgets/plan_conversation.dart';
 import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
 import '../widgets/ui_kit.dart' show TaskLabels;
@@ -56,14 +56,15 @@ class AppFlows {
     return result.ok;
   }
 
-  /// Envía el borrador al algoritmo y guarda lo que el usuario elija. Devuelve
-  /// `true` si quedó guardado. [startWithOptions] empieza en las opciones de
-  /// MoodyDo (reprogramar). [apply] reemplaza cómo se guarda la elección.
+  /// Conversa con el algoritmo para ubicar el borrador y guarda lo que el
+  /// usuario elija. Devuelve `true` si quedó guardado. [startWithOptions]
+  /// (reprogramar) vuelve a preguntar el día. [beforeSave] corre justo antes
+  /// de guardar (por ejemplo, anotar una atrasada como no realizada).
   static Future<bool> plan(
     BuildContext context,
     Task draft, {
     bool startWithOptions = false,
-    Future<PlanOutcome> Function(Task task, PlanOption option)? apply,
+    Future<bool> Function()? beforeSave,
   }) async {
     final controller = _controller(context);
     if (!controller.profileLoaded) {
@@ -72,19 +73,8 @@ class AppFlows {
     }
     if (!context.mounted) return false;
     final targets = FlyTargets.maybeOf(context);
-    final choice = await showRecommendationPanel(
-      context,
-      task: draft,
-      startWithOptions: startWithOptions,
-      now: () => controller.now,
-      decide: controller.planDecisionFor,
-      decideAround: controller.planDecisionAround,
-      dayLoad: controller.dayLoad,
-      onApply: apply ?? controller.applyPlanOption,
-      onRejected: controller.recordPlanRejected,
-    );
-    if (choice == null || !context.mounted) return false;
-    final outcome = choice.outcome;
+    final outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
+    if (outcome == null || !context.mounted) return false;
     showResult(context, outcome);
     final start = outcome.task?.scheduledStart;
     if (start != null) controller.say('Listo: ${TaskLabels.day(start, today: controller.now).toLowerCase()} a las ${TimeFormat.clock(start)}');
@@ -285,12 +275,7 @@ class AppFlows {
           context,
           task,
           startWithOptions: true,
-          apply: (draft, option) async {
-            final resolved = await controller.resolveOverdue(task, OverdueAnswer.notDone);
-            if (!resolved.ok) return PlanOutcome.error(resolved.message);
-            final fresh = controller.taskById(task.id) ?? task;
-            return controller.applyPlanOption(fresh, option);
-          },
+          beforeSave: () async => (await controller.resolveOverdue(task, OverdueAnswer.notDone)).ok,
         );
         if (saved || !context.mounted) return;
         continue;

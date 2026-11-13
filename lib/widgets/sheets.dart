@@ -3,7 +3,7 @@
 //   screens/streak_screen.dart, screens/welcome_screen.dart,
 //   widgets/activity_list_sheet.dart, widgets/daily_check_in.dart,
 //   widgets/demo_seed_section.dart, widgets/moody_badge.dart,
-//   widgets/moody_dialogs.dart, widgets/recommendation_panel.dart,
+//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
 //   widgets/routine_editor.dart, widgets/sync_section.dart,
 //   widgets/task_sheets.dart
 // Depende de: services/keyboard_guard.dart, theme/app_theme.dart,
