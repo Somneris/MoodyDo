@@ -4,10 +4,11 @@
 //   screens/home_screen.dart, screens/notes_screen.dart,
 //   screens/profile_screen.dart, screens/quick_lists_screen.dart,
 //   screens/shell_screen.dart, screens/streak_screen.dart
-// Depende de: algorithm/plan_advisor.dart, models/task.dart,
-//   motion/fly_to_target.dart, services/haptics.dart, services/sound_service.dart,
-//   services/time_format.dart, state/app_controller.dart,
-//   widgets/completion_dialog.dart, widgets/moody_dialogs.dart,
+// Depende de: algorithm/energy_curve.dart, algorithm/plan_advisor.dart,
+//   models/task.dart, motion/fly_to_target.dart, services/haptics.dart,
+//   services/sound_service.dart, services/time_format.dart,
+//   state/app_controller.dart, widgets/completion_dialog.dart,
+//   widgets/energy_ring.dart, widgets/moody_dialogs.dart,
 //   widgets/plan_conversation.dart, widgets/sheets.dart, widgets/task_sheets.dart,
 //   widgets/ui_kit.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
@@ -17,6 +18,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/energy_curve.dart';
 import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../services/haptics.dart';
@@ -25,6 +27,7 @@ import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../motion/fly_to_target.dart';
 import '../widgets/completion_dialog.dart';
+import '../widgets/energy_ring.dart' show flySpendTo;
 import '../widgets/moody_dialogs.dart';
 import '../widgets/plan_conversation.dart';
 import '../widgets/sheets.dart';
@@ -229,7 +232,21 @@ class AppFlows {
     );
     if (!context.mounted) return;
     if (!result.ok) showResult(context, result);
-    if (result.ok) controller.say(current.isEvent ? '¡Qué bien que fuiste!' : '¡Bien hecho!');
+    if (result.ok) {
+      controller.say(current.isEvent ? '¡Qué bien que fuiste!' : '¡Bien hecho!');
+      // El gasto vuela hasta el anillo de energía del encabezado.
+      final ring = FlyTargets.maybeOf(context)?.energyRing;
+      final spend = controller.lastSpend.value;
+      if (ring != null && spend != null) {
+        final size = MediaQuery.sizeOf(context);
+        unawaited(flySpendTo(
+          context,
+          label: '⚡ Gasto ${EnergyCurve.spendWord(spend.amount)}',
+          from: Rect.fromCenter(center: Offset(size.width * 0.68, size.height * 0.62), width: 140, height: 36),
+          target: ring,
+        ));
+      }
+    }
     await maybeAskLowEnergy(context);
   }
 

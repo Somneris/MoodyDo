@@ -1,7 +1,7 @@
 // Qué hace: Diálogos breves: qué pasó con una atrasada, bajar el ritmo cerca de
 //   dormir, la escala de color de la energía y el panel de energía (curva del día,
 //   modo Focus, cuánto baja por hora, lo gastado hoy y descansos).
-// Usado por: screens/flows.dart, screens/home_screen.dart
+// Usado por: screens/flows.dart, widgets/energy_ring.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
 //   models/category.dart, models/task.dart, state/app_controller.dart,
 //   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,

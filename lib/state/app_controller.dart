@@ -7,7 +7,8 @@
 //   screens/quick_lists_screen.dart, screens/session_gate.dart,
 //   screens/settings_screen.dart, screens/shell_screen.dart,
 //   screens/streak_screen.dart, state/session_controller.dart,
-//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
+//   widgets/app_header.dart, widgets/daily_check_in.dart,
+//   widgets/demo_seed_section.dart, widgets/energy_ring.dart,
 //   widgets/moody_dialogs.dart, widgets/notifications_panel.dart,
 //   widgets/plan_conversation.dart, widgets/sync_section.dart
 // Depende de: algorithm/agenda_replanner.dart,
@@ -632,7 +633,8 @@ class AppController extends ChangeNotifier {
   final ValueNotifier<LeafSay?> leafSay = ValueNotifier(null);
   int _sayCount = 0;
 
-  void say(String text, {SayTone tone = SayTone.happy}) => leafSay.value = LeafSay(text, tone, ++_sayCount);
+  void say(String text, {SayTone tone = SayTone.happy, bool pinned = false}) =>
+      leafSay.value = LeafSay(text, tone, ++_sayCount, pinned: pinned);
 
   /// Lo que MoodyDo propondría para una actividad ubicada a mano, si es
   /// claramente mejor.
@@ -1370,10 +1372,14 @@ class AppController extends ChangeNotifier {
 enum SayTone { happy, worried, sad, thinking }
 
 class LeafSay {
-  const LeafSay(this.text, this.tone, this.id);
+  const LeafSay(this.text, this.tone, this.id, {this.pinned = false});
 
   final String text;
   final SayTone tone;
+
+  /// Se queda (con una X) hasta cerrarlo o hasta que llegue otro fijo; los
+  /// demás se van solos.
+  final bool pinned;
 
   /// Distingue dos mensajes iguales seguidos.
   final int id;

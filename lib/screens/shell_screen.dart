@@ -70,6 +70,7 @@ class _ShellScreenState extends State<ShellScreen> {
   /// Hora en la que se está creando una actividad desde un espacio del día.
   final _creatingAt = ValueNotifier<DateTime?>(null);
   final _barActive = ValueNotifier<bool>(false);
+  final _energyRingKey = GlobalKey(debugLabel: 'energy-ring');
   int _programmaticJumps = 0;
   final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
   final _homeNavKey = GlobalKey(debugLabel: 'home-nav');
@@ -324,6 +325,11 @@ class _ShellScreenState extends State<ShellScreen> {
           onStreak: _openAchievements,
           onNotifications: () => _openNotifications(controller),
           notificationBadge: notificationBadge,
+          energy: controller.displayedEnergy,
+          focus: controller.energyCurve.inFocus(controller.now),
+          onEnergy: () => AppFlows.openEnergy(context),
+          spend: controller.lastSpend,
+          energyKey: _energyRingKey,
         ),
       ),
     );
@@ -364,6 +370,7 @@ class _ShellScreenState extends State<ShellScreen> {
       todayList: _todayListKey,
       pendingList: _pendingListKey,
       inputBar: _inputBarKey,
+      energyRing: _energyRingKey,
       child: ValueListenableBuilder<int>(
         valueListenable: _selected,
         builder: (context, index, _) => PopScope<void>(

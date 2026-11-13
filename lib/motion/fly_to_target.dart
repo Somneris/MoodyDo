@@ -24,7 +24,11 @@ class FlyTargets extends InheritedWidget {
     required this.todayList,
     required this.pendingList,
     required this.inputBar,
+    this.energyRing,
   });
+
+  /// Anillo de energía del encabezado (destino del gasto al completar).
+  final GlobalKey? energyRing;
 
   final GlobalKey calendarNav;
   final GlobalKey homeNav;

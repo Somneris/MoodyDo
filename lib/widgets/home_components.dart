@@ -66,12 +66,7 @@ class TaskTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (when.isNotEmpty)
-                  Text(
-                    when,
-                    key: ValueKey('task-when-${task.id}'),
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w800),
-                  ),
+                // El título es lo más destacado; debajo, una sola fila.
                 Text.rich(
                   TextSpan(
                     text: task.title,
@@ -92,16 +87,22 @@ class TaskTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
-                    fontSize: 15,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
                     color: done ? moody.textMuted : moody.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: moody.textMuted,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 5),
                 Row(
                   children: [
-                    Flexible(child: TaskMetaRow(task: task, size: 14)),
+                    if (when.isNotEmpty) ...[
+                      Flexible(child: _TimeChip(key: ValueKey('task-when-${task.id}'), text: when, done: done, event: task.isEvent)),
+                      const SizedBox(width: 8),
+                    ],
+                    // Solo iconos: bandera, categoría y carita.
+                    TaskMetaRow(task: task, size: 15, showCategoryName: false),
                     if (extra.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       Flexible(
@@ -124,6 +125,44 @@ class TaskTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
       onTap: onOpen,
       child: row,
+    );
+  }
+}
+
+/// La hora en un chip de color, fácil de ver de un vistazo.
+class _TimeChip extends StatelessWidget {
+  const _TimeChip({super.key, required this.text, required this.done, required this.event});
+
+  final String text;
+  final bool done;
+  final bool event;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final color = done ? moody.textMuted : (event ? AppColors.electricBlue : AppColors.leafDeep);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.08)]),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule_rounded, size: 12, color: color),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption.copyWith(color: done ? moody.textMuted : moody.textPrimary, fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

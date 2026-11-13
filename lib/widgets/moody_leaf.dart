@@ -1,5 +1,6 @@
-// Qué hace: La hoja viva de MoodyDo con sus aros: cambia de aura según el estado
-//   (azul, verde, naranja, rojo) y gira mientras planifica.
+// Qué hace: La hoja viva de MoodyDo: cambia de aura según el estado (azul, verde,
+//   naranja, rojo), gira sus aros mientras planifica y puede transformarse en el
+//   icono de lo que dice.
 // Usado por: screens/home_screen.dart, screens/onboarding_screen.dart,
 //   screens/session_gate.dart, screens/tutorial_screen.dart,
 //   screens/welcome_screen.dart, widgets/completion_dialog.dart,
@@ -76,8 +77,17 @@ class MoodyLeaf extends StatefulWidget {
     this.thinking = false,
     this.ambient = false,
     this.expression,
+    this.morph,
+    this.rings = true,
     this.semanticLabel = 'Hoja de MoodyDo',
   });
+
+  /// La hoja se transforma en este icono (mientras habla en un globo) y
+  /// vuelve a ser hoja cuando es `null`.
+  final LeafExpression? morph;
+
+  /// Los aros finos que giran alrededor. El Home los reemplaza por luces.
+  final bool rings;
 
   /// Icono que acompaña a la hoja; `null` sin burbuja.
   final LeafExpression? expression;
@@ -114,7 +124,13 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 700),
     value: 1,
   );
-  late final Listenable _repaint = Listenable.merge([_clock, _pulse, _thinking, _blend]);
+  late final AnimationController _morph = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: widget.morph == null ? 0 : 1,
+  );
+  late LeafExpression? _morphShown = widget.morph;
+  late final Listenable _repaint = Listenable.merge([_clock, _pulse, _thinking, _blend, _morph]);
 
   late Color _colorFrom = widget.mood.color;
   late Color _colorTo = widget.mood.color;
@@ -143,6 +159,20 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
     if (widget.thinking != old.thinking) {
       widget.thinking ? _thinking.forward() : _thinking.reverse();
     }
+    if (widget.morph != old.morph) {
+      if (widget.morph != null) {
+        _morphShown = widget.morph;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _morph.value = 1;
+        } else {
+          _morph.forward();
+        }
+      } else if (MediaQuery.disableAnimationsOf(context)) {
+        _morph.value = 0;
+      } else {
+        _morph.reverse();
+      }
+    }
   }
 
   double get _t => Curves.easeInOutCubic.transform(_blend.value);
@@ -156,6 +186,7 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
     _pulse.dispose();
     _thinking.dispose();
     _blend.dispose();
+    _morph.dispose();
     super.dispose();
   }
 
@@ -176,17 +207,52 @@ class _MoodyLeafState extends State<MoodyLeaf> with TickerProviderStateMixin {
             dark: context.moody.isDark,
             showProgress: widget.progress != null,
             ambient: widget.ambient,
+            rings: widget.rings,
             energy: (widget.energy ?? 0.6).clamp(0.0, 1.0),
           ),
         ),
       ),
+    );
+    // El icono en que se transforma: crece mientras la hoja se encoge.
+    final morphed = AnimatedBuilder(
+      animation: _morph,
+      builder: (context, _) {
+        final shown = _morphShown;
+        final v = Curves.easeOutBack.transform(_morph.value.clamp(0.0, 1.0));
+        if (shown == null || _morph.value == 0) return leaf;
+        final iconBox = widget.size * 0.5;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            leaf,
+            Opacity(
+              opacity: _morph.value.clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: 0.4 + 0.6 * v,
+                child: Container(
+                  key: ValueKey('leaf-morph-${shown.name}'),
+                  width: iconBox,
+                  height: iconBox,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: context.moody.surface,
+                    border: Border.all(color: shown.color.withValues(alpha: 0.55), width: 2),
+                    boxShadow: [BoxShadow(color: shown.color.withValues(alpha: 0.35), blurRadius: 18)],
+                  ),
+                  child: Icon(shown.icon, size: iconBox * 0.58, color: shown.color),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
     final bubble = widget.size * 0.3;
     final expression = widget.expression;
     final withExpression = Stack(
       clipBehavior: Clip.none,
       children: [
-        leaf,
+        morphed,
         Positioned(
           right: widget.size * 0.04,
           bottom: widget.size * 0.06,
@@ -229,6 +295,7 @@ class _LeafScenePainter extends CustomPainter {
     required this.dark,
     required this.showProgress,
     required this.ambient,
+    required this.rings,
     required this.energy,
   }) : super(repaint: repaint);
 
@@ -236,6 +303,7 @@ class _LeafScenePainter extends CustomPainter {
   final bool dark;
   final bool showProgress;
   final bool ambient;
+  final bool rings;
   final double energy;
 
   /// Partículas fijas por índice: ángulo inicial, distancia, velocidad y
@@ -288,8 +356,10 @@ class _LeafScenePainter extends CustomPainter {
     }
 
     final ringWidth = math.max(1.2, radius * 0.025);
-    ring(radius * 0.86, ringWidth, dark ? 0.55 : 0.45, t * speed, 1.5);
-    ring(radius * 0.74, ringWidth, dark ? 0.35 : 0.28, -t * speed * 1.3 + 1, 1.1);
+    if (rings) {
+      ring(radius * 0.86, ringWidth, dark ? 0.55 : 0.45, t * speed, 1.5);
+      ring(radius * 0.74, ringWidth, dark ? 0.35 : 0.28, -t * speed * 1.3 + 1, 1.1);
+    }
 
     // Arco de avance del día.
     if (showProgress) {
@@ -356,7 +426,9 @@ class _LeafScenePainter extends CustomPainter {
     }
 
     // La hoja: se mece y late.
-    final leafSize = radius * 1.05 * (1 + 0.05 * pulse + 0.015 * breath);
+    final morph = state._morph.value.clamp(0.0, 1.0);
+    if (morph >= 1) return;
+    final leafSize = radius * 1.05 * (1 + 0.05 * pulse + 0.015 * breath) * (1 - morph);
     canvas.save();
     canvas.translate(center.dx, center.dy);
     // Viento: dos ondas lentas sumadas, con alguna ráfaga suave.
@@ -456,5 +528,5 @@ class _LeafScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LeafScenePainter old) =>
-      old.dark != dark || old.showProgress != showProgress || old.energy != energy || old.ambient != ambient;
+      old.dark != dark || old.showProgress != showProgress || old.energy != energy || old.ambient != ambient || old.rings != rings;
 }

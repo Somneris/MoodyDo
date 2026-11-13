@@ -207,18 +207,13 @@ class _WeekRow extends StatelessWidget {
         children: [
           for (var i = 0; i < 7; i++)
             Expanded(
-              child: DecoratedBox(
-                // Líneas de columna, tenues, para separar los días.
-                decoration: BoxDecoration(
-                  border: i == 0 ? null : Border(left: BorderSide(color: moody.stroke.withValues(alpha: 0.7), width: 0.6)),
-                ),
-                child: _DayCell(
-                  day: DateTime(start.year, start.month, start.day + i),
-                  today: today,
-                  height: height,
-                  items: itemsFor(DateTime(start.year, start.month, start.day + i)),
-                  onTap: onOpenDay,
-                ),
+              // Sin líneas verticales: solo las semanas se separan.
+              child: _DayCell(
+                day: DateTime(start.year, start.month, start.day + i),
+                today: today,
+                height: height,
+                items: itemsFor(DateTime(start.year, start.month, start.day + i)),
+                onTap: onOpenDay,
               ),
             ),
         ],

@@ -1,10 +1,15 @@
-// Qué hace: Encabezado fijo: racha a la izquierda, nombre al centro (se reduce sin
-//   cortarse) y notificaciones con su contador a la derecha.
+// Qué hace: Encabezado fijo: racha y anillo de energía a la izquierda, nombre al
+//   centro (se reduce sin cortarse) y notificaciones con su contador a la derecha.
 // Usado por: screens/shell_screen.dart
-// Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
+// Depende de: state/app_controller.dart, theme/app_theme.dart,
+//   widgets/energy_ring.dart, widgets/leaf_logo.dart
 import 'package:flutter/material.dart';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+
+import '../state/app_controller.dart' show EnergySpend;
 import '../theme/app_theme.dart';
+import 'energy_ring.dart';
 import 'leaf_logo.dart';
 
 class AppHeader extends StatelessWidget {
@@ -16,7 +21,19 @@ class AppHeader extends StatelessWidget {
     required this.onStreak,
     required this.onNotifications,
     this.notificationBadge = 0,
+    this.energy,
+    this.focus = false,
+    this.onEnergy,
+    this.spend,
+    this.energyKey,
   });
+
+  /// Energía de ahora (anillo junto a la racha) y si está en modo Focus.
+  final double? energy;
+  final bool focus;
+  final VoidCallback? onEnergy;
+  final ValueListenable<EnergySpend?>? spend;
+  final GlobalKey? energyKey;
 
   /// Sección activa; deriva del mismo índice que la navegación.
   final String sectionTitle;
@@ -31,7 +48,7 @@ class AppHeader extends StatelessWidget {
   static const double height = 52;
 
   /// Mismo ancho a ambos lados para que el nombre quede centrado.
-  static const double _slot = 64;
+  static const double _slot = 118;
 
   @override
   Widget build(BuildContext context) {
@@ -44,13 +61,27 @@ class AppHeader extends StatelessWidget {
             width: _slot,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: _Indicator(
-                key: const ValueKey('header-streak'),
-                tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
-                icon: Icons.local_fire_department_rounded,
-                color: AppColors.flame,
-                value: '$streakDays',
-                onTap: onStreak,
+              // Se reduce si no cabe (textos grandes) en vez de desbordarse.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Indicator(
+                      key: const ValueKey('header-streak'),
+                      tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
+                      icon: Icons.local_fire_department_rounded,
+                      color: AppColors.flame,
+                      value: '$streakDays',
+                      onTap: onStreak,
+                    ),
+                    if (onEnergy != null) ...[
+                      const SizedBox(width: 4),
+                      EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -83,10 +114,7 @@ class AppHeader extends StatelessWidget {
                     child: InkResponse(
                       radius: 24,
                       onTap: onNotifications,
-                      child: SizedBox.square(
-                        dimension: 42,
-                        child: Icon(Icons.notifications_none_rounded, color: moody.textPrimary, size: 25),
-                      ),
+                      child: SizedBox.square(dimension: 42, child: Icon(Icons.notifications_none_rounded, color: moody.textPrimary, size: 25)),
                     ),
                   ),
                   if (notificationBadge > 0)
@@ -116,14 +144,7 @@ class AppHeader extends StatelessWidget {
 }
 
 class _Indicator extends StatelessWidget {
-  const _Indicator({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.onTap,
-  });
+  const _Indicator({super.key, required this.tooltip, required this.icon, required this.color, required this.value, required this.onTap});
 
   final String tooltip;
   final IconData icon;
@@ -143,11 +164,7 @@ class _Indicator extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 20, color: color),
-            Text(
-              value,
-              maxLines: 1,
-              style: AppText.pill.copyWith(color: context.moody.textPrimary),
-            ),
+            Text(value, maxLines: 1, style: AppText.pill.copyWith(color: context.moody.textPrimary)),
           ],
         ),
       ),

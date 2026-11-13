@@ -2155,21 +2155,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the leaf greets in a bubble, then says energy is low, and each bubble goes away', (tester) async {
+    testWidgets('the leaf greets in a passing bubble, pins the low energy one, and morphs while it talks', (tester) async {
       final harness = _Harness()..now = DateTime(2026, 10, 19, 20, 30);
       await harness.ready();
       await _pumpApp(tester, harness);
       expect(find.byKey(const ValueKey('leaf-bubble')), findsOneWidget);
       expect(find.textContaining('¡Hola'), findsOneWidget, reason: 'el saludo lo dice la hoja');
+      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsOneWidget, reason: 'hasta dos globos a la vez');
+      expect(find.textContaining('Tómate un respiro'), findsOneWidget);
+      expect(find.byKey(const ValueKey('leaf-morph-worried')), findsOneWidget, reason: 'la hoja se vuelve el icono');
+      expect(find.byKey(const ValueKey('leaf-expression-worried')), findsNothing, reason: 'sin insignia junto a la hoja');
+
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('leaf-bubble')), findsNothing, reason: 'el pasajero se va solo');
+      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsOneWidget, reason: 'el fijo se queda');
+      expect(find.byKey(const ValueKey('leaf-morph-worried')), findsNothing, reason: 'vuelve a ser hoja');
+
+      await tester.tap(find.byKey(const ValueKey('leaf-bubble-close')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Tómate un respiro'), findsOneWidget, reason: 'después, la energía baja');
-      expect(find.byKey(const ValueKey('leaf-expression-worried')), findsOneWidget);
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('leaf-bubble')), findsNothing, reason: 'se va sola');
+      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsNothing, reason: 'la X lo cierra');
     });
 
     testWidgets('important and rescheduled quick access explain their lists', (tester) async {
