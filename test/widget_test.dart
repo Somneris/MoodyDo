@@ -22,6 +22,7 @@ import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/device_preferences.dart';
 import 'package:moodydo/state/session_controller.dart';
+import 'package:moodydo/screens/indicator_pages.dart';
 import 'package:moodydo/screens/welcome_screen.dart';
 import 'package:moodydo/theme/app_theme.dart';
 import 'package:moodydo/widgets/completion_dialog.dart' show kActualMinutes;
@@ -29,7 +30,6 @@ import 'package:moodydo/widgets/input_bar.dart';
 import 'package:moodydo/screens/tutorial_screen.dart';
 import 'package:moodydo/widgets/ui_kit.dart';
 import 'package:moodydo/services/category_style.dart';
-import 'package:moodydo/widgets/sheets.dart';
 import 'package:moodydo/services/notification_service.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
@@ -217,6 +217,16 @@ Finder _profileScroll() => find.descendant(of: find.byKey(const ValueKey('profil
 
 Future<void> _scrollProfileTo(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(target, 250, scrollable: _profileScroll());
+  await tester.pumpAndSettle();
+}
+
+/// Despliega las gráficas del Perfil («Ver detalles»), lejos de la barra.
+Future<void> _openProfileDetails(WidgetTester tester) async {
+  final button = find.byKey(const ValueKey('profile-details'));
+  await _scrollProfileTo(tester, button);
+  await tester.drag(_profileScroll(), const Offset(0, -250));
+  await tester.pumpAndSettle();
+  await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
@@ -1660,9 +1670,12 @@ void main() {
       await openProfile(tester);
       expect(indicatorValue(tester, 'indicator-quality'), contains('—'));
       expect(indicatorValue(tester, 'indicator-week'), contains('—'));
+      expect(find.textContaining('Cuando tenga registros suficientes'), findsOneWidget, reason: '«Moody dice» no inventa');
+      expect(find.textContaining('Al completar actividades verás'), findsNothing, reason: 'las gráficas empiezan plegadas');
+      await _scrollProfileTo(tester, find.textContaining('Aparecerán cuando haya registros'));
+      await _openProfileDetails(tester);
       await _scrollProfileTo(tester, find.textContaining('Al completar actividades verás'));
       await _scrollProfileTo(tester, find.textContaining('Hacen falta al menos 3 actividades'));
-      await _scrollProfileTo(tester, find.textContaining('Aparecerán cuando haya registros'));
     });
 
     testWidgets('the three indicators come from real activities and open the ones behind them', (tester) async {
@@ -1732,20 +1745,26 @@ void main() {
       expect(find.byKey(const ValueKey('quality-summary')), findsOneWidget);
       expect(find.textContaining('Cumpliste 4 de 7 en su horario (57 %)'), findsOneWidget, reason: 'primero el resumen');
       expect(find.text('No hecha'), findsNothing, reason: 'las listas empiezan plegadas');
-      await tester.tap(find.byKey(const ValueKey('section-Reprogramadas')));
+      final page = find.descendant(of: find.byType(IndicatorPage), matching: find.byType(Scrollable)).first;
+      for (final name in ['Reprogramadas', 'No realizadas', 'Eliminadas']) {
+        final section = find.byKey(ValueKey('section-$name'));
+        await tester.scrollUntilVisible(section, 150, scrollable: page);
+        // Lejos del borde de abajo, para que el toque no caiga en otra cosa.
+        await Scrollable.ensureVisible(tester.element(section), alignment: 0.2);
+        await tester.pumpAndSettle();
+        await tester.tap(section);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(IndicatorPage), findsOneWidget, reason: 'una página completa, no una hoja');
+      expect(find.descendant(of: find.byType(IndicatorPage), matching: find.text('Reprogramadas')), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('Se movió 1 vez'), -150, scrollable: page);
+      await tester.scrollUntilVisible(find.text('No hecha'), 150, scrollable: page);
+      await tester.scrollUntilVisible(find.text('Cita cancelada'), 150, scrollable: page);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('section-No realizadas')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('section-Eliminadas')));
-      await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byType(SheetScaffold), matching: find.text('Reprogramadas')), findsOneWidget);
-      expect(find.textContaining('Se movió 1 vez'), findsOneWidget);
-      expect(find.text('No hecha'), findsOneWidget);
-      expect(find.text('Cita cancelada'), findsOneWidget, reason: 'lo eliminado se recuerda');
-      await tester.tap(find.byTooltip('Cerrar'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SheetScaffold), findsNothing);
+      expect(find.byType(IndicatorPage), findsNothing);
 
+      await _openProfileDetails(tester);
       await _scrollProfileTo(tester, find.byKey(const ValueKey('busiest-day')));
       await _scrollProfileTo(tester, find.byKey(const ValueKey('periods-summary')));
       expect(find.textContaining('durante la mañana'), findsWidgets, reason: 'cuenta cuándo se terminó, no cuándo se planificó');
@@ -1866,8 +1885,7 @@ void main() {
       expect(find.textContaining('6 tareas: estimas 60 min y tardas 90 min'), findsOneWidget);
 
       final row = find.byKey(const ValueKey('share-row-Estudio'));
-      await tester.drag(_profileScroll(), const Offset(0, 3000));
-      await tester.pumpAndSettle();
+      await _openProfileDetails(tester);
       await _scrollProfileTo(tester, row);
       await tester.tap(row);
       await tester.pumpAndSettle();

@@ -1,20 +1,22 @@
 // Qué hace: Perfil centrado: avatar con su botón de sincronizar, nombre, correo y
-//   estado pequeño; tres indicadores con brillo (la racha crece y brilla si está
-//   activa), rendimiento real frente al deseado, recomendaciones y preferencias.
+//   estado pequeño; tres indicadores que flotan (la racha activa brilla como una
+//   llama), «Moody dice» con lo más fuerte del algoritmo, recomendaciones en
+//   frases, las gráficas plegadas en «Ver detalles» y preferencias.
 // Usado por: screens/shell_screen.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/category_rules.dart,
 //   algorithm/insights.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
 //   screens/algorithm_tour_screen.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/settings_screen.dart, screens/streak_screen.dart,
-//   services/time_format.dart, state/app_controller.dart,
-//   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
-//   widgets/activity_list_sheet.dart, widgets/category_share_editor.dart,
-//   widgets/moody_badge.dart, widgets/preference_editors.dart,
+//   screens/flows.dart, screens/indicator_pages.dart, screens/settings_screen.dart,
+//   screens/streak_screen.dart, services/time_format.dart,
+//   state/app_controller.dart, state/session_controller.dart,
+//   sync/sync_service.dart, theme/app_theme.dart, widgets/activity_list_sheet.dart,
+//   widgets/category_share_editor.dart, widgets/moody_badge.dart,
+//   widgets/moody_leaf.dart, widgets/preference_editors.dart,
 //   widgets/routine_editor.dart, widgets/sync_section.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart, paquete provider
-// Notas: Cada cifra abre las actividades que la justifican; lo del algoritmo lleva
-//   la insignia «Moody».
+// Notas: Cada indicador abre su página completa con las actividades que lo
+//   justifican; lo del algoritmo lleva la insignia «Moody».
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +34,7 @@ import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/activity_list_sheet.dart';
 import '../widgets/moody_badge.dart';
+import '../widgets/moody_leaf.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/preference_editors.dart';
 import '../widgets/routine_editor.dart';
@@ -41,6 +44,7 @@ import '../widgets/ui_kit.dart';
 import 'category_detail_screen.dart';
 import 'algorithm_tour_screen.dart';
 import 'flows.dart';
+import 'indicator_pages.dart';
 import 'settings_screen.dart';
 import 'streak_screen.dart';
 
@@ -70,11 +74,11 @@ class ProfileScreen extends StatelessWidget {
               const _Header(),
               const SizedBox(height: 12),
               _Indicators(indicators: indicators),
+              const SizedBox(height: 14),
+              _MoodySays(indicators: indicators),
               const _SectionTitle('Tu rendimiento'),
-              _Distribution(indicators: indicators),
-              _Activity(indicators: indicators),
-              _Periods(indicators: indicators),
               _Recommendations(indicators: indicators),
+              _Details(indicators: indicators),
               const _SectionTitle('Tus preferencias'),
               const _Preferences(),
             ],
@@ -381,19 +385,27 @@ class _Indicators extends StatelessWidget {
     final bestDay = indicators.bestDay;
     return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: _Indicator(
               key: const ValueKey('indicator-quality'),
+              phase: 0,
               icon: Icons.verified_rounded,
               color: AppColors.electricBlue,
               value: quality.label ?? '—',
               label: 'Calidad de planificación',
               detail: quality.total == 0 ? 'Sin datos aún' : '${quality.onPlan.length} de ${quality.total} como se planificó',
-              onTap: () => showActivityList(
+              onTap: () => _page(
                 context,
                 title: 'Calidad de planificación',
+                icon: Icons.verified_rounded,
+                color: AppColors.electricBlue,
+                value: quality.label ?? '—',
+                label: 'Calidad de planificación',
+                explanation: quality.total == 0
+                    ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos.'
+                    : 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
                 collapsed: true,
                 summary: _QualitySummary(quality: quality),
                 onOpen: (task) => _open(context, task),
@@ -426,16 +438,22 @@ class _Indicators extends StatelessWidget {
           Expanded(
             child: _Indicator(
               key: const ValueKey('profile-streak'),
+              phase: 0.33,
               icon: Icons.local_fire_department_rounded,
-              color: streak.currentStreak > 0 ? AppColors.amber : context.moody.textMuted,
-              glow: streak.currentStreak > 0 ? (0.5 + streak.currentStreak * 0.07).clamp(0.5, 1.0) : 0,
-              iconSize: streak.currentStreak > 0 ? (24 + streak.currentStreak * 1.5).clamp(24.0, 38.0) : 22,
+              color: AppColors.flame,
+              flame: streak.currentStreak > 0,
+              dim: streak.currentStreak == 0,
               value: '${streak.currentStreak}',
               label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
               detail: bestDay == null ? 'Sin mejor día aún' : 'Mejor día: ${TaskLabels.day(bestDay, today: today).toLowerCase()}',
-              onTap: () => showActivityList(
+              onTap: () => _page(
                 context,
                 title: 'Tu racha',
+                icon: Icons.local_fire_department_rounded,
+                color: AppColors.flame,
+                value: '${streak.currentStreak}',
+                label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
+                flame: streak.currentStreak > 0,
                 explanation: 'Días seguidos completando al menos una actividad. Tu mejor racha: ${streak.bestStreak} días.',
                 onOpen: (task) => _open(context, task),
                 empty: 'Completa una actividad para empezar tu racha.',
@@ -449,10 +467,9 @@ class _Indicators extends StatelessWidget {
                       ],
                     ),
                 ],
-                trailing: (sheetContext) => TextButton.icon(
+                trailing: (pageContext) => TextButton.icon(
                   key: const ValueKey('open-achievements'),
                   onPressed: () {
-                    Navigator.of(sheetContext).pop();
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => Scaffold(
@@ -472,17 +489,22 @@ class _Indicators extends StatelessWidget {
           Expanded(
             child: _Indicator(
               key: const ValueKey('indicator-week'),
+              phase: 0.66,
               icon: Icons.task_alt_rounded,
               color: AppColors.leafDeep,
               value: _percent(weekly.rate),
               label: 'Cumplimiento semanal',
               detail: weekly.total == 0 ? 'Sin actividades esta semana' : 'Completaste ${weekly.completed.length} de ${weekly.total}',
-              onTap: () => showActivityList(
+              onTap: () => _page(
                 context,
                 title: 'Esta semana',
+                icon: Icons.task_alt_rounded,
+                color: AppColors.leafDeep,
+                value: _percent(weekly.rate),
+                label: 'Cumplimiento semanal',
                 explanation: weekly.total == 0
-                    ? null
-                    : '${_percent(weekly.rate)} — Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
+                    ? 'Aún no hay actividades esta semana.'
+                    : 'Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
                 onOpen: (task) => _open(context, task),
                 empty: 'Aún no hay actividades esta semana.',
                 sections: [
@@ -558,6 +580,9 @@ class _QualitySummary extends StatelessWidget {
   }
 }
 
+/// Un indicador sin tarjeta: el icono que flota con su halo, la cifra grande
+/// con brillo y el nombre en mayúsculas de su color. La racha activa brilla
+/// como una llama y es la más grande; apagada queda gris y quieta.
 class _Indicator extends StatelessWidget {
   const _Indicator({
     super.key,
@@ -567,8 +592,9 @@ class _Indicator extends StatelessWidget {
     required this.label,
     required this.detail,
     required this.onTap,
-    this.glow = 0.5,
-    this.iconSize = 22,
+    this.flame = false,
+    this.dim = false,
+    this.phase = 0,
   });
 
   final IconData icon;
@@ -577,48 +603,32 @@ class _Indicator extends StatelessWidget {
   final String label;
   final String detail;
   final VoidCallback onTap;
-
-  /// Intensidad del brillo (0 apagado, 1 máximo).
-  final double glow;
-  final double iconSize;
+  final bool flame;
+  final bool dim;
+  final double phase;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
+    final shown = dim ? moody.textMuted : color;
     return Tooltip(
       message: detail,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: glow <= 0
-              ? null
-              : [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.12 + 0.25 * glow),
-                    blurRadius: 10 + 16 * glow,
-                    spreadRadius: 1 + 2 * glow,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: MoodyCard(
-          depth: 0,
-          onTap: onTap,
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color, size: iconSize),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(value, maxLines: 1, style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 22)),
-              ),
+              GlowingIcon(icon: icon, color: color, size: flame ? 42 : 30, flame: flame, dim: dim, phase: phase),
+              GlowingNumber(value: value, color: color, fontSize: flame ? 34 : 26, dim: dim),
               const SizedBox(height: 2),
               Text(
-                label,
+                label.toUpperCase(),
                 textAlign: TextAlign.center,
                 maxLines: 2,
-                style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.15),
+                style: AppText.caption.copyWith(color: shown, fontWeight: FontWeight.w900, fontSize: 10.5, letterSpacing: 0.6, height: 1.15),
               ),
             ],
           ),
@@ -626,6 +636,138 @@ class _Indicator extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Abre la página completa de un indicador.
+void _page(
+  BuildContext context, {
+  required String title,
+  required IconData icon,
+  required Color color,
+  required String value,
+  required String label,
+  required List<(String, List<ActivityEntry>)> sections,
+  required void Function(Task task) onOpen,
+  String? explanation,
+  Widget? summary,
+  Widget Function(BuildContext context)? trailing,
+  bool collapsed = false,
+  bool flame = false,
+  String empty = 'Aún no hay actividades que mostrar.',
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => IndicatorPage(
+      title: title,
+      icon: icon,
+      color: color,
+      value: value,
+      label: label,
+      explanation: explanation,
+      summary: summary,
+      sections: sections,
+      onOpen: onOpen,
+      trailing: trailing,
+      collapsed: collapsed,
+      flame: flame,
+      empty: empty,
+    ),
+  ),
+);
+
+/// «Moody dice»: lo más fuerte que el algoritmo puede decir de ti, con su dato.
+class _MoodySays extends StatelessWidget {
+  const _MoodySays({required this.indicators});
+
+  final ProfileIndicators indicators;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final moody = context.moody;
+    final insights = const InsightEngine().forProfile(controller.profile, indicators: indicators);
+    final top = insights.isEmpty ? null : insights.first;
+    return Container(
+      key: const ValueKey('moody-says'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.electricBlue.withValues(alpha: 0.10), AppColors.leaf.withValues(alpha: 0.10)],
+        ),
+        border: Border.all(color: AppColors.cyan.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const MoodyLeaf(size: 26),
+              const SizedBox(width: 6),
+              Text('MOODY DICE', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              const Spacer(),
+              const MoodyBadge(topic: AlgorithmTopic.insights, compact: true),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            top?.text ?? 'Cuando tenga registros suficientes, te diré algo cierto sobre ti.',
+            key: const ValueKey('moody-says-text'),
+            style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 19, height: 1.25),
+          ),
+          if (top != null) ...[
+            const SizedBox(height: 6),
+            Text(top.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Las gráficas, plegadas bajo «Ver detalles».
+class _Details extends StatefulWidget {
+  const _Details({required this.indicators});
+
+  final ProfileIndicators indicators;
+
+  @override
+  State<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<_Details> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Center(
+        child: TextButton.icon(
+          key: const ValueKey('profile-details'),
+          onPressed: () => setState(() => _open = !_open),
+          icon: Icon(_open ? Icons.expand_less_rounded : Icons.bar_chart_rounded, size: 18),
+          label: Text(_open ? 'Ocultar detalles' : 'Ver detalles'),
+        ),
+      ),
+      AnimatedSize(
+        duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: _open
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Distribution(indicators: widget.indicators),
+                  _Activity(indicators: widget.indicators),
+                  _Periods(indicators: widget.indicators),
+                ],
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ],
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -1101,13 +1243,16 @@ class _RecommendationsState extends State<_Recommendations> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final moody = context.moody;
-    final insights = const InsightEngine().forProfile(controller.profile, indicators: widget.indicators);
+    final all = const InsightEngine().forProfile(controller.profile, indicators: widget.indicators);
+    // La primera ya la dice «Moody dice».
+    final insights = all.skip(1).toList();
+    if (all.isNotEmpty && insights.isEmpty) return const SizedBox.shrink();
     final shown = _all ? insights : insights.take(3).toList();
     return _Card(
       title: 'Recomendaciones',
       icon: Icons.tips_and_updates_rounded,
       topic: AlgorithmTopic.insights,
-      child: insights.isEmpty
+      child: all.isEmpty
           ? const _Empty('Aparecerán cuando haya registros suficientes para decirte algo cierto sobre ti.')
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
