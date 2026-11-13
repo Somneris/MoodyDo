@@ -104,13 +104,22 @@ class SheetScaffold extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.icon,
+    this.headerActions = const [],
+    this.verticalActions = false,
   });
 
+  /// Puede ir vacío: entonces solo quedan el subtítulo y los botones.
   final String title;
   final String? subtitle;
   final IconData? icon;
   final List<Widget> children;
   final List<Widget> actions;
+
+  /// Botones pequeños junto a la X (por ejemplo, eliminar).
+  final List<Widget> headerActions;
+
+  /// Las acciones una debajo de otra, a todo el ancho (la principal arriba).
+  final bool verticalActions;
 
   @override
   Widget build(BuildContext context) {
@@ -131,14 +140,15 @@ class SheetScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
+                    if (title.isNotEmpty) Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 2),
+                      if (title.isNotEmpty) const SizedBox(height: 2),
                       Text(subtitle!, style: AppText.caption.copyWith(color: moody.textSecondary)),
                     ],
                   ],
                 ),
               ),
+              ...headerActions,
               IconButton(
                 tooltip: 'Cerrar',
                 onPressed: () => Navigator.of(context).maybePop(),
@@ -161,12 +171,23 @@ class SheetScaffold extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 10,
-                runSpacing: 8,
-                children: actions,
-              ),
+              child: verticalActions
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, action) in actions.indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          action,
+                        ],
+                      ],
+                    )
+                  : Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: actions,
+                    ),
             ),
           ),
       ],

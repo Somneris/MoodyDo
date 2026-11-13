@@ -761,18 +761,24 @@ void main() {
       await _pumpApp(tester, harness);
 
       await _type(tester, 'Estudiar mañana a las 9');
-      expect(find.byKey(const ValueKey('part-date')), findsOneWidget);
-      expect(find.byKey(const ValueKey('part-time')), findsOneWidget);
+      expect(find.byKey(const ValueKey('part-date')), findsNothing, reason: 'ya no hay fila de etiquetas: se ve en la píldora');
       expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mañana 09:00')), findsOneWidget, reason: 'el círculo se llena solo');
 
-      // Quitarla de la vista previa la borra del texto.
-      await _tapKey(tester, 'part-remove-date');
-      expect(_mainFieldWidget(tester).controller!.text, 'Estudiar a las 9');
-      expect(find.byKey(const ValueKey('part-date')), findsNothing);
+      // La X de la píldora borra el valor y lo escrito a la vez.
+      await _tapKey(tester, 'field-when-clear');
+      expect(_mainFieldWidget(tester).controller!.text, 'Estudiar');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.byType(Text)), findsNothing);
 
-      // Borrarla del texto la quita de la vista previa.
+      // Un evento muestra el rango completo.
+      await _type(tester, 'Reunión hoy de 6 a 8 de la tarde');
+      await _tapKey(tester, 'type-toggle');
+      await _tapKey(tester, 'type-event');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Hoy 18:00–20:00')), findsOneWidget);
+      await _tapKey(tester, 'type-toggle');
+      await _tapKey(tester, 'type-task');
+
+      // Borrarla del texto la quita de la píldora.
       await _type(tester, 'Estudiar');
-      expect(find.byKey(const ValueKey('part-time')), findsNothing);
       expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.byType(Text)), findsNothing, reason: 'vuelve a ser un círculo');
 
       // Elegir la fecha en el calendario reemplaza la expresión escrita.
@@ -801,16 +807,13 @@ void main() {
       expect(find.byKey(const ValueKey('options-priority')), findsOneWidget, reason: 'se despliega en línea');
       await _tapKey(tester, 'priority-3');
       expect(find.byKey(const ValueKey('options-priority')), findsNothing, reason: 'se pliega al elegir');
-      await _tapKey(tester, 'field-energy');
-      await _tapKey(tester, 'energy-high');
+      expect(find.byKey(const ValueKey('field-energy')), findsNothing, reason: 'la energía no se pide al crear');
       await _tapKey(tester, 'field-satisfaction');
       await _tapKey(tester, 'satisfaction-hard');
 
       expect(_mainFieldWidget(tester).controller!.text, 'Repasar apuntes');
       expect(find.byTooltip('Prioridad: Alta'), findsOneWidget);
-      expect(find.byTooltip('Energía que pide (opcional): Mucha'), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsNothing, reason: 'solo el icono con su color');
-      expect(x('field-energy'), lessThan(x('field-duration')), reason: 'la energía va antes de la duración');
 
       // Abrir y cerrar un círculo no cambia nada.
       await _tapKey(tester, 'field-priority');

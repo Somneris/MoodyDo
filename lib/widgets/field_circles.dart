@@ -33,9 +33,13 @@ class FieldCircles extends StatefulWidget {
     this.durationUnknown = false,
     this.onDurationUnknown,
     this.missing = const {},
+    this.onClearWhen,
   });
 
   final Task task;
+
+  /// La X de la píldora de fecha y hora: borra el valor y lo escrito.
+  final VoidCallback? onClearWhen;
   final void Function(TaskField field, Task updated) onChanged;
   final List<String> categories;
   final DateTime? now;
@@ -49,7 +53,7 @@ class FieldCircles extends StatefulWidget {
   State<FieldCircles> createState() => _FieldCirclesState();
 }
 
-enum _Circle { when, category, priority, satisfaction, duration, energy, flexibility }
+enum _Circle { when, category, priority, satisfaction, duration, flexibility }
 
 class _FieldCirclesState extends State<FieldCircles> {
   _Circle? _open;
@@ -76,12 +80,19 @@ class _FieldCirclesState extends State<FieldCircles> {
     final date = task.scheduledDate;
     final hour = task.scheduledHour;
     if (date == null && hour == null && !task.allDay) return null;
+    final minute = task.scheduledMinute ?? 0;
+    String? time;
+    if (hour != null) {
+      time = TimeFormat.parts(hour, minute);
+      // Con duración, el rango completo: «Hoy 18:00–23:00».
+      if (task.hasKnownDuration) {
+        final end = (hour * 60 + minute + task.durationMinutes!) % (24 * 60);
+        time = '$time–${TimeFormat.parts(end ~/ 60, end % 60)}';
+      }
+    }
     final parts = [
       if (date != null) TaskLabels.day(date, today: widget.now),
-      if (task.allDay)
-        'todo el día'
-      else if (hour != null)
-        TimeFormat.parts(hour, task.scheduledMinute ?? 0),
+      if (task.allDay) 'todo el día' else ?time,
     ];
     return parts.join(' ');
   }
@@ -158,7 +169,6 @@ class _FieldCirclesState extends State<FieldCircles> {
     final missing = widget.missing;
     final isEvent = task.isEvent;
     final satisfaction = SatisfactionLevel.of(task);
-    final energy = EnergyDemand.of(task);
     final category = task.category;
     final whenMissing = missing.contains(FieldGroup.time);
 
@@ -173,6 +183,11 @@ class _FieldCirclesState extends State<FieldCircles> {
         open: _open == _Circle.when,
         missing: whenMissing,
         onTap: () => _toggle(_Circle.when),
+        onClear: widget.onClearWhen == null ? null : () {
+          setState(() => _open = null);
+          widget.onClearWhen!();
+        },
+        clearKey: const ValueKey('field-when-clear'),
       ),
       _Pill(
         key: const ValueKey('field-category'),
@@ -206,20 +221,6 @@ class _FieldCirclesState extends State<FieldCircles> {
       ),
     ];
     final optional = <Widget>[
-      _Pill(
-        key: const ValueKey('field-energy'),
-        icon: Icons.bolt_rounded,
-        tooltip: 'Energía que pide (opcional)',
-        value: energy?.label,
-        color: switch (energy) {
-          EnergyDemand.low => AppColors.leafDeep,
-          EnergyDemand.high => AppColors.flame,
-          _ => AppColors.amber,
-        },
-        optional: true,
-        open: _open == _Circle.energy,
-        onTap: () => _toggle(_Circle.energy),
-      ),
       if (!isEvent)
         _Pill(
           key: const ValueKey('field-duration'),
@@ -428,18 +429,6 @@ class _FieldCirclesState extends State<FieldCircles> {
           onClear: () => _setDuration(null),
           onType: _pickDuration,
         );
-      case _Circle.energy:
-        return row([
-          for (final level in EnergyDemand.values)
-            _Option(
-              key: ValueKey('energy-${level.name}'),
-              icon: Icons.bolt_rounded,
-              color: AppColors.amber,
-              text: level.label,
-              selected: EnergyDemand.of(task) == level,
-              onTap: () => _set(TaskField.energy, Task.fromJson({...task.toJson(), 'complexity': level.complexity})),
-            ),
-        ]);
       case _Circle.flexibility:
         return row([
           for (final (fixed, text, key, icon) in const [
@@ -476,7 +465,13 @@ class _Pill extends StatelessWidget {
     this.optional = false,
     this.missing = false,
     this.showText = false,
+    this.onClear,
+    this.clearKey,
   });
+
+  /// Si hay valor, una X al final que lo borra.
+  final VoidCallback? onClear;
+  final Key? clearKey;
 
   /// Muestra el valor como texto (fecha, hora, duración). Lo demás se reconoce
   /// por el icono y su color.
@@ -537,7 +532,7 @@ class _Pill extends StatelessWidget {
                   if (withText) ...[
                     const SizedBox(width: 4),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 120),
+                      constraints: const BoxConstraints(maxWidth: 170),
                       child: Text(
                         value!,
                         maxLines: 1,
@@ -545,6 +540,20 @@ class _Pill extends StatelessWidget {
                         style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12),
                       ),
                     ),
+                    if (onClear != null)
+                      Semantics(
+                        button: true,
+                        label: 'Quitar $tooltip',
+                        child: GestureDetector(
+                          key: clearKey,
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onClear,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(Icons.close_rounded, size: 16, color: moody.textSecondary),
+                          ),
+                        ),
+                      ),
                   ] else
                     const SizedBox(width: 8),
                 ],

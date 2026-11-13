@@ -14,6 +14,7 @@
 // Notas: La sección activa tiene una sola fuente de verdad para que el encabezado
 //   no rebote al saltar de página.
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -68,6 +69,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   /// Hora en la que se está creando una actividad desde un espacio del día.
   final _creatingAt = ValueNotifier<DateTime?>(null);
+  final _barActive = ValueNotifier<bool>(false);
   int _programmaticJumps = 0;
   final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
   final _homeNavKey = GlobalKey(debugLabel: 'home-nav');
@@ -238,6 +240,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   void dispose() {
+    _barActive.dispose();
     _taps?.cancel();
     _pageController.dispose();
     _selected.dispose();
@@ -345,6 +348,7 @@ class _ShellScreenState extends State<ShellScreen> {
               categories: controller.activeCategories,
               now: () => controller.now,
               onCreatingAt: (start) => _creatingAt.value = start,
+              active: _barActive,
               onPlan: (draft) => AppFlows.plan(context, draft),
               onSaveNote: (title) => AppFlows.saveNote(context, title),
             ),
@@ -384,6 +388,16 @@ class _ShellScreenState extends State<ShellScreen> {
                       child: Stack(
                         children: [
                           Positioned.fill(child: pages),
+                          // Mientras se escribe, lo de atrás se desenfoca (sin
+                          // bloquear los toques).
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: ValueListenableBuilder<bool>(
+                                valueListenable: _barActive,
+                                builder: (context, active, _) => _BarBlur(active: active && index != 2),
+                              ),
+                            ),
+                          ),
                           // Celebración de un logro recién desbloqueado.
                           Positioned(
                             left: 16,
@@ -428,6 +442,27 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
   }
+}
+
+/// Desenfoque del contenido mientras la barra está activa.
+class _BarBlur extends StatelessWidget {
+  const _BarBlur({required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    key: const ValueKey('bar-blur'),
+    tween: Tween(end: active ? 1 : 0),
+    duration: AppMotion.duration(context, const Duration(milliseconds: 240)),
+    curve: Curves.easeOutCubic,
+    builder: (context, t, _) => t == 0
+        ? const SizedBox.shrink()
+        : BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 6 * t, sigmaY: 6 * t),
+            child: ColoredBox(color: context.moody.background.withValues(alpha: 0.28 * t)),
+          ),
+  );
 }
 
 class _KeepAlive extends StatefulWidget {

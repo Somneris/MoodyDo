@@ -96,7 +96,12 @@ class InputBar extends StatefulWidget {
     required this.categories,
     this.now,
     this.onCreatingAt,
+    this.active,
   });
+
+  /// Se enciende mientras se escribe (foco o borrador): la pantalla desenfoca
+  /// lo de atrás.
+  final ValueNotifier<bool>? active;
 
   /// Hora en la que se está creando una actividad, para señalarla en el día.
   final ValueChanged<DateTime?>? onCreatingAt;
@@ -162,6 +167,16 @@ class InputBarState extends State<InputBar> {
 
   bool get _hasText => _controller.text.trim().isNotEmpty;
   bool get _expanded => _hasText || _overrides.isNotEmpty || _kind != EntryKind.task;
+  bool get _active => _focusNode.hasFocus || _expanded;
+
+  /// Avisa el estado activo después del cuadro (no durante la construcción).
+  void _publishActive() {
+    final notifier = widget.active;
+    if (notifier == null || notifier.value == _active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) notifier.value = _active;
+    });
+  }
   TaskType get _type => _kind == EntryKind.event ? TaskType.event : TaskType.task;
 
   /// Si el usuario cierra el teclado (botón atrás), el campo suelta el foco. Si
@@ -309,6 +324,26 @@ class InputBarState extends State<InputBar> {
     setState(() => _message = null);
   }
 
+  /// La X de la fecha: quita fecha y hora (lo elegido y lo escrito).
+  void _clearWhen(Interpretation interpretation) {
+    var text = _controller.text;
+    final parts = [
+      for (final kind in const [TextPartKind.date, TextPartKind.time]) ?interpretation.partOf(kind),
+    ]..sort((a, b) => b.start.compareTo(a.start));
+    for (final part in parts) {
+      text = InputInterpreterService.removePart(text, part);
+    }
+    _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    setState(() {
+      for (final field in const [TaskField.date, TaskField.time, TaskField.allDay]) {
+        _overrides.remove(field);
+      }
+      if (_kind == EntryKind.event) _overrides.remove(TaskField.endTime);
+      _message = null;
+    });
+    if (_fromSlot) _publishSlot(null);
+  }
+
   /// Al elegir fecha u hora en el selector, la expresión escrita sobra.
   void _onFieldChanged(TaskField field, Task updated, Interpretation interpretation) {
     final kind = switch (field) {
@@ -351,6 +386,7 @@ class InputBarState extends State<InputBar> {
     final draft = _draftFrom(interpretation);
     final pending = _missingFields(draft);
     final missingGroups = _showMissing ? {for (final (_, group) in pending) ?group} : const <FieldGroup>{};
+    _publishActive();
     return Focus(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
@@ -402,6 +438,7 @@ class InputBarState extends State<InputBar> {
                                   durationUnknown: _durationUnknown,
                                   onDurationUnknown: (value) => setState(() => _durationUnknown = value),
                                   missing: missingGroups,
+                                  onClearWhen: () => _clearWhen(interpretation),
                                   onChanged: (field, updated) => _onFieldChanged(field, updated, interpretation),
                                 ),
                               ],
@@ -457,7 +494,9 @@ class InputBarState extends State<InputBar> {
               style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
             ),
           )
-        else if (interpretation.parts.isNotEmpty)
+        // Fecha, hora y duración se ven en sus círculos; el límite no tiene
+        // círculo, así que se muestra aquí.
+        else if (interpretation.partOf(TextPartKind.deadline) != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Wrap(
@@ -465,7 +504,7 @@ class InputBarState extends State<InputBar> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final part in interpretation.parts)
+                for (final part in interpretation.parts.where((p) => p.kind == TextPartKind.deadline))
                   _PartChip(
                     kind: part.kind,
                     written: part.text,
@@ -481,9 +520,19 @@ class InputBarState extends State<InputBar> {
 
   Widget _bar(BuildContext context, MoodyColors moody, Task draft) {
     final ready = _missingFields(draft).isEmpty;
-    return Container(
+    final base = AppSurfaces.raised(context, radius: 28, depth: 6);
+    return AnimatedContainer(
       key: const ValueKey('task-input-bar'),
-      decoration: AppSurfaces.raised(context, radius: 28, depth: 6),
+      duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+      // Activa, la barra brilla en azul y verde.
+      decoration: base.copyWith(
+        border: Border.all(color: _active ? AppColors.electricBlue.withValues(alpha: 0.35) : Colors.transparent, width: 1.2),
+        boxShadow: [
+          ...?base.boxShadow,
+          BoxShadow(color: AppColors.electricBlue.withValues(alpha: _active ? 0.32 : 0), blurRadius: 26, spreadRadius: 1),
+          BoxShadow(color: AppColors.leaf.withValues(alpha: _active ? 0.18 : 0), blurRadius: 40, offset: const Offset(0, 6)),
+        ],
+      ),
       padding: const EdgeInsets.all(6),
       child: Row(
         // Los botones quedan centrados aunque el texto ocupe varias líneas.
@@ -509,7 +558,9 @@ class InputBarState extends State<InputBar> {
                   style: AppText.body.copyWith(color: moody.textPrimary),
                   decoration: InputDecoration(
                     hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputExamples[_example],
-                    hintStyle: AppText.body.copyWith(color: moody.textMuted),
+                    // Una sola línea: el alto de la barra depende solo de lo escrito.
+                    hintMaxLines: 1,
+                    hintStyle: AppText.body.copyWith(color: moody.textMuted, overflow: TextOverflow.ellipsis),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,

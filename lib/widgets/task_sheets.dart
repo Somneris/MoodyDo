@@ -137,9 +137,23 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       TaskStatus.cancelled => 'Cancelada',
       _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
     };
+    final kindLabel = task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea');
+    final idle = !_confirmDelete && !edited;
     return SheetScaffold(
-      title: task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea'),
+      title: '',
       subtitle: status,
+      // Eliminar es un icono en la esquina, junto a la X.
+      headerActions: [
+        if (!_confirmDelete)
+          IconButton(
+            key: const ValueKey('detail-delete'),
+            tooltip: 'Eliminar',
+            onPressed: () => setState(() => _confirmDelete = true),
+            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+          ),
+      ],
+      // La acción principal arriba y a todo el ancho; reprogramar debajo.
+      verticalActions: idle,
       actions: _confirmDelete
           ? [
               TextButton(onPressed: () => setState(() => _confirmDelete = false), child: const Text('Conservar')),
@@ -165,11 +179,6 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               ),
             ]
           : [
-              IconButton(
-                tooltip: 'Eliminar',
-                onPressed: () => setState(() => _confirmDelete = true),
-                icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
-              ),
               if (task.isNote)
                 PrimaryButton(
                   key: const ValueKey('detail-plan'),
@@ -178,13 +187,6 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                   onPressed: () => _finish(TaskDetailAction.plan),
                 )
               else ...[
-                if (task.isActive || task.resolution == TaskResolution.notDone)
-                  OutlinedButton.icon(
-                    key: const ValueKey('detail-reschedule'),
-                    onPressed: () => _finish(TaskDetailAction.reschedule),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: const Text('Reprogramar'),
-                  ),
                 if (task.isClosed)
                   FilledButton.icon(
                     onPressed: () => _finish(TaskDetailAction.reopen),
@@ -197,6 +199,13 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                     icon: task.isEvent ? Icons.event_available_rounded : Icons.check_rounded,
                     label: task.isEvent ? 'Asistí' : 'Completar',
                     onPressed: () => _finish(TaskDetailAction.complete),
+                  ),
+                if (task.isActive || task.resolution == TaskResolution.notDone)
+                  OutlinedButton.icon(
+                    key: const ValueKey('detail-reschedule'),
+                    onPressed: () => _finish(TaskDetailAction.reschedule),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: const Text('Reprogramar'),
                   ),
               ],
             ],
@@ -233,9 +242,12 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
             ),
           ),
         Row(
+          key: const ValueKey('detail-kind'),
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(task.isNote ? Icons.sticky_note_2_rounded : (task.isEvent ? Icons.event_rounded : Icons.check_circle_outline_rounded), size: 15, color: kindColor),
+            const SizedBox(width: 4),
+            Text(kindLabel, style: AppText.caption.copyWith(color: kindColor, fontWeight: FontWeight.w800, fontSize: 12)),
           ],
         ),
         TextField(
@@ -246,22 +258,21 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           textCapitalization: TextCapitalization.sentences,
           maxLines: null,
           style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 20),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
             hintText: 'Título',
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
             filled: false,
+            // El lápiz dice que el título se edita; el hueco de la izquierda
+            // lo mantiene centrado.
+            prefixIcon: const SizedBox(width: 22),
+            prefixIconConstraints: const BoxConstraints(minWidth: 22),
+            suffixIcon: Icon(Icons.edit_rounded, key: const ValueKey('detail-title-edit'), size: 16, color: moody.textMuted),
+            suffixIconConstraints: const BoxConstraints(minWidth: 22),
           ),
         ),
-        if (!task.isNote && task.scheduledStart != null)
-          Text(
-            '${TaskLabels.day(task.scheduledStart!, today: widget.now)} · ${TimeFormat.clock(task.scheduledStart!)}'
-            '${task.scheduledEnd != null && task.hasKnownDuration ? '–${TimeFormat.clock(task.scheduledEnd!)}' : ''}',
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700),
-          ),
         const SizedBox(height: 10),
         if (!task.isNote || _error != null) ...[
           FieldCircles(
@@ -344,53 +355,60 @@ class _Origin extends StatelessWidget {
     final moody = context.moody;
     final byAlgorithm = task.generatedByAlgorithm;
     final reason = task.aiReason?.trim();
-    return Container(
+    final color = byAlgorithm ? AppColors.leafDeep : AppColors.electricBlue;
+    return Column(
       key: const ValueKey('detail-origin'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: (byAlgorithm ? AppColors.leaf : AppColors.electricBlue).withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(byAlgorithm ? Icons.auto_awesome_rounded : Icons.person_rounded, size: 16, color: byAlgorithm ? AppColors.leafDeep : AppColors.electricBlue),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
-                  style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
+      children: [
+        // Un indicador pequeño: quién eligió el horario.
+        Center(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 3, 4, 3),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(999)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(byAlgorithm ? Icons.eco_rounded : Icons.person_rounded, size: 14, color: color),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
+                    style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              const MoodyBadge(topic: AlgorithmTopic.origin, compact: true),
-            ],
+                const SizedBox(width: 2),
+                const MoodyBadge(topic: AlgorithmTopic.origin, compact: true),
+              ],
+            ),
           ),
-          if (byAlgorithm && reason != null && reason.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(reason, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5)),
-          ],
-          if (!byAlgorithm && better != null && better!.slot != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Si yo lo hubiera elegido, te propondría:',
-              textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
-            ),
-            const SizedBox(height: 6),
-            TaskPreviewCard(task: task, start: better!.slot!.start, end: better!.slot!.end, today: now, highlight: true, badge: 'MoodyDo'),
-            const SizedBox(height: 4),
-            Text(
-              better!.reason,
-              key: const ValueKey('detail-better-reason'),
-              textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 12.5),
-            ),
-          ],
+        ),
+        if (byAlgorithm && reason != null && reason.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            reason,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+          ),
         ],
-      ),
+        if (!byAlgorithm && better != null && better!.slot != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Si yo lo hubiera elegido, te propondría:',
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+          ),
+          const SizedBox(height: 6),
+          TaskPreviewCard(task: task, start: better!.slot!.start, end: better!.slot!.end, today: now, highlight: true, badge: 'MoodyDo'),
+          const SizedBox(height: 4),
+          Text(
+            better!.reason,
+            key: const ValueKey('detail-better-reason'),
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 12.5),
+          ),
+        ],
+      ],
     );
   }
 }
