@@ -3,7 +3,7 @@
 // Usado por: screens/onboarding_screen.dart, screens/settings_screen.dart
 // Depende de: algorithm/slot_scorer.dart, motion/motion.dart,
 //   services/haptics.dart, theme/app_theme.dart, widgets/ambient_background.dart,
-//   widgets/moody_leaf.dart, widgets/ui_kit.dart
+//   widgets/moody_dialogs.dart, widgets/moody_leaf.dart, widgets/ui_kit.dart
 // Notas: Usa los pesos reales del puntaje. Sin movimiento, cada ejemplo queda en su
 //   estado final.
 import 'dart:math' as math;
@@ -15,6 +15,7 @@ import '../motion/motion.dart';
 import '../services/haptics.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ambient_background.dart';
+import '../widgets/moody_dialogs.dart' show energyColor;
 import '../widgets/moody_leaf.dart';
 import '../widgets/ui_kit.dart';
 
@@ -79,12 +80,12 @@ class _TutorialScreenState extends State<TutorialScreen> {
       ),
       const _Card(
         title: 'Completa los detalles',
-        line: 'Toca cada círculo y elige debajo. Cuándo, categoría, prioridad y cómo te sientes van primero; la duración y la energía son opcionales.',
+        line: 'Toca cada círculo y elige debajo. Una tarea rápida solo necesita título e importancia; si es importante, también categoría y cómo te sientes. La duración es opcional.',
         child: _FieldsDemo(),
       ),
       const _Card(
         title: 'Energía y satisfacción',
-        line: 'Tu energía y cuánto te gusta algo me ayudan a ponerlo en el mejor momento.',
+        line: 'Tu energía sigue reglas fijas: empieza al despertar y baja hasta la noche, más despacio en tus franjas productivas. Completar algo gasta un poco.',
         child: _EnergyDemo(),
       ),
       _Card(
@@ -94,7 +95,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
       ),
       const _Card(
         title: 'Y lo coloco en tu día',
-        line: 'Te propongo hasta tres opciones. Tú siempre decides.',
+        line: 'Te pregunto lo justo y te recomiendo dónde: el día, la jornada y antes o después de qué. La hora la eliges tú.',
         child: _PlacingDemo(),
       ),
       const _FinalCard(),
@@ -515,7 +516,7 @@ class _EnergyDemo extends StatelessWidget {
     builder: (context, t) {
       final moody = context.moody;
       final energy = 0.35 + 0.5 * (0.5 + 0.5 * math.sin(t * 2 * math.pi));
-      final color = energy >= 0.6 ? AppColors.leaf : (energy >= 0.35 ? AppColors.amber : AppColors.red);
+      final color = energyColor(energy * 100);
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -535,7 +536,7 @@ class _EnergyDemo extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'Sale de tu sueño, la hora del día y el esfuerzo de lo que haces.',
+            'Sale de cómo amaneciste, la hora del día y lo que completas.',
             textAlign: TextAlign.center,
             style: AppText.caption.copyWith(color: moody.textSecondary),
           ),

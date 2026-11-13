@@ -66,8 +66,8 @@ Cuando alguien escribe una actividad, MoodyDo hace lo siguiente:
 2. **Validar** que haya lo necesario.
 3. **Calcular los espacios libres**, con las restricciones duras.
 4. **Puntuar** cada espacio.
-5. **Asesorar:** elegir hasta tres opciones y explicarlas.
-6. **La persona elige** y se guarda.
+5. **Conversar:** revisar la agenda, preguntar solo lo necesario y recomendar **dónde** ubicarla (día, jornada y antes o después de qué).
+6. **La persona elige la hora** y se guarda.
 7. **Aprender** cuando la actividad termina.
 
 Cada paso se explica a continuación con un ejemplo. La persona del ejemplo es Laura, estudiante:
@@ -89,26 +89,40 @@ Cada paso se explica a continuación con un ejemplo. La persona del ejemplo es L
 | Hora | 9:00 a. m. |
 | Duración | 2 horas |
 
-Mientras escribe, «mañana», «a las 9» y «durante 2 horas» se resaltan en el texto y aparecen como etiquetas en la vista previa. Si quita una etiqueta, la expresión desaparece del texto, y al revés.
+Mientras escribe, «mañana», «a las 9» y «durante 2 horas» se resaltan en el texto. La fecha y la hora se ven en su círculo con el rango completo («Mañana 09:00–11:00»); la X de ese círculo borra a la vez el valor y lo escrito.
 
 **Horas sin mañana ni tarde.** Si escribe «hoy a las 9» a las 2:00 p. m., ya pasaron las 9 de la mañana pero no las 9 de la noche, así que se entiende **9:00 p. m.** Si lo escribe a las 7:00 a. m., se entiende 9:00 a. m. Cuando la persona dice «de la mañana» o «a. m.», se respeta siempre.
+
+Lo mismo vale para los rangos: «trabajar de 6 a 11» escrito a las 3:00 p. m. se entiende **de 6:00 a 11:00 p. m.**, porque las 6 de la mañana ya pasaron.
 
 **Qué ya no hace.** Antes adivinaba la categoría por las palabras. Se quitó porque se equivocaba con frecuencia («estudiar para la reunión» no es Estudio) y la persona tenía que corregirla. Ahora la categoría siempre la elige la persona, de una fila con colores e iconos.
 
 ### 3.2 Validación
 
-**Qué hace.** Antes de planificar comprueba que estén la **categoría**, la **prioridad** y la **satisfacción**. Si falta algo, lo pide en una línea, sin borrar el texto.
+**Qué hace.** Antes de planificar comprueba lo mínimo. Lo obligatorio depende de qué tan importante es la actividad, para que una tarea rápida («comprar comida para el perro») se guarde en dos toques:
+
+| | Tarea | Evento |
+| --- | --- | --- |
+| Título | Sí | Sí |
+| Importancia | Sí (empieza en media; un toque la cambia) | Sí |
+| Día | Lo pregunta la conversación (puede quedar sin fecha) | Sí |
+| Inicio y fin | No | Sí |
+| Categoría | Si la importancia es alta o media | Sí |
+| Satisfacción | Si la importancia es alta o media, salvo en «Deberes personales» | Sí |
+| Energía | **No se pregunta** | **No se pregunta** |
+
+**Por qué esta regla.** Lo de importancia baja es justo la tarea rápida. Lo alto o medio es lo que conviene ubicar bien, y ahí la categoría y la satisfacción sí cambian la recomendación (historial por categoría, equilibrio, lo disfrutable antes de lo pesado). En «Deberes personales» la satisfacción aporta poco.
+
+**La energía de la actividad ya no se pregunta.** Lo que una actividad gasta solo se sabe al terminarla (ver 3.7).
 
 La **duración de una tarea es opcional y no se inventa**. Muchas veces no se sabe cuánto tomará algo, y poner 60 minutos por defecto daba bloques falsos en el calendario.
 
 - **Si la persona pidió una hora** («a las 9»), la tarea se guarda a esa hora y sin duración. En el día aparece como un recuadro en ese momento.
 - **Si no pidió hora**, para buscar un hueco hace falta un tamaño. Se usa uno nominal: el promedio real de la categoría si hay 3 o más actividades terminadas, o 30 minutos si no. Ese tamaño **solo sirve para buscar**: la tarea se guarda sin duración.
-- **Al completarla**, se pregunta de forma opcional cuánto tomó («No lo sé» es válido). Con esas respuestas la memoria aprende el promedio de la categoría.
+- **Al completarla**, se pregunta de forma opcional cuánto tomó; la rueda empieza en «No sé», y con «No sé» el dato no se registra. Con esas respuestas la memoria aprende el promedio de la categoría.
 - Una tarea sin duración no bloquea a otras actividades, porque no se sabe cuánto ocupa.
 
 En los eventos sí hace falta saber a qué hora terminan.
-
-La **energía** de la tarea es opcional. Si no se elige, se toma como media y no cambia el resultado.
 
 ### 3.3 Restricciones duras: qué horas existen
 
@@ -156,37 +170,75 @@ La **energía** de la tarea es opcional. Si no se elige, se toma como media y no
 
 **Ejemplo del equilibrio entre categorías.** Laura quiere dedicar el 40 % de su tiempo al estudio. En las últimas dos semanas solo le dedicó el 30 %. Ese criterio sube para las tareas de Estudio: le faltan 10 puntos, así que las favorece un poco. Si ya estuviera en 50 %, las frenaría un poco.
 
-### 3.5 Asesor: qué se le muestra a la persona
+**Por qué los puntajes se parecían.** Antes se puntuaban inicios de 15 en 15 minutos, y dos horarios cercanos salían casi iguales (uno o dos puntos de diferencia). No era un error de cálculo, sino del diseño:
 
-**Qué hace.** Elige hasta **tres opciones** y explica cada una. La respuesta depende de la situación:
+- **Prioridad, satisfacción y urgencia** son de la tarea, no del horario. La urgencia se mide desde *ahora*. Valen lo mismo en todos los horarios y suman la mitad del peso.
+- **La energía** quedaba neutra si no se había elegido la de la tarea.
+- **Lo único que cambiaba** entre las 9:00 y las 9:15 era la hora deseada, las preferencias y, poco, el equilibrio.
 
-| Situación | Qué responde |
-| --- | --- |
-| Pidió una hora y está libre | Confirma, y añade avisos si los hay (día cargado, energía baja, poco margen antes de lo siguiente). |
-| No pidió hora | Las tres mejores del puntaje. Si dio una fecha, las de ese día. |
-| La hora pedida ya pasó | No se puede elegir y ofrece otras. |
-| Choca con una actividad flexible | Ofrece mover la flexible (solo si tiene adónde ir), una hora cercana o la misma hora otro día. |
-| Choca con una actividad fija | Lo explica y ofrece solo alternativas que sí caben. |
-| Choca con una rutina | Alternativas y, al final, «Agendar de todas formas». |
-| Cae en horas de sueño | Lo marca con un aviso. Solo se agenda si la persona lo confirma. |
+**Cómo se resolvió.**
 
-**Qué revisa cuando se pide una hora:**
+- Ahora se comparan **ventanas**: un hueco libre de una jornada (por ejemplo, «el martes en la tarde, de 3:00 a 5:30»), puntuado en su punto medio y con lo que hay alrededor. Dos ventanas sí se diferencian.
+- La energía compara la energía que habrá en esa ventana con lo que suele gastar esa categoría (ver 3.7), así que nunca queda neutra.
+- Al explicar, los criterios que valen igual en todas las opciones se agrupan en una línea («Prioridad, satisfacción y urgencia: iguales en todas las opciones»). Solo se detallan los que sí distinguen.
 
-- si la actividad anterior terminará a tiempo y si hay margen antes de la siguiente;
-- si el día ya está muy cargado (85 % o más de las horas despierto);
-- la fecha límite;
-- la energía proyectada para tareas exigentes;
-- si otra tarea importante se quedaría sin espacio antes de su fecha;
-- los patrones de la categoría, por ejemplo si se reprograma mucho.
+### 3.5 La conversación: recomendar dónde, no una hora exacta
 
-**Regla de oro.** El asesor **nunca aplica nada**: la persona elige. Además, una actividad marcada como fija nunca se mueve sola.
+**Qué cambió y por qué.** Antes el asesor proponía horas exactas (9:15, 10:00…) que casi nunca coincidían con lo que la persona quería, y mostraba tres opciones de golpe con mucho texto. Ahora funciona como una secretaria: revisa la agenda, pregunta solo lo necesario y **recomienda dónde** ubicar la actividad (el día, la jornada y antes o después de qué). **La hora la elige la persona** con una rueda.
 
-**Cómo se conversa.** El panel de planificación funciona como una conversación corta:
+**Las jornadas** se ajustan a las horas despierta de cada persona: la mañana va desde que se levanta hasta las 12:00, la tarde de 12:00 a 6:00 p. m. y la noche desde las 6:00 p. m. hasta la hora de dormir.
 
-1. La hoja «piensa» un momento.
-2. Si la hora pedida está libre, dice «Está libre. ¿Lo confirmo?» y muestra la tarjeta tal como quedará guardada, con sus datos clave.
-3. Si la persona pide «Cambiar hora», muestra hasta tres opciones como tarjetas. La de mayor puntaje va resaltada como «Recomendada», con su porqué.
-4. «Prefiero otro día» abre un mes compacto. Allí se elige solo el día; ver 3.5.2.
+#### El orden de los pilares (y por qué)
+
+| # | Pilar | Por qué va en ese lugar |
+| --- | --- | --- |
+| 1 | **Disponibilidad** (sueño, rutinas, agenda, lo que ya pasó) | Lo imposible se descarta antes de opinar. Es lo primero que hace una secretaria: mirar la agenda. |
+| 2 | **Importancia** | Decide qué tan pronto conviene hacerla y si puede adelantarse a otras. |
+| 3 | **Fecha y si se puede mover** (antes o después del día pedido) | Define en qué días buscar. |
+| 4 | **Jornada que pide la persona** | Es su intención: se respeta primero y solo se sugiere otra con una razón clara. |
+| 5 | **Franjas productivas y energía** | Ajusta la jornada pedida con lo que la persona declaró y con su energía. |
+| 6 | **Lo que hay antes y después** | Decide la posición: «antes del Gimnasio», «después de la Clase». Lo importante o disfrutable va antes de lo pesado. |
+| 7 | **Carga del día y del siguiente, fecha límite** | Desempata entre días: mejor un día liviano, o adelantarse si mañana está lleno. |
+| 8 | **Historial** (cumplimiento por franja, reprogramaciones) | Afina con lo que de verdad pasó. Va al final porque necesita datos acumulados. |
+
+La satisfacción y el equilibrio entre categorías siguen en el puntaje con poco peso: desempatan.
+
+#### Los eventos (tienen inicio y fin)
+
+1. **¿Tiene día?** Si no, pregunta «¿Qué día es?».
+2. **¿Tiene inicio y fin?** Si no, los pide con dos ruedas.
+3. **Revisa ese rango en la agenda.**
+   - **Libre:** «Está libre», con una línea de contexto («Antes tienes Clase a las 8; después estás libre») y el día en un mini calendario.
+   - **Se cruza con algo:** «A esa hora ya tienes: Reunión (2:00–4:00)». Ofrece tres caminos:
+     - **Guardar de todas formas:** conviven.
+     - **Mover una de ellas:** pregunta cuál y a qué día, y MoodyDo evalúa ese día para la actividad movida.
+     - **Este evento en otro momento:** pregunta el día y la jornada, y muestra dónde cabe.
+   - **Cae en una rutina o en horas de sueño:** lo dice; nunca lo recomienda, pero la persona puede guardarlo igual.
+
+#### Las tareas (como una lista de compras)
+
+1. **¿Tiene día?** Si no: «¿Para cuándo?» con Hoy, Mañana, Esta semana, Elegir día o **Sin fecha**. Sin fecha queda en la lista «Sin fecha» del inicio.
+2. **¿Tiene hora?**
+   - Sí: revisa esa hora (paso 5).
+   - No, y es hoy o mañana: pregunta la jornada (paso 3).
+   - No, y es un día más lejano: pregunta si se puede mover (paso 4).
+3. **«¿En qué jornada?»** Solo ofrece las que quedan: a las 3:00 p. m., «ahora–6:00 p. m. (tarde)» y «noche». Luego dice qué huecos hay («En la tarde tienes libre de 3:00 a 5:30, antes del Gimnasio») y, si otra jornada es claramente mejor (10 puntos o más), lo dice con su porqué. La persona marca la hora con la rueda o elige «Sin hora».
+4. **Día lejano:** «¿Se puede hacer antes del martes?» con tres respuestas: **solo ese día**, **antes o ese día**, **ese día o después**. Con margen, busca en esos días y muestra hasta tres ubicaciones en un mini calendario de la semana; la recomendada brilla.
+5. **Con día y hora:** si está libre, lo dice con sus vecinos. Si es importante y la hora es mala (poca energía, después de algo exigente, fuera de sus franjas), recomienda otra jornada; la persona decide.
+
+#### Cuántas opciones
+
+- **Día fijo:** todas las opciones son de ese día (huecos distintos de una o varias jornadas).
+- **Con margen de días:** se reparten entre días o jornadas para que no sean casi iguales.
+- **Un solo hueco posible:** se muestra solo ese, sin rellenar.
+
+#### Cómo se ve
+
+- Una pregunta a la vez, con la hoja y su gesto. Cada paso tiene **Atrás**, y la X vuelve a la barra con lo escrito intacto. Nada se guarda hasta el final.
+- Las opciones aparecen como bloques en un **mini calendario** con las actividades reales. Al tocar una, primero se ve su porqué y luego «Elegir».
+- **Reprogramar** es la misma conversación, y nunca vuelve a proponer el lugar donde ya estaba.
+
+**Regla de oro.** El algoritmo **nunca aplica nada solo**: la persona elige. Una actividad fija nunca se mueve sin su confirmación.
 
 #### 3.5.1 Las explicaciones: siempre con datos comprobables
 
@@ -198,7 +250,7 @@ Cada opción lleva una explicación hecha de **hechos**. Cada hecho sale de un d
 | Lo de antes | «Antes tienes “Parcial” (8:00–10:00), que es exigente» | La agenda de ese día, hasta 3 horas antes |
 | Lo de después | «Después no tienes nada exigente cerca» | La agenda, hasta 3 horas después |
 | Lo importante primero | «Va antes de “Informe”, que es exigente: así lo importante queda hecho primero» | La tarea es importante o se disfruta y lo que sigue es exigente |
-| Energía | «Llegarías con cerca de 68 % de energía» | La misma estimación que usa el puntaje |
+| Energía | «A esa hora tendrás energía alta (70 %); tus tareas de Estudio suelen tener un gasto moderado (6 %)» | La curva del día y el historial de la categoría |
 | Franja productiva | «Es una de tus franjas productivas (mañana, 8–12 h)» | El perfil |
 | Historial por franja | «En esta franja solo completaste 1 de 5 tareas de Estudio» | La memoria de la categoría, con al menos 3 casos |
 | Reprogramaciones | «Has reprogramado 4 de 9 tareas de Estudio» | La memoria de la categoría |
@@ -209,20 +261,18 @@ Cada opción lleva una explicación hecha de **hechos**. Cada hecho sale de un d
 
 - **El resumen** de cada opción toma los dos hechos más fuertes a favor. Por ejemplo: «Es tu franja productiva y el día siguiente ya está cargado».
 - **Las demás opciones** dicen en qué se diferencian de la recomendada, en lugar de repetir lo mismo. Por ejemplo: «A favor: antes no tienes nada. En contra: ese día ya está cargado».
-- **Comparar con la mejor:** si una opción tiene 10 puntos o más por debajo de la recomendada, el panel lo dice con datos antes de guardarla. Por ejemplo: «La mejor tiene 78 puntos y esta 52. Llegarías con poca energía (30 %)». Hay que confirmarlo con «Elegir de todas formas». La persona siempre puede elegirla; solo queda informada.
-- **«Ver por qué»** despliega todos los hechos, el puntaje de cada criterio con su peso real y, cuando la razón es de orden (antes o después de algo, o adelantarse a un día cargado), una **línea del día animada** con las actividades reales.
+- **Comparar con la mejor:** si otra jornada tiene 10 puntos o más que la elegida, se dice con datos. La persona siempre puede quedarse con la suya; solo queda informada.
+- **El porqué** de cada ubicación muestra sus hechos y solo los criterios que la distinguen; los que valen igual en todas se agrupan en una línea.
 
 #### 3.5.2 Elegir otro día en el calendario
 
 Cuando la persona elige un día, MoodyDo:
 
-1. busca en ese día y en los de al lado: el anterior si no ha pasado, y el siguiente;
-2. ordena por puntaje y muestra hasta tres opciones, con al menos una del día elegido si cabe;
-3. describe el día elegido con datos.
+1. describe el día elegido con datos;
+2. muestra hasta tres ubicaciones en ese día (jornada y posición), en el mini calendario;
+3. la persona toca una, lee su porqué y marca la hora.
 
-> «El miércoles 11 tienes 5 actividades: “Parcial”, “Turno”… Te recomiendo mejor el martes 10 a las 9:00.»
-
-Si la persona insiste en su día, puede elegir la opción de ese día, con su aviso si es claramente peor.
+> «El miércoles 11 tienes 5 actividades: “Parcial”, “Turno”… En la tarde te queda libre de 4:00 a 6:00, después del Turno.»
 
 #### 3.5.3 Quién eligió el horario
 
@@ -258,32 +308,50 @@ Si una tarea se desmarca, lo que aportó a la memoria se resta. Así no quedan c
 
 ### 3.7 Energía
 
-**Qué hace.** Estima la energía de la persona en cada momento del día, de 0 a 100 %. Es una ayuda para planificar, no una medición médica. Lo que la persona dice siempre manda.
+**Qué cambió y por qué.** Antes la energía se estimaba con varias reglas y se preguntaba durante el día («¿Cómo te sientes?»). Era difícil de entender y de comprobar. Ahora sigue **reglas fijas, como en un juego**, que la persona puede ver en el panel de energía y comprobar con la calculadora. Durante el día **no se pregunta**.
 
-**Punto de partida:**
+**Datos de partida.** En la configuración se piden márgenes de sueño: «me acuesto entre 10:30 y 11:30 p. m.» y «me levanto entre 6:00 y 7:00 a. m.». Se usa la mitad de cada margen.
 
-- Si la persona dijo cómo se siente, ese valor.
-- Si no, una referencia según las horas que pudo dormir.
-
-**Durante el día:**
-
-- Baja un poco con cada hora despierta.
-- Cada tarea cuesta según su dificultad y su duración, y cuesta menos si se disfruta.
-- Dentro de una franja productiva sube un poco.
-
-**Cambios por lo que reporta la persona:**
-
-| Lo que reporta | Cambio |
+| Regla | Valor |
 | --- | --- |
-| «¿Cómo te sientes?»: genial / bien / normal / bajo / estresado / cansado | +10 / +5 / 0 / −5 / −5 / −10 |
-| Tras una tarea: con energía / igual / cansado | +5 / 0 / −10 |
-| Un descanso (siesta, pausa, dormir) | Sube según el tipo, y con el uso aprende cuánto recupera esa persona |
+| Al despertar | Lo que responda en «¿Cómo amaneciste?» (una vez al día, opcional): superbién 100 %, normal 85 %, cansado 70 %. Sin respuesta, 100 % |
+| Durante el día | Baja en línea recta hasta **5 %** a la hora de dormir |
+| **Modo Focus** (sus franjas productivas) | Baja a la **mitad** de velocidad |
+| Completar una tarea | **−3 %** |
+| Asistir a un evento | **−6 %** más **−2 % por hora** (máximo −16 %) |
+| Cómo terminó | Superfeliz ×1; normal ×1,25; aburrida ×1,5 sobre el gasto |
+| Descansar | **+8 %** cada 30 minutos, hasta +16 % al día |
 
-**Ejemplo.** A las 3:00 p. m. Laura tiene 32 % y le queda una tarea exigente.
+La pendiente se calcula para que, con el modo Focus incluido, llegue justo a 5 % a la hora de dormir.
 
-- El Home muestra un aviso breve de energía baja, de unos 3 segundos, sin interrumpir.
-- Si al terminar algo marca «cansado», MoodyDo ofrece descansar o pasar lo exigente a otro momento.
-- Nada se mueve sin que ella lo acepte.
+**Ejemplo.** Laura despierta a las 6:30 a. m. y se acuesta a las 11:00 p. m. (16,5 horas), con 4 horas de Focus en la mañana. Si amaneció «superbién»:
+
+- fuera de Focus baja unos **6,6 % por hora**; en Focus, unos **3,3 %**;
+- a las 3:00 p. m. completó una tarea de Estudio y terminó «normal»: gasta 3 × 1,25 ≈ **4 %** (gasto **moderado**);
+- el panel de energía muestra la curva del día, cuánto baja por hora ahora, lo que gastó hoy y estas reglas.
+
+**Palabras primero, porcentaje entre paréntesis.**
+
+| Energía que queda | Palabra |
+| --- | --- |
+| 70 % o más | alta |
+| 50–69 % | buena |
+| 35–49 % | media |
+| 15–34 % | baja |
+| menos de 15 % | muy baja |
+
+| Gasto | Palabra |
+| --- | --- |
+| 3 % o menos | leve |
+| 4–7 % | moderado |
+| 8–11 % | alto |
+| 12 % o más | muy alto |
+
+**Cómo la usa el algoritmo.** El criterio de energía compara la energía que habrá en cada ventana con el **gasto esperado** de la actividad. El gasto esperado no se pregunta: es el promedio de lo que gastaron, al completarse, las actividades de esa categoría (con 3 o más), o el gasto base del tipo si aún no hay historial. Una ventana donde quede energía de sobra puntúa mejor, y lo importante pide más margen.
+
+**Cerca de la hora de dormir.** Si quedan 3 horas o menos para dormir, la energía es baja y aún hay cosas pendientes hoy, MoodyDo lo dice una vez: «Te queda poca energía. ¿Movemos algo para mañana y descansas?». Nada se mueve sin que la persona lo acepte.
+
+**Colores sin alarmas.** Azul con la energía llena, verde hacia el 65 %, café anaranjado hacia el 35 % y rojo solo cerca del 15 %.
 
 ### 3.8 Actividades atrasadas
 
@@ -354,7 +422,7 @@ Cada logro guarda **el día en que se desbloqueó**. Se celebra en el Home y que
 
 ## 4. Un caso completo: «Estudiar mañana a las 9»
 
-Laura escribe la frase un domingo a las 8:00 p. m. Elige la categoría **Estudio**, prioridad **alta** y satisfacción **neutral**. No sabe cuánto le tomará.
+Laura escribe la frase un domingo a las 8:00 p. m. Elige la categoría **Estudio**, prioridad **alta** y satisfacción **neutral** (con importancia alta, ambas son obligatorias). No sabe cuánto le tomará.
 
 **1. Interpretación.**
 
@@ -378,7 +446,7 @@ Laura escribe la frase un domingo a las 8:00 p. m. Elige la categoría **Estudio
 
 Quedan estos huecos: 6:30 a 12:00, 1:00 a 2:00 y 4:00 a 11:00 p. m. El de 1:00 a 2:00 no alcanza para 90 minutos, así que se descarta.
 
-**4. Puntuación de algunos inicios** (valores ilustrativos y redondeados):
+**4. Puntuación** (valores ilustrativos y redondeados). Como pidió una hora, se revisa esa hora; si no la hubiera pedido, se compararían ventanas (la mañana, la tarde…), no inicios sueltos. Para ver por qué gana la mañana:
 
 | Inicio | Prioridad | Energía | Urgencia | Hora deseada | Satisfacción | Preferencias | Equilibrio | **Total** |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -395,11 +463,11 @@ Las 9:00 gana por cuatro razones:
 
 La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden entre ellas.
 
-**5. Respuesta del asesor.**
+**5. La conversación.**
 
-- Las 9:00 está libre, así que la hoja dice «Está libre. ¿Lo confirmo?».
-- Muestra la tarjeta tal como quedará y sus hechos clave: «Es la hora que me dijiste», «Es una de tus franjas productivas», «Llegarías con cerca de 70 % de energía».
-- Si Laura toca «Cambiar hora», ve hasta tres tarjetas con la recomendada resaltada. Cada una dice en qué se diferencia.
+- Pidió día y hora, así que MoodyDo revisa esa hora: las 9:00 está libre.
+- Dice «Está libre» con sus vecinos («Antes no tienes nada; después, el almuerzo a las 12:00») y los hechos clave: es la hora que pidió, es su franja productiva y a esa hora tendrá energía alta.
+- Si la hora fuera mala para algo importante, le recomendaría otra jornada; Laura decide.
 
 **6. Laura acepta.**
 
@@ -409,9 +477,9 @@ La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden
 
 **7. Después.**
 
-- El lunes Laura la completa. Indica que tardó 1 hora 45 minutos y que se siente «con energía».
-- La memoria de Estudio suma una muestra más: el promedio sube un poco y el margen se ajusta.
-- Su energía sube 5 puntos.
+- El lunes Laura la completa. En la ventana elige la carita «superfeliz» y en la rueda 1 h 45 min.
+- El botón «Terminada» dice «⚡ Gasto leve»: 3 % por ser tarea, ×1 por terminar superfeliz.
+- La memoria de Estudio suma una muestra más: el promedio de duración sube un poco y también se guarda lo que gastó.
 - El día cuenta para la racha.
 - Si era su primera actividad, se desbloquea «Primer paso» con la fecha del lunes.
 
@@ -425,9 +493,9 @@ En la app, lo propio del algoritmo lleva la insignia **«Moody»** (una hojita).
 | --- | --- |
 | Restricciones duras: sueño, rutinas, agenda, límite | Intérprete de texto: ayuda a escribir, pero se puede ajustar o reemplazar |
 | Puntuación ponderada (siete criterios) | Notificaciones |
-| Asesor y explicaciones con datos | Racha y logros |
+| Conversación que recomienda dónde, y explicaciones con datos | Racha y logros |
 | Memoria por categoría | Diseño, animaciones y sonidos |
-| Energía estimada | Sincronización |
+| Energía con reglas fijas y gasto por categoría | Sincronización |
 | Atrasadas y reagendar | |
 | Calidad de planificación y recomendaciones | |
 
@@ -436,16 +504,16 @@ La **calidad de planificación** se dice en palabras: muy bien desde 85 %, bien 
 ## 6. Qué decide siempre la persona
 
 - **Qué hacer** y su categoría, prioridad y satisfacción.
-- **Cuándo hacerlo.** El algoritmo propone y la persona elige. Puede agendar incluso en horas de sueño o en una rutina, con aviso.
+- **Cuándo hacerlo.** El algoritmo recomienda dónde (día, jornada, posición) y la persona elige la hora. Puede agendar incluso en horas de sueño o en una rutina, con aviso.
 - **Si algo se mueve.** Ninguna actividad cambia de horario sin su confirmación, y las fijas nunca se mueven.
 - **Su perfil.** Las recomendaciones sugieren, pero no cambian nada solas.
-- **Su energía.** Lo que dice siempre reemplaza la estimación.
+- **Cómo empieza su día.** «¿Cómo amaneciste?» fija la energía de partida; es opcional.
 
 ## 7. Límites conocidos
 
 - **Es heurístico.** Da buenas soluciones, no garantiza la óptima.
 - **Depende de lo que la persona registra.** Si no marca lo que hace, aprende menos.
-- **La energía es una estimación.** No mide el cansancio real; se apoya en lo que la persona cuenta.
+- **La energía sigue reglas fijas.** No mide el cansancio real; es una referencia sencilla y comprobable para planificar.
 - **Las duraciones estimadas** son una referencia hasta que hay al menos tres actividades terminadas por categoría.
 - **No conoce compromisos externos** que no se hayan escrito en la aplicación. El anteproyecto excluye la integración con otros calendarios.
 - **El intérprete de texto** entiende las formas más comunes del español para fechas, horas y duraciones, no todas.

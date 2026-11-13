@@ -331,11 +331,11 @@ class _FlowDemo extends StatelessWidget {
 
   static const _main = [
     ('Texto', 'Complemento: entiende «mañana a las 9»', Icons.edit_note_rounded, true),
-    ('Validación', 'Pide categoría, prioridad y satisfacción', Icons.rule_rounded, false),
+    ('Validación', 'Pide solo lo necesario según la importancia', Icons.rule_rounded, false),
     ('Restricciones duras', 'Sueño, rutinas, agenda, límite', Icons.block_rounded, false),
     ('Puntuación', 'Siete criterios con su peso', Icons.calculate_rounded, false),
-    ('Asesor', 'Hasta 3 opciones y su porqué', Icons.forum_rounded, false),
-    ('Tú eliges', 'Nada se guarda sin ti', Icons.touch_app_rounded, false),
+    ('Conversación', 'Recomienda día, jornada y posición', Icons.forum_rounded, false),
+    ('Tú eliges la hora', 'Nada se guarda sin ti', Icons.touch_app_rounded, false),
     ('Memoria', 'Aprende duraciones y patrones', Icons.psychology_rounded, false),
   ];
 
@@ -541,11 +541,11 @@ class _DecideDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _box(context, 'Elegir entre mis opciones o pedir otro día', icon: Icons.touch_app_rounded, color: AppColors.leafDeep),
+      _box(context, 'La hora: yo recomiendo dónde (día, jornada y antes o después de qué) y tú la marcas', icon: Icons.touch_app_rounded, color: AppColors.leafDeep),
       const SizedBox(height: 6),
       _box(context, 'Agendar en tu sueño o en una rutina, si lo necesitas (te aviso y lo registro)', icon: Icons.bedtime_rounded),
       const SizedBox(height: 6),
-      _box(context, 'Elegir una opción peor: te digo en qué pierde (si son ${PlanExplainer.noticeableGap.round()} puntos o más)', icon: Icons.priority_high_rounded, color: AppColors.amber),
+      _box(context, 'Quedarte con tu jornada aunque otra sea mejor: te digo por qué (si son ${PlanExplainer.noticeableGap.round()} puntos o más)', icon: Icons.priority_high_rounded, color: AppColors.amber),
       const SizedBox(height: 6),
       _box(context, 'Nada cambia en tu perfil sin ti: solo sugiero', icon: Icons.lock_rounded),
     ],
@@ -558,11 +558,11 @@ class _TryDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _box(context, '1. Escribe «Estudiar mañana a las 9», completa los círculos y guarda. Toca «Cambiar hora» y luego «Ver por qué».', icon: Icons.looks_one_rounded, color: AppColors.leafDeep),
+      _box(context, '1. Escribe «Estudiar hoy» sin hora y guarda: te preguntaré la jornada y te mostraré dónde cabe, con su porqué.', icon: Icons.looks_one_rounded, color: AppColors.leafDeep),
       const SizedBox(height: 6),
-      _box(context, '2. Dime en el panel de energía que estás cansado y vuelve a planificar algo para la tarde: mira cómo cambian las razones.', icon: Icons.looks_two_rounded, color: AppColors.leafDeep),
+      _box(context, '2. Escribe un evento «Reunión mañana de 3 a 4» que se cruce con algo: elige guardarlo igual, mover el otro o buscar otro momento.', icon: Icons.looks_two_rounded, color: AppColors.leafDeep),
       const SizedBox(height: 6),
-      _box(context, '3. Toca «Prefiero otro día» y elige un día cargado: te diré qué tienes y te propondré ese o uno de al lado.', icon: Icons.looks_3_rounded, color: AppColors.leafDeep),
+      _box(context, '3. Abre el panel de energía: mira la curva del día y cuánto baja por hora. Completa algo y mira cuánto gastó.', icon: Icons.looks_3_rounded, color: AppColors.leafDeep),
     ],
   );
 }

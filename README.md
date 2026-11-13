@@ -12,7 +12,7 @@ Este documento es el **informe de continuidad** del proyecto y describe el estad
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+3. [Reporte: el algoritmo como secretaria y la energía con reglas fijas](#reporte-el-algoritmo-como-secretaria-la-energía-con-reglas-fijas-y-los-últimos-ajustes-13-nov-2026), [de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
    - [Qué es del algoritmo y qué es complemento](#qué-es-del-algoritmo-y-qué-es-complemento)
 4. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
 5. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
@@ -61,6 +61,66 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte: el algoritmo como secretaria, la energía con reglas fijas y los últimos ajustes (13-nov-2026)
+
+**Por qué se hizo.** Al probar la app aparecieron tres problemas de fondo:
+
+- **Las horas exactas no convencían.** El algoritmo proponía 9:15 o 10:00, que casi nunca coincidían con lo que la persona quería, y mostraba tres opciones de golpe con mucho texto.
+- **La conversación no ocurría.** Debía comportarse como una secretaria: mirar la agenda, preguntar lo justo y recomendar **dónde**.
+- **Los puntajes salían casi iguales.** Se revisó `slot_scorer.dart`: no era un error de cálculo. Prioridad, satisfacción y urgencia son de la tarea (la urgencia se mide desde *ahora*), valen lo mismo en todos los horarios y suman la mitad del peso; la energía quedaba neutra sin la dificultad elegida. Entre las 9:00 y las 9:15 solo cambiaban la hora deseada, las preferencias y un poco el equilibrio.
+
+### Algoritmo
+
+| Qué | Antes | Ahora |
+| --- | --- | --- |
+| Qué recomienda | Una hora exacta | **Dónde:** día, jornada (mañana, tarde, noche) y posición («antes del Gimnasio», «entre X y Y»). La persona marca la hora con una rueda (`placement_advisor.dart`) |
+| Qué se compara | Inicios de 15 en 15 minutos | **Ventanas:** cada hueco libre de una jornada, puntuado en su punto medio. Los criterios que valen igual en todas se agrupan en una línea («iguales en todas las opciones») |
+| Orden de los pilares | Implícito en los pesos | Explícito: disponibilidad → importancia → fecha y margen → jornada pedida → franjas y energía → vecinos → carga del día → historial. Ver `docs/ALGORITMO.md` |
+| Eventos | Tres horarios | Revisa el rango. Libre: «Está libre» con contexto. Se cruza: guardar igual, mover una de ellas (cuál y a qué día) u otro momento (día y jornada) |
+| Tareas | Tres horarios o «Guardar así» | Sin día: Hoy, Mañana, Esta semana, Elegir día o Sin fecha. Hoy o mañana sin hora: pregunta la jornada (solo las que quedan). Día lejano: «¿antes o después?» (reemplaza el botón «se mueve») |
+| Horas ambiguas | «a las 9» ya se resolvía | También los rangos: «de 6 a 11» escrito a las 3:00 p. m. es de 18:00 a 23:00 |
+| Obligatorios | Categoría, prioridad y satisfacción siempre | Importancia siempre (empieza en media). Categoría y satisfacción si es alta o media (satisfacción no en «Deberes personales»). Los eventos piden todo |
+| Energía de la actividad | Se elegía al crear (círculo) | **No se pregunta.** El gasto esperado sale del historial de la categoría (3 o más) o del gasto base del tipo |
+| Reprogramar | Panel de opciones | La misma conversación; nunca propone el lugar donde ya estaba |
+
+### Energía con reglas fijas (`energy_curve.dart`)
+
+| Qué | Antes | Ahora |
+| --- | --- | --- |
+| Punto de partida | Lo reportado o una referencia por el sueño | «¿Cómo amaneciste?» con tres caritas: 100, 85 o 70 %. Sin respuesta, 100 % |
+| Durante el día | −2 por hora, +4 en franja productiva, «¿Cómo te sientes?» | Baja en línea recta hasta 5 % a la hora de dormir; en las franjas productivas (**modo Focus**) a la mitad. No se pregunta |
+| Al completar | Bien +5, igual 0, cansado −10 | Tarea −3 %; evento −6 % −2 %/h (máx. −16 %); por la carita: ×1, ×1,25, ×1,5 |
+| Descansos | Recuperación aprendida | +8 % cada 30 min, hasta +16 % al día |
+| Sueño | Una hora de acostarse y otra de levantarse | Márgenes («entre 22:30 y 23:30»), en la configuración y en preferencias |
+| Panel | Valor, «¿Cómo te sientes?», «Ajustar exacto» | Informativo: curva del día con las franjas Focus, cuánto baja por hora (normal y Focus), lo gastado hoy, las reglas y los descansos |
+| Energía baja | Pregunta «¿Cómo te sientes?» | Cerca de dormir (3 h o menos), con energía baja y pendientes: «¿Movemos algo para mañana y descansas?», una vez al día |
+| Colores | Verde, amarillo, rojo | Escala continua: azul → verde (65 %) → café anaranjado (35 %) → rojo cerca del 15 % |
+| Palabras | Solo porcentajes | Primero la palabra y el porcentaje entre paréntesis: energía alta, buena, media, baja, muy baja; gasto leve, moderado, alto, muy alto |
+
+### Interfaz
+
+| Qué | Antes | Ahora |
+| --- | --- | --- |
+| Completar | La tarjeta se transformaba | Vuelve la ventana: tres caritas que flotan (superfeliz, normal, aburrida), rueda del tiempo real desde «No sé» y, abajo a la derecha, «Terminada ⚡ Gasto moderado» (sin porcentaje). El gasto vuela hasta el anillo de energía, que crece, brilla y baja |
+| Barra | Ejemplos en varias líneas, fila de etiquetas, círculo de energía | Ejemplos en una línea; mientras está activa el fondo se desenfoca y la barra brilla; la píldora de fecha muestra el rango («Hoy 18:00–23:00») y su X borra valor y texto |
+| Detalle | «Tarea» arriba, fecha bajo el título, botones lado a lado | Tipo pequeño sobre el título con lápiz, sin línea de fecha, origen como indicador pequeño, Completar arriba y Reprogramar debajo, eliminar junto a la X |
+| Home | Barra de energía, aros que giran, insignias junto a la hoja | Anillo de energía en el encabezado junto a la racha; «1 de 3 hechas» como línea de avance; luces azules y verdes que se mueven; la hoja se transforma en el icono de lo que dice; hasta dos globos (uno pasajero y uno fijo con X); título «Hoy»; «Pendientes» pasa a «Sin fecha» |
+| Tarjeta | Hora arriba, nombre de la categoría | Título destacado; una fila con la hora en un chip, bandera, icono de categoría y carita |
+| Calendario | Líneas verticales en el mes | Sin ellas |
+| Perfil | Tarjetas de indicadores, gráficas a la vista, hojas deslizantes | «Moody dice» con lo más fuerte del algoritmo; indicadores que flotan (la racha activa brilla como una llama); gráficas plegadas en «Ver detalles»; cada indicador abre una página completa |
+
+### Errores corregidos
+
+- **Un evento perdía su hora al guardarse** desde la conversación.
+- **Reprogramar volvía a proponer el mismo lugar.**
+- **El rechazo de lo propuesto no quedaba en la memoria** al cerrar la conversación.
+- **Lo gastado hoy** contaba solo lo agendado hoy; ahora cuenta lo completado hoy.
+- **La curva de energía** saltaba a 100 % si la hora de dormir era medianoche.
+
+### Código retirado
+
+`recommendation_panel.dart` (reemplazado por `plan_conversation.dart`), la completación dentro de la tarjeta (`InlineCompletion`), el diálogo «¿Cómo te sientes?» y sus ajustes (`FeelChoice`, `kFeelings`, `showLowEnergyDialog`), `reportEnergy` y el aprendizaje de la recuperación por reporte, el círculo de energía al crear y `_EnergyBar` del Home.
 
 ## Reporte de la planificación conversacional
 
@@ -125,7 +185,8 @@ El proyecto es el algoritmo. La app es la forma de usarlo. En la interfaz, lo pr
 | Asesor y opciones alrededor de un día | `algorithm/plan_advisor.dart` | Racha y logros | `algorithm/streak_calculator.dart` |
 | Explicaciones con datos | `algorithm/plan_explainer.dart` | Sincronización | `sync/` |
 | Memoria por categoría | `algorithm/category_memory.dart` | Interfaz, animaciones y sonidos | `widgets/`, `motion/` |
-| Energía estimada | `algorithm/energy_estimator.dart` | | |
+| Energía con reglas fijas | `algorithm/energy_curve.dart` | | |
+| Conversación que recomienda dónde | `algorithm/placement_advisor.dart`, `widgets/plan_conversation.dart` | | |
 | Atrasadas y reagendar | `state/app_controller.dart` (`resolveOverdue`) | | |
 | Calidad y recomendaciones | `algorithm/profile_indicators.dart`, `algorithm/insights.dart` | | |
 
@@ -433,7 +494,7 @@ Reglas en español que extraen título, fecha, hora («a las ocho de la noche»)
 
 ### 2. Validación (`Task.validateForPlanning`, `input_bar.dart`)
 
-Si falta categoría, prioridad o satisfacción, lo pide en una línea sin borrar el texto. La duración de una tarea es opcional y no se inventa: se guarda sin ella; para buscar hueco sin hora pedida se usa un tamaño nominal (promedio de la categoría con 3 o más muestras, o 30 min) que no se guarda. Los eventos sí necesitan saber cuándo terminan. La energía de la tarea es opcional; si no se elige vale «media».
+La importancia siempre (una tarea empieza en media). La categoría y la satisfacción, si la importancia es alta o media (la satisfacción no en «Deberes personales»); los eventos piden todo. Lo que falta se pide en una línea sin borrar el texto. La duración de una tarea es opcional y no se inventa: se guarda sin ella; para buscar hueco sin hora pedida se usa un tamaño nominal (promedio de la categoría con 3 o más muestras, o 30 min) que no se guarda. La energía de la actividad no se pregunta.
 
 ### 3. Restricciones duras (`available_slot_generator.dart`)
 
@@ -446,7 +507,7 @@ Cada inicio posible recibe de 0 a 100:
 | Criterio | Peso | Qué mide |
 | --- | ---: | --- |
 | Prioridad | 0,22 | Alta, media o baja de la tarea |
-| Energía | 0,18 | Energía proyectada frente al costo de la tarea |
+| Energía | 0,18 | Energía de la curva en esa ventana frente al gasto esperado de la categoría |
 | Urgencia | 0,18 | Cercanía de la fecha límite (7 días) |
 | Hora deseada | 0,14 | Distancia a lo pedido; sin hora pedida, lo importante o urgente tiende a ubicarse antes |
 | Satisfacción | 0,10 | Cuánto la disfruta |
@@ -457,9 +518,15 @@ Cada inicio posible recibe de 0 a 100:
 
 **Por qué "hora deseada" hace también de adelanto.** La prioridad y la urgencia valen igual en todas las franjas de una misma tarea, así que por sí solas no ayudan a elegir entre ellas. Por eso, sin hora pedida, la presión de prioridad y urgencia favorece las franjas cercanas.
 
-### 5. Asesor de planificación (`plan_advisor.dart`)
+### 5. Conversación y ubicaciones (`placement_advisor.dart`, `plan_conversation.dart`)
 
-Es la entrada única. Devuelve un `PlanDecision` con estado, mensaje, avisos y hasta tres opciones.
+La conversación recomienda **dónde** (día, jornada y posición) y la persona marca la hora. `PlacementAdvisor` divide el día en jornadas ajustadas al sueño, puntúa cada hueco libre en su punto medio y devuelve hasta tres ubicaciones (todas del mismo día si el día es fijo, repartidas si hay margen, una sola si solo cabe una). `checkTime` revisa un horario pedido: cruces, rutina, sueño, vecinos y, si es importante, una jornada claramente mejor. Los flujos completos están en `docs/ALGORITMO.md`.
+
+`plan_advisor.dart` sigue debajo: arma las opciones que se guardan y lo usan las pruebas y el escenario de un mes.
+
+### 5b. Asesor de planificación (`plan_advisor.dart`)
+
+Es la entrada que guarda. Devuelve un `PlanDecision` con estado, mensaje, avisos y hasta tres opciones.
 
 | Situación | Respuesta |
 | --- | --- |
@@ -491,15 +558,16 @@ Guarda agregados, no tareas: por eso sobrevive a la retención. Cada resultado s
 
 **Por usuario:** categorías y porcentajes, franjas productivas, sueño, descansos por tipo con su recuperación observada, cambios de preferencias, y días activos archivados.
 
-### 7. Energía (`energy_estimator.dart`, `energy_calculator.dart`)
+### 7. Energía (`energy_curve.dart`)
 
-Es una estimación para planificar, no una medición médica; el reporte del usuario siempre manda.
+Reglas fijas, como en un juego; durante el día no se pregunta.
 
-- **Punto de partida:** el reporte del día; si no hay, una referencia según las horas de sueño posibles (46 a 70), menos el desgaste desde que despertó. Sin reporte ni sueño no muestra ningún valor.
-- **Durante el día:** −2 por hora; costo de cada tarea = dificultad × 5 × ajuste por satisfacción × ajuste por duración (de 0,5 a 2); +4 dentro de una franja productiva.
-- **Tras una tarea:** bien +5, igual 0, cansado −10. Una actividad disfrutable suma +2 más solo si el historial lo respalda.
-- **Descansos:** valor inicial por tipo (dormir 8, siesta 20, pausa 15 puntos por hora, máximo 45) que se reemplaza por lo aprendido con 3 o más comparaciones con un reporte posterior.
-- **Energía baja (menos de 25):** pregunta una vez al día. Si hay cansancio y tareas exigentes, ofrece descanso u otro momento.
+- **Partida:** «¿Cómo amaneciste?» (100, 85 o 70 %); sin respuesta, 100 %.
+- **Curva:** baja en línea recta hasta 5 % a la mitad del margen de acostarse; en las franjas productivas (modo Focus) a la mitad de velocidad. La pendiente se calcula para llegar justo a 5 %.
+- **Completar:** tarea −3 %; evento −6 % −2 %/h (máx. −16 %); multiplicado por la carita (superfeliz ×1, normal ×1,25, aburrida ×1,5). Queda en la tarea (antes y después) y en la memoria de la categoría.
+- **Descansos:** +8 % cada 30 min, hasta +16 % al día.
+- **Puntaje:** la energía de la ventana menos el gasto esperado (promedio de la categoría con 3 o más, o el gasto base), frente a lo que pide la importancia.
+- **Cerca de dormir** (3 h o menos), con energía baja y pendientes: propone descansar o mover algo, una vez al día.
 
 ### 8. Vencidas y cumplimiento
 
@@ -569,10 +637,13 @@ test/         Pruebas; test/firestore_rules con las reglas
 | Qué responde ante conflictos | `algorithm/plan_advisor.dart` |
 | Cómo aprende y muestras mínimas | `algorithm/category_memory.dart` |
 | Recomendaciones del perfil | `algorithm/insights.dart` |
-| Cálculo de energía | `algorithm/energy_estimator.dart` |
+| Cálculo de energía | `algorithm/energy_curve.dart` |
 | Qué entiende del texto | `services/input_interpreter_service.dart` |
 | Barra de creación y sus controles | `widgets/input_bar.dart`, `widgets/task_fields.dart` |
-| Panel de planificación (conversación) | `widgets/recommendation_panel.dart`, `widgets/plan_cards.dart` |
+| Panel de planificación (conversación) | `widgets/plan_conversation.dart`, `widgets/plan_cards.dart` |
+| Ventana de completar | `widgets/completion_dialog.dart` |
+| Anillo de energía del encabezado | `widgets/energy_ring.dart` |
+| Páginas de los indicadores | `screens/indicator_pages.dart` |
 | Explicaciones de cada horario | `algorithm/plan_explainer.dart` |
 | Insignia «Moody» y «¿Cómo funcionas?» | `widgets/moody_badge.dart`, `algorithm/algorithm_topics.dart`, `screens/algorithm_tour_screen.dart` |
 | Resumen del día y aura de la hoja | `algorithm/day_summary.dart`, `widgets/moody_leaf.dart` |
