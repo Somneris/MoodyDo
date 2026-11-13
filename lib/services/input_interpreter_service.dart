@@ -89,6 +89,16 @@ class InputInterpreterService {
       hour = range.startHour;
       minute = range.startMinute;
       durationMinutes = range.minutes;
+      // «hoy de 6 a 11» escrito a las 3 p. m. es de 18 a 23.
+      if (range.ambiguous) {
+        final now = _clock();
+        final today = DateTime(now.year, now.month, now.day);
+        final day = date == null ? today : DateTime(date.year, date.month, date.day);
+        if (day == today) {
+          final morning = DateTime(now.year, now.month, now.day, range.startHour, range.startMinute);
+          if (!morning.isAfter(now) && morning.add(const Duration(hours: 12)).isAfter(now)) hour = range.startHour + 12;
+        }
+      }
       title = title.replaceFirst(range.text, '');
       mark(TextPartKind.time, range.text);
     } else {
@@ -231,7 +241,7 @@ class InputInterpreterService {
     }
     final minutes = (end * 60 + endMinute) - (start * 60 + startMinute);
     if (minutes <= 0) return null;
-    return _RangeResult(start, startMinute, minutes, match.group(0)!);
+    return _RangeResult(start, startMinute, minutes, match.group(0)!, ambiguous: period.isEmpty && start >= 1 && start <= 11 && end <= 12);
   }
 
   _DurationResult? _extractDuration(String input) {
@@ -612,7 +622,10 @@ class _RangeResult {
   final int minutes;
   final String text;
 
-  _RangeResult(this.startHour, this.startMinute, this.minutes, this.text);
+  /// «de 6 a 11» sin mañana ni tarde: puede ser de 6 a 11 o de 18 a 23.
+  final bool ambiguous;
+
+  _RangeResult(this.startHour, this.startMinute, this.minutes, this.text, {this.ambiguous = false});
 }
 
 class _DurationResult {

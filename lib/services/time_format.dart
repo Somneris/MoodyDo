@@ -1,7 +1,7 @@
 // Qué hace: Formatea horas en 12 o 24 horas según la preferencia del usuario.
-// Usado por: algorithm/agenda_replanner.dart, algorithm/plan_advisor.dart,
-//   algorithm/plan_explainer.dart, main.dart, screens/flows.dart,
-//   screens/home_screen.dart, screens/notes_screen.dart,
+// Usado por: algorithm/agenda_replanner.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart, main.dart,
+//   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
 //   screens/onboarding_screen.dart, screens/profile_screen.dart,
 //   screens/quick_lists_screen.dart, screens/streak_screen.dart,
 //   services/notification_service.dart, state/device_preferences.dart,

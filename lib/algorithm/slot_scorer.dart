@@ -1,8 +1,9 @@
 // Qué hace: Función de puntuación: da de 0 a 100 a una franja según prioridad,
 //   energía, urgencia, hora deseada, satisfacción, preferencias y balance de
 //   categorías.
-// Usado por: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
-//   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
+// Usado por: algorithm/algorithm_topics.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
+//   algorithm/schedule_recommendation_engine.dart,
 //   screens/algorithm_tour_screen.dart, screens/tutorial_screen.dart,
 //   widgets/plan_cards.dart
 // Depende de: algorithm/available_slot_generator.dart,
