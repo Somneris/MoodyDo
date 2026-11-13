@@ -2,13 +2,15 @@
 //   qué pasó con una atrasada, energía baja, descansos y el panel pequeño de
 //   energía con «¿Cómo te sientes?».
 // Usado por: screens/flows.dart, screens/home_screen.dart
-// Depende de: models/category.dart, models/daily_log.dart, models/task.dart,
-//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_leaf.dart,
+// Depende de: algorithm/algorithm_topics.dart, models/category.dart,
+//   models/daily_log.dart, models/task.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,
 //   widgets/sheets.dart, widgets/task_fields.dart
 // Notas: Solo preguntan; flows.dart aplica el resultado. La X de la finalización la
 //   deshace.
 import 'package:flutter/material.dart';
 
+import '../algorithm/algorithm_topics.dart';
 import '../models/daily_log.dart';
 
 import '../models/category.dart';
@@ -16,6 +18,7 @@ import '../models/task.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import 'moody_leaf.dart';
+import 'moody_badge.dart';
 import 'sheets.dart';
 import 'task_fields.dart';
 
@@ -302,6 +305,7 @@ Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task) =>
             label: 'Ya no necesito hacerla, quiero cancelarla',
             onTap: () => Navigator.pop(dialogContext, OverdueAnswer.cancelled),
           ),
+          const Center(child: MoodyBadge(topic: AlgorithmTopic.overdue)),
         ],
       ),
     );
@@ -471,6 +475,7 @@ class _EnergyPanelState extends State<_EnergyPanel> {
                 Expanded(
                   child: Text('de energía estimada', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary)),
                 ),
+                const MoodyBadge(topic: AlgorithmTopic.energy, compact: true),
                 IconButton(
                   key: const ValueKey('energy-info'),
                   tooltip: 'Cómo se estima',

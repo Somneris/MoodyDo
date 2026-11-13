@@ -1,20 +1,22 @@
 // Qué hace: Perfil: cuenta y sincronización, tres indicadores (calidad, racha,
 //   semana), rendimiento real frente al deseado y preferencias.
 // Usado por: screens/shell_screen.dart
-// Depende de: algorithm/category_rules.dart, algorithm/insights.dart,
-//   algorithm/profile_indicators.dart, models/category.dart, models/task.dart,
-//   models/user_profile.dart, screens/category_detail_screen.dart,
+// Depende de: algorithm/algorithm_topics.dart, algorithm/category_rules.dart,
+//   algorithm/insights.dart, algorithm/profile_indicators.dart,
+//   models/category.dart, models/task.dart, models/user_profile.dart,
+//   screens/algorithm_tour_screen.dart, screens/category_detail_screen.dart,
 //   screens/flows.dart, screens/settings_screen.dart, screens/streak_screen.dart,
 //   services/time_format.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
 //   widgets/activity_list_sheet.dart, widgets/category_share_editor.dart,
-//   widgets/preference_editors.dart, widgets/routine_editor.dart,
-//   widgets/sync_section.dart, widgets/task_fields.dart, widgets/ui_kit.dart,
-//   paquete provider
+//   widgets/moody_badge.dart, widgets/preference_editors.dart,
+//   widgets/routine_editor.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Cada cifra abre las actividades que la justifican.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/algorithm_topics.dart';
 import '../algorithm/category_rules.dart';
 import '../algorithm/insights.dart';
 import '../algorithm/profile_indicators.dart';
@@ -27,6 +29,7 @@ import '../state/session_controller.dart';
 import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/activity_list_sheet.dart';
+import '../widgets/moody_badge.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/preference_editors.dart';
 import '../widgets/routine_editor.dart';
@@ -34,6 +37,7 @@ import '../widgets/sync_section.dart';
 import '../widgets/task_fields.dart' show formatDuration;
 import '../widgets/ui_kit.dart';
 import 'category_detail_screen.dart';
+import 'algorithm_tour_screen.dart';
 import 'flows.dart';
 import 'settings_screen.dart';
 import 'streak_screen.dart';
@@ -97,13 +101,16 @@ class _SectionTitle extends StatelessWidget {
 
 /// Tarjeta de una sección del Perfil.
 class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.icon, required this.child, this.onTap, this.cardKey});
+  const _Card({required this.title, required this.icon, required this.child, this.onTap, this.cardKey, this.topic});
 
   final String title;
   final IconData icon;
   final Widget child;
   final VoidCallback? onTap;
   final Key? cardKey;
+
+  /// Si es del algoritmo, lleva la insignia «Moody».
+  final AlgorithmTopic? topic;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +130,7 @@ class _Card extends StatelessWidget {
                 Icon(icon, size: 18, color: AppColors.electricBlue),
                 const SizedBox(width: 8),
                 Expanded(child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
+                if (topic != null) MoodyBadge(topic: topic!),
                 if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
               ],
             ),
@@ -340,13 +348,14 @@ class _Indicators extends StatelessWidget {
               key: const ValueKey('indicator-quality'),
               icon: Icons.verified_rounded,
               color: AppColors.electricBlue,
-              value: _percent(quality.rate),
+              value: quality.label ?? '—',
               label: 'Calidad de planificación',
               detail: quality.total == 0 ? 'Sin datos aún' : '${quality.onPlan.length} de ${quality.total} como se planificó',
               onTap: () => showActivityList(
                 context,
                 title: 'Calidad de planificación',
-                explanation: 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
+                collapsed: true,
+                summary: _QualitySummary(quality: quality),
                 onOpen: (task) => _open(context, task),
                 empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
                 sections: [
@@ -453,6 +462,34 @@ String _movedDetail(Task task, DateTime today) {
     return '$count: de ${shortMoment(original, today: today).toLowerCase()} a ${shortMoment(current, today: today).toLowerCase()}';
   }
   return count;
+}
+
+/// Resumen de la calidad: el valor en palabras, el porcentaje y por qué.
+class _QualitySummary extends StatelessWidget {
+  const _QualitySummary({required this.quality});
+
+  final PlanningQuality quality;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Container(
+      key: const ValueKey('quality-summary'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          Text(quality.label ?? 'Sin datos', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 22)),
+          if (quality.rate != null)
+            Text('${(quality.rate! * 100).round()} % según lo planificado', style: AppText.caption.copyWith(color: moody.textSecondary)),
+          const SizedBox(height: 8),
+          Text(quality.summary, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14)),
+          const SizedBox(height: 8),
+          const MoodyBadge(topic: AlgorithmTopic.quality),
+        ],
+      ),
+    );
+  }
 }
 
 class _Indicator extends StatelessWidget {
@@ -942,6 +979,7 @@ class _RecommendationsState extends State<_Recommendations> {
     return _Card(
       title: 'Recomendaciones',
       icon: Icons.tips_and_updates_rounded,
+      topic: AlgorithmTopic.insights,
       child: insights.isEmpty
           ? const _Empty('Aparecerán cuando haya registros suficientes para decirte algo cierto sobre ti.')
           : Column(
@@ -1014,6 +1052,13 @@ class _Preferences extends StatelessWidget {
         'Rutinas',
         profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
         () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
+      ),
+      (
+        'pref-how',
+        Icons.eco_rounded,
+        '¿Cómo funcionas?',
+        'Cómo decide el algoritmo, paso a paso',
+        () => showAlgorithmTour(context),
       ),
     ];
     final moody = context.moody;

@@ -2,7 +2,8 @@
 //   energía proyectada, la franja productiva, el historial de la categoría, la
 //   carga del día y del siguiente, el límite y el equilibrio; y en qué pierde una
 //   opción frente a la mejor.
-// Usado por: algorithm/plan_advisor.dart, widgets/plan_cards.dart
+// Usado por: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
+//   screens/algorithm_tour_screen.dart, widgets/plan_cards.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/category_memory.dart, algorithm/slot_scorer.dart, models/task.dart,
 //   models/user_profile.dart, services/time_format.dart

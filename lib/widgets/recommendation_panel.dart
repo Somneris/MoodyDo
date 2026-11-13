@@ -2,19 +2,22 @@
 //   hora pedida o hasta tres opciones con la recomendada resaltada y su porqué, y
 //   deja elegir otro día en un mes compacto.
 // Usado por: screens/flows.dart
-// Depende de: algorithm/plan_advisor.dart, models/task.dart, services/haptics.dart,
-//   state/app_controller.dart, theme/app_theme.dart, widgets/moody_leaf.dart,
+// Depende de: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
+//   models/task.dart, services/haptics.dart, state/app_controller.dart,
+//   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,
 //   widgets/plan_cards.dart, widgets/sheets.dart, widgets/ui_kit.dart
 // Notas: Nada se guarda hasta elegir. Elegir algo claramente peor muestra en qué
 //   pierde y pide confirmarlo.
 import 'package:flutter/material.dart';
 
+import '../algorithm/algorithm_topics.dart';
 import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../services/haptics.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import 'moody_leaf.dart';
+import 'moody_badge.dart';
 import 'plan_cards.dart';
 import 'sheets.dart';
 import 'ui_kit.dart';
@@ -253,6 +256,10 @@ class _RecommendationPanelState extends State<RecommendationPanel> {
             style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 17),
           ),
         ),
+        if (_stage != _Stage.thinking) ...[
+          const SizedBox(height: 4),
+          const Center(child: MoodyBadge(topic: AlgorithmTopic.planning)),
+        ],
         const SizedBox(height: 12),
         AnimatedSwitcher(
           duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
@@ -524,6 +531,8 @@ class _OptionCard extends StatelessWidget {
           ],
           if (expanded && explanation != null) ...[
             const SizedBox(height: 10),
+            const Center(child: MoodyBadge(topic: AlgorithmTopic.why)),
+            const SizedBox(height: 6),
             ExplanationFacts(facts: explanation.facts),
             if (slot != null && explanation.tellsOrder) ...[
               const SizedBox(height: 10),

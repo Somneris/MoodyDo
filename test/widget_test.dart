@@ -34,6 +34,8 @@ import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
 import 'package:moodydo/widgets/moody_leaf.dart';
 import 'package:moodydo/widgets/recommendation_panel.dart';
+import 'package:moodydo/screens/algorithm_tour_screen.dart';
+import 'package:moodydo/algorithm/slot_scorer.dart';
 import 'package:moodydo/widgets/plan_cards.dart';
 import 'package:moodydo/widgets/task_sheets.dart';
 
@@ -1662,12 +1664,21 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
       await tester.pumpAndSettle();
 
-      expect(indicatorValue(tester, 'indicator-quality'), contains('57 %'), reason: '4 de 7: completadas sin moverse');
+      expect(indicatorValue(tester, 'indicator-quality'), contains('Mejorable'), reason: '4 de 7 (57 %) se dice en palabras');
       expect(indicatorValue(tester, 'indicator-quality'), contains('4 de 7'));
       expect(indicatorValue(tester, 'indicator-week'), contains('50 %'));
       expect(indicatorValue(tester, 'indicator-week'), contains('Completaste 1 de 2'));
 
       await tester.tap(find.byKey(const ValueKey('indicator-quality')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('quality-summary')), findsOneWidget);
+      expect(find.textContaining('Cumpliste 4 de 7 en su horario (57 %)'), findsOneWidget, reason: 'primero el resumen');
+      expect(find.text('No hecha'), findsNothing, reason: 'las listas empiezan plegadas');
+      await tester.tap(find.byKey(const ValueKey('section-Reprogramadas')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-No realizadas')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-Eliminadas')));
       await tester.pumpAndSettle();
       expect(find.descendant(of: find.byType(SheetScaffold), matching: find.text('Reprogramadas')), findsOneWidget);
       expect(find.textContaining('Se movió 1 vez'), findsOneWidget);
@@ -2226,5 +2237,41 @@ void main() {
     expect(find.descendant(of: card, matching: find.text('Laboratorio')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.textContaining('10')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"how do you work" walks through the algorithm with its real weights', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.pumpAndSettle();
+    await _openPreference(tester, 'pref-how');
+    expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);
+    for (var i = 0; i < AlgorithmTourScreen.pages - 1; i++) {
+      if (i == 4) {
+        final weights = SlotScoringWeights();
+        expect(tester.widget<Text>(find.byKey(const ValueKey('tour-weight-Prioridad'))).data, '${(weights.priority * 100).round()} %');
+      }
+      await tester.tap(find.byKey(const ValueKey('tour-next')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.byKey(const ValueKey('tour-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('algorithm-tour')), findsNothing);
+  });
+
+  testWidgets('the Moody badge explains the algorithm part it marks', (tester) async {
+    final harness = _Harness();
+    await harness.withAvailability();
+    await _pumpApp(tester, harness);
+    await _type(tester, 'Repasar apuntes');
+    await _fillRequired(tester);
+    await _pressOrb(tester);
+    await _settlePlanning(tester);
+    await tester.tap(find.byKey(const ValueKey('moody-badge-planning')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('moody-topic')), findsOneWidget);
+    expect(find.textContaining('prioridad 22 %'), findsOneWidget, reason: 'las cifras son las del código');
   });
 }

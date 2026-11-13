@@ -40,6 +40,46 @@ class PlanningQuality {
 
   /// `null` sin actividades planificadas que evaluar.
   double? get rate => total == 0 ? null : onPlan.length / total;
+
+  /// El valor en palabras: muy bien, bien, mejorable, regular o no muy bien.
+  String? get label {
+    final value = rate;
+    if (value == null) return null;
+    if (value >= 0.85) return 'Muy bien';
+    if (value >= 0.70) return 'Bien';
+    if (value >= 0.55) return 'Mejorable';
+    if (value >= 0.40) return 'Regular';
+    return 'No muy bien';
+  }
+
+  /// La categoría y la franja donde más se mueve o no se cumple, si hay al
+  /// menos dos casos.
+  (String, ProductivePeriod)? get hardest {
+    final counts = <(String, ProductivePeriod), int>{};
+    for (final task in [...rescheduled, ...notDone]) {
+      final start = task.originalScheduledStart ?? task.scheduledStart;
+      if (task.category == null || start == null) continue;
+      final key = (task.category!, ProductivePeriod.ofHour(start.hour));
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final top = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return top.value >= 2 ? top.key : null;
+  }
+
+  /// Resumen que informa: por qué tiene ese valor, con sus cifras.
+  String get summary {
+    if (total == 0) return 'Aún no hay actividades planificadas que evaluar.';
+    final parts = <String>[
+      'Cumpliste ${onPlan.length} de $total en su horario (${(rate! * 100).round()} %).',
+      if (rescheduled.isNotEmpty) '${rescheduled.length} ${rescheduled.length == 1 ? 'la moviste' : 'las moviste'}.',
+      if (notDone.isNotEmpty) '${notDone.length} no ${notDone.length == 1 ? 'la hiciste' : 'las hiciste'}.',
+      if (deleted.isNotEmpty) '${deleted.length} ${deleted.length == 1 ? 'la eliminaste' : 'las eliminaste'}.',
+    ];
+    final hard = hardest;
+    if (hard != null) parts.add('Lo que más te cuesta: ${hard.$1} ${hard.$2.label.toLowerCase()}.');
+    return parts.join(' ');
+  }
 }
 
 /// Cumplimiento de la semana en curso (lunes a hoy).

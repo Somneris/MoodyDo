@@ -2,19 +2,21 @@
 //   título centrado, círculos editables y quién eligió el horario (MoodyDo con su
 //   porqué, o la persona con lo que MoodyDo propondría).
 // Usado por: screens/flows.dart
-// Depende de: algorithm/plan_advisor.dart, models/task.dart,
-//   services/time_format.dart, theme/app_theme.dart, widgets/field_circles.dart,
-//   widgets/plan_cards.dart, widgets/sheets.dart, widgets/task_fields.dart,
-//   widgets/ui_kit.dart
+// Depende de: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
+//   models/task.dart, services/time_format.dart, theme/app_theme.dart,
+//   widgets/field_circles.dart, widgets/moody_badge.dart, widgets/plan_cards.dart,
+//   widgets/sheets.dart, widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Con cambios aparecen Guardar y Deshacer cambios; devuelve la acción a
 //   flows.dart.
 import 'package:flutter/material.dart';
 
+import '../algorithm/algorithm_topics.dart';
 import '../algorithm/plan_advisor.dart';
 import '../models/task.dart';
 import '../services/time_format.dart';
 import '../theme/app_theme.dart';
 import 'field_circles.dart';
+import 'moody_badge.dart';
 import 'plan_cards.dart';
 import 'sheets.dart';
 import 'task_fields.dart';
@@ -356,10 +358,14 @@ class _Origin extends StatelessWidget {
             children: [
               Icon(byAlgorithm ? Icons.auto_awesome_rounded : Icons.person_rounded, size: 16, color: byAlgorithm ? AppColors.leafDeep : AppColors.electricBlue),
               const SizedBox(width: 6),
-              Text(
-                byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
-                style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
+              Flexible(
+                child: Text(
+                  byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
+                  style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
+                ),
               ),
+              const SizedBox(width: 6),
+              const MoodyBadge(topic: AlgorithmTopic.origin, compact: true),
             ],
           ),
           if (byAlgorithm && reason != null && reason.isNotEmpty) ...[

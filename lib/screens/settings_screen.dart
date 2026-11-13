@@ -1,8 +1,9 @@
 // Qué hace: Ajustes del dispositivo y ayuda: tema, formato de hora, sonidos,
 //   vibración, tutorial y configuración inicial.
 // Usado por: screens/profile_screen.dart
-// Depende de: screens/onboarding_screen.dart, screens/tutorial_screen.dart,
-//   state/app_controller.dart, state/device_preferences.dart, theme/app_theme.dart,
+// Depende de: screens/algorithm_tour_screen.dart, screens/onboarding_screen.dart,
+//   screens/tutorial_screen.dart, state/app_controller.dart,
+//   state/device_preferences.dart, theme/app_theme.dart,
 //   widgets/demo_seed_section.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Se abre con el engranaje del Perfil.
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/demo_seed_section.dart';
 import '../widgets/ui_kit.dart';
 import 'onboarding_screen.dart';
+import 'algorithm_tour_screen.dart';
 import 'tutorial_screen.dart';
 
 /// Ajustes del dispositivo y ayuda, separados del Perfil.
@@ -110,6 +112,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ]),
               section('Ayuda', [
+                ListTile(
+                  key: const ValueKey('settings-how'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.eco_rounded, color: AppColors.leafDeep),
+                  title: label('¿Cómo funciona el algoritmo?'),
+                  onTap: () => showAlgorithmTour(context),
+                ),
                 ListTile(
                   key: const ValueKey('repeat-tutorial'),
                   contentPadding: EdgeInsets.zero,

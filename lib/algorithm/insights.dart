@@ -1,6 +1,7 @@
 // Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
 //   con los datos de los que sale.
-// Usado por: screens/category_detail_screen.dart, screens/profile_screen.dart
+// Usado por: algorithm/algorithm_topics.dart, screens/algorithm_tour_screen.dart,
+//   screens/category_detail_screen.dart, screens/profile_screen.dart
 // Depende de: algorithm/category_memory.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/user_profile.dart
 // Notas: Dart puro. Describe lo observado sin afirmar causas y calla si la muestra
