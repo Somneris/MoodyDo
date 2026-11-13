@@ -885,11 +885,6 @@ class AppController extends ChangeNotifier {
   /// Vencida con margen de cortesía: al completarla se pregunta qué pasó.
   bool isPastDue(Task task) => task.isPastDueAt(now);
 
-  /// Duración sugerida por el historial de la categoría; el usuario la
-  /// confirma. Sin datos suficientes es `null` y se le pregunta.
-  int? suggestedDurationFor(String? category) =>
-      CategoryMemory(_profile).suggestedDuration(category);
-
   /// Nombres de las categorías que se pueden elegir. Un perfil anterior a las
   /// categorías usa las iniciales hasta que responda las preguntas nuevas.
   List<String> get activeCategories {

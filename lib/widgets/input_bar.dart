@@ -94,7 +94,6 @@ class InputBar extends StatefulWidget {
     required this.onPlan,
     required this.onSaveNote,
     required this.categories,
-    this.durationFor,
     this.now,
     this.onCreatingAt,
   });
@@ -111,8 +110,6 @@ class InputBar extends StatefulWidget {
   /// Categorías activas que se pueden elegir.
   final List<String> categories;
 
-  /// Duración sugerida por el historial de una categoría.
-  final int? Function(String? category)? durationFor;
   final DateTime Function()? now;
 
   @override

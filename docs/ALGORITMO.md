@@ -181,6 +181,55 @@ La **energía** de la tarea es opcional. Si no se elige, se toma como media y no
 
 **Regla de oro.** El asesor **nunca aplica nada**: la persona elige. Además, una actividad marcada como fija nunca se mueve sola.
 
+**Cómo se conversa.** El panel de planificación funciona como una conversación corta:
+
+1. La hoja «piensa» un momento.
+2. Si la hora pedida está libre, dice «Está libre. ¿Lo confirmo?» y muestra la tarjeta tal como quedará guardada, con sus datos clave.
+3. Si la persona pide «Cambiar hora», muestra hasta tres opciones como tarjetas. La de mayor puntaje va resaltada como «Recomendada», con su porqué.
+4. «Prefiero otro día» abre un mes compacto. Allí se elige solo el día; ver 3.5.2.
+
+#### 3.5.1 Las explicaciones: siempre con datos comprobables
+
+Cada opción lleva una explicación hecha de **hechos**. Cada hecho sale de un dato concreto que la persona puede ir a comprobar en su calendario o su historial:
+
+| Hecho | Ejemplo | De dónde sale |
+| --- | --- | --- |
+| Hora pedida | «Es la hora que me dijiste» | La hora escrita o elegida |
+| Lo de antes | «Antes tienes “Parcial” (8:00–10:00), que es exigente» | La agenda de ese día, hasta 3 horas antes |
+| Lo de después | «Después no tienes nada exigente cerca» | La agenda, hasta 3 horas después |
+| Lo importante primero | «Va antes de “Informe”, que es exigente: así lo importante queda hecho primero» | La tarea es importante o se disfruta y lo que sigue es exigente |
+| Energía | «Llegarías con cerca de 68 % de energía» | La misma estimación que usa el puntaje |
+| Franja productiva | «Es una de tus franjas productivas (mañana, 8–12 h)» | El perfil |
+| Historial por franja | «En esta franja solo completaste 1 de 5 tareas de Estudio» | La memoria de la categoría, con al menos 3 casos |
+| Reprogramaciones | «Has reprogramado 4 de 9 tareas de Estudio» | La memoria de la categoría |
+| Carga del día | «Ese día ya tienes 5 actividades (6 h)» | La agenda de ese día |
+| Día siguiente | «Al día siguiente tienes 6 actividades: mejor adelantarlo» | La agenda del día siguiente |
+| Fecha límite | «Vence el viernes: quedarían 2 días de margen» | El límite de la tarea |
+| Equilibrio | «Estos días le has dado a Estudio menos tiempo del que quieres» | El criterio de equilibrio del puntaje |
+
+- **El resumen** de cada opción toma los dos hechos más fuertes a favor. Por ejemplo: «Es tu franja productiva y el día siguiente ya está cargado».
+- **Las demás opciones** dicen en qué se diferencian de la recomendada, en lugar de repetir lo mismo. Por ejemplo: «A favor: antes no tienes nada. En contra: ese día ya está cargado».
+- **Comparar con la mejor:** si una opción tiene 10 puntos o más por debajo de la recomendada, el panel lo dice con datos antes de guardarla. Por ejemplo: «La mejor tiene 78 puntos y esta 52. Llegarías con poca energía (30 %)». Hay que confirmarlo con «Elegir de todas formas». La persona siempre puede elegirla; solo queda informada.
+- **«Ver por qué»** despliega todos los hechos, el puntaje de cada criterio con su peso real y, cuando la razón es de orden (antes o después de algo, o adelantarse a un día cargado), una **línea del día animada** con las actividades reales.
+
+#### 3.5.2 Elegir otro día en el calendario
+
+Cuando la persona elige un día, MoodyDo:
+
+1. busca en ese día y en los de al lado: el anterior si no ha pasado, y el siguiente;
+2. ordena por puntaje y muestra hasta tres opciones, con al menos una del día elegido si cabe;
+3. describe el día elegido con datos.
+
+> «El miércoles 11 tienes 5 actividades: “Parcial”, “Turno”… Te recomiendo mejor el martes 10 a las 9:00.»
+
+Si la persona insiste en su día, puede elegir la opción de ese día, con su aviso si es claramente peor.
+
+#### 3.5.3 Quién eligió el horario
+
+Cada actividad guarda si su horario lo **recomendó MoodyDo**, con la razón que se dio en ese momento, o si lo **eligió la persona**.
+
+En el detalle de algo elegido a mano, si hoy el asesor ve un horario con al menos 10 puntos más, lo muestra: «Si yo lo hubiera elegido, te propondría…», con su porqué. No cambia nada; solo informa.
+
 ### 3.6 Memoria por categoría: lo que aprende
 
 **Qué hace.** Cada vez que una actividad termina, guarda cifras de su categoría:
@@ -251,7 +300,7 @@ Si una tarea se desmarca, lo que aportó a la memoria se resta. Así no quedan c
 | Respuesta | Resultado |
 | --- | --- |
 | Sí, olvidé marcarla | Completada |
-| No, quiero reagendarla | No realizada; al darle un nuevo horario cuenta como reagendada |
+| No, quiero reagendarla | Se abre la planificación. **Nada cambia hasta elegir un horario nuevo**: entonces queda como no realizada y reagendada. Si se cierra sin elegir, vuelve la pregunta y la tarea queda igual |
 | Ya no la necesito | Cancelada; no cuenta como incumplida |
 
 **Reprogramar** es cambiarla antes de que se atrase. **Reagendar** es cambiarla después. Se cuentan por separado. La pantalla «Reprogramadas» muestra el horario original frente al nuevo.
@@ -348,9 +397,9 @@ La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden
 
 **5. Respuesta del asesor.**
 
-- Las 9:00 está libre, así que confirma: «Estudiar el lunes a las 9:00».
-- Sin más inconvenientes, no hacen falta alternativas.
-- Si la hora hubiera chocado con algo, habría mostrado las 10:00 y otra buena opción, con su porqué.
+- Las 9:00 está libre, así que la hoja dice «Está libre. ¿Lo confirmo?».
+- Muestra la tarjeta tal como quedará y sus hechos clave: «Es la hora que me dijiste», «Es una de tus franjas productivas», «Llegarías con cerca de 70 % de energía».
+- Si Laura toca «Cambiar hora», ve hasta tres tarjetas con la recomendada resaltada. Cada una dice en qué se diferencia.
 
 **6. Laura acepta.**
 
@@ -368,7 +417,23 @@ La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden
 
 ---
 
-## 5. Qué decide siempre la persona
+## 5. Qué es del algoritmo y qué es complemento
+
+En la app, lo propio del algoritmo lleva la insignia **«Moody»** (una hojita). Al tocarla, explica qué hace esa parte, su regla con los números reales y cómo comprobarlo. El Perfil incluye además «¿Cómo funcionas?», una presentación animada del algoritmo.
+
+| Fundamental (algoritmo) | Complemento |
+| --- | --- |
+| Restricciones duras: sueño, rutinas, agenda, límite | Intérprete de texto: ayuda a escribir, pero se puede ajustar o reemplazar |
+| Puntuación ponderada (siete criterios) | Notificaciones |
+| Asesor y explicaciones con datos | Racha y logros |
+| Memoria por categoría | Diseño, animaciones y sonidos |
+| Energía estimada | Sincronización |
+| Atrasadas y reagendar | |
+| Calidad de planificación y recomendaciones | |
+
+La **calidad de planificación** se dice en palabras: muy bien desde 85 %, bien desde 70 %, mejorable desde 55 %, regular desde 40 % y no muy bien por debajo. Al abrirla, primero aparece un resumen de por qué, con las cifras, y debajo las listas plegadas.
+
+## 6. Qué decide siempre la persona
 
 - **Qué hacer** y su categoría, prioridad y satisfacción.
 - **Cuándo hacerlo.** El algoritmo propone y la persona elige. Puede agendar incluso en horas de sueño o en una rutina, con aviso.
@@ -376,7 +441,7 @@ La prioridad y la urgencia valen lo mismo en las tres horas, así que no deciden
 - **Su perfil.** Las recomendaciones sugieren, pero no cambian nada solas.
 - **Su energía.** Lo que dice siempre reemplaza la estimación.
 
-## 6. Límites conocidos
+## 7. Límites conocidos
 
 - **Es heurístico.** Da buenas soluciones, no garantiza la óptima.
 - **Depende de lo que la persona registra.** Si no marca lo que hace, aprende menos.

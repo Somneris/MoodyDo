@@ -343,7 +343,6 @@ class _ShellScreenState extends State<ShellScreen> {
             builder: (context) => InputBar(
               key: _inputBarKey,
               categories: controller.activeCategories,
-              durationFor: controller.suggestedDurationFor,
               now: () => controller.now,
               onCreatingAt: (start) => _creatingAt.value = start,
               onPlan: (draft) => AppFlows.plan(context, draft),

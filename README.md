@@ -12,7 +12,8 @@ Este documento es el **informe de continuidad** del proyecto y describe el estad
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte de ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+3. [Reporte de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+   - [Qué es del algoritmo y qué es complemento](#qué-es-del-algoritmo-y-qué-es-complemento)
 4. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
 5. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
 6. [El algoritmo a fondo](#el-algoritmo-a-fondo) (versión sin código: [docs/ALGORITMO.md](docs/ALGORITMO.md))
@@ -60,6 +61,75 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte de la planificación conversacional
+
+**Por qué se hizo.** El núcleo del trabajo de grado es el algoritmo, y el panel de planificación no lo mostraba bien: tres opciones casi iguales («Conveniente por prioridad alta») y un campo de texto para pedir otra hora. Esta ronda pone el foco en que el algoritmo **explique con datos reales y comprobables** por qué recomienda algo, y en marcar dentro de la app qué es del algoritmo.
+
+### Algoritmo y planificación
+
+| Qué | Antes | Ahora |
+| --- | --- | --- |
+| Explicación de cada opción | «Conveniente por prioridad alta…» en todas | `PlanExplainer` arma hechos con datos reales: lo de antes y después, lo importante primero, energía, franja, historial por franja, reprogramaciones, carga del día y del siguiente, límite y equilibrio. La recomendada se resalta; las demás dicen en qué se diferencian |
+| Elegir una opción peor | Se guardaba sin más | Si tiene 10 puntos o más menos que la mejor, se muestra en qué pierde y se confirma con «Elegir de todas formas» |
+| Panel | Lista de opciones y textos | Conversación: la hoja piensa con su gesto, «Está libre. ¿Lo confirmo?» con la tarjeta tal como quedará, «Cambiar hora», «Ver por qué» con hechos, puntaje y una línea del día animada |
+| Pedir otra hora | Campo de texto «mañana a las 5» | «Prefiero otro día»: un mes compacto con la carga de cada día. MoodyDo opina sobre ese día y propone ese o los de al lado (`evaluateAround`) |
+| Origen del horario | Solo una razón opcional | El detalle dice «Lo recomendó MoodyDo» con su porqué, o «Lo elegiste tú» y lo que MoodyDo propondría si es claramente mejor |
+| Reprogramar | Volvía a proponer el mismo horario | Empieza en las opciones y no repite el horario actual |
+| Reagendar una atrasada | Cambiaba el estado antes de elegir | **Corregido:** nada cambia hasta elegir horario; si se cierra, vuelve la pregunta |
+
+### Transparencia
+
+- **Insignia «Moody»** en lo propio del algoritmo. Al tocarla explica qué hace, la regla con los números reales del código y cómo comprobarlo.
+- **«¿Cómo funcionas?»** (Perfil y Ajustes): presentación animada con:
+  - qué busca;
+  - qué tipo de algoritmo es frente a otros y por qué se escogió;
+  - su árbol de flujo y qué funciones comparten datos;
+  - las restricciones;
+  - la fórmula con los pesos reales y un ejemplo numérico;
+  - qué aprende;
+  - tres ejercicios para probarlo.
+- **Calidad de planificación en palabras** (Muy bien, Bien, Mejorable, Regular, No muy bien). Al abrirla, primero un resumen con el porcentaje y lo que más cuesta; las listas quedan plegadas.
+
+### Interfaz
+
+| Qué | Ahora |
+| --- | --- |
+| Barra | El tipo vuelve al botón de la izquierda y abre una píldora pequeña. Los círculos muestran solo el icono en su color (fecha, hora y duración, con texto). Las opciones van en una fila desplazable. Primero la energía y luego la duración, que se elige con una rueda y se borra con una X |
+| Completar | La tarjeta se transforma: tres opciones de cómo te sientes y el tiempo real («No sé», de 5 en 5 hasta 1 h y luego en horas hasta 15). Si la tarjeta no está a la vista, aparece la ventana |
+| Detalle | Mismo aspecto que la barra, centrado. «Guardar» y «Deshacer cambios» solo aparecen si hay cambios. Sin botones de ir al inicio o al calendario |
+| Home | La hoja habla en globos a sus lados (saludo, felicitación, atrasos, energía baja) con un gesto. El resumen va centrado y su brillo respira. La línea del día tiene un punto por actividad, la hora dentro de la tarjeta y huecos mínimos («42 min libres») |
+| Calendario | El día es más compacto (42 px por hora). Para crear se mantiene presionado |
+| Perfil | Centrado: avatar con sincronizar a su lado, nombre, correo, estado pequeño y cerrar sesión. Los indicadores tienen brillo, y la racha es dorada y crece si está activa |
+| Racha | El botón abre la página. Cada logro explica cómo conseguirlo |
+| Modo oscuro | Las tarjetas ya no tienen contorno |
+
+### Errores corregidos
+
+- **Reagendar una atrasada** cambiaba su estado antes de elegir horario.
+- **El resumen del Home** no se actualizaba al pasar a formato de 12 horas.
+- **Al reprogramar** se volvía a proponer el mismo horario.
+
+### Código retirado
+
+`TaskFieldsEditor` y sus piezas (`_CategoryRow`, `_FieldTile`, `_SatisfactionOption`, `showOptionsDialog`), el campo de texto y la etapa de duración del panel, los accesos «Ir al inicio» y «Ver en calendario», `suggestedDurationFor`, y el aviso de energía baja, que ahora lo dice la hoja.
+
+## Qué es del algoritmo y qué es complemento
+
+El proyecto es el algoritmo. La app es la forma de usarlo. En la interfaz, lo propio del algoritmo lleva la insignia «Moody».
+
+| Fundamental (algoritmo) | Dónde vive | Complemento | Dónde vive |
+| --- | --- | --- | --- |
+| Restricciones duras | `algorithm/available_slot_generator.dart` | Intérprete de texto | `services/input_interpreter_service.dart` |
+| Puntuación ponderada | `algorithm/slot_scorer.dart` | Notificaciones | `services/notification_service.dart` |
+| Asesor y opciones alrededor de un día | `algorithm/plan_advisor.dart` | Racha y logros | `algorithm/streak_calculator.dart` |
+| Explicaciones con datos | `algorithm/plan_explainer.dart` | Sincronización | `sync/` |
+| Memoria por categoría | `algorithm/category_memory.dart` | Interfaz, animaciones y sonidos | `widgets/`, `motion/` |
+| Energía estimada | `algorithm/energy_estimator.dart` | | |
+| Atrasadas y reagendar | `state/app_controller.dart` (`resolveOverdue`) | | |
+| Calidad y recomendaciones | `algorithm/profile_indicators.dart`, `algorithm/insights.dart` | | |
+
+Los textos de la insignia viven en `algorithm/algorithm_topics.dart`, con las cifras tomadas de las constantes del código.
 
 ## Reporte de ajustes tras la revisión (12-nov-2026)
 
@@ -502,7 +572,9 @@ test/         Pruebas; test/firestore_rules con las reglas
 | Cálculo de energía | `algorithm/energy_estimator.dart` |
 | Qué entiende del texto | `services/input_interpreter_service.dart` |
 | Barra de creación y sus controles | `widgets/input_bar.dart`, `widgets/task_fields.dart` |
-| Panel de recomendaciones | `widgets/recommendation_panel.dart` |
+| Panel de planificación (conversación) | `widgets/recommendation_panel.dart`, `widgets/plan_cards.dart` |
+| Explicaciones de cada horario | `algorithm/plan_explainer.dart` |
+| Insignia «Moody» y «¿Cómo funcionas?» | `widgets/moody_badge.dart`, `algorithm/algorithm_topics.dart`, `screens/algorithm_tour_screen.dart` |
 | Resumen del día y aura de la hoja | `algorithm/day_summary.dart`, `widgets/moody_leaf.dart` |
 | Indicadores del Perfil | `algorithm/profile_indicators.dart` |
 | Avisos y su historial | `services/notification_service.dart`, `widgets/notifications_panel.dart` |
@@ -577,9 +649,9 @@ cd test/firestore_rules; npm install; npm test   # requiere Java 11+
 | Verificación | Resultado |
 | --- | --- |
 | `flutter analyze` | Sin incidencias |
-| `flutter test` | **373 de 373** |
+| `flutter test` | **390 de 390** |
 | Reglas en el emulador | 9 de 9 |
-| Encabezados (`tool/update_file_headers.py --check`) | 90 archivos, sin cambios pendientes ni huérfanos |
+| Encabezados (`tool/update_file_headers.py --check`) | 95 archivos, sin cambios pendientes ni huérfanos |
 | `flutter build web --release` | Correcto (con la semana de prueba) |
 | APK release | Correcto: `build/app/outputs/flutter-apk/app-release.apk` (58 MB), compilado con Gradle limitado a 3 GB |
 | Capturas a 390×844 en Edge | Home desplegado y plegado, panel de energía, Perfil, Calendario mensual y día, configuración inicial y tutorial, en modo claro |
