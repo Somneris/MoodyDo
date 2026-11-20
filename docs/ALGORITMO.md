@@ -535,13 +535,16 @@ Al final de cada árbol hay una tabla de **casos de prueba**: qué preparar, qu�
 
 ### 8.0 Cómo leer los árboles
 
-| Signo | Significado |
-| --- | --- |
-| `◆` | MoodyDo pregunta o revisa algo |
-| `[Botón]` | Lo que la persona toca |
-| `→` | A dónde lleva |
-| `■` | Final: se guarda o se cierra |
-| `(datos: …)` | Lo que ya se sabe en ese punto |
+Cada flujo es un diagrama de árbol que se lee de arriba abajo. Las imágenes están en `docs/flujos/`. Debajo de cada una, plegada, está su fuente en Mermaid: GitHub y los visores de Markdown con Mermaid la dibujan igual, y sirve para editar el diagrama.
+
+| Forma | Color | Significado |
+| --- | --- | --- |
+| Paralelogramo | Azul | Dónde empieza el flujo y qué datos se tienen |
+| Rombo | Ámbar | MoodyDo pregunta o revisa algo; cada flecha es una respuesta |
+| Rectángulo | Blanco | Un paso o un mensaje de MoodyDo |
+| Óvalo | Verde | Final: se guarda, se cierra o se pasa a otro árbol |
+
+Los nombres cortos enlazan los árboles entre sí: **T0–T3** (preguntas de una tarea), **U** (ubicaciones), **R** (revisar una hora), **E2** (revisar el rango de un evento) y **M** (mover otra actividad). Lo que se escribe entre «» es el texto que muestra la app.
 
 **Reglas que valen en todos los árboles:**
 
@@ -564,14 +567,37 @@ Al final de cada árbol hay una tabla de **casos de prueba**: qué preparar, qu�
 
 #### Paso 1: la barra (antes de hablar con el algoritmo)
 
-```text
-Escribe en la barra
-│
-◆ ¿Qué tipo? (botón de la izquierda)
-├── Nota ─────────► ver 8.1.1
-├── Tarea ────────► ver 8.1.2
-└── Evento ───────► ver 8.1.3
+![Crear: la barra y los requisitos](flujos/01-crear-barra.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Escribe en la barra"/]
+    B{"¿Qué tipo?<br/>botón de la izquierda"}
+    G["Toca Guardar"]
+    V{"¿Falta algo obligatorio?<br/>ver la tabla de requisitos"}
+    M["«Todavía necesitas indicar…»<br/>resalta en ámbar el círculo que falta"]
+    N(["Nota · ver 8.1.1"])
+    T(["Tarea · ver 8.1.2"])
+    E(["Evento · ver 8.1.3"])
+    A --> B --> G --> V
+    V -->|"Sí"| M --> G
+    V -->|"No, es nota"| N
+    V -->|"No, es tarea"| T
+    V -->|"No, es evento"| E
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class B,V pregunta
+    class N,T,E fin
+    class G,M paso
 ```
+
+</details>
 
 Mientras escribe, la barra entiende el texto (ver 3.1):
 
@@ -599,105 +625,180 @@ Mientras escribe, la barra entiende el texto (ver 3.1):
 
 #### 8.1.1 Nota
 
-```text
-Nota (datos: título)
-│
-◆ ¿Tiene título?
-├── No → «Cuéntame qué quieres hacer.»
-└── Sí → ■ Se guarda como nota. No pasa por el algoritmo.
-          Se ve en el acceso «Notas» del inicio.
+![Crear una nota](flujos/02-crear-nota.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Nota<br/>datos: título"/]
+    B{"¿Tiene título?"}
+    C["«Cuéntame qué quieres hacer.»"]
+    D(["Se guarda como nota<br/>sin pasar por el algoritmo<br/>aparece en «Notas»"])
+    A --> B
+    B -->|"No"| C
+    B -->|"Sí"| D
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class B pregunta
+    class D fin
+    class C paso
 ```
+
+</details>
 
 Una nota **no se completa ni se reprograma**: solo se puede convertir en tarea (ver 8.6).
 
 #### 8.1.2 Tarea
 
-```text
-Tarea (datos: título, importancia; categoría y satisfacción si es media o alta;
-       quizá día, hora, duración o fecha límite)
-│
-◆ T0 ¿Tiene día?
-├── No, pero tiene fecha límite («antes del viernes»)
-│     → busca ubicaciones de hoy hasta el límite ─────────────► U (varios días)
-├── No (con o sin hora)
-│     ◆ «¿Para cuándo?»
-│     ├── [Hoy] ──────────► T1 con hoy
-│     ├── [Mañana] ───────► T1 con mañana
-│     ├── [Esta semana] ──► U (de hoy al domingo)
-│     ├── [Elegir día] ───► calendario → T1 con ese día
-│     └── [Sin fecha] ────► ■ se guarda sin día; queda en «Sin fecha» del inicio
-└── Sí ───────────────────► T1
-│
-◆ T1 ¿Tiene hora?
-├── Sí ─────────────────────────────────────────────────────► R (revisar esa hora)
-├── No, y el día es hoy o mañana ──────────────────────────► T2
-└── No, y el día es más lejano ────────────────────────────► T3
-│
-◆ T2 «¿En qué jornada de hoy/de mañana?»
-│   (solo las jornadas que quedan; si no queda ninguna:
-│    «Hoy ya no te quedan horas despierto. ¿Otro día?» → T0)
-├── [Mañana · 6:30–12:00] ─┐
-├── [Tarde · 12:00–18:00] ─┼─► U (ese día, esa jornada)
-├── [Noche · 18:00–23:00] ─┘
-└── [Que Moody elija] ──────► U (ese día, todas las jornadas)
-│
-◆ T3 «¿Se puede hacer antes o después del martes?»
-├── [Solo ese día] ─────► queda **fija** en ese día → T2 con ese día
-├── [Antes o ese día] ──► U (de hoy al martes)
-└── [Ese día o después] ► U (del martes al jueves: ese día y dos más)
+![Crear una tarea (T0 a T3)](flujos/03-crear-tarea.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    S[/"Tarea<br/>título e importancia<br/>categoría y satisfacción si es media o alta<br/>quizá día, hora, duración o límite"/]
+    T0{"T0 · ¿Tiene día?"}
+    Q{"«¿Para cuándo?»"}
+    T1{"T1 · ¿Tiene hora?"}
+    T2{"T2 · «¿En qué jornada?»<br/>solo las que quedan"}
+    T3{"T3 · «¿Se puede hacer antes<br/>o después de ese día?»"}
+    UL(["U · de hoy hasta el límite"])
+    UW(["U · de hoy al domingo"])
+    SF(["Se guarda sin día<br/>lista «Sin fecha» del inicio"])
+    R(["R · revisar esa hora"])
+    NQ["«Hoy ya no te quedan horas despierto.<br/>¿Otro día?»"]
+    UJ(["U · ese día, esa jornada"])
+    UD(["U · ese día, todas las jornadas"])
+    FIJ["Queda fija en ese día"]
+    UA(["U · de hoy a ese día"])
+    UB(["U · ese día y los dos siguientes"])
+    S --> T0
+    T0 -->|"No, pero tiene fecha límite"| UL
+    T0 -->|"No"| Q
+    T0 -->|"Sí"| T1
+    Q -->|"Hoy · Mañana · Elegir día"| T1
+    Q -->|"Esta semana"| UW
+    Q -->|"Sin fecha"| SF
+    T1 -->|"Sí"| R
+    T1 -->|"No, y es hoy o mañana"| T2
+    T1 -->|"No, y es un día lejano"| T3
+    T2 -->|"No queda ninguna"| NQ --> Q
+    T2 -->|"Mañana · Tarde · Noche"| UJ
+    T2 -->|"Que Moody elija"| UD
+    T3 -->|"Solo ese día"| FIJ --> T2
+    T3 -->|"Antes o ese día"| UA
+    T3 -->|"Ese día o después"| UB
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class S inicio
+    class T0,Q,T1,T2,T3 pregunta
+    class UL,UW,SF,R,UJ,UD,UA,UB fin
+    class NQ,FIJ paso
 ```
 
-```text
-U  Ubicaciones (datos: tarea, días posibles, quizá una jornada)
-│
-◆ ¿Hay huecos donde quepa?
-├── No, y había una jornada pedida:
-│     ◆ ¿Cabe en otra jornada de ese día?
-│     ├── Sí → «En la tarde no te queda espacio; en la noche sí (7:00–9:00).»
-│     │        y muestra esa
-│     └── No → «…no te queda espacio, ni en otra jornada de ese día.» → [Otro día] → T0
-├── No, sin jornada pedida → «No encuentro espacio en esos días.» → [Otro día] → T0
-└── Sí → hasta 3 ubicaciones en el mini calendario; la mejor brilla
-      │   · un solo día: todas de ese día
-      │   · varios días: nunca dos de la misma jornada del mismo día
-      │   · si la jornada pedida tiene hueco pero otra es 10 puntos o más mejor:
-      │     «…Aunque te recomendaría la noche: …» y la muestra también
-      │
-      ◆ Toca una → ve su porqué (hechos y criterios que distinguen;
-      │            los iguales se agrupan en una línea)
-      ├── [Prefiero otro día] → T0
-      └── [Elegir este lugar]
-            ◆ «¿A qué hora? Tienes libre de 3:00 a 5:30.» (rueda)
-            ├── [Sin hora] → ■ se guarda ese día, sin hora
-            └── [Una hora] → R, viniendo de una ubicación
+</details>
+
+![Ubicaciones (U)](flujos/04-ubicaciones.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    S[/"U · Ubicaciones<br/>tarea, días posibles, quizá una jornada"/]
+    H{"¿Hay huecos donde quepa?"}
+    OJ{"¿Cabe en otra jornada<br/>de ese día?"}
+    OJS["«En la tarde no te queda espacio,<br/>en la noche sí» y la muestra"]
+    OD["«…ni en otra jornada de ese día»"]
+    NE["«No encuentro espacio en esos días»"]
+    OT(["Otro día · vuelve a T0"])
+    MC["Hasta 3 ubicaciones en el mini calendario<br/>la mejor brilla<br/>un día: todas de ese día<br/>varios días: nunca dos de la misma jornada"]
+    REC{"¿Pidió jornada y otra<br/>es 10 puntos o más mejor?"}
+    AV["«Aunque te recomendaría la noche…»<br/>y la muestra también"]
+    TOCA{"Toca una: ve su porqué<br/>los criterios iguales van en una línea"}
+    HORA{"«¿A qué hora?»<br/>rueda dentro del hueco"}
+    SH(["Se guarda ese día, sin hora"])
+    R(["R · revisar esa hora<br/>viniendo de una ubicación"])
+    S --> H
+    H -->|"No, con jornada pedida"| OJ
+    OJ -->|"Sí"| OJS --> TOCA
+    OJ -->|"No"| OD --> OT
+    H -->|"No, sin jornada pedida"| NE --> OT
+    H -->|"Sí"| MC --> REC
+    REC -->|"Sí"| AV --> TOCA
+    REC -->|"No"| TOCA
+    TOCA -->|"Prefiero otro día"| OT
+    TOCA -->|"Elegir este lugar"| HORA
+    HORA -->|"Sin hora"| SH
+    HORA -->|"Una hora"| R
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class S inicio
+    class H,OJ,REC,TOCA,HORA pregunta
+    class OT,SH,R fin
+    class OJS,OD,NE,MC,AV paso
 ```
 
-```text
-R  Revisar una hora (datos: día, hora; duración o tamaño nominal)
-│
-◆ ¿Qué hay a esa hora?
-├── Libre
-│   ├── Venía de una ubicación propuesta → ■ se guarda sin volver a preguntar
-│   │                                       (origen: «Lo recomendó MoodyDo»)
-│   └── La hora la dio la persona:
-│         «Está libre. Antes tienes «X» a las 8:00 y después «Y» a las 2:00.»
-│         ◆ ¿Es de importancia alta y ese día hay una jornada 10 puntos o más mejor?
-│         ├── No  → [Guardar] → ■ (origen: «Lo elegiste tú»)
-│         └── Sí  → «Es importante: te recomendaría la mañana, antes de «Clase».»
-│                   ├── [Así está bien] → ■
-│                   └── [Ver otra jornada] → T2 con ese día
-├── Se cruza con actividades → «A esa hora ya tienes: «Clase» (2:00), …»
-│     ├── [Guardar de todas formas] → ■ conviven
-│     ├── [Mover una de ellas] → ver «Mover otra actividad» en 8.1.3
-│     │     (solo si alguna de ellas no es un evento fijo)
-│     └── [Otro momento] → T0 (conserva la duración)
-├── Cae en una rutina → «A esa hora tienes tu rutina «Almuerzo».»
-│     ├── [Guardar de todas formas] → ■ queda en el registro de fuera de horario
-│     └── [Otro momento] → T0
-└── Cae en horas de sueño → «Es tu horario de sueño.»
-      ├── [Guardar de todas formas] → ■ queda en el registro de fuera de horario
-      └── [Otro momento] → T0
+</details>
+
+![Revisar una hora (R)](flujos/05-revisar-hora.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    S[/"R · Revisar una hora<br/>día, hora y duración o tamaño nominal"/]
+    C{"¿Qué hay a esa hora?"}
+    L{"¿Viene de una<br/>ubicación propuesta?"}
+    G1(["Se guarda sin volver a preguntar<br/>«Lo recomendó MoodyDo»"])
+    LB["«Está libre» con lo de antes y después"]
+    IMP{"¿Tarea de importancia alta y otra<br/>jornada 10 puntos o más mejor ese día?"}
+    G2(["Se guarda<br/>«Lo elegiste tú»"])
+    CON{"«Es importante:<br/>te recomendaría la mañana…»"}
+    T2(["T2 con ese día"])
+    X{"«A esa hora ya tienes: …»"}
+    G3(["Se guardan las dos: conviven"])
+    M(["M · mover otra actividad"])
+    T0(["T0 · conserva la duración"])
+    RS{"«A esa hora tienes tu rutina…»<br/>o «Es tu horario de sueño»"}
+    G4(["Se guarda y queda en el<br/>registro de fuera de horario"])
+    S --> C
+    C -->|"Libre"| L
+    L -->|"Sí"| G1
+    L -->|"No"| LB --> IMP
+    IMP -->|"No"| G2
+    IMP -->|"Sí"| CON
+    CON -->|"Así está bien"| G2
+    CON -->|"Ver otra jornada"| T2
+    C -->|"Se cruza con actividades"| X
+    X -->|"Guardar de todas formas"| G3
+    X -->|"Mover una de ellas<br/>si alguna no es evento fijo"| M
+    X -->|"Otro momento"| T0
+    C -->|"Rutina o sueño"| RS
+    RS -->|"Guardar de todas formas"| G4
+    RS -->|"Otro momento"| T0
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class S inicio
+    class C,L,IMP,CON,X,RS pregunta
+    class G1,G2,T2,G3,M,T0,G4 fin
+    class LB paso
 ```
+
+</details>
 
 **Qué se guarda al final de una tarea:**
 
@@ -735,36 +836,71 @@ Después de guardar, se abre el detalle de la actividad recién creada y la hoja
 
 Un evento siempre llega a la conversación **con día, inicio y fin**, porque la barra los exige (o con «todo el día»). Las preguntas de día y horas solo aparecen al reprogramar o al buscar otro momento.
 
-```text
-Evento (datos: título, categoría, importancia, satisfacción, día, inicio y fin
-        o «todo el día»; queda fijo por defecto)
-│
-◆ ¿Es de todo el día?
-├── Sí → ■ se guarda ese día y bloquea el día completo
-└── No → ◆ E2 Revisar el rango (como R, sin el consejo de otra jornada,
-          que solo se da a tareas de importancia alta)
-          ├── Libre → «Está libre.» + lo de antes y después → [Guardar] → ■
-          ├── Se cruza con actividades, o cae en rutina o sueño
-          │     ├── [Guardar de todas formas] → ■ conviven
-          │     ├── [Mover una de ellas] → «¿Cuál quieres mover?» → M
-          │     │     (solo si se cruza con algo que no es un evento fijo)
-          │     └── [Otro momento] → «¿Qué día es?» (Hoy, Mañana, Elegir día)
-          │           → «¿A qué hora empieza y termina?» (ruedas de inicio y fin)
-          │           → [Revisar] → E2
+![Crear un evento (E2)](flujos/06-crear-evento.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    S[/"Evento<br/>categoría, importancia, satisfacción<br/>día, inicio y fin o todo el día<br/>fijo por defecto"/]
+    AD{"¿Es de todo el día?"}
+    G1(["Se guarda y bloquea el día"])
+    E2{"E2 · Revisar el rango<br/>sin el consejo de otra jornada"}
+    L["«Está libre» con lo de antes y después"]
+    G2(["Se guarda"])
+    X{"Avisa qué hay:<br/>cruce, rutina o sueño"}
+    G3(["Se guarda: conviven"])
+    M(["M · mover otra actividad"])
+    D["«¿Qué día es?»<br/>Hoy · Mañana · Elegir día"]
+    TI["«¿A qué hora empieza y termina?»<br/>ruedas de inicio y fin"]
+    S --> AD
+    AD -->|"Sí"| G1
+    AD -->|"No"| E2
+    E2 -->|"Libre"| L -->|"Guardar"| G2
+    E2 -->|"No está libre"| X
+    X -->|"Guardar de todas formas"| G3
+    X -->|"Mover una de ellas<br/>si se cruza con algo que no es evento fijo"| M
+    X -->|"Otro momento"| D --> TI -->|"Revisar"| E2
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class S inicio
+    class AD,E2,X pregunta
+    class G1,G2,G3,M fin
+    class L,D,TI paso
 ```
 
-```text
-M  Mover otra actividad (datos: el evento nuevo con su hora, la actividad a mover)
-│
-◆ «¿Qué día te gustaría mover «Gimnasio»?» (Hoy, Mañana, Elegir día;
-│   «Esta semana» solo si la que se mueve es tarea; nunca «Sin fecha»)
-│
-├── La que se mueve es una tarea → T1 con ese día (jornada, ubicaciones, hora, revisión)
-└── La que se mueve es un evento → ruedas de inicio y fin → E2
-│
-■ Se guardan las dos: primero la que se movió, luego el evento nuevo a su hora.
-  La que se movió cuenta como reprogramada.
+</details>
+
+![Mover otra actividad (M)](flujos/07-mover-otra.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    S[/"M · Mover otra actividad<br/>el evento nuevo con su hora<br/>y la actividad que se mueve"/]
+    D["«¿Qué día te gustaría mover X?»<br/>Hoy · Mañana · Elegir día<br/>Esta semana solo si es tarea<br/>nunca Sin fecha"]
+    K{"¿Qué se mueve?"}
+    T1["T1 con ese día<br/>jornada, ubicación, hora y revisión"]
+    TI["Ruedas de inicio y fin · E2"]
+    F(["Se guardan las dos:<br/>primero la que se movió<br/>luego el evento nuevo a su hora<br/>la que se movió cuenta como reprogramada"])
+    S --> D --> K
+    K -->|"Una tarea"| T1 --> F
+    K -->|"Un evento"| TI --> F
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class S inicio
+    class K pregunta
+    class F fin
+    class D,T1,TI paso
 ```
+
+</details>
 
 > «Mover una de ellas» solo aparece si alguna de las actividades que se cruzan **no** es un evento fijo. Un evento fijo nunca se mueve sin que antes se le quite esa condición (ver 8.3).
 
@@ -784,41 +920,44 @@ M  Mover otra actividad (datos: el evento nuevo con su hora, la actividad a move
 
 ### 8.2 Completar una actividad
 
-```text
-Toca el círculo de la tarjeta, o [Completar] / [Asistí] en el detalle
-│
-◆ ¿Está atrasada? (ver 8.4)
-├── Sí → ver 8.4 (primero se aclara qué pasó con ella)
-└── No
-    │
-    ■ Se marca completada al instante (sonido y animación)
-    │
-    ◆ Ventana «¿Cómo te fue?» (no se cierra tocando afuera)
-    │   (datos: tipo, duración prevista, energía de ahora)
-    │   · tres caritas: [Superfeliz] [Normal] [Aburrida] (hay que elegir una)
-    │   · rueda «¿Cuánto te tomó?»: empieza en «No sé»; de 5 en 5 hasta 55 min,
-    │     de 15 en 15 hasta 2 h, luego 2 h 30, 3 h y por horas hasta 15 h
-    │   · «Terminada» muestra el gasto en palabras y cambia en vivo
-    │
-    ├── [No he terminado] / [No asistí] → ■ vuelve a quedar pendiente; no se registra nada
-    └── [Terminada] (solo con una carita elegida)
-          │
-          ■ Se guarda en la actividad:
-          │   · cómo terminó (la carita) y su satisfacción real (5, 3 o 1)
-          │   · el tiempo real (si no eligió «No sé»)
-          │   · la energía antes y después
-          ■ Gasto de energía = base × carita
-          │   · tarea: 3 %
-          │   · evento: 6 % + 2 % por hora de duración (máx. 16 %)
-          │   · superfeliz ×1; normal ×1,25; aburrida ×1,5
-          ■ La memoria de la categoría suma (ver tabla)
-          ■ La hoja dice «¡Bien hecho!» (o «¡Qué bien que fuiste!»); el gasto
-          │  vuela al anillo de energía, que crece, brilla y baja
-          │
-          ◆ ¿Faltan 3 h o menos para dormir, la energía es baja y queda algo hoy?
-          ├── Sí → ver 8.7
-          └── No → ■
+![Completar una actividad](flujos/08-completar.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Toca el círculo de la tarjeta<br/>o Completar / Asistí en el detalle"/]
+    AT{"¿Está atrasada?"}
+    AR(["Ver 8.4"])
+    MD["Se marca completada al instante<br/>sonido y animación"]
+    V{"Ventana «¿Cómo te fue?»<br/>tres caritas: Superfeliz · Normal · Aburrida<br/>rueda del tiempo real desde «No sé»<br/>no se cierra tocando afuera"}
+    PE(["Vuelve a quedar pendiente<br/>no se registra nada"])
+    GU["Se guarda en la actividad:<br/>la carita y su satisfacción real 5 · 3 · 1<br/>el tiempo real, salvo «No sé»<br/>la energía antes y después"]
+    GA["Gasto = base × carita<br/>tarea 3 % · evento 6 % + 2 % por hora, máx. 16 %<br/>superfeliz ×1 · normal ×1,25 · aburrida ×1,5"]
+    ME["La memoria de la categoría suma<br/>ver la tabla de abajo"]
+    AN["«¡Bien hecho!» y el gasto vuela<br/>al anillo de energía"]
+    BE{"¿Faltan 3 h o menos para dormir,<br/>la energía es baja y queda algo hoy?"}
+    E87(["Ver 8.7"])
+    FIN(["Fin"])
+    A --> AT
+    AT -->|"Sí"| AR
+    AT -->|"No"| MD --> V
+    V -->|"No he terminado / No asistí"| PE
+    V -->|"Terminada, con una carita elegida"| GU --> GA --> ME --> AN --> BE
+    BE -->|"Sí"| E87
+    BE -->|"No"| FIN
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class AT,V,BE pregunta
+    class AR,PE,E87,FIN fin
+    class MD,GU,GA,ME,AN paso
 ```
+
+</details>
 
 **Qué aprende la memoria de la categoría al completar:**
 
@@ -854,34 +993,48 @@ Toca el círculo de la tarjeta, o [Completar] / [Asistí] en el detalle
 
 ### 8.3 Reprogramar
 
-```text
-Detalle de la actividad → [Reprogramar]
-(solo si está activa o si quedó como no realizada)
-│
-◆ ¿Es fija? (los eventos lo son por defecto, y las tareas con «Solo ese día»)
-├── Sí → «Es fija. «Clase» no se puede mover. ¿Quieres quitarle esa condición?»
-│     ├── [Dejarla como está] → ■ no cambia nada
-│     └── [Permitir moverla] → sigue (pasa a flexible)
-└── No → sigue
-│
-◆ La conversación empieza **desde cero**: se olvida el día y la hora actuales
-│   (la duración se conserva)
-├── Tarea → T0 «¿Para cuándo?» (Hoy, Mañana, Esta semana, Elegir día, Sin fecha)
-└── Evento → «¿Qué día es?» → ruedas de inicio y fin (el fin conserva la duración) → E2
-│
-◆ Al proponer lugares, **el lugar donde ya estaba no se vuelve a ofrecer**
-│   (si el hueco empezaba ahí, se corre para después de su horario actual)
-│
-■ Al guardar:
-│   · se recuerda su horario original
-│   · cuenta como **reprogramada** en la memoria de la categoría (si no estaba atrasada)
-│   ◆ ¿El espacio que dejó libre le sirve a otra tarea?
-│     (una tarea flexible, con duración, de importancia media o alta o con límite,
-│      que está más tarde o sin hora y cabe ahí; el espacio debe ser futuro)
-│     ├── Sí → «Te quedó un espacio libre…» → [Adelantarla] / [Ahora no]
-│     └── No → ■
-└── Si se cierra la conversación → no cambia nada
+![Reprogramar](flujos/09-reprogramar.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Detalle → Reprogramar<br/>si está activa o quedó no realizada"/]
+    FX{"¿Es fija?<br/>eventos por defecto y tareas «Solo ese día»"}
+    Q{"«Es fija. ¿Quieres quitarle<br/>esa condición?»"}
+    NC(["No cambia nada"])
+    ST["Empieza desde cero:<br/>olvida el día y la hora, conserva la duración"]
+    TY{"¿Tipo?"}
+    T0["T0 · «¿Para cuándo?»<br/>Hoy · Mañana · Esta semana · Elegir día · Sin fecha"]
+    ED["«¿Qué día es?» · ruedas de inicio y fin · E2"]
+    EX{"Propone lugares<br/>nunca el lugar donde ya estaba"}
+    SV["Guarda el horario original<br/>cuenta como reprogramada<br/>si no estaba atrasada"]
+    FR{"¿El espacio que dejó libre le sirve a otra tarea?<br/>flexible, con duración, media o alta o con límite,<br/>más tarde o sin hora, y el espacio es futuro"}
+    AD(["«Te quedó un espacio libre…»<br/>Adelantarla · Ahora no"])
+    FIN(["Fin"])
+    A --> FX
+    FX -->|"Sí"| Q
+    Q -->|"Dejarla como está"| NC
+    Q -->|"Permitir moverla"| ST
+    FX -->|"No"| ST --> TY
+    TY -->|"Tarea"| T0 --> EX
+    TY -->|"Evento"| ED --> EX
+    EX -->|"Cierra con la X"| NC
+    EX -->|"Guarda"| SV --> FR
+    FR -->|"Sí"| AD
+    FR -->|"No"| FIN
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class FX,Q,TY,EX,FR pregunta
+    class NC,AD,FIN fin
+    class ST,T0,ED,SV paso
 ```
+
+</details>
 
 **Editar el día o la hora en el detalle** también pasa por el algoritmo: al guardar los cambios se abre la conversación con el nuevo horario (si tiene hora, va directo a revisarla, R).
 
@@ -902,22 +1055,36 @@ Detalle de la actividad → [Reprogramar]
 
 **Cuándo una actividad está atrasada.** Desde el **día siguiente** a su fin previsto (o a su día, si no tiene hora), o al día siguiente de su fecha límite. Aparecen en «Por resolver» del inicio, y la hoja lo dice en un globo fijo.
 
-```text
-Completar una actividad atrasada
-│
-◆ «¿Llegaste a realizarla?»
-├── [Sí, la hice, pero olvidé marcarla]
-│     ■ Completada; la hora de terminado es su fin previsto (o su límite)
-│     ■ La memoria la suma como completada (sin ventana de caritas)
-├── [No la hice, quiero reagendarla]
-│     → la conversación de reprogramar (8.3)
-│     ├── Elige un lugar y guarda → ■ queda como **no realizada** en la memoria
-│     │                              y vuelve a estar activa en su nuevo horario
-│     └── Cierra sin elegir → vuelve la pregunta «¿Llegaste a realizarla?»
-│                              (nada cambió)
-└── [Ya no necesito hacerla, quiero cancelarla]
-      ■ Cancelada; la memoria la suma como cancelada
+![Actividades atrasadas](flujos/10-atrasadas.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Completar una actividad atrasada<br/>desde el día siguiente a su fin o a su límite"/]
+    Q{"«¿Llegaste a realizarla?»"}
+    D(["Completada, con su fin previsto como hora<br/>la memoria la suma, sin caritas"])
+    R["Conversación de reprogramar · 8.3"]
+    ND(["Queda como no realizada en la memoria<br/>y activa en su nuevo horario"])
+    CN(["Cancelada<br/>la memoria la suma como cancelada"])
+    A --> Q
+    Q -->|"Sí, la hice, pero olvidé marcarla"| D
+    Q -->|"No la hice, quiero reagendarla"| R
+    R -->|"Elige un lugar y guarda"| ND
+    R -->|"Cierra sin elegir"| Q
+    Q -->|"Ya no necesito hacerla"| CN
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class Q pregunta
+    class D,ND,CN fin
+    class R paso
 ```
+
+</details>
 
 **Casos de prueba:**
 
@@ -950,15 +1117,33 @@ Estas reglas actúan dentro de todos los árboles anteriores. Sirven para compro
 
 ### 8.6 Convertir una nota en tarea
 
-```text
-Detalle de la nota → [Planificar]
-│
-◆ ¿Tiene lo necesario para una tarea? (una nota no trae importancia)
-├── No → dice lo que falta («Elige la prioridad.») y resalta el círculo
-│        → la persona lo completa en el mismo detalle → [Planificar] de nuevo
-└── Sí → la conversación de una tarea sin día: T0 «¿Para cuándo?» (8.1.2)
-          → ■ deja de ser nota y queda como tarea
+![Convertir una nota en tarea](flujos/11-nota-a-tarea.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Detalle de la nota → Planificar"/]
+    V{"¿Tiene lo necesario para una tarea?<br/>una nota no trae importancia"}
+    F["Dice lo que falta: «Elige la prioridad.»<br/>y resalta el círculo"]
+    E["Lo completa en el mismo detalle"]
+    T0["Conversación de una tarea sin día · T0"]
+    G(["Deja de ser nota y queda como tarea"])
+    A --> V
+    V -->|"No"| F --> E --> A
+    V -->|"Sí"| T0 --> G
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class V pregunta
+    class G fin
+    class F,E,T0 paso
 ```
+
+</details>
 
 | # | Qué hacer | Qué debe pasar |
 | --- | --- | --- |
@@ -970,23 +1155,36 @@ Detalle de la nota → [Planificar]
 
 ### 8.7 Poca energía cerca de la hora de dormir
 
-```text
-Se revisa al abrir la app y después de completar algo
-│
-◆ ¿Se cumplen las cuatro condiciones?
-│   1. faltan 3 horas o menos para dormir
-│   2. la energía está por debajo de 25 % (baja o muy baja)
-│   3. queda hoy al menos una actividad pendiente que no es fija
-│   4. hoy no se ha ofrecido todavía
-├── No → no dice nada
-└── Sí → «Te queda poca energía. ¿Movemos algo para mañana y descansas?»
-          «Tu energía es baja (14 %) y aún tienes «Repasar».»
-          (sugiere la pendiente de mayor importancia)
-          ├── [Tomar un descanso] → abre el panel de energía
-          │                         (registrar un descanso suma 8 % cada 30 min)
-          ├── [Mover «Repasar»] → la conversación, desde «¿Para cuándo?»
-          └── [Sigo como voy] → ■ no cambia nada
+![Poca energía cerca de dormir](flujos/12-energia-baja.svg)
+
+<details>
+<summary>Fuente del diagrama (Mermaid)</summary>
+
+```mermaid
+flowchart TD
+    A[/"Al abrir la app<br/>y después de completar algo"/]
+    C{"¿Se cumplen las cuatro?<br/>1 · faltan 3 h o menos para dormir<br/>2 · energía por debajo de 25 %<br/>3 · queda algo de hoy que no es fijo<br/>4 · hoy no se ha ofrecido"}
+    N(["No dice nada"])
+    M{"«Te queda poca energía. ¿Movemos algo<br/>para mañana y descansas?»<br/>sugiere la pendiente más importante"}
+    P(["Abre el panel de energía<br/>un descanso suma 8 % cada 30 min"])
+    T0(["La conversación desde «¿Para cuándo?»"])
+    S(["No cambia nada"])
+    A --> C
+    C -->|"No"| N
+    C -->|"Sí"| M
+    M -->|"Tomar un descanso"| P
+    M -->|"Mover la pendiente"| T0
+    M -->|"Sigo como voy"| S
+    classDef inicio fill:#E8F0FF,stroke:#1E6BFF,color:#0B1B3F
+    classDef pregunta fill:#FFF6E0,stroke:#E09A00,color:#3A2A00
+    classDef fin fill:#E3F8EE,stroke:#0A9E64,color:#06331F
+    classDef paso fill:#FFFFFF,stroke:#98A2B3,color:#1F2937
+    class A inicio
+    class C,M pregunta
+    class N,P,T0,S fin
 ```
+
+</details>
 
 | # | Preparar | Qué debe pasar |
 | --- | --- | --- |
