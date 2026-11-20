@@ -5,6 +5,7 @@ Este documento explica cómo decide MoodyDo dónde ubicar una actividad. Cubre:
 - qué tipo de algoritmo es;
 - por qué se eligió ese diseño, a partir del anteproyecto;
 - cómo funciona cada parte del flujo, con ejemplos.
+- **árboles de flujo** para crear, completar, reprogramar y resolver atrasadas, con casos para probarlos en la app (sección 8).
 
 No contiene código. Los números que aparecen son los que usa la aplicación. Los puntajes del caso completo se redondearon para que se lean con facilidad.
 
@@ -119,7 +120,7 @@ La **duración de una tarea es opcional y no se inventa**. Muchas veces no se sa
 
 - **Si la persona pidió una hora** («a las 9»), la tarea se guarda a esa hora y sin duración. En el día aparece como un recuadro en ese momento.
 - **Si no pidió hora**, para buscar un hueco hace falta un tamaño. Se usa uno nominal: el promedio real de la categoría si hay 3 o más actividades terminadas, o 30 minutos si no. Ese tamaño **solo sirve para buscar**: la tarea se guarda sin duración.
-- **Al completarla**, se pregunta de forma opcional cuánto tomó; la rueda empieza en «No sé», y con «No sé» el dato no se registra. Con esas respuestas la memoria aprende el promedio de la categoría.
+- **Al completarla**, se pregunta de forma opcional cuánto tomó; la rueda empieza en «No sé», y con «No sé» el dato no se registra. Si la tarea tenía una duración estimada, el tiempo real se compara con ella y la memoria aprende el promedio de la categoría. Si se creó sin duración, el tiempo real se guarda en la tarea, pero no entra en ese promedio.
 - Una tarea sin duración no bloquea a otras actividades, porque no se sabe cuánto ocupa.
 
 En los eventos sí hace falta saber a qué hora terminan.
@@ -204,6 +205,8 @@ En los eventos sí hace falta saber a qué hora terminan.
 La satisfacción y el equilibrio entre categorías siguen en el puntaje con poco peso: desempatan.
 
 #### Los eventos (tienen inicio y fin)
+
+Al crear un evento, la barra ya exige el día, el inicio y el fin (o «todo el día»), así que los pasos 1 y 2 solo aparecen al reprogramarlo o al buscarle «otro momento».
 
 1. **¿Tiene día?** Si no, pregunta «¿Qué día es?».
 2. **¿Tiene inicio y fin?** Si no, los pide con dos ruedas.
@@ -517,3 +520,491 @@ La **calidad de planificación** se dice en palabras: muy bien desde 85 %, bien 
 - **Las duraciones estimadas** son una referencia hasta que hay al menos tres actividades terminadas por categoría.
 - **No conoce compromisos externos** que no se hayan escrito en la aplicación. El anteproyecto excluye la integración con otros calendarios.
 - **El intérprete de texto** entiende las formas más comunes del español para fechas, horas y duraciones, no todas.
+
+---
+
+## 8. Árboles de flujo para probar en la app
+
+Esta sección sirve para **validar a mano** que la app hace lo que el algoritmo promete. Cada árbol parte de una acción de la persona y recorre todas las ramas posibles, con:
+
+- **los datos que se tienen** al llegar a cada paso;
+- **lo que se pregunta** y las respuestas posibles;
+- **lo que se guarda** al final, y lo que aprende la memoria.
+
+Al final de cada árbol hay una tabla de **casos de prueba**: qué preparar, qué hacer y qué debe pasar. Los árboles describen el comportamiento real de esta versión, no el ideal; donde algo es una limitación conocida, se dice.
+
+### 8.0 Cómo leer los árboles
+
+| Signo | Significado |
+| --- | --- |
+| `◆` | MoodyDo pregunta o revisa algo |
+| `[Botón]` | Lo que la persona toca |
+| `→` | A dónde lleva |
+| `■` | Final: se guarda o se cierra |
+| `(datos: …)` | Lo que ya se sabe en ese punto |
+
+**Reglas que valen en todos los árboles:**
+
+- **Nada se guarda** hasta el último paso. La **X** de la conversación la cierra y la barra conserva el texto y los círculos tal como estaban.
+- **Atrás** vuelve a la pregunta anterior, con la respuesta que se había dado.
+- **Las jornadas** dependen del sueño de la persona: mañana desde que se levanta hasta las 12:00, tarde de 12:00 a 6:00 p. m., noche de 6:00 p. m. hasta que se acuesta. Solo se ofrecen las que **aún no han pasado** y en las que quedan al menos 15 minutos.
+- **Un hueco** sirve si cabe la actividad: con su duración, o con un tamaño nominal si no la tiene (el promedio real de la categoría con 3 o más muestras, o 30 minutos). El tamaño nominal solo sirve para buscar; la tarea se guarda sin duración.
+- **Se busca como máximo 14 días** hacia adelante.
+
+**Perfil sugerido para probar.** Así los resultados se pueden predecir:
+
+- Sueño: se acuesta entre 10:30 y 11:30 p. m. y se levanta entre 6:00 y 7:00 a. m. (mitades: 11:00 p. m. y 6:30 a. m.).
+- Franja productiva: la mañana.
+- Una rutina: almuerzo de lunes a viernes, 12:00 a 1:00 p. m.
+- En la agenda de mañana: un evento fijo «Clase» de 2:00 a 4:00 p. m.
+
+---
+
+### 8.1 Crear una actividad
+
+#### Paso 1: la barra (antes de hablar con el algoritmo)
+
+```text
+Escribe en la barra
+│
+◆ ¿Qué tipo? (botón de la izquierda)
+├── Nota ─────────► ver 8.1.1
+├── Tarea ────────► ver 8.1.2
+└── Evento ───────► ver 8.1.3
+```
+
+Mientras escribe, la barra entiende el texto (ver 3.1):
+
+| Escribe | Queda | Observación |
+| --- | --- | --- |
+| «mañana», «el viernes», «el 20» | Día | Se ve en el círculo de fecha |
+| «a las 9» | Hora | Sin día escrito, la hora queda **sin día**: la conversación preguntará el día |
+| «a las 9» escrito después de las 9 a. m. de hoy | 9:00 **p. m.** | Solo si es hoy y la de la noche aún no pasó |
+| «de 6 a 11» escrito a las 3 p. m. | 6:00 a 11:00 **p. m.** | Lo mismo para los rangos |
+| «durante 2 horas» | Duración | |
+| «antes del viernes» | Fecha límite (solo tareas) | Se ve como etiqueta, porque no tiene círculo |
+
+**Requisitos al tocar Guardar.** Si falta algo, la barra no abre la conversación: dice «Todavía necesitas indicar …» y resalta en ámbar el círculo que falta.
+
+| Dato | Nota | Tarea de importancia **baja** | Tarea **media o alta** | Evento |
+| --- | --- | --- | --- | --- |
+| Título | Sí | Sí | Sí | Sí |
+| Importancia | — | Sí (empieza en media) | Sí | Sí |
+| Categoría | — | No | **Sí** | Sí |
+| Satisfacción | — | No | **Sí**, salvo «Deberes personales» | Sí |
+| Día | — | No (se pregunta) | No (se pregunta) | **Sí**, en la barra |
+| Inicio y fin | — | No | No | **Sí**, en la barra (o «todo el día») |
+| Duración | — | Opcional | Opcional | Sale de inicio y fin |
+| Energía | No se pide | No se pide | No se pide | No se pide |
+
+#### 8.1.1 Nota
+
+```text
+Nota (datos: título)
+│
+◆ ¿Tiene título?
+├── No → «Cuéntame qué quieres hacer.»
+└── Sí → ■ Se guarda como nota. No pasa por el algoritmo.
+          Se ve en el acceso «Notas» del inicio.
+```
+
+Una nota **no se completa ni se reprograma**: solo se puede convertir en tarea (ver 8.6).
+
+#### 8.1.2 Tarea
+
+```text
+Tarea (datos: título, importancia; categoría y satisfacción si es media o alta;
+       quizá día, hora, duración o fecha límite)
+│
+◆ T0 ¿Tiene día?
+├── No, pero tiene fecha límite («antes del viernes»)
+│     → busca ubicaciones de hoy hasta el límite ─────────────► U (varios días)
+├── No (con o sin hora)
+│     ◆ «¿Para cuándo?»
+│     ├── [Hoy] ──────────► T1 con hoy
+│     ├── [Mañana] ───────► T1 con mañana
+│     ├── [Esta semana] ──► U (de hoy al domingo)
+│     ├── [Elegir día] ───► calendario → T1 con ese día
+│     └── [Sin fecha] ────► ■ se guarda sin día; queda en «Sin fecha» del inicio
+└── Sí ───────────────────► T1
+│
+◆ T1 ¿Tiene hora?
+├── Sí ─────────────────────────────────────────────────────► R (revisar esa hora)
+├── No, y el día es hoy o mañana ──────────────────────────► T2
+└── No, y el día es más lejano ────────────────────────────► T3
+│
+◆ T2 «¿En qué jornada de hoy/de mañana?»
+│   (solo las jornadas que quedan; si no queda ninguna:
+│    «Hoy ya no te quedan horas despierto. ¿Otro día?» → T0)
+├── [Mañana · 6:30–12:00] ─┐
+├── [Tarde · 12:00–18:00] ─┼─► U (ese día, esa jornada)
+├── [Noche · 18:00–23:00] ─┘
+└── [Que Moody elija] ──────► U (ese día, todas las jornadas)
+│
+◆ T3 «¿Se puede hacer antes o después del martes?»
+├── [Solo ese día] ─────► queda **fija** en ese día → T2 con ese día
+├── [Antes o ese día] ──► U (de hoy al martes)
+└── [Ese día o después] ► U (del martes al jueves: ese día y dos más)
+```
+
+```text
+U  Ubicaciones (datos: tarea, días posibles, quizá una jornada)
+│
+◆ ¿Hay huecos donde quepa?
+├── No, y había una jornada pedida:
+│     ◆ ¿Cabe en otra jornada de ese día?
+│     ├── Sí → «En la tarde no te queda espacio; en la noche sí (7:00–9:00).»
+│     │        y muestra esa
+│     └── No → «…no te queda espacio, ni en otra jornada de ese día.» → [Otro día] → T0
+├── No, sin jornada pedida → «No encuentro espacio en esos días.» → [Otro día] → T0
+└── Sí → hasta 3 ubicaciones en el mini calendario; la mejor brilla
+      │   · un solo día: todas de ese día
+      │   · varios días: nunca dos de la misma jornada del mismo día
+      │   · si la jornada pedida tiene hueco pero otra es 10 puntos o más mejor:
+      │     «…Aunque te recomendaría la noche: …» y la muestra también
+      │
+      ◆ Toca una → ve su porqué (hechos y criterios que distinguen;
+      │            los iguales se agrupan en una línea)
+      ├── [Prefiero otro día] → T0
+      └── [Elegir este lugar]
+            ◆ «¿A qué hora? Tienes libre de 3:00 a 5:30.» (rueda)
+            ├── [Sin hora] → ■ se guarda ese día, sin hora
+            └── [Una hora] → R, viniendo de una ubicación
+```
+
+```text
+R  Revisar una hora (datos: día, hora; duración o tamaño nominal)
+│
+◆ ¿Qué hay a esa hora?
+├── Libre
+│   ├── Venía de una ubicación propuesta → ■ se guarda sin volver a preguntar
+│   │                                       (origen: «Lo recomendó MoodyDo»)
+│   └── La hora la dio la persona:
+│         «Está libre. Antes tienes «X» a las 8:00 y después «Y» a las 2:00.»
+│         ◆ ¿Es de importancia alta y ese día hay una jornada 10 puntos o más mejor?
+│         ├── No  → [Guardar] → ■ (origen: «Lo elegiste tú»)
+│         └── Sí  → «Es importante: te recomendaría la mañana, antes de «Clase».»
+│                   ├── [Así está bien] → ■
+│                   └── [Ver otra jornada] → T2 con ese día
+├── Se cruza con actividades → «A esa hora ya tienes: «Clase» (2:00), …»
+│     ├── [Guardar de todas formas] → ■ conviven
+│     ├── [Mover una de ellas] → ver «Mover otra actividad» en 8.1.3
+│     │     (solo si alguna de ellas no es un evento fijo)
+│     └── [Otro momento] → T0 (conserva la duración)
+├── Cae en una rutina → «A esa hora tienes tu rutina «Almuerzo».»
+│     ├── [Guardar de todas formas] → ■ queda en el registro de fuera de horario
+│     └── [Otro momento] → T0
+└── Cae en horas de sueño → «Es tu horario de sueño.»
+      ├── [Guardar de todas formas] → ■ queda en el registro de fuera de horario
+      └── [Otro momento] → T0
+```
+
+**Qué se guarda al final de una tarea:**
+
+- el día, y la hora si se eligió (una tarea **sin duración no bloquea** a las demás);
+- **fija** si respondió «Solo ese día»; si no, flexible;
+- el **origen**: «Lo recomendó MoodyDo» con su razón, o «Lo elegiste tú»;
+- en la memoria de la categoría: una **aceptación** si eligió un lugar propuesto. Si vio lugares propuestos y cerró sin elegir, un **rechazo**.
+
+Después de guardar, se abre el detalle de la actividad recién creada y la hoja dice «Listo: hoy a las 4:00».
+
+**Casos de prueba de tareas** (con el perfil sugerido; «ahora» es un lunes a las 3:00 p. m.):
+
+| # | Escribe | Qué hacer | Qué debe pasar |
+| --- | --- | --- | --- |
+| T-1 | «Comprar comida perro», importancia baja | Guardar | Pregunta «¿Para cuándo?» sin pedir categoría ni satisfacción |
+| T-2 | Lo mismo, importancia media | Guardar | «Todavía necesitas indicar la categoría y cómo te sientes con ella» |
+| T-3 | Tarea media de «Deberes personales» sin satisfacción | Guardar | No pide la satisfacción |
+| T-4 | «Estudiar» | [Sin fecha] | Se guarda y aparece en «Sin fecha» del inicio |
+| T-5 | «Estudiar hoy» | — | Pregunta la jornada y **no ofrece la mañana** (ya pasó) |
+| T-6 | «Estudiar hoy», a las 11:30 p. m. | — | «Hoy ya no te quedan horas despierto. ¿Otro día?» |
+| T-7 | «Estudiar mañana» | [Tarde] | Ubicaciones solo de la tarde de mañana, después de «Clase» o antes de ella |
+| T-8 | «Estudiar mañana» | [Que Moody elija] | Hasta 3 ubicaciones de mañana, en distintas jornadas o huecos |
+| T-9 | «Estudiar el viernes» | [Solo ese día] → jornada → hora | Se guarda fija el viernes |
+| T-10 | «Estudiar el viernes» | [Antes o ese día] | Ubicaciones de hoy al viernes, nunca dos en la misma jornada del mismo día |
+| T-11 | «Informe antes del jueves» | — | Sin preguntar el día, propone lugares de hoy al jueves |
+| T-12 | «Estudiar a las 9» | — | Pregunta el día primero; luego revisa las 9:00 |
+| T-13 | «Estudiar mañana a las 3», importancia media | — | «A esa hora ya tienes: «Clase» (2:00)» con las tres opciones |
+| T-14 | «Estudiar mañana a las 12:30» | — | «A esa hora tienes tu rutina «Almuerzo»» |
+| T-15 | «Estudiar mañana a las 5 a. m.» | — | «Es tu horario de sueño.» |
+| T-16 | Tarea de importancia **alta** «mañana a las 10 p. m.» | — | «Está libre» y, si la mañana es mucho mejor, «Es importante: te recomendaría…» |
+| T-17 | Cualquier tarea con lugares propuestos | Tocar una ubicación | Primero su porqué; los criterios iguales salen en una sola línea |
+| T-18 | Cualquiera | Avanzar dos pasos, [Atrás] y luego la X | Atrás vuelve a la pregunta anterior; la X deja la barra como estaba y no guarda nada |
+
+#### 8.1.3 Evento
+
+Un evento siempre llega a la conversación **con día, inicio y fin**, porque la barra los exige (o con «todo el día»). Las preguntas de día y horas solo aparecen al reprogramar o al buscar otro momento.
+
+```text
+Evento (datos: título, categoría, importancia, satisfacción, día, inicio y fin
+        o «todo el día»; queda fijo por defecto)
+│
+◆ ¿Es de todo el día?
+├── Sí → ■ se guarda ese día y bloquea el día completo
+└── No → ◆ E2 Revisar el rango (como R, sin el consejo de otra jornada,
+          que solo se da a tareas de importancia alta)
+          ├── Libre → «Está libre.» + lo de antes y después → [Guardar] → ■
+          ├── Se cruza con actividades, o cae en rutina o sueño
+          │     ├── [Guardar de todas formas] → ■ conviven
+          │     ├── [Mover una de ellas] → «¿Cuál quieres mover?» → M
+          │     │     (solo si se cruza con algo que no es un evento fijo)
+          │     └── [Otro momento] → «¿Qué día es?» (Hoy, Mañana, Elegir día)
+          │           → «¿A qué hora empieza y termina?» (ruedas de inicio y fin)
+          │           → [Revisar] → E2
+```
+
+```text
+M  Mover otra actividad (datos: el evento nuevo con su hora, la actividad a mover)
+│
+◆ «¿Qué día te gustaría mover «Gimnasio»?» (Hoy, Mañana, Elegir día;
+│   «Esta semana» solo si la que se mueve es tarea; nunca «Sin fecha»)
+│
+├── La que se mueve es una tarea → T1 con ese día (jornada, ubicaciones, hora, revisión)
+└── La que se mueve es un evento → ruedas de inicio y fin → E2
+│
+■ Se guardan las dos: primero la que se movió, luego el evento nuevo a su hora.
+  La que se movió cuenta como reprogramada.
+```
+
+> «Mover una de ellas» solo aparece si alguna de las actividades que se cruzan **no** es un evento fijo. Un evento fijo nunca se mueve sin que antes se le quite esa condición (ver 8.3).
+
+**Casos de prueba de eventos:**
+
+| # | Escribe | Qué hacer | Qué debe pasar |
+| --- | --- | --- | --- |
+| E-1 | «Reunión mañana» como evento | Guardar | «Todavía necesitas indicar … la hora de inicio y la hora de fin» |
+| E-2 | «Reunión mañana de 9 a 10» | — | «Está libre» con lo de antes y después y el día en el mini calendario |
+| E-3 | «Reunión mañana de 3 a 5» | [Guardar de todas formas] | Quedan «Clase» y «Reunión» a la vez |
+| E-4 | Lo mismo, con una tarea flexible a las 3 | [Mover una de ellas] → la tarea → [Mañana] → jornada → hora | Se guardan las dos; la tarea queda en el lugar nuevo |
+| E-5 | Igual que E-3 | [Otro momento] → [Mañana] → ruedas → [Revisar] | Revisa el nuevo rango |
+| E-6 | «Trabajar hoy de 6 a 11», escrito a las 3 p. m. | — | El círculo dice «Hoy 18:00–23:00» |
+| E-7 | Evento de todo el día | Guardar | Se guarda sin preguntar nada más |
+
+---
+
+### 8.2 Completar una actividad
+
+```text
+Toca el círculo de la tarjeta, o [Completar] / [Asistí] en el detalle
+│
+◆ ¿Está atrasada? (ver 8.4)
+├── Sí → ver 8.4 (primero se aclara qué pasó con ella)
+└── No
+    │
+    ■ Se marca completada al instante (sonido y animación)
+    │
+    ◆ Ventana «¿Cómo te fue?» (no se cierra tocando afuera)
+    │   (datos: tipo, duración prevista, energía de ahora)
+    │   · tres caritas: [Superfeliz] [Normal] [Aburrida] (hay que elegir una)
+    │   · rueda «¿Cuánto te tomó?»: empieza en «No sé»; de 5 en 5 hasta 55 min,
+    │     de 15 en 15 hasta 2 h, luego 2 h 30, 3 h y por horas hasta 15 h
+    │   · «Terminada» muestra el gasto en palabras y cambia en vivo
+    │
+    ├── [No he terminado] / [No asistí] → ■ vuelve a quedar pendiente; no se registra nada
+    └── [Terminada] (solo con una carita elegida)
+          │
+          ■ Se guarda en la actividad:
+          │   · cómo terminó (la carita) y su satisfacción real (5, 3 o 1)
+          │   · el tiempo real (si no eligió «No sé»)
+          │   · la energía antes y después
+          ■ Gasto de energía = base × carita
+          │   · tarea: 3 %
+          │   · evento: 6 % + 2 % por hora de duración (máx. 16 %)
+          │   · superfeliz ×1; normal ×1,25; aburrida ×1,5
+          ■ La memoria de la categoría suma (ver tabla)
+          ■ La hoja dice «¡Bien hecho!» (o «¡Qué bien que fuiste!»); el gasto
+          │  vuela al anillo de energía, que crece, brilla y baja
+          │
+          ◆ ¿Faltan 3 h o menos para dormir, la energía es baja y queda algo hoy?
+          ├── Sí → ver 8.7
+          └── No → ■
+```
+
+**Qué aprende la memoria de la categoría al completar:**
+
+| Dato | Cuándo se suma |
+| --- | --- |
+| Completadas | Siempre |
+| Completadas tarde | Si se terminó después de su límite, o más de 60 minutos después de su fin previsto |
+| Duración (estimada frente a real) | Solo si la tarea **tenía duración estimada** y se dio el tiempo real |
+| Minutos dedicados | El tiempo real, o el estimado si no se dio |
+| Cómo terminó | Una de: bien, igual, cansado |
+| Gasto de energía | Siempre; con 3 o más, el promedio pasa a ser el gasto esperado de la categoría |
+| Franja en que se hizo | La de la hora en que se completó, no la planificada |
+| Satisfacción | La que se indicó al crearla |
+
+**Reabrir.** Tocar de nuevo el círculo de algo completado lo deja pendiente y **resta** de la memoria lo que había sumado.
+
+**Una nota** no tiene botón de completar.
+
+**Casos de prueba:**
+
+| # | Qué hacer | Qué debe pasar |
+| --- | --- | --- |
+| C-1 | Completar una tarea | «Terminada» está apagado hasta elegir una carita |
+| C-2 | Elegir superfeliz y luego aburrida | El botón pasa de «⚡ Gasto leve» a «⚡ Gasto moderado» |
+| C-3 | Completar un evento de 1 h como «normal» | «⚡ Gasto alto»: (6 + 2) × 1,25 = 10 % |
+| C-3b | Completar un evento de 2 h como «normal» | «⚡ Gasto muy alto»: (6 + 4) × 1,25 = 12,5 % |
+| C-4 | Dejar la rueda en «No sé» | En el detalle no aparece tiempo real |
+| C-5 | [No he terminado] | La tarea vuelve a pendiente y no cuenta para la racha |
+| C-6 | Completar y volver a tocar el círculo | Vuelve a pendiente; en el Perfil la cifra baja |
+| C-7 | Abrir el panel de energía antes y después | «Hoy gastaste … en 1 actividad» y la energía bajó lo del gasto |
+
+---
+
+### 8.3 Reprogramar
+
+```text
+Detalle de la actividad → [Reprogramar]
+(solo si está activa o si quedó como no realizada)
+│
+◆ ¿Es fija? (los eventos lo son por defecto, y las tareas con «Solo ese día»)
+├── Sí → «Es fija. «Clase» no se puede mover. ¿Quieres quitarle esa condición?»
+│     ├── [Dejarla como está] → ■ no cambia nada
+│     └── [Permitir moverla] → sigue (pasa a flexible)
+└── No → sigue
+│
+◆ La conversación empieza **desde cero**: se olvida el día y la hora actuales
+│   (la duración se conserva)
+├── Tarea → T0 «¿Para cuándo?» (Hoy, Mañana, Esta semana, Elegir día, Sin fecha)
+└── Evento → «¿Qué día es?» → ruedas de inicio y fin (el fin conserva la duración) → E2
+│
+◆ Al proponer lugares, **el lugar donde ya estaba no se vuelve a ofrecer**
+│   (si el hueco empezaba ahí, se corre para después de su horario actual)
+│
+■ Al guardar:
+│   · se recuerda su horario original
+│   · cuenta como **reprogramada** en la memoria de la categoría (si no estaba atrasada)
+│   ◆ ¿El espacio que dejó libre le sirve a otra tarea?
+│     (una tarea flexible, con duración, de importancia media o alta o con límite,
+│      que está más tarde o sin hora y cabe ahí; el espacio debe ser futuro)
+│     ├── Sí → «Te quedó un espacio libre…» → [Adelantarla] / [Ahora no]
+│     └── No → ■
+└── Si se cierra la conversación → no cambia nada
+```
+
+**Editar el día o la hora en el detalle** también pasa por el algoritmo: al guardar los cambios se abre la conversación con el nuevo horario (si tiene hora, va directo a revisarla, R).
+
+**Casos de prueba:**
+
+| # | Qué hacer | Qué debe pasar |
+| --- | --- | --- |
+| P-1 | Reprogramar una tarea de hoy a las 4 | Pregunta «¿Para cuándo?»; en hoy, no vuelve a proponer las 4 |
+| P-2 | Reprogramar el evento «Clase» | Primero «Es fija…»; con [Dejarla como está] no cambia nada |
+| P-3 | Reprogramar una tarea que estaba temprano y había otra importante más tarde | Ofrece adelantar la otra al espacio libre |
+| P-4 | Reprogramar y cerrar con la X | Todo queda igual |
+| P-5 | Cambiar la hora en el detalle y guardar | Se abre la revisión de esa hora antes de guardar |
+| P-6 | Reprogramar dos veces la misma tarea de Estudio | En el Perfil, la categoría muestra 2 reprogramaciones |
+
+---
+
+### 8.4 Actividades atrasadas
+
+**Cuándo una actividad está atrasada.** Desde el **día siguiente** a su fin previsto (o a su día, si no tiene hora), o al día siguiente de su fecha límite. Aparecen en «Por resolver» del inicio, y la hoja lo dice en un globo fijo.
+
+```text
+Completar una actividad atrasada
+│
+◆ «¿Llegaste a realizarla?»
+├── [Sí, la hice, pero olvidé marcarla]
+│     ■ Completada; la hora de terminado es su fin previsto (o su límite)
+│     ■ La memoria la suma como completada (sin ventana de caritas)
+├── [No la hice, quiero reagendarla]
+│     → la conversación de reprogramar (8.3)
+│     ├── Elige un lugar y guarda → ■ queda como **no realizada** en la memoria
+│     │                              y vuelve a estar activa en su nuevo horario
+│     └── Cierra sin elegir → vuelve la pregunta «¿Llegaste a realizarla?»
+│                              (nada cambió)
+└── [Ya no necesito hacerla, quiero cancelarla]
+      ■ Cancelada; la memoria la suma como cancelada
+```
+
+**Casos de prueba:**
+
+| # | Preparar | Qué hacer | Qué debe pasar |
+| --- | --- | --- | --- |
+| A-1 | Una tarea de ayer sin completar | Abrir el inicio | Está en «Por resolver» y la hoja lo dice con un globo fijo |
+| A-2 | La misma | Completar → [Sí, la hice…] | Queda completada sin preguntar caritas |
+| A-3 | La misma | [No la hice…] → cerrar la conversación | Vuelve la pregunta; la tarea sigue igual |
+| A-4 | La misma | [No la hice…] → elegir lugar | Queda en su nuevo horario; el Perfil cuenta una no realizada |
+| A-5 | Una tarea de hoy a las 8 a. m., ya pasada | Completar | **No** es atrasada todavía: abre la ventana normal |
+
+---
+
+### 8.5 Lo que el algoritmo revisa siempre (restricciones)
+
+Estas reglas actúan dentro de todos los árboles anteriores. Sirven para comprobar que nunca se propone algo imposible:
+
+| Regla | Cómo comprobarla |
+| --- | --- |
+| Nunca propone en horas de sueño | Con el perfil sugerido, ninguna ubicación empieza antes de 6:30 a. m. ni termina después de 11:00 p. m. |
+| Nunca propone sobre una rutina | Ninguna ubicación de lunes a viernes cae entre 12:00 y 1:00 p. m. |
+| Nunca propone sobre algo con hora y duración | Ninguna ubicación se cruza con «Clase» |
+| Nunca propone en el pasado | A las 3:00 p. m., ninguna ubicación de hoy empieza antes |
+| Respeta la fecha límite | Con «antes del jueves», ninguna ubicación es del jueves en adelante |
+| Una tarea sin duración no bloquea | Otra actividad se puede ubicar justo después de su hora |
+| Lo fijo no se mueve solo | Ninguna acción cambia un evento fijo sin la pregunta «Es fija…» |
+| La persona puede saltarse lo anterior | «Guardar de todas formas» guarda en sueño, rutina o cruce, y queda registrado |
+
+---
+
+### 8.6 Convertir una nota en tarea
+
+```text
+Detalle de la nota → [Planificar]
+│
+◆ ¿Tiene lo necesario para una tarea? (una nota no trae importancia)
+├── No → dice lo que falta («Elige la prioridad.») y resalta el círculo
+│        → la persona lo completa en el mismo detalle → [Planificar] de nuevo
+└── Sí → la conversación de una tarea sin día: T0 «¿Para cuándo?» (8.1.2)
+          → ■ deja de ser nota y queda como tarea
+```
+
+| # | Qué hacer | Qué debe pasar |
+| --- | --- | --- |
+| N-1 | Crear la nota «Llamar a mamá» | No pregunta nada más; aparece en «Notas» |
+| N-2 | Abrirla y tocar [Planificar] | «Elige la prioridad.» |
+| N-3 | Elegir prioridad baja y [Planificar] | Pregunta «¿Para cuándo?» y al guardar ya no está en «Notas» |
+
+---
+
+### 8.7 Poca energía cerca de la hora de dormir
+
+```text
+Se revisa al abrir la app y después de completar algo
+│
+◆ ¿Se cumplen las cuatro condiciones?
+│   1. faltan 3 horas o menos para dormir
+│   2. la energía está por debajo de 25 % (baja o muy baja)
+│   3. queda hoy al menos una actividad pendiente que no es fija
+│   4. hoy no se ha ofrecido todavía
+├── No → no dice nada
+└── Sí → «Te queda poca energía. ¿Movemos algo para mañana y descansas?»
+          «Tu energía es baja (14 %) y aún tienes «Repasar».»
+          (sugiere la pendiente de mayor importancia)
+          ├── [Tomar un descanso] → abre el panel de energía
+          │                         (registrar un descanso suma 8 % cada 30 min)
+          ├── [Mover «Repasar»] → la conversación, desde «¿Para cuándo?»
+          └── [Sigo como voy] → ■ no cambia nada
+```
+
+| # | Preparar | Qué debe pasar |
+| --- | --- | --- |
+| B-1 | Una tarea flexible para hoy; abrir la app 1 h antes de dormir | Aparece la pregunta una vez |
+| B-2 | Cerrar y volver a abrir la app | No vuelve a aparecer ese día |
+| B-3 | Lo mismo, pero solo con eventos fijos pendientes | No aparece |
+| B-4 | Abrir la app 4 h antes de dormir | No aparece aunque la energía esté baja |
+
+---
+
+### 8.8 La energía que usa el algoritmo
+
+El puntaje y los avisos usan la misma curva. Estos casos comprueban que es la que se ve en el panel:
+
+| # | Preparar | Qué debe pasar |
+| --- | --- | --- |
+| G-1 | Responder «Normal» en «¿Cómo amaneciste?» | El día empieza en 85 % |
+| G-2 | Omitir «¿Cómo amaneciste?» | El día empieza en 100 % |
+| G-3 | Abrir el panel en una franja productiva | Dice «Modo Focus» y que baja a la mitad por hora |
+| G-4 | Registrar una siesta de 30 min | La energía sube 8 %; con 60 min más, el total no pasa de 16 % ese día |
+| G-5 | Planificar algo importante con la tarde ya cargada y la noche libre | La razón menciona la energía de cada ventana en palabras, con el porcentaje entre paréntesis |
