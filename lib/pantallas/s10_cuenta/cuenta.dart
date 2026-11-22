@@ -24,6 +24,7 @@ import '../s00_lenguaje_visual/tema.dart';
 import 'demo.dart';
 import 'sincronizar.dart';
 import '../s09_progreso/progreso.dart' show AccountHeader;
+import 'notificaciones.dart';
 import 'preferencias.dart';
 import 'configuracion_inicial.dart';
 import 'como_funciona.dart';
@@ -91,6 +92,13 @@ class SettingsScreen extends StatelessWidget {
                   _Group(
                     children: [
                       for (final (key, icon, title, summary, onTap) in preferenceEntries(context)) SettingsRow(key: ValueKey(key), icon: icon, title: title, summary: summary, onTap: onTap),
+                      SettingsRow(
+                        key: const ValueKey('settings-notifications'),
+                        icon: Icons.notifications_none_rounded,
+                        title: 'Notificaciones',
+                        summary: controller.leads.isEmpty ? 'A la hora' : 'A la hora y ${controller.leads.map(leadLabel).join(' y ')} antes',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen())),
+                      ),
                       SettingsRow(
                         key: const ValueKey('settings-appearance'),
                         icon: Icons.contrast_rounded,

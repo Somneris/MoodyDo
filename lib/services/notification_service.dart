@@ -311,7 +311,11 @@ class NotificationService extends ChangeNotifier {
 
   /// Cambia los avisos antes y el recordatorio para marcar; la próxima
   /// conciliación los aplica.
-  void configure({List<int>? leads, bool? markReminder}) {
+  /// C&A5: avisos importantes (lo atrasado) en el teléfono.
+  bool _important = true;
+
+  void configure({List<int>? leads, bool? markReminder, bool? important}) {
+    if (important != null) _important = important;
     if (leads != null) _leads = [for (final m in leads) if (m > 0) m]..sort((a, b) => b.compareTo(a));
     if (markReminder != null) _markReminder = markReminder;
   }
@@ -545,7 +549,7 @@ class NotificationService extends ChangeNotifier {
       }
 
       // Lo que ya quedó atrasado (de días anteriores): un aviso al día.
-      final overdue = tasks.where((task) => task.isPastDueAt(now)).toList();
+      final overdue = _important ? tasks.where((task) => task.isPastDueAt(now)).toList() : const <Task>[];
       final today = '${now.year}-${now.month}-${now.day}';
       if (overdue.isNotEmpty && await storage.read(overdueDayKey) != today) {
         final title = overdue.length == 1 ? 'Tienes 1 actividad atrasada' : 'Tienes ${overdue.length} actividades atrasadas';
@@ -567,7 +571,7 @@ class NotificationService extends ChangeNotifier {
       // app esté cerrada.
       await scheduler.cancel(overdueMorningId);
       final tomorrow = DateTime(now.year, now.month, now.day + 1, overdueMorningHour);
-      final pendingToday = tasks.where((task) => task.isActive && !task.isPastDueAt(now) && task.isPastDueAt(tomorrow)).toList();
+      final pendingToday = !_important ? const <Task>[] : tasks.where((task) => task.isActive && !task.isPastDueAt(now) && task.isPastDueAt(tomorrow)).toList();
       if (pendingToday.isNotEmpty) {
         final title = pendingToday.length == 1 ? '¿Pudiste hacer «${pendingToday.single.title}»?' : '${pendingToday.length} actividades de ayer siguen abiertas';
         final body = pendingToday.length == 1 ? 'Cuéntame qué pasó para reorganizarla.' : pendingToday.take(3).map((task) => task.title).join(' · ');

@@ -1803,6 +1803,7 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const ValueKey('profile-account'))).data, 'Cuenta invitada');
       expect(find.byKey(const ValueKey('guest-register')), findsOneWidget);
       expect(find.byKey(const ValueKey('sounds-switch')), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('repeat-tutorial')), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('settings-list')), matching: find.byType(Scrollable)).first);
       expect(find.byKey(const ValueKey('repeat-tutorial')), findsOneWidget);
     });
 

@@ -208,7 +208,7 @@ class AppController extends ChangeNotifier {
     scheduleMicrotask(() {
       _reconcilePending = false;
       _updateMarkReminder();
-      service.configure(leads: _settings.leads, markReminder: _settings.markReminderOn);
+      service.configure(leads: _settings.leads, markReminder: _settings.markReminderOn, important: _settings.importantNotices);
       service.reconcile(_tasks);
     });
   }
@@ -269,6 +269,16 @@ class AppController extends ChangeNotifier {
   }
 
   bool get markReminderOn => _settings.markReminderOn;
+  bool get importantNotices => _settings.importantNotices;
+  bool get moodyIdeas => _settings.moodyIdeas;
+
+  /// C&A5: los interruptores de avisos importantes e ideas de Moody.
+  Future<void> setNoticeSwitches({bool? important, bool? ideas}) async {
+    _settings = _settings.copyWith(importantNotices: important, moodyIdeas: ideas);
+    notifyListeners();
+    await _saveSettingsQuietly();
+    _syncNotifications();
+  }
   List<int> get leads => _settings.leads;
 
   /// C&A5: los avisos antes (hasta dos; `null` es «Ninguno»).

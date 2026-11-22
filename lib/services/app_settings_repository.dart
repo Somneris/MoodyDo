@@ -28,7 +28,15 @@ class AppSettings {
     this.markReminderOn = false,
     this.forgotEvents = const [],
     this.sleepNoticeDismissedOn,
+    this.importantNotices = true,
+    this.moodyIdeas = true,
   });
+
+  /// C&A5: avisos importantes (lo atrasado) en el teléfono.
+  final bool importantNotices;
+
+  /// C&A5: «Ideas de Moody» en el panel de notificaciones.
+  final bool moodyIdeas;
 
   /// C&A5: avisos antes de cada actividad, en minutos (hasta dos; vacío es
   /// «Ninguno»).
@@ -72,7 +80,11 @@ class AppSettings {
     bool? markReminderOn,
     List<String>? forgotEvents,
     String? sleepNoticeDismissedOn,
+    bool? importantNotices,
+    bool? moodyIdeas,
   }) => AppSettings(
+    importantNotices: importantNotices ?? this.importantNotices,
+    moodyIdeas: moodyIdeas ?? this.moodyIdeas,
     leads: leads ?? this.leads,
     markReminderOn: markReminderOn ?? this.markReminderOn,
     forgotEvents: forgotEvents ?? this.forgotEvents,
@@ -98,6 +110,8 @@ class AppSettings {
     'markReminderOn': markReminderOn,
     'forgotEvents': forgotEvents,
     'sleepNoticeDismissedOn': sleepNoticeDismissedOn,
+    'importantNotices': importantNotices,
+    'moodyIdeas': moodyIdeas,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -115,6 +129,8 @@ class AppSettings {
     markReminderOn: json['markReminderOn'] as bool? ?? false,
     forgotEvents: [for (final v in (json['forgotEvents'] as List?) ?? const []) if (v is String) v],
     sleepNoticeDismissedOn: json['sleepNoticeDismissedOn'] as String?,
+    importantNotices: json['importantNotices'] as bool? ?? true,
+    moodyIdeas: json['moodyIdeas'] as bool? ?? true,
   );
 }
 
