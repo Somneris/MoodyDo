@@ -164,6 +164,10 @@ void main() {
     ('19-dia-termina', 'Estudiar cálculo hoy', 23, <String>[]),
     ('19b-no-recomiendo', 'Estudiar cálculo hoy', 23, ['day-today-anyway']),
     ('20-jornada-llena', 'Estudiar cálculo mañana', 10, ['part-afternoon']),
+    ('21-evento-libre', 'E:Reunión de grupo el sábado de 3 a 4', 10, <String>[]),
+    ('22-mover-cual', 'Estudiar cálculo el viernes a las 18', 10, ['conflict-move']),
+    ('23-mover-donde', 'Estudiar cálculo el viernes a las 18', 10, ['conflict-move', 'move-week2026-gimnasio-4']),
+    ('24-mover-confirmar', 'Estudiar cálculo el viernes a las 18', 10, ['conflict-move', 'move-week2026-gimnasio-4', 'move-best', 'time-apply']),
   ]) {
     testWidgets('revisar $name', (tester) async {
       await tester.runAsync(_fonts);
@@ -174,8 +178,9 @@ void main() {
       final field = find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField));
       await tester.tap(field);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pick-task')));
-      await tester.enterText(field, text);
+      final event = text.startsWith('E:');
+      await tester.tap(find.byKey(ValueKey(event ? 'pick-event' : 'pick-task')));
+      await tester.enterText(field, event ? text.substring(2) : text);
       await tester.pumpAndSettle();
       Future<void> tap(String key) async {
         await tester.ensureVisible(find.byKey(ValueKey(key)));

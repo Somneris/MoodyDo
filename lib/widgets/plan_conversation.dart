@@ -33,7 +33,7 @@ import 'task_fields.dart';
 import 'ui_kit.dart';
 
 /// Pasos de la conversación.
-enum _Stage { thinking, askDay, askEventTimes, askFlex, askPart, placements, pickTime, check, pickMove, notAdvised }
+enum _Stage { thinking, askDay, askEventTimes, askFlex, askPart, placements, pickTime, check, pickMove, notAdvised, confirmMove }
 
 /// Una foto de la conversación: permite volver atrás paso a paso.
 class _ConvState {
@@ -248,15 +248,41 @@ class _PlanConversationState extends State<PlanConversation> {
     return days.isEmpty ? [from] : days;
   }
 
-  void _askDay(Task task, {bool record = true}) => _go(
-    _state.copyWith(
-      stage: _Stage.askDay,
-      task: task,
-      message: _state.moving != null ? '¿Qué día te gustaría mover «${task.title}»?' : (task.isEvent ? '¿Qué día es?' : '¿Para cuándo?'),
-      expression: LeafExpression.question,
-    ),
-    record: record,
-  );
+  void _askDay(Task task, {bool record = true}) {
+    final moving = _state.moving;
+    final waiting = _state.movingFor;
+    var suggestion = const <Placement>[];
+    if (moving != null && waiting != null) {
+      // M2: el mejor lugar en los próximos 7 días, sin contar donde ya está
+      // ni el espacio que se le está haciendo a la otra.
+      suggestion = _advisor.placementsFor(
+        task: task,
+        days: [for (var i = 0; i < 7; i++) _today.add(Duration(days: i))],
+        agenda: [..._controller.tasks, waiting],
+        profile: _controller.profile,
+        now: _now,
+        energyState: _controller.energyState,
+        limit: 1,
+        todayStart: _controller.morningEnergy,
+        todaySpent: _controller.spentToday,
+      );
+    }
+    final best = suggestion.isEmpty ? null : suggestion.first;
+    _go(
+      _state.copyWith(
+        stage: _Stage.askDay,
+        task: task,
+        placements: suggestion,
+        message: best != null
+            ? 'Te recomiendo ${PlacementCard.dayLabel(best.day, _today).toLowerCase()} a las ${TimeFormat.clock(best.gap.start)}'
+            : moving != null
+            ? '¿Qué día te gustaría mover «${task.title}»?'
+            : (task.isEvent ? '¿Qué día es?' : '¿Para cuándo?'),
+        expression: LeafExpression.question,
+      ),
+      record: record,
+    );
+  }
 
   void _askEventTimes(Task task, {bool record = true}) => _go(
     _state.copyWith(stage: _Stage.askEventTimes, task: task, message: '¿A qué hora empieza y termina?', expression: LeafExpression.question),
@@ -547,8 +573,16 @@ class _PlanConversationState extends State<PlanConversation> {
   // Guardar
   // ---------------------------------------------------------------------------
 
-  Future<void> _save(Task task, {TimeCheck? check, bool dateOnly = false, bool fromPlacement = false}) async {
+  /// M3: al mover otra actividad, los dos cambios se confirman juntos.
+  VoidCallback? _pendingBoth;
+
+  Future<void> _save(Task task, {TimeCheck? check, bool dateOnly = false, bool fromPlacement = false, bool confirmed = false}) async {
     if (_saving) return;
+    if (!confirmed && _state.moving != null && _state.movingFor != null) {
+      _pendingBoth = () => _save(task, check: check, dateOnly: dateOnly, fromPlacement: fromPlacement, confirmed: true);
+      _go(_state.copyWith(stage: _Stage.confirmMove, task: task, message: '¿Confirmas?', expression: LeafExpression.happy));
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -721,11 +755,15 @@ class _PlanConversationState extends State<PlanConversation> {
     final moody = context.moody;
     final thinking = _state.stage == _Stage.thinking;
     return SessionScaffold(
-      eyebrow: _state.moving != null
+      eyebrow: _state.stage == _Stage.pickMove
+          ? 'Para hacer espacio'
+          : _state.stage == _Stage.confirmMove
+          ? 'Dos cambios'
+          : _state.moving != null
           ? 'Mover «${_state.task.title}»'
           : (_state.stage == _Stage.pickTime && _state.task.scheduledDate != null
                 ? '${TaskLabels.day(_state.task.scheduledDate!, today: _now)}${_state.part == null ? '' : ' ${_state.part!.phrase}'}'
-                : (_state.stage == _Stage.check && _state.check != null ? '${TaskLabels.day(_state.check!.start, today: _now)} ${TimeFormat.clock(_state.check!.start)}' : _state.task.title)),
+                : (_state.stage == _Stage.check && _state.check != null ? '${TaskLabels.day(_state.check!.start, today: _now)} ${TimeFormat.clock(_state.check!.start)}${_state.task.isEvent ? '–${TimeFormat.clock(_state.check!.end)}' : ''}' : _state.task.title)),
       message: thinking ? 'Revisando tu agenda…' : _state.message,
       detail: thinking ? null : _state.detail,
       messageKey: ValueKey('conv-message-${_state.message}'),
@@ -814,7 +852,25 @@ class _PlanConversationState extends State<PlanConversation> {
             ),
           ]);
         }
-        return _choices([
+        final moveBest = _state.moving != null && _state.placements.isNotEmpty ? _state.placements.first : null;
+        return _choices(recommended: moveBest == null ? null : 'move-best', [
+          if (moveBest != null)
+            (
+              'move-best',
+              '${PlacementCard.dayLabel(moveBest.day, _today)} ${TimeFormat.clock(moveBest.gap.start)} · ${moveBest.position}',
+              Icons.auto_awesome_rounded,
+              () => _go(
+                _state.copyWith(
+                  stage: _Stage.pickTime,
+                  task: task.copyWith(scheduledDate: moveBest.day),
+                  gap: moveBest.gap,
+                  part: moveBest.part,
+                  message: '¿A qué hora?',
+                  detail: 'Tienes libre de ${TimeFormat.clock(moveBest.gap.start)} a ${TimeFormat.clock(moveBest.gap.end)}. Te sugiero las ${TimeFormat.clock(moveBest.gap.start)}.',
+                  expression: LeafExpression.question,
+                ),
+              ),
+            ),
           ('day-today', 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
           ('day-tomorrow', 'Mañana · ${_weekday(tomorrow)}', Icons.wb_twilight_rounded, () => _route(task.copyWith(scheduledDate: tomorrow))),
           if (!task.isEvent) ('day-week', 'Esta semana · hasta el domingo', Icons.date_range_rounded, () => _placements(task, _daysBetween(_today, sunday.isAfter(_today) ? sunday : tomorrow))),
@@ -830,51 +886,10 @@ class _PlanConversationState extends State<PlanConversation> {
           if (!task.isEvent && _state.moving == null) ('day-none', 'Sin fecha · se guarda como nota', Icons.inbox_rounded, () => _save(task.withoutSchedule(), dateOnly: true)),
         ]);
       case _Stage.askEventTimes:
-        final start = task.scheduledHour == null ? null : TimeOfDay(hour: task.scheduledHour!, minute: task.scheduledMinute ?? 0);
-        final endMinutes = start == null || !task.hasKnownDuration ? null : (start.hour * 60 + start.minute + task.durationMinutes!) % (24 * 60);
-        return Column(
-          children: [
-            _choices([
-              (
-                'event-start',
-                start == null ? 'Inicio' : 'Inicio ${TimeFormat.parts(start.hour, start.minute)}',
-                Icons.schedule_rounded,
-                () async {
-                  final picked = await showTimeDialog(context, title: 'Inicio', hour: start?.hour, minute: start?.minute);
-                  final time = picked?.time;
-                  if (time != null && mounted) {
-                    setState(
-                      () => _state = _state.copyWith(
-                        task: task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute),
-                      ),
-                    );
-                  }
-                },
-              ),
-              (
-                'event-end',
-                endMinutes == null ? 'Fin' : 'Fin ${TimeFormat.clockMinutes(endMinutes)}',
-                Icons.schedule_send_rounded,
-                () async {
-                  final from = (task.scheduledHour ?? 9) * 60 + (task.scheduledMinute ?? 0);
-                  final picked = await showTimeDialog(context, title: 'Fin', hour: endMinutes == null ? null : endMinutes ~/ 60, minute: endMinutes == null ? null : endMinutes % 60);
-                  final time = picked?.time;
-                  if (time != null && mounted) {
-                    final to = time.hour * 60 + time.minute;
-                    final minutes = to > from ? to - from : to + 24 * 60 - from;
-                    setState(() => _state = _state.copyWith(task: task.copyWith(durationMinutes: minutes)));
-                  }
-                },
-              ),
-            ]),
-            const SizedBox(height: 10),
-            PrimaryButton(
-              key: const ValueKey('event-times-ok'),
-              label: 'Revisar',
-              icon: Icons.search_rounded,
-              onPressed: task.scheduledHour == null || !task.hasKnownDuration ? null : () => _check(task),
-            ),
-          ],
+        return _EventTimes(
+          key: const ValueKey('event-times'),
+          task: task,
+          onReview: (hour, minute, duration) => _check(task.copyWith(scheduledHour: hour, scheduledMinute: minute, durationMinutes: duration)),
         );
       case _Stage.askFlex:
         final date = _state.days.first;
@@ -1193,13 +1208,46 @@ class _PlanConversationState extends State<PlanConversation> {
             ),
           ],
         );
+      case _Stage.confirmMove:
+        final moved = _state.task;
+        final original = _state.moving!;
+        final waiting = _state.movingFor!;
+        String when(Task t) => t.scheduledStart == null
+            ? (t.scheduledDate == null ? 'Sin fecha' : '${TaskLabels.day(t.scheduledDate!, today: _now)} · sin hora')
+            : '${TaskLabels.day(t.scheduledStart!, today: _now)} ${TimeFormat.clock(t.scheduledStart!)}${t.isEvent && t.scheduledEnd != null ? '–${TimeFormat.clock(t.scheduledEnd!)}' : ''}';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ChangeRow(key: const ValueKey('confirm-moved'), from: (original.title, when(original)), to: (moved.title, when(moved))),
+            const SizedBox(height: 8),
+            _ChangeRow(key: const ValueKey('confirm-new'), to: (waiting.title, when(waiting))),
+            const SizedBox(height: 20),
+            Center(
+              child: PrimaryButton.green(
+                key: const ValueKey('confirm-both'),
+                icon: Icons.done_all_rounded,
+                label: 'Confirmar los dos',
+                onPressed: _saving || _pendingBoth == null ? null : _pendingBoth,
+              ),
+            ),
+            Center(
+              child: TextButton(
+                key: const ValueKey('confirm-back'),
+                onPressed: _saving ? null : _back,
+                child: Text('Volver', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 14)),
+              ),
+            ),
+          ],
+        );
       case _Stage.pickMove:
         final check = _state.check!;
-        return _choices([
+        // M1: se recomienda la flexible de menor importancia.
+        final movable = check.conflicts.where((t) => !t.isFixed || !t.isEvent).toList()..sort((a, b) => (a.importance ?? 2).compareTo(b.importance ?? 2));
+        return _choices(recommended: movable.isEmpty ? null : 'move-${movable.first.id}', [
           for (final other in check.conflicts)
             (
               'move-${other.id}',
-              '${other.title} · ${TimeFormat.clock(other.scheduledStart!)}',
+              '${other.title} · ${TimeFormat.clock(other.scheduledStart!)} · ${other.isFixed && other.isEvent ? 'fija 🔒' : 'flexible'}',
               other.isEvent ? Icons.event_rounded : Icons.check_circle_outline_rounded,
               () {
                 _state = _state.copyWith(moving: other, movingFor: task);
@@ -1552,7 +1600,7 @@ class _DayLane extends StatelessWidget {
 
 /// Una rueda grande con su nombre arriba, como la del reloj del teléfono.
 class _BigWheel extends StatelessWidget {
-  const _BigWheel({super.key, required this.label, required this.items, required this.initial, required this.onChanged, this.warn = false, this.wide = false});
+  const _BigWheel({super.key, required this.label, required this.items, required this.initial, required this.onChanged, this.warn = false, this.wide = false, this.compact = false});
 
   final String label;
   final List<String> items;
@@ -1561,22 +1609,26 @@ class _BigWheel extends StatelessWidget {
   final bool warn;
   final bool wide;
 
+  /// Más baja, sin nombre: para dos pares en una pantalla.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     return Container(
       width: wide ? 120 : 96,
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: EdgeInsets.only(top: compact ? 2 : 8, bottom: compact ? 2 : 4),
       decoration: BoxDecoration(color: moody.surface, borderRadius: BorderRadius.circular(18)),
       child: Column(
         children: [
-          Text(
-            label,
-            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 10.5, fontWeight: FontWeight.w800),
-          ),
+          if (!compact)
+            Text(
+              label,
+              style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 10.5, fontWeight: FontWeight.w800),
+            ),
           SizedBox(
-            height: 114,
+            height: compact ? 96 : 114,
             child: CupertinoPicker(
               itemExtent: 34,
               scrollController: FixedExtentScrollController(initialItem: initial),
@@ -1608,6 +1660,123 @@ class _BigWheel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// M3: un cambio, «antes → después» o «+ nuevo».
+class _ChangeRow extends StatelessWidget {
+  const _ChangeRow({super.key, this.from, required this.to});
+
+  final (String, String)? from;
+  final (String, String) to;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    Widget card((String, String) item, {bool old = false}) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: old ? moody.surfaceSunken : AppColors.leaf.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: old ? moody.stroke : AppColors.leafDeep.withValues(alpha: .6)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.$1,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body.copyWith(color: old ? moody.textMuted : moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14, decoration: old ? TextDecoration.lineThrough : null),
+            ),
+            Text(item.$2, style: AppText.caption.copyWith(color: old ? moody.textMuted : moody.textSecondary, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        if (from case final old?) card(old, old: true) else const Spacer(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(from == null ? Icons.add_rounded : Icons.arrow_forward_rounded, size: 20, color: moody.textSecondary),
+        ),
+        card(to),
+      ],
+    );
+  }
+}
+
+/// EV3: inicio y fin con dos pares de ruedas. Al mover el inicio se conserva
+/// la duración.
+class _EventTimes extends StatefulWidget {
+  const _EventTimes({super.key, required this.task, required this.onReview});
+
+  final Task task;
+  final void Function(int hour, int minute, int duration) onReview;
+
+  @override
+  State<_EventTimes> createState() => _EventTimesState();
+}
+
+class _EventTimesState extends State<_EventTimes> {
+  late int _start = (widget.task.scheduledHour ?? 9) * 60 + (widget.task.scheduledMinute ?? 0) ~/ 5 * 5;
+  late int _length = widget.task.hasKnownDuration ? widget.task.durationMinutes! : 60;
+
+  int get _end => (_start + _length) % (24 * 60);
+
+  Widget _pair(String title, int minutes, String key, int version, ValueChanged<int> onChanged) {
+    final moody = context.moody;
+    return Column(
+      children: [
+        Text(
+          title,
+          style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12.5),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _BigWheel(
+              key: ValueKey('$key-hour-$version'),
+              label: 'Hora',
+              compact: true,
+              wide: !TimeFormat.use24Hours,
+              items: [for (var h = 0; h < 24; h++) TimeFormat.use24Hours ? '$h' : '${TimeFormat.hour12(h)} ${h < 12 ? 'a. m.' : 'p. m.'}'],
+              initial: minutes ~/ 60,
+              onChanged: (h) => onChanged(h * 60 + minutes % 60),
+            ),
+            const SizedBox(width: 8),
+            _BigWheel(
+              key: ValueKey('$key-minute-$version'),
+              label: 'Minutos',
+              compact: true,
+              items: [for (var m = 0; m < 60; m += 5) m.toString().padLeft(2, '0')],
+              initial: minutes % 60 ~/ 5,
+              onChanged: (i) => onChanged(minutes ~/ 60 * 60 + i * 5),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _pair('Inicio', _start, 'event-start', 0, (value) => setState(() => _start = value)),
+      const SizedBox(height: 10),
+      _pair('Fin', _end, 'event-end', _start, (value) {
+        final length = (value - _start) % (24 * 60);
+        setState(() => _length = length == 0 ? 5 : length);
+      }),
+      const SizedBox(height: 16),
+      Center(
+        child: PrimaryButton(key: const ValueKey('event-times-ok'), label: 'Revisar', icon: Icons.search_rounded, onPressed: () => widget.onReview(_start ~/ 60, _start % 60, _length)),
+      ),
+    ],
+  );
 }
 
 /// Mini calendario: los días con lo que ya tienen y, encima, las ubicaciones
