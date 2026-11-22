@@ -34,7 +34,7 @@ import 'package:moodydo/services/notification_service.dart';
 import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
-import 'package:moodydo/widgets/moody_leaf.dart';
+import 'package:moodydo/screens/home_screen.dart';
 import 'package:moodydo/widgets/plan_conversation.dart';
 import 'package:moodydo/screens/algorithm_tour_screen.dart';
 import 'package:moodydo/algorithm/slot_scorer.dart';
@@ -166,11 +166,6 @@ Future<void> _finishPlan(WidgetTester tester) async {
   }
 }
 
-Finder _homeScrollable() => find.descendant(
-  of: find.byKey(const ValueKey('home-scroll-view')),
-  matching: find.byType(Scrollable),
-).first;
-
 /// Campo principal de la barra de creación.
 Finder _mainField() => find.descendant(
   of: find.byKey(const ValueKey('task-input-bar')),
@@ -256,11 +251,48 @@ Future<void> _openPreference(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openNotes(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
+/// Abre Agenda › Listas.
+Future<void> _openLists(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('agenda-lists')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openNotes(WidgetTester tester) async {
+  await _openLists(tester);
   await tester.tap(find.byKey(const ValueKey('quick-notes')));
   await tester.pumpAndSettle();
+}
+
+/// Abre el día de hoy en la Agenda.
+Future<void> _openToday(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+  await tester.pumpAndSettle();
+  // Si la Agenda quedó en otro día, primero vuelve al mes.
+  if (find.byKey(const ValueKey('agenda-today')).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('calendar-back')));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.byKey(const ValueKey('agenda-today')));
+  await tester.pumpAndSettle();
+}
+
+/// Abre el detalle de una actividad de hoy desde la Agenda.
+Future<void> _openTodayTask(WidgetTester tester, String title) async {
+  await _openToday(tester);
+  final inGrid = find.descendant(of: find.byKey(const ValueKey('day-grid')), matching: find.textContaining(title, findRichText: true));
+  final target = inGrid.evaluate().isNotEmpty ? inGrid : find.text(title);
+  await tester.ensureVisible(target.first);
+  await tester.pumpAndSettle();
+  await tester.tap(target.first);
+  await tester.pumpAndSettle();
+}
+
+/// Completa (o marca la asistencia) desde el detalle de una actividad de hoy.
+Future<void> _completeToday(WidgetTester tester, String title) async {
+  await _openTodayTask(tester, title);
+  await _tapKey(tester, 'detail-complete');
 }
 
 Future<void> _pressOrb(WidgetTester tester) async {
@@ -277,35 +309,33 @@ void main() {
     Sounds.player = (_) async {};
   });
 
-  testWidgets('29. home answers the question of the day with its timeline', (tester) async {
+  testWidgets('29. Moody at rest says what comes next and «Ver» opens it highlighted in the agenda', (tester) async {
     final harness = _Harness();
     await harness.ready(availability: true);
-    await harness.addScheduled();
+    final task = await harness.addScheduled();
     await _pumpApp(tester, harness);
 
-    expect(find.byType(MoodyLeaf), findsWidgets);
-    expect(find.byKey(const ValueKey('home-question')), findsOneWidget);
-    expect(find.text('MoodyDo'), findsWidgets);
-    expect(find.text('Escribir informe'), findsOneWidget);
-    expect(find.text('0 de 1 hechas'), findsOneWidget);
-    // Disponible de 9 a 18 con una actividad de 10 a 11.
-    expect(find.text('2 h libres'), findsNothing);
-    expect(find.text('1 h libres'), findsOneWidget, reason: 'espacio de 9 a 10');
-    expect(find.text('7 h libres'), findsOneWidget, reason: 'espacio de 11 a 18');
+    expect(find.byKey(const ValueKey('home-leaf')), findsOneWidget);
+    expect(find.text('Escribir informe'), findsOneWidget, reason: 'el texto grande dice lo próximo');
+    expect(find.text('10:00'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-see')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('active-section-Agenda')), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-grid')), findsOneWidget);
+    expect(find.byKey(ValueKey('emphasis-${task.id}')), findsOneWidget, reason: 'la actividad va resaltada');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tapping a free space on the timeline opens creation at that time', (tester) async {
+  testWidgets('a long press on an empty hour of today opens creation at that time', (tester) async {
     final harness = _Harness();
     await harness.ready(availability: true);
     await _pumpApp(tester, harness);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('free-09:00')));
+    await _openToday(tester);
+    final grid = find.byKey(const ValueKey('day-grid'));
+    await tester.ensureVisible(grid);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('free-09:00')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('input-extras')), findsNothing, reason: 'un toque simple no crea');
-    await tester.longPress(find.byKey(const ValueKey('free-09:00')));
+    final origin = tester.getTopLeft(grid);
+    await tester.longPressAt(origin + Offset(120, 9 * DayGrid.hourHeight + 4));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.textContaining('09:00')), findsOneWidget);
   });
@@ -358,15 +388,22 @@ void main() {
     await harness.ready(checkedIn: false);
     await _pumpApp(tester, harness);
 
-    expect(find.text('¡Buen día! ¿Cómo amaneciste?'), findsOneWidget);
+    expect(find.text('¿Qué tal dormiste?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('input-locked')), findsOneWidget, reason: 'la barra espera la respuesta');
     expect(find.byKey(const ValueKey('check-in-energy')), findsNothing, reason: 'ya no hay deslizador');
     await tester.tap(find.byKey(const ValueKey('wake-normal')));
+    await tester.pump();
+    expect(find.text('Hoy empiezas con\n85 % de energía'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(find.text('¡Dale con toda!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
     final log = (await harness.logs.loadAll()).single;
     expect(log.energy, EnergyCurve.morningNormal);
     expect(log.mood, DailyMood.neutral);
-    expect(find.text('¡Buen día! ¿Cómo amaneciste?'), findsNothing);
+    expect(find.text('¿Qué tal dormiste?'), findsNothing);
+    expect(find.byKey(const ValueKey('input-locked')), findsNothing);
   });
 
   group('teclado', () {
@@ -391,8 +428,7 @@ void main() {
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.text('Escribir informe'));
-      await tester.pumpAndSettle();
+      await _openTodayTask(tester, 'Escribir informe');
       expect(visible(tester), isFalse);
       await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
@@ -474,8 +510,7 @@ void main() {
       await harness.addScheduled(title: 'Lectura', hour: 15, flexibility: TaskSchedulingFlexibility.reprogrammable);
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.text('Lectura'));
-      await tester.pumpAndSettle();
+      await _openTodayTask(tester, 'Lectura');
       await _tapKey(tester, 'detail-reschedule');
       await _settlePlanning(tester);
       expect(find.byKey(const ValueKey('day-today')), findsOneWidget, reason: 'reprogramar vuelve a preguntar el día');
@@ -487,9 +522,11 @@ void main() {
       await harness.withAvailability();
       await _pumpApp(tester, harness);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('free-09:00')));
+      await _openToday(tester);
+      final grid = find.byKey(const ValueKey('day-grid'));
+      await tester.ensureVisible(grid);
       await tester.pumpAndSettle();
-      await tester.longPress(find.byKey(const ValueKey('free-09:00')));
+      await tester.longPressAt(tester.getTopLeft(grid) + Offset(120, 9 * DayGrid.hourHeight + 4));
       await tester.pumpAndSettle();
       expect(visible(tester), isTrue, reason: 'tocar un espacio es querer escribir');
     });
@@ -971,8 +1008,7 @@ void main() {
       await harness.addScheduled(title: 'Cita fija', hour: 15);
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.text('Cita fija'));
-      await tester.pumpAndSettle();
+      await _openTodayTask(tester, 'Cita fija');
       await _tapKey(tester, 'detail-reschedule');
       expect(find.text('Es fija'), findsOneWidget);
       await tester.tap(find.text('Dejarla como está'));
@@ -987,8 +1023,7 @@ void main() {
       await harness.addScheduled(title: 'Lectura', hour: 15, flexibility: TaskSchedulingFlexibility.reprogrammable);
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.text('Lectura'));
-      await tester.pumpAndSettle();
+      await _openTodayTask(tester, 'Lectura');
       await _tapKey(tester, 'detail-reschedule');
       await _settlePlanning(tester);
       expect(find.text('¿Para cuándo?'), findsOneWidget);
@@ -1064,8 +1099,7 @@ void main() {
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _completeToday(tester, 'Escribir informe');
       expect(played, [AppSound.complete]);
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue, reason: 'ya está completada');
       expect(find.byKey(const ValueKey('feeling-message')), findsOneWidget, reason: 'vuelve la ventana');
@@ -1090,8 +1124,9 @@ void main() {
       expect(stats.completed, 1);
       expect(stats.sumError, 60);
 
-      await tester.tap(find.byTooltip('Marcar como pendiente'));
+      await tester.tap(find.byKey(ValueKey('block-${task.id}')));
       await tester.pumpAndSettle();
+      await _tapKey(tester, 'detail-reopen');
       task = (await harness.tasks.loadTasks()).single;
       expect(task.isCompleted, isFalse);
       expect(task.energyFeedback, isNull);
@@ -1105,8 +1140,7 @@ void main() {
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _completeToday(tester, 'Escribir informe');
       await tester.tap(find.byKey(const ValueKey('feeling-good')));
       await tester.pump();
       expect(find.text('⚡ Gasto leve'), findsOneWidget);
@@ -1130,14 +1164,13 @@ void main() {
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _completeToday(tester, 'Escribir informe');
       await tester.tap(find.byKey(const ValueKey('feeling-cancel')));
       await tester.pumpAndSettle();
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.isCompleted, isFalse);
       expect(task.statsRecorded, isFalse);
-      expect(find.byTooltip('Completar tarea'), findsOneWidget);
+      expect(find.byKey(ValueKey('block-${task.id}')), findsOneWidget, reason: 'sigue en el día, pendiente');
       expect(tester.takeException(), isNull);
     });
 
@@ -1158,14 +1191,11 @@ void main() {
       ));
       await _pumpApp(tester, harness);
 
-      expect(find.byTooltip('Completar tarea'), findsNothing);
-      await tester.tap(find.byTooltip('Marcar asistencia'));
-      await tester.pumpAndSettle();
+      await _completeToday(tester, 'Reunión');
       expect(find.text('Asististe a «Reunión»'), findsOneWidget);
       await _finishCompletion(tester, 'feeling-same');
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue);
-      expect(find.byTooltip('Marcar como no asistido'), findsOneWidget);
-      await tester.tap(find.text('Reunión'));
+      await tester.tap(find.textContaining('Reunión', findRichText: true).first);
       await tester.pumpAndSettle();
       expect(find.text('Asististe'), findsWidgets);
     });
@@ -1190,10 +1220,7 @@ void main() {
       expect(Sounds.enabled, isFalse);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _completeToday(tester, 'Escribir informe');
       expect(played, isEmpty);
       Sounds.enabled = true;
     });
@@ -1213,11 +1240,7 @@ void main() {
       ));
       await _pumpApp(tester, harness);
 
-      await tester.scrollUntilVisible(find.text('Por resolver'), 200, scrollable: _homeScrollable());
-      await tester.drag(_homeScrollable(), const Offset(0, -300));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _tapKey(tester, 'notice-overdue');
       expect(find.text('¿Llegaste a realizarla?'), findsOneWidget);
       expect((await harness.tasks.loadTasks()).single.isClosed, isFalse);
       await tester.tap(find.byKey(const ValueKey('overdue-cancel')));
@@ -1245,11 +1268,7 @@ void main() {
       await _pumpApp(tester, harness);
       final before = (await harness.tasks.loadTasks()).single;
 
-      await tester.scrollUntilVisible(find.text('Por resolver'), 200, scrollable: _homeScrollable());
-      await tester.drag(_homeScrollable(), const Offset(0, -300));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Completar tarea'));
-      await tester.pumpAndSettle();
+      await _tapKey(tester, 'notice-overdue');
       await tester.tap(find.byKey(const ValueKey('overdue-not-done')));
       await _settlePlanning(tester);
       await _settlePlanning(tester);
@@ -1307,6 +1326,9 @@ void main() {
       await harness.addScheduled(title: 'Repasar', hour: 21, flexibility: TaskSchedulingFlexibility.reprogrammable);
       await _pumpApp(tester, harness);
 
+      expect(find.textContaining('Te queda poca energía', findRichText: true), findsOneWidget);
+      await tester.tap(find.text('Cansado'));
+      await tester.pumpAndSettle();
       expect(find.text('Te queda poca energía. ¿Movemos algo para mañana y descansas?'), findsOneWidget);
       expect(find.textContaining('aún tienes «Repasar»'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('slow-continue')));
@@ -1316,7 +1338,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(harness.app());
       await tester.pumpAndSettle();
-      expect(find.text('Te queda poca energía. ¿Movemos algo para mañana y descansas?'), findsNothing);
+      expect(find.textContaining('Te queda poca energía', findRichText: true), findsNothing);
     });
   });
 
@@ -1326,8 +1348,7 @@ void main() {
     await harness.addScheduled();
     await _pumpApp(tester, harness);
 
-    await tester.tap(find.text('Escribir informe'));
-    await tester.pumpAndSettle();
+    await _openTodayTask(tester, 'Escribir informe');
     await tester.tap(find.byTooltip('Eliminar'));
     await tester.pumpAndSettle();
     expect(await harness.tasks.loadTasks(), hasLength(1));
@@ -1372,8 +1393,7 @@ void main() {
     await _pumpApp(tester, harness);
     expect(find.byKey(const ValueKey('achievement-celebration')), findsNothing);
 
-    await tester.tap(find.byTooltip('Completar tarea'));
-    await tester.pumpAndSettle();
+    await _completeToday(tester, 'Escribir informe');
     await _finishCompletion(tester, 'feeling-good');
 
     expect(find.byKey(const ValueKey('achievement-celebration')), findsOneWidget);
@@ -1601,23 +1621,24 @@ void main() {
     expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
 
     // Primera apertura del día: registro de energía, que se puede omitir.
-    expect(find.text('¡Buen día! ¿Cómo amaneciste?'), findsOneWidget);
+    expect(find.text('¿Qué tal dormiste?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('check-in-skip')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-question')), findsOneWidget);
+    expect(find.text('¿Qué tal dormiste?'), findsNothing);
+    expect(find.byKey(const ValueKey('home-leaf')), findsOneWidget);
 
     // Reabrir el mismo día no vuelve a preguntar.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
-    expect(find.text('¡Buen día! ¿Cómo amaneciste?'), findsNothing);
+    expect(find.text('¿Qué tal dormiste?'), findsNothing);
 
     // Al día siguiente sí.
     harness.now = _now.add(const Duration(days: 1));
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
-    expect(find.text('¡Buen día! ¿Cómo amaneciste?'), findsOneWidget);
+    expect(find.text('¿Qué tal dormiste?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('wake-great')));
     await tester.pumpAndSettle();
     expect((await harness.logs.loadAll()).length, 2);
@@ -1648,7 +1669,7 @@ void main() {
       ));
       await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(harness.now), skipped: true, updatedAt: harness.now));
       await _pumpApp(tester, harness);
-      expect(find.byKey(const ValueKey('home-question')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-leaf')), findsOneWidget);
       expect(find.text('Actualicemos tu perfil'), findsNothing);
       expect((await harness.profiles.loadProfile())!.history.processedFeedbackIds, ['a']);
     });
@@ -1940,8 +1961,8 @@ void main() {
     await harness.tasks.addTask(Task(id: null, title: 'Sin nada'));
     await _pumpApp(tester, harness);
 
-    await tester.scrollUntilVisible(find.text('Sin nada'), 200, scrollable: _homeScrollable());
-    await tester.drag(_homeScrollable(), const Offset(0, -200));
+    await _openLists(tester);
+    await tester.tap(find.byKey(const ValueKey('lists-all')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sin nada'));
     await tester.pumpAndSettle();
@@ -2142,17 +2163,73 @@ void main() {
     });
   });
 
-  group('home', () {
-    testWidgets('the summary card describes the day and the leaf follows it', (tester) async {
+  group('reposo', () {
+    testWidgets('with nothing today it says so, shows tomorrow small and «Ver mañana» opens it', (tester) async {
       final harness = _Harness();
       await harness.ready();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Clase de mañana',
+        category: 'Estudio',
+        importance: 2,
+        satisfaction: 3,
+        durationMinutes: 60,
+        scheduledDate: DateTime(2026, 10, 20),
+        scheduledHour: 9,
+        scheduledMinute: 0,
+      ));
       await _pumpApp(tester, harness);
-      expect(find.text('Tu día está libre'), findsWidgets);
-      expect(find.byKey(const ValueKey('home-tomorrow')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('home-tomorrow')));
+      expect(find.text('Hoy no tienes nada planificado'), findsOneWidget);
+      expect(find.text('Mañana tienes 1 actividad.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-see')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('mañana', findRichText: true), findsWidgets);
+      expect(find.text('Martes 20'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the greeting shows on opening and goes away after ten seconds', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 2, 30);
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      expect(find.text('Buenas noches'), findsOneWidget, reason: 'a las 2:30 aún es de noche');
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-greeting')), findsNothing);
+    });
+
+    test('the greeting changes at 3:00, 12:00 and 19:00', () {
+      expect(greetingFor(DateTime(2026, 1, 1, 3), 'Ana'), 'Buenos días, Ana');
+      expect(greetingFor(DateTime(2026, 1, 1, 11, 59), null), 'Buenos días');
+      expect(greetingFor(DateTime(2026, 1, 1, 12), null), 'Buenas tardes');
+      expect(greetingFor(DateTime(2026, 1, 1, 18, 59), null), 'Buenas tardes');
+      expect(greetingFor(DateTime(2026, 1, 1, 19), null), 'Buenas noches');
+      expect(greetingFor(DateTime(2026, 1, 1, 2, 59), null), 'Buenas noches');
+    });
+
+    testWidgets('something that ended without marking asks to mark it in a notice at the bottom', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 11, 20);
+      await harness.ready();
+      await harness.addScheduled(title: 'Repasar parcial', hour: 10);
+      await _pumpApp(tester, harness);
+      expect(find.textContaining('Te quedó sin marcar', findRichText: true), findsOneWidget);
+      expect(find.text('Repasar parcial'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-see')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('day-grid')), findsOneWidget);
+    });
+
+    testWidgets('a notice ending less than an hour ago says how long is left to mark it on time', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 11, 20);
+      await harness.ready();
+      await harness.addScheduled(title: 'Repasar parcial', hour: 10);
+      await harness.addScheduled(title: 'Gimnasio', hour: 18);
+      await _pumpApp(tester, harness);
+      expect(find.textContaining('A las', findRichText: true), findsOneWidget, reason: 'lo próximo va en el texto grande');
+      final notice = find.byKey(const ValueKey('notice-mark'));
+      expect(notice, findsOneWidget);
+      expect(find.text('Quedan 40 min para marcarla a tiempo'), findsOneWidget);
+      final bar = tester.getTopLeft(find.byKey(const ValueKey('task-input-bar'))).dy;
+      expect(tester.getCenter(notice).dy, greaterThan(bar - 220), reason: 'los avisos van abajo, cerca del pulgar');
     });
 
     testWidgets('the energy panel shows the curve, the hourly rate and the rules, without asking', (tester) async {
@@ -2173,28 +2250,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the leaf greets in a passing bubble, pins the low energy one, and morphs while it talks', (tester) async {
-      final harness = _Harness()..now = DateTime(2026, 10, 19, 20, 30);
-      await harness.ready();
-      await _pumpApp(tester, harness);
-      expect(find.byKey(const ValueKey('leaf-bubble')), findsOneWidget);
-      expect(find.textContaining('¡Hola'), findsOneWidget, reason: 'el saludo lo dice la hoja');
-      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsOneWidget, reason: 'hasta dos globos a la vez');
-      expect(find.textContaining('Tómate un respiro'), findsOneWidget);
-      expect(find.byKey(const ValueKey('leaf-morph-worried')), findsOneWidget, reason: 'la hoja se vuelve el icono');
-      expect(find.byKey(const ValueKey('leaf-expression-worried')), findsNothing, reason: 'sin insignia junto a la hoja');
-
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('leaf-bubble')), findsNothing, reason: 'el pasajero se va solo');
-      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsOneWidget, reason: 'el fijo se queda');
-      expect(find.byKey(const ValueKey('leaf-morph-worried')), findsNothing, reason: 'vuelve a ser hoja');
-
-      await tester.tap(find.byKey(const ValueKey('leaf-bubble-close')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('leaf-bubble-pinned')), findsNothing, reason: 'la X lo cierra');
-    });
-
     testWidgets('important and rescheduled quick access explain their lists', (tester) async {
       final harness = _Harness();
       await harness.ready();
@@ -2213,6 +2268,7 @@ void main() {
         rescheduleCount: 1,
       ));
       await _pumpApp(tester, harness);
+      await _openLists(tester);
 
       await tester.tap(find.byKey(const ValueKey('quick-important')));
       await tester.pumpAndSettle();
@@ -2245,47 +2301,6 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.isNote, isTrue);
     });
 
-    testWidgets('a small scroll collapses the header completely and pulling down expands it', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      for (var i = 0; i < 14; i++) {
-        await harness.tasks.addTask(Task(id: null, title: 'Sin fecha $i', category: 'Estudio', importance: 2, satisfaction: 3));
-      }
-      await _pumpApp(tester, harness);
-      final leaf = find.byKey(const ValueKey('home-leaf'));
-      final big = tester.getSize(leaf).width;
-      final list = tester.getCenter(find.byKey(const ValueKey('home-scroll-view')));
-
-      // Un desplazamiento corto de la lista basta para plegarla del todo.
-      await tester.dragFrom(list, const Offset(0, -40));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(leaf).width, lessThan(big * 0.5), reason: 'se pliega del todo, no a medias');
-      expect(tester.getCenter(leaf).dx, lessThan(120), reason: 'la hoja se va a la izquierda');
-      expect(find.byKey(const ValueKey('home-compact-title')).hitTestable(), findsOneWidget, reason: 'el resumen sigue visible');
-
-      // Volver arriba y tirar hacia abajo lo despliega.
-      final top = tester.getCenter(find.byKey(const ValueKey('home-scroll-view')));
-      await tester.dragFrom(top, const Offset(0, 300));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(leaf).width, big);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('the chevron collapses and expands the header', (tester) async {
-      final harness = _Harness();
-      await harness.ready();
-      await _pumpApp(tester, harness);
-      final leaf = find.byKey(const ValueKey('home-leaf'));
-      final big = tester.getSize(leaf).width;
-      await tester.tap(find.byKey(const ValueKey('home-collapse')));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(leaf).width, lessThan(big));
-      expect(find.byKey(const ValueKey('quick-notes')).hitTestable(), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('home-collapse')));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(leaf).width, big);
-      expect(find.byKey(const ValueKey('quick-notes')).hitTestable(), findsOneWidget);
-    });
   });
 
   testWidgets('the header shows energy and streak together on the left and only the title in the middle', (tester) async {
@@ -2310,7 +2325,7 @@ void main() {
     final field = tester.getCenter(find.byKey(const ValueKey('note-new'))).dy;
     final note = tester.getCenter(find.text('Idea suelta')).dy;
     expect(field, greaterThan(note), reason: 'el campo va debajo de la lista');
-    expect(field, greaterThan(600));
+    expect(field, greaterThan(560));
   });
 
   testWidgets('month cards show part of the title, not only the time', (tester) async {

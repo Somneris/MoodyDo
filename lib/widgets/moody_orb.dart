@@ -1,6 +1,6 @@
 // Qué hace: La esfera de Moody: partículas en ondas que giran en 3D alrededor de
 //   una hoja que flota, con una luz que la recorre.
-// Usado por: punto de entrada
+// Usado por: screens/home_screen.dart
 // Depende de: motion/motion.dart
 // Notas: Ocho estados (reposo, escuchando, pensando, preguntando, alerta, listo,
 //   explicando, energía) cambian velocidad, ondas, brillo y color. Sin shaders; se

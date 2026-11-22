@@ -1,8 +1,7 @@
 // Qué hace: Dibuja un día de dos formas: la línea del Home (una línea con un punto
 //   por actividad, la hora dentro de la tarjeta y huecos mínimos) y la rejilla
 //   compacta del Calendario.
-// Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
-//   state/app_controller.dart
+// Usado por: screens/calendar_screen.dart, state/app_controller.dart
 // Depende de: models/task.dart, services/haptics.dart, services/time_format.dart,
 //   theme/app_theme.dart, widgets/home_components.dart, widgets/task_fields.dart,
 //   widgets/ui_kit.dart
@@ -267,7 +266,15 @@ class DayGrid extends StatelessWidget {
     this.routines = const [],
     this.creatingAt,
     this.onOpenRoutine,
+    this.focusId,
+    this.showUnmarked = false,
   });
+
+  /// Actividad resaltada en azul (llegó desde «Ver»).
+  final String? focusId;
+
+  /// Resalta en ámbar lo que ya pasó sin marcar.
+  final bool showUnmarked;
 
   /// Hora en la que el usuario está creando una actividad.
   final DateTime? creatingAt;
@@ -382,7 +389,15 @@ class DayGrid extends StatelessWidget {
                       left: _labelWidth + slot.index * width + 2,
                       width: width - 4,
                       height: height - 2,
-                      child: _GridBlock(task: task, onTap: () => onOpen(task)),
+                      child: _GridBlock(
+                        task: task,
+                        onTap: () => onOpen(task),
+                        emphasis: task.id != null && task.id == focusId
+                            ? AppColors.electricBlue
+                            : showUnmarked && task.isActive && !task.scheduledStart!.add(Duration(minutes: minutes)).isAfter(now)
+                            ? AppColors.amber
+                            : null,
+                      ),
                     );
                   }(),
                 if (creatingAt != null &&
@@ -490,20 +505,26 @@ class _CreatingBlock extends StatelessWidget {
 }
 
 class _GridBlock extends StatelessWidget {
-  const _GridBlock({required this.task, required this.onTap});
+  const _GridBlock({required this.task, required this.onTap, this.emphasis});
 
   final Task task;
   final VoidCallback onTap;
+
+  /// Borde y brillo para lo que se señala.
+  final Color? emphasis;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final color = TaskLabels.categoryColor(task.category);
     final done = task.isCompleted;
-    return Material(
+    final block = Material(
       key: ValueKey('block-${task.id}'),
       color: color.withValues(alpha: done ? 0.07 : 0.15),
-      borderRadius: BorderRadius.circular(10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: emphasis == null ? BorderSide.none : BorderSide(color: emphasis!, width: 2),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -544,6 +565,12 @@ class _GridBlock extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (emphasis == null) return block;
+    return DecoratedBox(
+      key: ValueKey('emphasis-${task.id}'),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: emphasis!.withValues(alpha: .55), blurRadius: 16, spreadRadius: -2)]),
+      child: block,
     );
   }
 }

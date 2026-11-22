@@ -1,6 +1,6 @@
 // Qué hace: Detalle de una categoría: lo que se quiere dedicarle frente a lo que
 //   muestra la memoria, recomendaciones y actividades por semana.
-// Usado por: screens/profile_screen.dart
+// Usado por: screens/lists_screen.dart, screens/profile_screen.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
 //   screens/flows.dart, services/retention_service.dart, state/app_controller.dart,

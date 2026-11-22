@@ -1,6 +1,6 @@
 // Qué hace: Notas con su fecha de creación; se crean aquí o desde el selector de
 //   tipo de la barra.
-// Usado por: screens/home_screen.dart
+// Usado por: screens/home_screen.dart, screens/lists_screen.dart
 // Depende de: models/task.dart, screens/flows.dart, services/time_format.dart,
 //   state/app_controller.dart, theme/app_theme.dart, widgets/ui_kit.dart, paquete
 //   provider

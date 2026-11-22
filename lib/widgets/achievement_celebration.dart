@@ -2,7 +2,7 @@
 //   Ver logros.
 // Usado por: screens/shell_screen.dart
 // Depende de: algorithm/streak_calculator.dart, services/haptics.dart,
-//   theme/app_theme.dart
+//   services/sound_service.dart, theme/app_theme.dart
 // Notas: No bloquea la pantalla.
 import 'dart:async';
 

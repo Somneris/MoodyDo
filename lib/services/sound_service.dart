@@ -1,6 +1,6 @@
 // Qué hace: Reproduce los sonidos breves de las acciones importantes y permite
 //   silenciarlos.
-// Usado por: main.dart, screens/flows.dart
+// Usado por: main.dart, screens/flows.dart, widgets/achievement_celebration.dart
 // Depende de: paquete audioplayers
 // Notas: Si el audio falla la app sigue funcionando. Las pruebas sustituyen el
 //   reproductor.

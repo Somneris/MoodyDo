@@ -1,0 +1,109 @@
+// Capturas de las pantallas para revisar el diseño (no es parte de la suite).
+// Uso: flutter test tool/shots/shots_test.dart --update-goldens
+// Las imágenes quedan en tool/shots/out/.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/demo/week_scenario.dart';
+import 'package:moodydo/main.dart';
+import 'package:moodydo/models/daily_log.dart';
+import 'package:moodydo/services/app_settings_repository.dart';
+import 'package:moodydo/services/daily_log_repository.dart';
+import 'package:moodydo/services/memory_storage.dart';
+import 'package:moodydo/services/task_repository.dart';
+import 'package:moodydo/services/user_profile_repository.dart';
+import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/state/device_preferences.dart';
+
+Future<void> _fonts() async {
+  final nunito = FontLoader('Nunito');
+  for (final w in [500, 600, 700, 800, 900]) {
+    nunito.addFont(rootBundle.load('assets/fonts/Nunito-$w.ttf'));
+  }
+  await nunito.load();
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final file = File('$root/bin/cache/artifacts/material_fonts/materialicons-regular.otf');
+  if (file.existsSync()) {
+    final icons = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    await icons.load();
+  }
+}
+
+Future<AppController> _controller(DateTime Function() clock, {bool checkedIn = true}) async {
+  final storage = MemoryKeyValueStorage();
+  final tasks = TaskRepository(storage: storage, clock: clock);
+  final logs = DailyLogRepository(storage: storage, clock: clock);
+  await UserProfileRepository(storage: storage).saveProfile(WeekScenario.profile());
+  await tasks.saveTasks(WeekScenario.all());
+  if (checkedIn) await logs.save(DailyLog(dateKey: DailyLog.keyFor(clock()), energy: 85, updatedAt: clock()));
+  final controller = AppController(
+    taskRepository: tasks,
+    profileRepository: UserProfileRepository(storage: storage),
+    settingsRepository: AppSettingsRepository(storage: storage),
+    dailyLogRepository: logs,
+    clock: clock,
+  );
+  await controller.load();
+  return controller;
+}
+
+void main() {
+  final dark = Platform.environment['SHOTS_DARK'] == '1';
+  final suffix = dark ? 'dark' : 'light';
+
+  Future<void> pump(WidgetTester tester, AppController controller) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final device = MemoryKeyValueStorage();
+    await device.write(DevicePreferences.storageKey, jsonEncode({'themeMode': dark ? 'dark' : 'light'}));
+    await device.write('moodydo.session.v1', jsonEncode({'mode': 'guest'}));
+    await tester.pumpWidget(MoodyDo(deviceStorage: device, controller: controller, ambientMotion: false));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-$suffix.png'));
+  }
+
+  testWidgets('pantallas', (tester) async {
+    await tester.runAsync(_fonts);
+    var now = DateTime(2026, 11, 11, 10, 20);
+    late AppController controller;
+    await tester.runAsync(() async => controller = await _controller(() => now));
+    await pump(tester, controller);
+    await shot(tester, '01-reposo');
+
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+    await shot(tester, '02-agenda-mes');
+    await tester.tap(find.byKey(const ValueKey('agenda-week')));
+    await shot(tester, '03-agenda-semana');
+    await tester.tap(find.byKey(const ValueKey('agenda-today')));
+    await shot(tester, '04-agenda-hoy');
+    await tester.tap(find.byKey(const ValueKey('calendar-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('agenda-lists')));
+    await shot(tester, '05-listas');
+    await tester.tap(find.byKey(const ValueKey('lists-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
+    await shot(tester, '06-progreso');
+    await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField)));
+    await shot(tester, '07-escribir');
+  });
+
+  testWidgets('primera apertura', (tester) async {
+    await tester.runAsync(_fonts);
+    final now = DateTime(2026, 11, 11, 7, 10);
+    late AppController controller;
+    await tester.runAsync(() async => controller = await _controller(() => now, checkedIn: false));
+    await pump(tester, controller);
+    await shot(tester, '08-dormiste');
+  });
+}

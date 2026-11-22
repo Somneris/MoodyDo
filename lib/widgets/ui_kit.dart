@@ -2,7 +2,7 @@
 //   vacíos y etiquetas de los datos.
 // Usado por: main.dart, screens/calendar_screen.dart,
 //   screens/category_detail_screen.dart, screens/flows.dart,
-//   screens/home_screen.dart, screens/indicator_pages.dart,
+//   screens/indicator_pages.dart, screens/lists_screen.dart,
 //   screens/notes_screen.dart, screens/onboarding_screen.dart,
 //   screens/profile_screen.dart, screens/quick_lists_screen.dart,
 //   screens/settings_screen.dart, screens/streak_screen.dart,
@@ -473,5 +473,13 @@ class TaskLabels {
     final start = task.scheduledStart;
     if (start == null) return 'Sin hora';
     return '${time(start)} – ${time(task.scheduledEnd!)}';
+  }
+
+  /// Cuándo es, en pocas palabras: «Hoy 9:00», «Mañana, sin hora», «Sin fecha».
+  static String when(Task task) {
+    final date = task.scheduledDate ?? task.scheduledStart;
+    if (date == null) return task.deadline == null ? 'Sin fecha' : 'Antes del ${day(task.deadline!).toLowerCase()}';
+    final start = task.scheduledStart;
+    return start == null || task.allDay ? '${day(date)}, sin hora' : '${day(date)} ${time(start)}';
   }
 }

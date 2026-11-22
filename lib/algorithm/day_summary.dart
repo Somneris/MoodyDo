@@ -1,6 +1,6 @@
 // Qué hace: Resume el día para el Home: libre, ocupado (5 actividades o 6 h), lo
 //   próximo o todo hecho, y el tono que colorea el aura de la hoja.
-// Usado por: screens/home_screen.dart
+// Usado por: punto de entrada
 // Depende de: models/task.dart
 // Notas: Dart puro. Rojo con 2 atrasadas o energía < 25; naranja con día ocupado, 1
 //   atrasada o energía < 40; verde con la mitad hecha.

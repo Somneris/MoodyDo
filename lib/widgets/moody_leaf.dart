@@ -1,11 +1,11 @@
 // Qué hace: La hoja viva de MoodyDo: cambia de aura según el estado (azul, verde,
 //   naranja, rojo), gira sus aros mientras planifica y puede transformarse en el
 //   icono de lo que dice.
-// Usado por: screens/home_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, screens/session_gate.dart,
-//   screens/tutorial_screen.dart, screens/welcome_screen.dart,
-//   widgets/completion_dialog.dart, widgets/daily_check_in.dart,
-//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart
+// Usado por: screens/onboarding_screen.dart, screens/profile_screen.dart,
+//   screens/session_gate.dart, screens/tutorial_screen.dart,
+//   screens/welcome_screen.dart, widgets/completion_dialog.dart,
+//   widgets/daily_check_in.dart, widgets/moody_dialogs.dart,
+//   widgets/plan_conversation.dart
 // Depende de: motion/motion.dart, theme/app_theme.dart
 // Notas: Solo trazos y degradados, sin shaders ni desenfoque, para verse igual en
 //   cualquier GPU.

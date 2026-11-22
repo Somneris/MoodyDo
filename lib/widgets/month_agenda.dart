@@ -31,7 +31,10 @@ class AgendaItem {
 /// de bolsillo. Cada día muestra tarjetas pequeñas (título recortado y hora) y
 /// tocarlo abre su línea de tiempo.
 class MonthAgenda extends StatefulWidget {
-  const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus});
+  const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus, this.controls});
+
+  /// Fila de controles bajo el título (Mes/Semana, Hoy, Listas).
+  final Widget? controls;
 
   final DateTime today;
   final List<AgendaItem> Function(DateTime day) itemsFor;
@@ -125,23 +128,33 @@ class _MonthAgendaState extends State<MonthAgenda> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 8, 2),
+          padding: const EdgeInsets.fromLTRB(18, 0, 8, 0),
           child: Row(
             children: [
               Expanded(
                 child: AnimatedSwitcher(
                   duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                  child: Text(
-                    '${name[0].toUpperCase()}${name.substring(1)}${_visibleMonth.year == widget.today.year ? '' : ' ${_visibleMonth.year}'}',
+                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                  child: Column(
                     key: ValueKey('month-title-${_visibleMonth.year}-${_visibleMonth.month}'),
-                    style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 24),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${name[0].toUpperCase()}${name.substring(1)}', style: AppText.headline.copyWith(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                      Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
+                    ],
                   ),
                 ),
               ),
-              if (showToday) TextButton(key: const ValueKey('calendar-today'), onPressed: _goToday, child: const Text('Hoy')),
+              if (showToday)
+                TextButton(
+                  key: const ValueKey('calendar-today'),
+                  onPressed: _goToday,
+                  child: Text('Este mes', style: AppText.pill.copyWith(color: Colors.white)),
+                ),
             ],
           ),
         ),
+        ?widget.controls,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
@@ -151,7 +164,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                   child: Text(
                     letter,
                     textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700, fontSize: 12),
+                    style: AppText.caption.copyWith(color: moody.isDark ? moody.textMuted : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12),
                   ),
                 ),
             ],

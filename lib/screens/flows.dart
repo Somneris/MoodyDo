@@ -1,7 +1,7 @@
 // Qué hace: Flujos de interacción: planificar con la esfera, reprogramar,
 //   completar, vencidas, energía baja y descansos.
 // Usado por: screens/calendar_screen.dart, screens/category_detail_screen.dart,
-//   screens/home_screen.dart, screens/notes_screen.dart,
+//   screens/home_screen.dart, screens/lists_screen.dart, screens/notes_screen.dart,
 //   screens/profile_screen.dart, screens/quick_lists_screen.dart,
 //   screens/shell_screen.dart, screens/streak_screen.dart
 // Depende de: algorithm/energy_curve.dart, algorithm/plan_advisor.dart,

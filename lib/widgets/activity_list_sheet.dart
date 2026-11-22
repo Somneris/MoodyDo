@@ -1,6 +1,6 @@
 // Qué hace: Hoja con las actividades que justifican una cifra, agrupadas en
 //   secciones.
-// Usado por: screens/home_screen.dart, screens/indicator_pages.dart,
+// Usado por: screens/indicator_pages.dart, screens/lists_screen.dart,
 //   screens/profile_screen.dart, screens/streak_screen.dart
 // Depende de: models/task.dart, models/user_profile.dart,
 //   services/time_format.dart, theme/app_theme.dart, widgets/sheets.dart,

@@ -8,9 +8,8 @@
 //   services/notification_service.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/guest_migration.dart, theme/app_theme.dart,
 //   widgets/achievement_celebration.dart, widgets/app_header.dart,
-//   widgets/bottom_nav.dart, widgets/daily_check_in.dart, widgets/input_bar.dart,
-//   widgets/light_stage.dart, widgets/notifications_panel.dart,
-//   widgets/sheets.dart, paquete provider
+//   widgets/bottom_nav.dart, widgets/input_bar.dart, widgets/light_stage.dart,
+//   widgets/notifications_panel.dart, widgets/sheets.dart, paquete provider
 // Notas: La sección activa tiene una sola fuente de verdad para que el encabezado
 //   no rebote al saltar de página.
 import 'dart:async';
@@ -26,7 +25,6 @@ import '../services/keyboard_guard.dart';
 import '../state/app_controller.dart';
 import '../state/session_controller.dart';
 import '../sync/guest_migration.dart';
-import '../widgets/daily_check_in.dart';
 import '../widgets/achievement_celebration.dart';
 import '../widgets/notifications_panel.dart';
 import '../widgets/sheets.dart';
@@ -81,6 +79,9 @@ class _ShellScreenState extends State<ShellScreen> {
 
   /// Tipo elegido en la barra (su color tiñe la luz de abajo).
   final _barKind = ValueNotifier<StageTone?>(null);
+
+  /// Día que la Agenda debe abrir.
+  final _dayRequest = ValueNotifier<DayRequest?>(null);
   final _energyRingKey = GlobalKey(debugLabel: 'energy-ring');
   int _programmaticJumps = 0;
   final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
@@ -136,8 +137,7 @@ class _ShellScreenState extends State<ShellScreen> {
       await _offerMigration(session, controller);
       if (!mounted) return;
     }
-    if (controller.needsDailyCheckIn) await showDailyCheckIn(context);
-    if (mounted) await AppFlows.maybeAskLowEnergy(context);
+    // «¿Qué tal dormiste?» y la poca energía se preguntan en el reposo.
     // Si la app se abrió tocando una notificación, se muestra esa actividad.
     final launch = NotificationTaps.takeLaunch();
     if (launch != null && mounted) _openTaskById(launch);
@@ -255,6 +255,7 @@ class _ShellScreenState extends State<ShellScreen> {
     _barActive.dispose();
     _homeTone.dispose();
     _barKind.dispose();
+    _dayRequest.dispose();
     _taps?.cancel();
     _pageController.dispose();
     _selected.dispose();
@@ -310,12 +311,18 @@ class _ShellScreenState extends State<ShellScreen> {
       children: [
         _KeepAlive(
           child: CalendarScreen(
+            openDay: _dayRequest,
             creatingAt: _creatingAt,
             onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
           ),
         ),
         _KeepAlive(
           child: HomeScreen(
+            onOpenDay: (day, {focusId, unmarked = false}) {
+              _dayRequest.value = DayRequest(day, focusId: focusId, unmarked: unmarked);
+              _goTo(0);
+            },
+            onTone: (tone) => _homeTone.value = tone,
             todayListKey: _todayListKey,
             pendingListKey: _pendingListKey,
             creatingAt: _creatingAt,
@@ -454,7 +461,11 @@ class _ShellScreenState extends State<ShellScreen> {
                             left: 0,
                             right: 0,
                             bottom: 0,
-                            child: Offstage(offstage: index == 2, child: inputBar),
+                            child: Offstage(
+                              offstage: index == 2,
+                              // Hasta responder cómo dormiste, la barra queda bloqueada.
+                              child: controller.needsDailyCheckIn && index == ShellScreen.homeIndex ? const _LockedBar() : inputBar,
+                            ),
                           ),
                         ],
                       ),
@@ -519,5 +530,44 @@ class _KeepAliveState extends State<_KeepAlive>
   Widget build(BuildContext context) {
     super.build(context);
     return widget.child;
+  }
+}
+
+/// La barra mientras falta responder «¿Qué tal dormiste?».
+class _LockedBar extends StatelessWidget {
+  const _LockedBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Opacity(
+            opacity: .55,
+            child: Container(
+              key: const ValueKey('input-locked'),
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: moody.surface.withValues(alpha: .7),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: moody.stroke),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_rounded, size: 18, color: moody.textMuted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Primero dime cómo dormiste', style: AppText.body.copyWith(color: moody.textSecondary))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

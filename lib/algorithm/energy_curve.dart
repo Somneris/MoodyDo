@@ -2,9 +2,9 @@
 //   baja hasta 5 % a la hora de dormir (a la mitad en modo Focus), resta el gasto
 //   de lo completado y suma los descansos.
 // Usado por: algorithm/algorithm_topics.dart, algorithm/slot_scorer.dart,
-//   screens/flows.dart, screens/home_screen.dart, state/app_controller.dart,
-//   widgets/completion_dialog.dart, widgets/daily_check_in.dart,
-//   widgets/energy_ring.dart, widgets/moody_dialogs.dart
+//   screens/flows.dart, state/app_controller.dart, widgets/completion_dialog.dart,
+//   widgets/daily_check_in.dart, widgets/energy_ring.dart,
+//   widgets/moody_dialogs.dart
 // Depende de: algorithm/category_memory.dart, models/task.dart,
 //   models/user_profile.dart
 // Notas: Dart puro. Da el gasto esperado por categoría y las palabras de cada nivel

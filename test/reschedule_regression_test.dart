@@ -39,7 +39,18 @@ void main() {
     DateTime? previous = DateTime(2026, 10, 19, 10);
     for (var i = 0; i < 3; i++) {
       final id = (await TaskRepository(storage: scoped).loadTasks()).single.id;
-      await tester.tap(find.byKey(ValueKey('task-$id')));
+      // Se abre desde el día de hoy en la Agenda.
+      await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+      await tester.pumpAndSettle();
+      if (find.byKey(const ValueKey('agenda-today')).evaluate().isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('calendar-back')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('agenda-today')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(ValueKey('block-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('block-$id')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detail-reschedule')));
       await tester.pump();

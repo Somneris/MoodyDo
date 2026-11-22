@@ -1,6 +1,7 @@
 // Qué hace: La luz de cada pantalla: una franja de color arriba (en oscuro, un
 //   resplandor) y, al escribir, una luz que sube desde abajo.
-// Usado por: screens/shell_screen.dart
+// Usado por: screens/home_screen.dart, screens/lists_screen.dart,
+//   screens/shell_screen.dart
 // Depende de: theme/app_theme.dart
 // Notas: Una sola luz principal por pantalla. Los colores cambian en 0,8 s.
 import 'package:flutter/material.dart';

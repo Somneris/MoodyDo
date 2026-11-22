@@ -1,6 +1,6 @@
 // Qué hace: «¿Cómo amaneciste?»: tres caritas que fijan la energía con que empieza
 //   el día (100, 85 o 70 %).
-// Usado por: screens/shell_screen.dart
+// Usado por: screens/home_screen.dart
 // Depende de: algorithm/energy_curve.dart, models/daily_log.dart,
 //   services/haptics.dart, state/app_controller.dart, theme/app_theme.dart,
 //   widgets/completion_dialog.dart, widgets/moody_leaf.dart, widgets/sheets.dart,

@@ -1,1075 +1,867 @@
-// Qué hace: Inicio: la hoja viva con hasta dos globos (uno pasajero y uno fijo con
-//   X) que se vuelve el icono de lo que dice, luces azules y verdes que se mueven,
-//   el resumen del día que brilla, la línea de avance, los accesos rápidos, el día
-//   de hoy y lo que queda sin fecha.
+// Qué hace: Moody en reposo: la esfera, el saludo al abrir, el texto grande con lo
+//   más importante de ahora, su botón «Ver» y, abajo, el carrusel de avisos.
 // Usado por: screens/shell_screen.dart
-// Depende de: algorithm/day_summary.dart, algorithm/energy_curve.dart,
-//   models/task.dart, models/user_profile.dart, motion/motion.dart,
-//   screens/flows.dart, screens/notes_screen.dart, screens/quick_lists_screen.dart,
-//   services/haptics.dart, services/time_format.dart, state/app_controller.dart,
-//   state/device_preferences.dart, theme/app_theme.dart,
-//   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
-//   widgets/home_components.dart, widgets/input_bar.dart, widgets/moody_leaf.dart,
-//   widgets/ui_kit.dart, paquete provider
-// Notas: La cabecera se pliega con un gesto; las luces también se ven plegada.
+// Depende de: models/daily_log.dart, models/task.dart, screens/flows.dart,
+//   screens/notes_screen.dart, services/haptics.dart, services/time_format.dart,
+//   state/app_controller.dart, state/device_preferences.dart, theme/app_theme.dart,
+//   widgets/daily_check_in.dart, widgets/input_bar.dart, widgets/light_stage.dart,
+//   widgets/moody_orb.dart, paquete provider
+// Notas: El texto grande sigue un orden de prioridad fijo y cambia con una rueda.
+//   Los avisos van anclados abajo, cerca del pulgar.
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
-import '../algorithm/energy_curve.dart';
-import '../algorithm/day_summary.dart';
+import '../models/daily_log.dart';
 import '../models/task.dart';
-import '../motion/motion.dart';
-import '../models/user_profile.dart';
 import '../services/haptics.dart';
 import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
-import '../widgets/activity_list_sheet.dart';
-import '../widgets/day_timeline.dart';
-import '../widgets/home_components.dart';
+import '../widgets/daily_check_in.dart' show kWakeFaces;
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
-import '../widgets/moody_leaf.dart';
-import '../widgets/ui_kit.dart';
+import '../widgets/light_stage.dart';
+import '../widgets/moody_orb.dart';
 import 'flows.dart';
 import 'notes_screen.dart';
-import 'quick_lists_screen.dart';
 
-LeafMood _moodOf(DayTone tone) => switch (tone) {
-  DayTone.calm => LeafMood.calm,
-  DayTone.good => LeafMood.good,
-  DayTone.warning => LeafMood.warning,
-  DayTone.bad => LeafMood.bad,
-};
+/// Pendientes o minutos planificados desde los que el día se considera lleno.
+const kBusyCount = 5;
+const kBusyMinutes = 360;
 
-/// Energía por debajo de la cual se muestra un aviso breve.
-const kLowEnergyNotice = 30.0;
+/// Margen para marcar a tiempo después de que algo termina.
+const kOnTimeWindow = Duration(hours: 1);
+
+/// Cuánto dura el saludo al abrir la app.
+const kGreetingDuration = Duration(seconds: 10);
+
+/// El saludo según la hora: días desde las 3:00, tardes desde las 12:00 y
+/// noches desde las 19:00.
+String greetingFor(DateTime now, String? name) {
+  final h = now.hour;
+  final part = h >= 3 && h < 12
+      ? 'Buenos días'
+      : h >= 12 && h < 19
+      ? 'Buenas tardes'
+      : 'Buenas noches';
+  final who = name?.trim() ?? '';
+  return who.isEmpty ? part : '$part, $who';
+}
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.todayListKey, this.pendingListKey, required this.onCreateAt, this.creatingAt});
+  const HomeScreen({
+    super.key,
+    this.todayListKey,
+    this.pendingListKey,
+    required this.onCreateAt,
+    this.creatingAt,
+    this.onOpenDay,
+    this.onTone,
+  });
 
-  /// Hora en la que se está creando una actividad, para señalarla en el día.
-  final ValueListenable<DateTime?>? creatingAt;
-
-  /// Destinos de las listas del día y de pendientes.
+  /// Destinos de las animaciones al crear (el texto grande y los avisos).
   final GlobalKey? todayListKey;
   final GlobalKey? pendingListKey;
 
-  /// Abre la creación con esa fecha y hora.
+  /// Se conservan para la misma firma del contenedor.
   final ValueChanged<DateTime> onCreateAt;
+  final ValueListenable<DateTime?>? creatingAt;
+
+  /// Abre ese día en la Agenda, resaltando una actividad o lo sin marcar.
+  final void Function(DateTime day, {String? focusId, bool unmarked})? onOpenDay;
+
+  /// El tono del día, para la luz de arriba.
+  final ValueChanged<StageTone>? onTone;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  int _leafTaps = 0;
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  DateTime? _greetUntil;
+  Timer? _greetTimer;
 
-  /// 0 desplegado, 1 plegado. No depende del desplazamiento: un gesto pequeño
-  /// lo pliega o lo despliega del todo.
-  late final AnimationController _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+  /// Tras responder cómo dormiste: 0 muestra la energía, 1 el ánimo.
+  int? _intro;
+  double _introEnergy = 0;
+  final List<Timer> _introTimers = [];
 
-  /// Alto natural del bloque desplegado (saludo, resumen, energía y accesos).
-  double _expandedHeight = 236;
+  /// Avisos ocultos con «Ahora no» (por día) o ya respondidos.
+  final Set<String> _hidden = {};
 
-  /// Globo pasajero de ahora y los que esperan turno; aparte, uno fijo (con
-  /// X) que se queda hasta cerrarlo o hasta que llegue otro. Máximo 2.
-  LeafSay? _bubble;
-  LeafSay? _pinned;
-  final List<LeafSay> _pending = [];
-  Timer? _bubbleTimer;
+  /// Confirmación breve que reemplaza a un aviso respondido.
+  String? _confirmation;
+  Timer? _confirmTimer;
 
-  /// La hoja se transforma en el icono del globo mientras aparece.
-  LeafSay? _morph;
-  Timer? _morphTimer;
+  int _page = 0;
+  StageTone? _lastTone;
 
-  void _morphTo(LeafSay say) {
-    setState(() => _morph = say);
-    _morphTimer?.cancel();
-    _morphTimer = Timer(const Duration(milliseconds: 3400), () {
-      if (mounted) setState(() => _morph = null);
-    });
-  }
-  bool _greeted = false;
-  AppController? _sayer;
-
-  void _onSay() {
-    final say = _sayer?.leafSay.value;
-    if (say != null) _show(say);
-  }
-
-  /// Muestra un globo unos segundos; los siguientes esperan su turno.
-  void _show(LeafSay say) {
-    if (!mounted) return;
-    if (say.pinned) {
-      setState(() => _pinned = say);
-      _morphTo(say);
-      return;
-    }
-    if (_bubble != null) {
-      _pending.add(say);
-      return;
-    }
-    setState(() => _bubble = say);
-    _morphTo(say);
-    _bubbleTimer?.cancel();
-    _bubbleTimer = Timer(const Duration(milliseconds: 3400), () {
-      if (!mounted) return;
-      setState(() => _bubble = null);
-      if (_pending.isNotEmpty) {
-        final next = _pending.removeAt(0);
-        _bubbleTimer = Timer(const Duration(milliseconds: 450), () => _show(next));
-      }
-    });
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _greet();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final controller = context.read<AppController>();
-    if (!identical(controller, _sayer)) {
-      _sayer?.leafSay.removeListener(_onSay);
-      _sayer = controller..leafSay.addListener(_onSay);
-    }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // El saludo aparece cada vez que se abre la app.
+    if (state == AppLifecycleState.resumed) _greet();
   }
 
-  /// Al abrir: el saludo y, si hay algo atrasado, un aviso después.
-  void _greet(String? name, int pastDue) {
-    if (_greeted) return;
-    _greeted = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _show(LeafSay(name == null || name.isEmpty ? '¡Hola!' : '¡Hola, $name!', SayTone.happy, 0));
-      if (pastDue > 0) {
-        _show(LeafSay('Tienes $pastDue ${pastDue == 1 ? 'pendiente' : 'pendientes'} de días anteriores', SayTone.worried, -2, pinned: true));
-      }
-      for (final say in [..._pending.where((s) => s.id == -1)]) {
-        _pending.remove(say);
-        _show(say);
-      }
+  void _greet() {
+    _greetTimer?.cancel();
+    setState(() => _greetUntil = DateTime.now().add(kGreetingDuration));
+    _greetTimer = Timer(kGreetingDuration, () {
+      if (mounted) setState(() => _greetUntil = null);
     });
-  }
-
-  bool get _collapsed => _collapse.value > 0.5 || _collapse.status == AnimationStatus.forward;
-
-  void _setCollapsed(bool collapsed) {
-    if (collapsed == _collapsed && !_collapse.isAnimating) return;
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 320));
-    if (duration == Duration.zero) {
-      _collapse.value = collapsed ? 1 : 0;
-    } else {
-      collapsed ? _collapse.animateTo(1, curve: Curves.easeOutCubic) : _collapse.animateBack(0, curve: Curves.easeOutCubic);
-    }
-  }
-
-  /// Desplazar la lista hacia arriba pliega; volver al inicio y tirar hacia
-  /// abajo despliega.
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    // La dirección del usuario cubre el dedo y la rueda del ratón, pero no los
-    // desplazamientos automáticos.
-    if (notification is UserScrollNotification) {
-      if (notification.direction == ScrollDirection.reverse) _setCollapsed(true);
-      if (notification.direction == ScrollDirection.forward && notification.metrics.pixels <= 24) _setCollapsed(false);
-    } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
-      final delta = notification.scrollDelta ?? 0;
-      if (delta > 4) _setCollapsed(true);
-      if (delta < -4 && notification.metrics.pixels <= 24) _setCollapsed(false);
-    } else if (notification is OverscrollNotification && notification.dragDetails != null) {
-      if (notification.overscroll < -2) _setCollapsed(false);
-      if (notification.overscroll > 2) _setCollapsed(true);
-    }
-    return false;
-  }
-
-  bool _lowEnergyShown = false;
-
-  /// Rango disponible del día: del primer inicio al último fin.
-  static (int?, int?) _availability(UserProfile profile, DateTime day) {
-    final weekday = Weekday.values[day.weekday - 1];
-    final ranges = profile.planningAvailability.where((range) => range.weekdays.contains(weekday));
-    if (ranges.isEmpty) return (null, null);
-    final from = ranges.map((range) => range.startMinuteOfDay).reduce((a, b) => a < b ? a : b);
-    final until = ranges.map((range) => range.endMinuteOfDay).reduce((a, b) => a > b ? a : b);
-    return (from, until);
   }
 
   @override
   void dispose() {
-    _bubbleTimer?.cancel();
-    _morphTimer?.cancel();
-    _sayer?.leafSay.removeListener(_onSay);
-    _collapse.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _greetTimer?.cancel();
+    _confirmTimer?.cancel();
+    for (final timer in _introTimers) {
+      timer.cancel();
+    }
     super.dispose();
   }
 
-  /// Con energía baja aparece un aviso breve que se va solo; no exige nada.
-  void _maybeWarnLowEnergy(double? energy) {
-    if (_lowEnergyShown || energy == null || energy >= kLowEnergyNotice) return;
-    _lowEnergyShown = true;
-    final say = LeafSay('Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %). Tómate un respiro.', SayTone.worried, -1, pinned: true);
-    // Antes del saludo, espera su turno; después, se dice enseguida.
-    if (_greeted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _show(say));
-    } else {
-      _pending.add(say);
+  Future<void> _answerSleep(AppController controller, DailyMood mood, double energy) async {
+    Haptics.selection();
+    final result = await controller.saveDailyCheckIn(energy: energy, mood: mood);
+    if (!mounted) return;
+    if (!result.ok) {
+      AppFlows.showResult(context, result);
+      return;
     }
+    Haptics.success();
+    _playIntro(energy);
   }
 
+  Future<void> _skipSleep(AppController controller) async {
+    final result = await controller.skipDailyCheckIn();
+    if (!mounted) return;
+    if (!result.ok) AppFlows.showResult(context, result);
+  }
 
-  void _open(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  /// R2: la energía de inicio y, a mitad de la línea de tiempo, el ánimo.
+  void _playIntro(double energy) {
+    setState(() {
+      _intro = 0;
+      _introEnergy = energy;
+    });
+    _introTimers
+      ..add(Timer(const Duration(milliseconds: 1500), () {
+        if (mounted) setState(() => _intro = 1);
+      }))
+      ..add(Timer(const Duration(milliseconds: 3000), () {
+        if (mounted) setState(() => _intro = null);
+      }));
+  }
+
+  void _confirm(String text, String hide) {
+    setState(() {
+      _hidden.add(hide);
+      _confirmation = text;
+    });
+    _confirmTimer?.cancel();
+    _confirmTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _confirmation = null);
+    });
+  }
+
+  static DateTime _dayOf(DateTime value) => DateTime(value.year, value.month, value.day);
+
+  static DateTime _endOf(Task task) =>
+      task.scheduledEnd ?? task.scheduledStart!.add(Duration(minutes: task.durationMinutes ?? 0));
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    // El formato de hora cambia los textos del resumen.
     context.select<DevicePreferences, bool>((prefs) => prefs.use24Hours);
     final now = controller.now;
-    final today = controller.todayTasks;
-    final energy = controller.displayedEnergy;
-    final (from, until) = _availability(controller.profile, now);
-    final name = controller.displayName?.trim();
-    final pastDue = controller.tasks.where((task) => controller.isPastDue(task) && !_sameDay(task.scheduledDate, now)).toList();
-    final unscheduled = controller.unscheduledTasks.where((task) => !pastDue.contains(task)).toList();
-    final tomorrow = controller.tasksOn(DateTime(now.year, now.month, now.day + 1));
-    final summary = summarizeDay(
-      today: [...today, ...controller.completedToday.where((task) => !today.contains(task))],
-      pastDue: pastDue,
-      tomorrow: tomorrow,
-      energy: energy,
-      now: now,
-      clock: TimeFormat.clock,
-    );
-    _maybeWarnLowEnergy(energy);
-    if (controller.isLoaded) _greet(name, pastDue.length);
+    final today = _dayOf(now);
+    final todayKey = DailyLog.keyFor(now);
+    final open = controller.todayTasks.where((task) => task.isActive && !task.isNote).toList();
+    final done = controller.completedToday.length;
+    final timed = open.where((task) => task.scheduledStart != null && !task.allDay).toList()
+      ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+    final passed = timed.where((task) => !_endOf(task).isAfter(now)).toList();
+    final running = timed.where((task) => !task.scheduledStart!.isAfter(now) && _endOf(task).isAfter(now)).toList();
+    final upcoming = timed.where((task) => task.scheduledStart!.isAfter(now)).toList();
+    final untimed = open.where((task) => task.scheduledStart == null || task.allDay).toList();
+    final pastDue = controller.tasks.where((task) => controller.isPastDue(task) && !task.isNote).toList();
+    final tomorrowDay = DateTime(now.year, now.month, now.day + 1);
+    final tomorrow = controller.tasksOn(tomorrowDay).where((task) => task.isActive && !task.isNote).toList();
+    final plannedMinutes = open.fold<int>(0, (sum, task) => sum + (task.durationMinutes ?? 0));
+    final name = controller.displayName;
 
-    void openTask(Task task) => AppFlows.openTask(context, task);
-    void toggle(Task task) => AppFlows.toggleComplete(context, task);
+    void openToday({String? focusId, bool unmarked = false}) => widget.onOpenDay?.call(today, focusId: focusId, unmarked: unmarked);
+    String tomorrowLine() {
+      if (tomorrow.isEmpty) return 'Mañana también está libre.';
+      return 'Mañana tienes ${tomorrow.length} ${tomorrow.length == 1 ? 'actividad' : 'actividades'}.';
+    }
 
-    Widget tile(Task task) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: TaskTile(task: task, showDay: true, onOpen: () => openTask(task), onToggleComplete: () => toggle(task)),
-    );
+    // El texto grande, en orden de prioridad.
+    final _Headline head;
+    if (!controller.isLoaded) {
+      head = const _Headline('loading', [TextSpan(text: 'Revisando tu agenda…')], tone: StageTone.blue, orb: OrbMood.think);
+    } else if (controller.needsDailyCheckIn) {
+      head = const _Headline('sleep', [TextSpan(text: '¿Qué tal dormiste?')], tone: StageTone.blue, orb: OrbMood.ask);
+    } else if (_intro != null) {
+      head = _Headline(
+        'intro-$_intro',
+        _intro == 0 ? [const TextSpan(text: 'Hoy empiezas con\n'), TextSpan(text: '${_introEnergy.round()} % de energía')] : const [TextSpan(text: '¡Dale con toda!')],
+        tone: StageTone.green,
+        orb: OrbMood.energy,
+        timer: true,
+      );
+    } else if (running.isNotEmpty) {
+      final task = running.first;
+      head = _Headline('now-${task.id}', [const TextSpan(text: 'Ahora tienes '), _ref(task)], see: 'Ver', onSee: () => openToday(focusId: task.id));
+    } else if (open.length >= kBusyCount || plannedMinutes >= kBusyMinutes) {
+      head = _Headline(
+        'busy-${open.length}',
+        [const TextSpan(text: 'Hoy tienes '), _refText('${open.length} cosas'), const TextSpan(text: ' por hacer')],
+        see: 'Ver el día',
+        onSee: openToday,
+      );
+    } else if (upcoming.isNotEmpty) {
+      final task = upcoming.first;
+      head = _Headline(
+        'next-${task.id}',
+        [const TextSpan(text: 'A las '), _refText(TimeFormat.clock(task.scheduledStart!)), const TextSpan(text: ' tienes '), _ref(task)],
+        see: 'Ver',
+        onSee: () => openToday(focusId: task.id),
+      );
+    } else if (untimed.isNotEmpty) {
+      final task = untimed.first;
+      head = _Headline('left-${task.id}', [const TextSpan(text: 'Hoy te queda '), _ref(task)], see: 'Ver', onSee: () => openToday(focusId: task.id));
+    } else if (passed.isNotEmpty) {
+      head = _Headline(
+        'unmarked-${passed.length}',
+        [const TextSpan(text: 'Te quedó sin marcar '), passed.length == 1 ? _ref(passed.single) : _refText('${passed.length} cosas')],
+        see: 'Ver lo que falta',
+        onSee: () => openToday(unmarked: true),
+        tone: StageTone.orange,
+        orb: OrbMood.alert,
+      );
+    } else if (done > 0) {
+      head = _Headline(
+        'done',
+        const [TextSpan(text: 'Completaste todo lo de hoy')],
+        tiny: tomorrowLine(),
+        see: 'Ver mañana',
+        onSee: () => widget.onOpenDay?.call(tomorrowDay),
+        tone: StageTone.green,
+        orb: OrbMood.done,
+      );
+    } else {
+      head = _Headline(
+        'free',
+        const [TextSpan(text: 'Hoy no tienes nada planificado')],
+        tiny: tomorrowLine(),
+        see: 'Ver mañana',
+        onSee: () => widget.onOpenDay?.call(tomorrowDay),
+        tone: StageTone.green,
+      );
+    }
+    if (_lastTone != head.tone) {
+      _lastTone = head.tone;
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTone?.call(head.tone));
+    }
 
-    final quick = [
-      _Quick(
-        'quick-notes',
-        Icons.sticky_note_2_rounded,
-        AppColors.amber,
-        'Notas',
-        controller.notes.length,
-        () => _open(context, const NotesScreen()),
-      ),
-      _Quick(
-        'quick-important',
-        Icons.flag_rounded,
-        AppColors.red,
-        'Importantes',
-        ImportantScreen.activeOf(controller).where((t) => t.importance == 3).length,
-        () => _open(context, const ImportantScreen()),
-      ),
-      _Quick(
-        'quick-rescheduled',
-        Icons.update_rounded,
-        AppColors.electricBlue,
-        'Reprogramadas',
-        RescheduledScreen.of(controller).where((t) => t.isActive).length,
-        () => _open(context, const RescheduledScreen()),
-      ),
-    ];
+    // Los avisos, en orden: primero los importantes.
+    final notices = <_Notice>[];
+    if (controller.isLoaded && !controller.needsDailyCheckIn) {
+      if (pastDue.isNotEmpty) {
+        final oldest = pastDue.map((task) => task.scheduledDate ?? task.deadline ?? now).reduce((a, b) => a.isBefore(b) ? a : b);
+        final days = today.difference(_dayOf(oldest)).inDays;
+        notices.add(_Notice(
+          'AV1',
+          important: true,
+          text: [
+            const TextSpan(text: 'Tienes '),
+            TextSpan(text: '${pastDue.length} ${pastDue.length == 1 ? 'actividad atrasada' : 'actividades atrasadas'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            TextSpan(text: days > 1 ? '. La más antigua lleva $days días.' : '.'),
+          ],
+          actions: [_Action('Resolver atrasadas', _ActionStyle.warn, () => AppFlows.complete(context, pastDue.first), key: 'notice-overdue')],
+        ));
+      }
+      for (final task in passed.take(2)) {
+        final since = now.difference(_endOf(task));
+        // R7 ya lo dice el texto grande; el aviso no lo repite.
+        if (head.id.startsWith('unmarked') && passed.length == 1) break;
+        if (since < kOnTimeWindow) {
+          final left = (kOnTimeWindow - since).inMinutes;
+          notices.add(_Notice(
+            'AV2a-${task.id}',
+            important: true,
+            text: [_ref(task, onBand: false), TextSpan(text: ' terminó a las ${TimeFormat.clock(_endOf(task))}. Si ya la hiciste, márcala para saber cómo te fue.')],
+            actions: [_Action('Marcar', _ActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark')],
+            small: 'Quedan $left min para marcarla a tiempo',
+          ));
+        } else {
+          notices.add(_Notice(
+            'AV2b-${task.id}',
+            important: true,
+            text: [_ref(task, onBand: false), TextSpan(text: ' sigue sin marcar desde las ${TimeFormat.clock(_endOf(task))}. ¿La hiciste?')],
+            actions: [
+              _Action('Sí, márcala', _ActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark'),
+              _Action('No la hice', _ActionStyle.plain, () => AppFlows.reschedule(context, task)),
+            ],
+          ));
+        }
+      }
+      final tired = controller.lowEnergyOffer;
+      if (tired != null && !_hidden.contains('AV3-$todayKey')) {
+        final energy = controller.displayedEnergy ?? 0;
+        notices.add(_Notice(
+          'AV3',
+          important: true,
+          text: [
+            TextSpan(text: 'Te queda poca energía (${energy.round()} %) y aún tienes '),
+            TextSpan(text: '${open.length} ${open.length == 1 ? 'actividad' : 'actividades'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const TextSpan(text: ' hoy. ¿Cómo estás?'),
+          ],
+          actions: [
+            _Action('Bien, sigo', _ActionStyle.good, () async {
+              await controller.markLowEnergyOffered();
+              _confirm('Perfecto, seguimos. No te lo vuelvo a preguntar hoy.', 'AV3-$todayKey');
+            }),
+            _Action('Cansado', _ActionStyle.warn, () => AppFlows.maybeAskLowEnergy(context)),
+          ],
+        ));
+      }
+      final notes = controller.notes;
+      if (notes.isNotEmpty && now.hour < 21 && !_hidden.contains('AV5-$todayKey')) {
+        notices.add(_Notice(
+          'AV5',
+          text: [
+            const TextSpan(text: 'Tienes '),
+            TextSpan(text: '${notes.length} ${notes.length == 1 ? 'nota' : 'notas'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const TextSpan(text: ' sin fecha. ¿Planificamos una hoy?'),
+          ],
+          actions: [
+            _Action('Ver mis notas', _ActionStyle.plain, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())), key: 'notice-notes'),
+            _Action('Ahora no', _ActionStyle.text, () => setState(() => _hidden.add('AV5-$todayKey'))),
+          ],
+        ));
+      }
+      if (open.isEmpty && tomorrow.isNotEmpty && !head.id.startsWith('intro')) {
+        final first = tomorrow.where((task) => task.scheduledStart != null).toList()..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+        notices.add(_Notice(
+          'AV7',
+          text: [
+            const TextSpan(text: 'Mañana tienes '),
+            TextSpan(text: '${tomorrow.length} ${tomorrow.length == 1 ? 'actividad' : 'actividades'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            TextSpan(text: first.isEmpty ? '.' : '; la primera, a las ${TimeFormat.clock(first.first.scheduledStart!)}.'),
+          ],
+          actions: [_Action('Ver mañana', _ActionStyle.plain, () => widget.onOpenDay?.call(tomorrowDay), key: 'home-tomorrow')],
+        ));
+      }
+    }
+    if (_page >= notices.length && notices.isNotEmpty) _page = 0;
+
+    final greeting = _greetUntil != null && controller.isLoaded && _intro == null ? greetingFor(now, name) : null;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 520));
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onVerticalDragEnd: (details) {
-                    final velocity = details.primaryVelocity ?? 0;
-                    if (velocity < -60) _setCollapsed(true);
-                    if (velocity > 60) _setCollapsed(false);
-                  },
-                  child: AnimatedBuilder(
-                    animation: _collapse,
-                    builder: (context, _) => _HomeHeader(
-                      bubble: _bubble,
-                      pinned: _pinned,
-                      morph: _morph,
-                      onClosePinned: () => setState(() => _pinned = null),
-                      t: Curves.easeInOut.transform(_collapse.value),
-                      expandedHeight: _expandedHeight,
-                      onMeasured: (height) {
-                        if ((height - _expandedHeight).abs() > 0.5 && mounted) setState(() => _expandedHeight = height);
-                      },
-                      onToggle: () => _setCollapsed(!_collapsed),
-
-                      name: name,
-                      summary: summary,
-                      energy: energy,
-                      progress: controller.todayProgress,
-                      progressDone: controller.completedToday.length,
-                      progressTotal: today.length,
-                      progressLabel: today.isEmpty ? null : '${controller.completedToday.length} de ${today.length} hechas',
-                      pulse: controller.celebration + _leafTaps,
-                      quick: quick,
-                      onLeaf: () {
-                        Haptics.selection();
-                        setState(() => _leafTaps++);
-                      },
-                      onTomorrow: () => showActivityList(
-                        context,
-                        title: 'Mañana',
-                        onOpen: openTask,
-                        empty: 'Mañana no tienes nada programado.',
-                        sections: [
-                          (
-                            'Programado',
-                            [
-                              for (final task in summary.tomorrow)
-                                ActivityEntry.task(
-                                  task,
-                                  detail: task.scheduledStart == null ? 'Sin hora' : 'A las ${TimeFormat.clock(task.scheduledStart!)}',
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    child: CustomScrollView(
-                      key: const ValueKey('home-scroll-view'),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 2, 16, kFloatingBarClearance),
-                          sliver: SliverToBoxAdapter(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                const _SectionTitle(title: 'Hoy', small: true),
-                                KeyedSubtree(
-                                  key: widget.todayListKey,
-                                  child: controller.loadError != null
-                                      ? EmptyState(
-                                          icon: Icons.cloud_off_rounded,
-                                          color: AppColors.red,
-                                          title: controller.loadError!,
-                                          actionLabel: 'Reintentar',
-                                          onAction: controller.load,
-                                        )
-                                      : !controller.isLoaded
-                                      ? const Padding(
-                                          padding: EdgeInsets.all(24),
-                                          child: Center(child: CircularProgressIndicator()),
-                                        )
-                                      : ValueListenableBuilder<DateTime?>(
-                                          valueListenable: widget.creatingAt ?? ValueNotifier<DateTime?>(null),
-                                          builder: (context, creatingAt, _) => DayTimeline(
-                                            day: now,
-                                            tasks: today,
-                                            availableFrom: from,
-                                            availableUntil: until,
-                                            now: now,
-                                            routines: controller.routinesOn(now),
-                                            creatingAt: creatingAt,
-                                            onOpen: openTask,
-                                            onToggle: toggle,
-                                            onCreateAt: widget.onCreateAt,
-                                          ),
-                                        ),
-                                ),
-                                if (pastDue.isNotEmpty) ...[const _SectionTitle(title: 'Por resolver'), ...pastDue.take(3).map(tile)],
-                                if (unscheduled.isNotEmpty) ...[
-                                  _SectionTitle(key: widget.pendingListKey, title: 'Sin fecha'),
-                                  ...unscheduled.take(3).map(tile),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static bool _sameDay(DateTime? a, DateTime b) => a != null && a.year == b.year && a.month == b.month && a.day == b.day;
-}
-
-class _Quick {
-  const _Quick(this.key, this.icon, this.color, this.label, this.count, this.onTap);
-
-  final String key;
-  final IconData icon;
-  final Color color;
-  final String label;
-  final int count;
-  final VoidCallback onTap;
-}
-
-/// Cabecera del Home con dos estados. Desplegada: hoja grande, saludo,
-/// resumen del día, energía y accesos rápidos. Plegada: la hoja pequeña a la
-/// izquierda y el saludo y el resumen a la derecha. [t] va de 0 (desplegada) a
-/// 1 (plegada) y anima el paso entre ambos; no depende del desplazamiento.
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.bubble,
-    required this.pinned,
-    required this.morph,
-    required this.onClosePinned,
-    required this.t,
-    required this.expandedHeight,
-    required this.onMeasured,
-    required this.onToggle,
-    required this.name,
-    required this.summary,
-    required this.energy,
-    required this.progress,
-    required this.progressLabel,
-    required this.progressDone,
-    required this.progressTotal,
-    required this.pulse,
-    required this.quick,
-    required this.onLeaf,
-    required this.onTomorrow,
-  });
-
-  /// Lo que dice la hoja ahora (se va solo), o `null`.
-  final LeafSay? bubble;
-
-  /// El globo fijo (con X), o `null`.
-  final LeafSay? pinned;
-  final VoidCallback onClosePinned;
-
-  /// En qué icono se transforma la hoja ahora.
-  final LeafSay? morph;
-  final double t;
-  final double expandedHeight;
-  final ValueChanged<double> onMeasured;
-  final VoidCallback onToggle;
-  final String? name;
-  final DaySummary summary;
-  final double? energy;
-  final double progress;
-  final String? progressLabel;
-  final int progressDone;
-  final int progressTotal;
-  final int pulse;
-  final List<_Quick> quick;
-  final VoidCallback onLeaf;
-  final VoidCallback onTomorrow;
-
-  static LeafExpression _expressionOf(SayTone tone) => switch (tone) {
-    SayTone.happy => LeafExpression.happy,
-    SayTone.worried => LeafExpression.worried,
-    SayTone.sad => LeafExpression.sad,
-    SayTone.thinking => LeafExpression.thinking,
-  };
-
-  static const _leafBig = 112.0;
-  static const _leafSmall = 48.0;
-  static const _min = 72.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final hasName = name != null && name!.isNotEmpty;
-    final greeting = hasName ? 'Hola, $name' : 'Hola';
-    final expandedOpacity = (1 - t * 2.5).clamp(0.0, 1.0);
-    final compactOpacity = ((t - 0.5) / 0.5).clamp(0.0, 1.0);
-    final mood = _moodOf(summary.tone);
-    final full = _leafBig + 10 + expandedHeight + 4;
-    final height = lerpDouble(full, _min, t)!;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final size = lerpDouble(_leafBig, _leafSmall, t)!;
-        final left = lerpDouble((width - size) / 2, 16, t)!;
-        final top = lerpDouble(0, (_min - size) / 2, t)!;
-        return SizedBox(
-          key: const ValueKey('home-header'),
-          height: height,
-          child: ClipRect(
-            child: DecoratedBox(
-              // Sin fondo propio: se ve el mismo degradado de la pantalla.
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: moody.stroke.withValues(alpha: 0.6 * t)),
-                ),
-              ),
-              child: Stack(
-                children: [
-                  // Luces azules y verdes que se mueven por toda la sección
-                  // (también plegada); se entibian si hay un aviso.
-                  Positioned.fill(
-                    child: _HeaderLights(
-                      warm: summary.tone == DayTone.warning || summary.tone == DayTone.bad || pinned?.tone == SayTone.worried,
-                      good: summary.tone == DayTone.good || bubble?.tone == SayTone.happy,
-                    ),
-                  ),
-                  // Bloque desplegado: se desvanece al plegarse.
-                  if (t < 1)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      top: _leafBig + 10 - (full - height),
-                      child: IgnorePointer(
-                        ignoring: expandedOpacity < 0.5,
-                        child: Opacity(
-                          opacity: expandedOpacity,
-                          child: _MeasureSize(
-                            onSize: (size) => onMeasured(size.height),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _SummaryCard(summary: summary, onTomorrow: onTomorrow),
-                                const SizedBox(height: 10),
-                                // El avance del día, donde antes iba la energía.
-                                if (progressLabel != null) ...[
-                                  _DayProgress(progress: progress, label: progressLabel!, color: mood.color),
-                                  const SizedBox(height: 8),
-                                ],
-                                Row(
-                                  children: [
-                                    for (final item in quick) ...[
-                                      if (item != quick.first) const SizedBox(width: 6),
-                                      Expanded(child: _QuickChip(item: item)),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  // Bloque plegado: saludo y resumen a la derecha de la hoja.
-                  if (t > 0)
-                    Positioned(
-                      left: left + size + 12,
-                      right: 44,
-                      top: 0,
-                      height: _min,
-                      child: IgnorePointer(
-                        ignoring: compactOpacity < 0.5,
-                        child: Opacity(
-                          opacity: compactOpacity,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: onToggle,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  greeting,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.caption.copyWith(color: moody.textSecondary),
-                                ),
-                                Text(
-                                  summary.title,
-                                  key: const ValueKey('home-compact-title'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  // Botón para plegar y desplegar.
-                  Positioned(
-                    right: 8,
-                    top: lerpDouble(4, (_min - 40) / 2, t)!,
-                    child: IconButton(
-                      key: const ValueKey('home-collapse'),
-                      tooltip: t > 0.5 ? 'Desplegar' : 'Plegar',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onToggle,
-                      icon: Transform.rotate(
-                        angle: math.pi * t,
-                        child: Icon(Icons.keyboard_arrow_up_rounded, color: moody.textMuted),
-                      ),
-                    ),
-                  ),
-                  // Hasta dos globos: el pasajero a la derecha y el fijo a la izquierda.
-                  if (t < 0.5) ...[
-                    Positioned(
-                      top: 10,
-                      right: 16,
-                      width: (width - _leafBig) / 2 - 10,
-                      child: Opacity(
-                        opacity: (1 - t * 2).clamp(0.0, 1.0),
-                        child: _LeafBubble(say: bubble, fromLeft: true),
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 16,
-                      width: (width - _leafBig) / 2 - 10,
-                      child: Opacity(
-                        opacity: (1 - t * 2).clamp(0.0, 1.0),
-                        child: _LeafBubble(say: pinned, fromLeft: false, onClose: onClosePinned),
-                      ),
-                    ),
-                  ],
-                  Positioned(
-                    left: left,
-                    top: top,
-                    child: MoodyLeaf(
-                      key: const ValueKey('home-leaf'),
-                      // Sin insignia: mientras habla, la hoja se vuelve el icono.
-                      morph: morph == null ? null : _expressionOf(morph!.tone),
-                      rings: false,
-                      ambient: true,
-                      size: size,
-                      mood: mood,
-                      energy: energy == null ? null : energy! / 100,
-                      pulseToken: pulse,
-                      onTap: onLeaf,
-                      semanticLabel: 'Hoja de MoodyDo: ${summary.title}',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Informa el tamaño de su hijo tras cada maquetación.
-class _MeasureSize extends SingleChildRenderObjectWidget {
-  const _MeasureSize({required this.onSize, required super.child});
-
-  final ValueChanged<Size> onSize;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderMeasureSize(onSize);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderMeasureSize renderObject) => renderObject.onSize = onSize;
-}
-
-class _RenderMeasureSize extends RenderProxyBox {
-  _RenderMeasureSize(this.onSize);
-
-  ValueChanged<Size> onSize;
-  Size? _last;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    if (size != _last) {
-      _last = size;
-      final reported = size;
-      WidgetsBinding.instance.addPostFrameCallback((_) => onSize(reported));
-    }
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.summary, required this.onTomorrow});
-
-  final DaySummary summary;
-  final VoidCallback onTomorrow;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final color = _moodOf(summary.tone).color;
-    return _Breathing(
-      color: color,
-      child: Container(
-        key: const ValueKey('home-summary'),
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-        decoration: BoxDecoration(color: moody.surface, borderRadius: BorderRadius.circular(18)),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Column(
           children: [
-            Text(
-              summary.title,
-              key: const ValueKey('home-question'),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 16),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('home-scroll-view'),
+                padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+                child: Column(
+                  children: [
+                    Semantics(
+                      label: 'Moody',
+                      child: MoodyOrb(key: const ValueKey('home-leaf'), mood: head.orb, size: 104, onBand: !context.moody.isDark),
+                    ),
+                    AnimatedSize(
+                      duration: duration,
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedSwitcher(
+                        duration: duration,
+                        child: greeting == null
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                key: const ValueKey('home-greeting'),
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Text(greeting, textAlign: TextAlign.center, style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .86), fontSize: 15)),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    KeyedSubtree(
+                      key: widget.todayListKey,
+                      child: _RollingHeadline(head: head),
+                    ),
+                    if (head.tiny != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(head.tiny!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontSize: 13)),
+                      ),
+                    if (head.timer) _TimerLine(key: ValueKey('timer-${head.id}')),
+                    if (head.see != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: _GlassButton(key: const ValueKey('home-see'), label: head.see!, onTap: head.onSee),
+                      ),
+                    if (head.id == 'sleep') ...[
+                      const SizedBox(height: 18),
+                      _SleepFaces(onAnswer: (mood, energy) => _answerSleep(controller, mood, energy)),
+                      TextButton(
+                        key: const ValueKey('check-in-skip'),
+                        onPressed: () => _skipSleep(controller),
+                        child: Text('Omitir hoy (empiezo con 100 %)', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .8))),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 3),
-            Text(
-              summary.detail,
-              key: const ValueKey('home-summary-detail'),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+            KeyedSubtree(
+              key: widget.pendingListKey,
+              child: AnimatedSwitcher(
+                duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
+                child: _confirmation != null
+                    ? _NoticeCard(key: const ValueKey('notice-confirmation'), notice: _Notice('ok', text: [TextSpan(text: _confirmation)], good: true))
+                    : notices.isEmpty
+                    ? const SizedBox(key: ValueKey('no-notices'), width: double.infinity)
+                    : _Carousel(
+                        key: const ValueKey('notices'),
+                        notices: notices,
+                        page: _page,
+                        onPage: (page) => setState(() => _page = page),
+                      ),
+              ),
             ),
-            if (summary.free) TextButton(key: const ValueKey('home-tomorrow'), onPressed: onTomorrow, child: const Text('Ver mañana')),
+            const SizedBox(height: kFloatingBarClearance - 18),
           ],
         ),
       ),
     );
   }
+
+  /// Referencia a una actividad: azul crema, subrayada y con su icono.
+  InlineSpan _ref(Task task, {bool onBand = true}) => WidgetSpan(
+    alignment: PlaceholderAlignment.baseline,
+    baseline: TextBaseline.alphabetic,
+    child: _Ref(text: task.title, event: task.isEvent, onBand: onBand, style: onBand ? _headlineStyle : _noticeStyle(context)),
+  );
+
+  static final _headlineStyle = AppText.headline.copyWith(fontSize: 27, height: 1.22, fontWeight: FontWeight.w800);
+
+  TextStyle _noticeStyle(BuildContext context) => AppText.body.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w800);
+
+  InlineSpan _refText(String text) => WidgetSpan(
+    alignment: PlaceholderAlignment.baseline,
+    baseline: TextBaseline.alphabetic,
+    child: _Ref(text: text, style: _headlineStyle),
+  );
 }
 
-/// Brillo suave del color del día que respira detrás de lo importante.
-class _Breathing extends StatefulWidget {
-  const _Breathing({required this.color, required this.child});
+class _Headline {
+  const _Headline(
+    this.id,
+    this.spans, {
+    this.tiny,
+    this.see,
+    this.onSee,
+    this.tone = StageTone.blue,
+    this.orb = OrbMood.rest,
+    this.timer = false,
+  });
 
-  final Color color;
-  final Widget child;
+  final String id;
+  final List<InlineSpan> spans;
+  final String? tiny;
+  final String? see;
+  final VoidCallback? onSee;
+  final StageTone tone;
+  final OrbMood orb;
+  final bool timer;
+}
+
+/// El texto grande. Cuando cambia, el viejo sube como una rueda y entra el nuevo.
+class _RollingHeadline extends StatelessWidget {
+  const _RollingHeadline({required this.head});
+
+  final _Headline head;
 
   @override
-  State<_Breathing> createState() => _BreathingState();
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: AppMotion.duration(context, const Duration(milliseconds: 520)),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
+    transitionBuilder: (child, animation) {
+      final incoming = child.key == ValueKey(head.id);
+      final slide = Tween<Offset>(begin: Offset(0, incoming ? .6 : -.6), end: Offset.zero).animate(animation);
+      return ClipRect(child: SlideTransition(position: slide, child: FadeTransition(opacity: animation, child: child)));
+    },
+    child: Text.rich(
+      TextSpan(children: head.spans),
+      key: ValueKey(head.id),
+      textAlign: TextAlign.center,
+      style: AppText.headline.copyWith(color: Colors.white, fontSize: 27, height: 1.22, fontWeight: FontWeight.w800),
+    ),
+  );
 }
 
-class _BreathingState extends State<_Breathing> with SingleTickerProviderStateMixin {
-  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+class _Ref extends StatelessWidget {
+  const _Ref({required this.text, required this.style, this.event, this.onBand = true});
+
+  final String text;
+  final TextStyle style;
+
+  /// `true` evento, `false` tarea, `null` sin icono (horas, cantidades).
+  final bool? event;
+  final bool onBand;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.moody.isDark;
+    final color = onBand ? (dark ? const Color(0xFF9FC3FF) : const Color(0xFFC9DEFF)) : (dark ? const Color(0xFF8FB8FF) : const Color(0xFF1650C9));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (event != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 3),
+            child: Icon(event! ? Icons.calendar_today_rounded : Icons.check_rounded, size: (style.fontSize ?? 16) * .72, color: color),
+          ),
+        Flexible(
+          child: Text(
+            text,
+            style: style.copyWith(
+              color: color,
+              decoration: TextDecoration.underline,
+              decorationColor: color.withValues(alpha: .55),
+              decorationThickness: 1.6,
+              shadows: onBand ? [Shadow(color: color.withValues(alpha: .55), blurRadius: 12)] : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({super.key, required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white.withValues(alpha: .2),
+    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: .35))),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap == null
+          ? null
+          : () {
+              Haptics.selection();
+              onTap!();
+            },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+        child: Text(label, style: AppText.pill.copyWith(color: Colors.white, fontSize: 14)),
+      ),
+    ),
+  );
+}
+
+/// La línea de tiempo corta de R2 (se agota en 3 s).
+class _TimerLine extends StatelessWidget {
+  const _TimerLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: SizedBox(
+      width: 120,
+      height: 3,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1, end: 0),
+        duration: AppMotion.duration(context, const Duration(seconds: 3)),
+        builder: (context, v, _) => ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: Stack(
+            children: [
+              Container(color: Colors.white.withValues(alpha: .3)),
+              FractionallySizedBox(widthFactor: v, child: Container(color: Colors.white)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// «¿Qué tal dormiste?»: tres caritas que flotan.
+class _SleepFaces extends StatelessWidget {
+  const _SleepFaces({required this.onAnswer});
+
+  final void Function(DailyMood mood, double energy) onAnswer;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      for (final (i, (key, mood, energy, icon, _, label)) in kWakeFaces.indexed)
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _FloatingFace(key: ValueKey(key), icon: icon, label: label, phase: i / 3, onTap: () => onAnswer(mood, energy)),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _FloatingFace extends StatefulWidget {
+  const _FloatingFace({super.key, required this.icon, required this.label, required this.phase, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final double phase;
+  final VoidCallback onTap;
+
+  @override
+  State<_FloatingFace> createState() => _FloatingFaceState();
+}
+
+class _FloatingFaceState extends State<_FloatingFace> with SingleTickerProviderStateMixin {
+  late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MotionScope.ambientOf(context)) {
-      if (!_breath.isAnimating) _breath.repeat(reverse: true);
-    } else {
-      _breath
-        ..stop()
-        ..value = 0.5;
-    }
+    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.valuesOf(context).enabled) return;
+    if (!_float.isAnimating) _float.repeat(reverse: true);
+    _float.value = widget.phase;
   }
 
   @override
   void dispose() {
-    _breath.dispose();
+    _float.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _breath,
-    builder: (context, child) {
-      final value = Curves.easeInOut.transform(_breath.value);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: widget.color.withValues(alpha: 0.24 + 0.2 * value),
-              blurRadius: 20 + 16 * value,
-              spreadRadius: 2 + 3 * value,
+  Widget build(BuildContext context) => InkResponse(
+    onTap: widget.onTap,
+    radius: 40,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedBuilder(
+          animation: _float,
+          builder: (context, child) => Transform.translate(offset: Offset(0, -4 * Curves.easeInOut.transform(_float.value)), child: child),
+          child: Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: .2),
+              border: Border.all(color: Colors.white.withValues(alpha: .38)),
             ),
-            BoxShadow(
-              color: AppColors.cyan.withValues(alpha: 0.10 + 0.08 * value),
-              blurRadius: 34,
-              spreadRadius: 1,
-            ),
-          ],
+            child: Icon(widget.icon, color: Colors.white, size: 32),
+          ),
         ),
-        child: child,
-      );
-    },
-    child: widget.child,
+        const SizedBox(height: 6),
+        Text(widget.label, style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+      ],
+    ),
   );
 }
 
-/// Globo de diálogo junto a la hoja: aparece con un rebote y se va
-/// encogiéndose.
-class _LeafBubble extends StatelessWidget {
-  const _LeafBubble({required this.say, required this.fromLeft, this.onClose});
+enum _ActionStyle { good, warn, plain, text }
 
-  final LeafSay? say;
+class _Action {
+  const _Action(this.label, this.style, this.onTap, {this.key});
 
-  /// Solo los fijos: la X que lo cierra.
-  final VoidCallback? onClose;
-
-  /// La hoja está a la izquierda del globo (el piquito apunta hacia ella).
-  final bool fromLeft;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final current = say;
-    return AnimatedSwitcher(
-      duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
-      reverseDuration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-      transitionBuilder: (child, animation) => ScaleTransition(
-        scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack, reverseCurve: Curves.easeInBack),
-        alignment: fromLeft ? Alignment.bottomLeft : Alignment.bottomRight,
-        child: FadeTransition(opacity: animation, child: child),
-      ),
-      child: current == null
-          ? const SizedBox.shrink(key: ValueKey('no-bubble'))
-          : Container(
-              key: ValueKey('leaf-bubble-${current.id}'),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: moody.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(14),
-                  topRight: const Radius.circular(14),
-                  bottomLeft: Radius.circular(fromLeft ? 4 : 14),
-                  bottomRight: Radius.circular(fromLeft ? 14 : 4),
-                ),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: moody.isDark ? 0.3 : 0.08), blurRadius: 12, offset: const Offset(0, 4))],
-              ),
-              child: onClose == null
-                  ? Text(
-                      current.text,
-                      key: const ValueKey('leaf-bubble'),
-                      textAlign: TextAlign.center,
-                      style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 12.5),
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            current.text,
-                            key: const ValueKey('leaf-bubble-pinned'),
-                            textAlign: TextAlign.center,
-                            style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 12.5),
-                          ),
-                        ),
-                        GestureDetector(
-                          key: const ValueKey('leaf-bubble-close'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onClose,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 4),
-                            child: Icon(Icons.close_rounded, size: 15, color: moody.textMuted),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-    );
-  }
+  final String label;
+  final _ActionStyle style;
+  final VoidCallback onTap;
+  final String? key;
 }
 
-/// El avance del día: «1 de 3 hechas» con una línea que se llena.
-class _DayProgress extends StatelessWidget {
-  const _DayProgress({required this.progress, required this.label, required this.color});
+class _Notice {
+  const _Notice(this.id, {required this.text, this.actions = const [], this.important = false, this.small, this.good = false});
 
-  final double progress;
-  final String label;
-  final Color color;
+  final String id;
+  final List<InlineSpan> text;
+  final List<_Action> actions;
+  final bool important;
+  final String? small;
+  final bool good;
+}
+
+/// Los avisos en un carrusel en bucle con puntos; los importantes, naranjas.
+/// Se desliza con el dedo; cada aviso toma su propia altura.
+class _Carousel extends StatelessWidget {
+  const _Carousel({super.key, required this.notices, required this.page, required this.onPage});
+
+  final List<_Notice> notices;
+  final int page;
+  final ValueChanged<int> onPage;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Row(
+    final loop = notices.length > 1;
+    final current = notices[page % notices.length];
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: !loop
+          ? null
+          : (details) {
+              final v = details.primaryVelocity ?? 0;
+              if (v.abs() < 120) return;
+              Haptics.selection();
+              onPage((page + (v < 0 ? 1 : -1)) % notices.length);
+            },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.task_alt_rounded, size: 17, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            key: const ValueKey('home-progress'),
-            style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: progress.clamp(0.0, 1.0)),
-                duration: AppMotion.duration(context, const Duration(milliseconds: 500)),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) =>
-                    LinearProgressIndicator(value: value, minHeight: 7, color: color, backgroundColor: moody.surfaceSunken),
+          AnimatedSize(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: AnimatedSwitcher(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(position: Tween(begin: const Offset(.08, 0), end: Offset.zero).animate(animation), child: child),
               ),
+              child: _NoticeCard(key: ValueKey('notice-${current.id}'), notice: current),
             ),
           ),
+          if (loop)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < notices.length; i++)
+                    GestureDetector(
+                      onTap: () => onPage(i),
+                      child: AnimatedContainer(
+                        duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                        width: i == page ? 16 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(3),
+                          color: notices[i].important ? AppColors.amber.withValues(alpha: i == page ? 1 : .8) : moody.textMuted.withValues(alpha: i == page ? 1 : .45),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Luces suaves (azules y verdes, un toque cálido si hay aviso) que se
-/// desplazan despacio por toda la sección de arriba. Sin shaders.
-class _HeaderLights extends StatefulWidget {
-  const _HeaderLights({required this.warm, required this.good});
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({super.key, required this.notice});
 
-  final bool warm;
-  final bool good;
-
-  @override
-  State<_HeaderLights> createState() => _HeaderLightsState();
-}
-
-class _HeaderLightsState extends State<_HeaderLights> with SingleTickerProviderStateMixin {
-  late final AnimationController _time = AnimationController(vsync: this, duration: const Duration(seconds: 24));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MotionScope.ambientOf(context)) {
-      if (!_time.isAnimating) _time.repeat();
-    } else {
-      _time
-        ..stop()
-        ..value = 0.15;
-    }
-  }
-
-  @override
-  void dispose() {
-    _time.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: RepaintBoundary(
-      child: CustomPaint(
-        key: const ValueKey('home-lights'),
-        painter: _LightsPainter(
-          time: _time,
-          warm: widget.warm,
-          good: widget.good,
-          dark: context.moody.isDark,
-        ),
-      ),
-    ),
-  );
-}
-
-class _LightsPainter extends CustomPainter {
-  _LightsPainter({required this.time, required this.warm, required this.good, required this.dark}) : super(repaint: time);
-
-  final Animation<double> time;
-  final bool warm;
-  final bool good;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = time.value * 2 * math.pi;
-    final strength = dark ? 0.22 : 0.16;
-    final lights = [
-      (AppColors.electricBlue, 0.25, 0.30, 1.0, 0.0),
-      (good ? AppColors.leaf : AppColors.cyan, 0.75, 0.40, 1.3, 2.1),
-      (AppColors.leaf, 0.50, 0.80, 0.8, 4.2),
-      if (warm) (AppColors.amber, 0.65, 0.20, 1.1, 1.0),
-    ];
-    for (final (color, x, y, speed, phase) in lights) {
-      final center = Offset(
-        size.width * (x + 0.18 * math.sin(t * speed + phase)),
-        size.height * (y + 0.14 * math.cos(t * speed * 0.8 + phase)),
-      );
-      final radius = size.shortestSide * (0.55 + 0.1 * math.sin(t * speed * 1.3 + phase));
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [color.withValues(alpha: strength), color.withValues(alpha: 0)],
-          ).createShader(Rect.fromCircle(center: center, radius: radius)),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LightsPainter old) => old.warm != warm || old.good != good || old.dark != dark;
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({required this.item});
-
-  final _Quick item;
+  final _Notice notice;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return Material(
-      color: moody.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: ValueKey(item.key),
-        borderRadius: BorderRadius.circular(14),
-        onTap: item.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(item.icon, size: 17, color: item.color),
-                  if (item.count > 0) ...[
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(color: item.color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-                      child: Text(
-                        '${math.min(item.count, 99)}',
-                        style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 11, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 2),
-              // El nombre completo se reduce en vez de cortarse.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-              ),
-            ],
+    final glow = notice.good
+        ? AppColors.leaf
+        : notice.important
+        ? const Color(0xFFEE8516)
+        : AppColors.electricBlue;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: notice.important ? AppColors.amber.withValues(alpha: .45) : moody.stroke),
+        boxShadow: [BoxShadow(color: glow.withValues(alpha: notice.important ? .55 : .3), blurRadius: 28, spreadRadius: -8, offset: const Offset(0, 10))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text.rich(
+            TextSpan(children: notice.text),
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(color: moody.textSecondary, fontSize: 14, height: 1.35),
           ),
-        ),
+          if (notice.actions.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [for (final action in notice.actions) _NoticeButton(action: action)],
+            ),
+          ],
+          if (notice.small != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(notice.small!, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700, fontSize: 11.5)),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({super.key, required this.title, this.small = false});
+class _NoticeButton extends StatelessWidget {
+  const _NoticeButton({required this.action});
 
-  final String title;
-
-  /// Título pequeño (por ejemplo, «Hoy» sobre el día).
-  final bool small;
+  final _Action action;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: small ? const EdgeInsets.only(top: 6, bottom: 4) : const EdgeInsets.only(top: 14, bottom: 8),
-    child: Text(
-      title,
-      textAlign: TextAlign.center,
-      style: small
-          ? AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.4)
-          : AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: 17),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final (Color fg, Color? border) = switch (action.style) {
+      _ActionStyle.good => (AppColors.leafDeep, AppColors.leaf.withValues(alpha: .5)),
+      _ActionStyle.warn => (moody.isDark ? AppColors.amber : const Color(0xFFC46A00), AppColors.amber.withValues(alpha: .5)),
+      _ActionStyle.plain => (moody.textPrimary, moody.stroke),
+      _ActionStyle.text => (moody.textSecondary, null),
+    };
+    return Material(
+      color: action.style == _ActionStyle.text ? Colors.transparent : moody.background,
+      shape: StadiumBorder(side: border == null ? BorderSide.none : BorderSide(color: border)),
+      child: InkWell(
+        key: action.key == null ? null : ValueKey<String>(action.key!),
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          Haptics.selection();
+          action.onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Text(action.label, style: AppText.pill.copyWith(color: fg, fontSize: 13)),
+        ),
+      ),
+    );
+  }
 }

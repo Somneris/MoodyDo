@@ -1,6 +1,6 @@
 // Qué hace: Accesos rápidos del Home: Importantes, por nivel de prioridad, y
 //   Reprogramadas, con el horario original frente al nuevo.
-// Usado por: screens/home_screen.dart
+// Usado por: screens/lists_screen.dart
 // Depende de: models/task.dart, screens/flows.dart, services/time_format.dart,
 //   state/app_controller.dart, theme/app_theme.dart, widgets/home_components.dart,
 //   widgets/ui_kit.dart, paquete provider

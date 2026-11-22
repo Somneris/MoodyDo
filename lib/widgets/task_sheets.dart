@@ -189,6 +189,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               else ...[
                 if (task.isClosed)
                   FilledButton.icon(
+                    key: const ValueKey('detail-reopen'),
                     onPressed: () => _finish(TaskDetailAction.reopen),
                     icon: const Icon(Icons.undo_rounded, size: 18),
                     label: const Text('Reabrir'),
