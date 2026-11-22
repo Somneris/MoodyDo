@@ -3,6 +3,7 @@
 // Usado por: pantallas/s10_cuenta/entrada.dart
 // Depende de: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/destinos.dart,
 //   pantallas/s00_lenguaje_visual/encabezado.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
@@ -31,6 +32,7 @@ import '../../sync/guest_migration.dart';
 import '../s09_progreso/logro.dart';
 import '../s11_notificaciones/panel.dart';
 import 'ventanas.dart';
+import 'escala.dart';
 import 'tema.dart';
 import 'luz.dart';
 import 'encabezado.dart';
@@ -61,7 +63,7 @@ class ShellScreen extends StatefulWidget {
   static const sectionTitles = ['Agenda', 'MoodyDo', 'Progreso'];
 
   /// Alto de la franja de luz de cada sección.
-  static const bands = [.30, .58, .52];
+  static const bands = [Medidas.franjaAgenda, Medidas.franjaReposo, Medidas.franjaProgreso];
   static const tones = [StageTone.blue, StageTone.blue, StageTone.purple];
   static const homeIndex = 1;
 

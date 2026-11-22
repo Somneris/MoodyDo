@@ -1,11 +1,13 @@
 // Qué hace: 0 · La navegación flotante: Agenda, Moody y Progreso.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
-// Depende de: pantallas/s00_lenguaje_visual/tema.dart
+// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import 'escala.dart';
 import 'tema.dart';
 
 /// Destino de navegación principal.
@@ -39,18 +41,18 @@ class MoodyBottomNav extends StatelessWidget {
     final moody = context.moody;
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(10, 4, 10, math.max(bottom, 8)),
+      padding: EdgeInsets.fromLTRB(context.px(8), context.px(5), context.px(8), math.max(bottom, context.px(6))),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(context.px(22)),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
             decoration: BoxDecoration(
               color: (moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4)).withValues(alpha: .82),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(context.px(22)),
               border: Border.all(color: Colors.white.withValues(alpha: moody.isDark ? .06 : .5)),
             ),
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            padding: context.pad(10, 6, 10, 7),
             child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
@@ -105,7 +107,7 @@ class _NavItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: EdgeInsets.symmetric(vertical: context.px(2)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -113,12 +115,12 @@ class _NavItem extends StatelessWidget {
                 duration: duration,
                 curve: Curves.easeOutBack,
                 key: iconKey,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+                padding: EdgeInsets.symmetric(horizontal: context.px(12), vertical: context.px(1)),
                 child: destination.isBrand
                     ? _OrbDot(selected: selected)
-                    : Icon(destination.icon, color: color, size: 24),
+                    : Icon(destination.icon, color: color, size: context.px(16)),
               ),
-              const SizedBox(height: 2),
+              SizedBox(height: context.px(3)),
               Text(
                 destination.label,
                 maxLines: 1,
@@ -127,7 +129,7 @@ class _NavItem extends StatelessWidget {
                 style: AppText.caption.copyWith(
                   color: color,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  fontSize: 12,
+                  fontSize: context.px(9),
                 ),
               ),
             ],
@@ -149,8 +151,8 @@ class _OrbDot extends StatelessWidget {
     opacity: selected ? 1 : .55,
     duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
     child: Container(
-      width: 24,
-      height: 24,
+      width: context.px(18),
+      height: context.px(18),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const RadialGradient(center: Alignment(-.3, -.3), colors: [Colors.white, Color(0xFF2D7CFF), Color(0x002D7CFF)], stops: [0, .55, .75]),

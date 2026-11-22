@@ -1,6 +1,11 @@
 // Qué hace: 0 · Las proporciones del artifact: cada medida en px del teléfono del
 //   artifact (256 × 554) se multiplica por la escala de la pantalla real.
-// Usado por: pantallas/s00_lenguaje_visual/sesion.dart,
+// Usado por: pantallas/s00_lenguaje_visual/anillo_energia.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/encabezado.dart,
+//   pantallas/s00_lenguaje_visual/marco.dart,
+//   pantallas/s00_lenguaje_visual/navegacion.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s03_planificar/conversacion.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.

@@ -1,7 +1,9 @@
 // Qué hace: 0 · El anillo de energía del encabezado y su panel.
 // Usado por: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/encabezado.dart
-// Depende de: algorithm/energy_curve.dart, pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s06_marcar/preguntas.dart, state/app_controller.dart
+// Depende de: algorithm/energy_curve.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s06_marcar/preguntas.dart,
+//   state/app_controller.dart
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -10,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import '../../algorithm/energy_curve.dart';
 import '../../state/app_controller.dart' show EnergySpend;
+import 'escala.dart';
 import 'tema.dart';
 import '../s06_marcar/preguntas.dart' show energyColor;
 
@@ -114,12 +117,12 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
               borderRadius: BorderRadius.circular(14),
               onTap: widget.onTap,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+                padding: EdgeInsets.symmetric(horizontal: context.px(2), vertical: context.px(4)),
                 child: Transform.scale(
                   scale: scale,
                   child: SizedBox.square(
                     key: widget.ringKey,
-                    dimension: 30,
+                    dimension: context.px(28),
                     child: CustomPaint(
                       painter: _RingPainter(
                         value: (shown ?? 0) / 100,
@@ -134,7 +137,7 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
                           key: const ValueKey('header-energy-value'),
                           maxLines: 1,
                           style: AppText.pill.copyWith(
-                            fontSize: 11,
+                            fontSize: context.px(10),
                             color: widget.onBand ? Colors.white : moody.textPrimary,
                             shadows: glow > 0 ? [Shadow(color: color.withValues(alpha: 0.8 * glow), blurRadius: 10)] : null,
                           ),

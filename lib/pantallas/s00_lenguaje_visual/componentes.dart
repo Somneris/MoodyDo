@@ -16,14 +16,19 @@
 //   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/editores.dart,
 //   pantallas/s10_cuenta/rutinas.dart, pantallas/s10_cuenta/tutorial.dart,
 //   pantallas/s11_notificaciones/panel.dart
-// Depende de: models/task.dart, pantallas/s00_lenguaje_visual/tema.dart,
-//   services/category_style.dart, services/time_format.dart
+// Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart,
+//   services/haptics.dart, services/time_format.dart
 import 'package:flutter/material.dart';
 
 import '../../services/category_style.dart';
 
 import '../../models/task.dart';
 import '../../services/time_format.dart';
+import '../../services/haptics.dart';
+import 'escala.dart';
+import 'superficie.dart';
 import 'tema.dart';
 
 /// Tarjeta base de MoodyDo: simple, con sombra suave y, si es interactiva, un
@@ -210,6 +215,107 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                   ),
                 ],
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Los botones del artifact.
+enum MoodyButtonKind {
+  /// `.primary`: la acción principal; oscuro en claro y blanco en oscuro.
+  primary,
+
+  /// `.secondary`: una salida más; la superficie de las tarjetas.
+  secondary,
+
+  /// `.secondary.rec`: la salida recomendada, con borde verde.
+  recommended,
+
+  /// `.link`: texto pequeño, sin fondo.
+  link,
+}
+
+/// Un botón a todo el ancho, en forma de píldora, con las medidas del
+/// artifact. Con [glow] brilla del color de la luz de la pantalla.
+class MoodyButton extends StatelessWidget {
+  const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.glow, this.loading = false});
+
+  const MoodyButton.secondary({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.secondary, glow = null;
+
+  const MoodyButton.recommended({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.recommended, glow = null;
+
+  const MoodyButton.link({super.key, required this.label, required this.onPressed, this.icon}) : kind = MoodyButtonKind.link, glow = null, loading = false;
+
+  final String label;
+  final VoidCallback? onPressed;
+  final MoodyButtonKind kind;
+  final IconData? icon;
+  final Color? glow;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final enabled = onPressed != null && !loading;
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    if (kind == MoodyButtonKind.link) {
+      return Center(
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(foregroundColor: moody.textSecondary, padding: context.pad(10, 6, 10, 6)),
+          child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(fontSize: context.px(11), color: moody.textSecondary)),
+        ),
+      );
+    }
+    final (Color fill, Color ink) = switch (kind) {
+      MoodyButtonKind.primary => moody.isDark ? (const Color(0xFFF4F6FA), const Color(0xFF05070B)) : (const Color(0xFF10141C), Colors.white),
+      MoodyButtonKind.recommended => (Color.alphaBlend(AppColors.leaf.withValues(alpha: .14), Superficie.de(context)), moody.textPrimary),
+      _ => (Superficie.de(context), moody.textPrimary),
+    };
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(999),
+      side: kind == MoodyButtonKind.recommended ? BorderSide(color: green, width: 1.5) : BorderSide.none,
+    );
+    return Opacity(
+      opacity: enabled ? 1 : .4,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: glow != null
+              ? [BoxShadow(color: glow!.withValues(alpha: .75), blurRadius: context.px(26), spreadRadius: -context.px(8), offset: Offset(0, context.px(10)))]
+              : kind == MoodyButtonKind.primary
+              ? null
+              : Superficie.sombra(context),
+        ),
+        child: Material(
+          color: fill,
+          shape: shape,
+          child: InkWell(
+            customBorder: shape,
+            onTap: enabled
+                ? () {
+                    Haptics.selection();
+                    onPressed!();
+                  }
+                : null,
+            child: Padding(
+              padding: context.pad(14, 11, 14, 11),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (loading)
+                    SizedBox.square(dimension: context.px(13), child: CircularProgressIndicator(strokeWidth: 2, color: ink))
+                  else ...[
+                    if (icon != null) ...[Icon(icon, size: context.px(13), color: ink), SizedBox(width: context.px(6))],
+                    Flexible(
+                      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: ink, fontSize: context.px(Medidas.boton), fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

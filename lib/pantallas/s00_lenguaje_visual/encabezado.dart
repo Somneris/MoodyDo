@@ -2,6 +2,7 @@
 //   campana y cuenta a la derecha.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: pantallas/s00_lenguaje_visual/anillo_energia.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, state/app_controller.dart
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -9,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import 'movimiento.dart';
 import '../../state/app_controller.dart' show EnergySpend;
+import 'escala.dart';
 import 'tema.dart';
 import 'anillo_energia.dart';
 
@@ -53,20 +55,20 @@ class AppHeader extends StatelessWidget {
   /// Notificaciones sin leer (se muestra como punto).
   final int notificationBadge;
 
-  static const double height = 52;
-
-  /// Mismo ancho a ambos lados para que el título quede centrado de verdad.
-  static const double _slot = 112;
+  /// Alto del encabezado (`.hdr`: 28 px más 7 y 4 de margen).
+  static double heightOf(BuildContext context) => context.px(39);
 
   @override
   Widget build(BuildContext context) {
     const ink = Colors.white;
+    // Mismo ancho a ambos lados para que el título quede centrado de verdad.
+    final slot = context.px(76);
     return SizedBox(
-      height: height,
+      height: heightOf(context),
       child: Row(
         children: [
           SizedBox(
-            width: _slot,
+            width: slot,
             child: Align(
               alignment: Alignment.centerLeft,
               child: FittedBox(
@@ -77,7 +79,7 @@ class AppHeader extends StatelessWidget {
                   children: [
                     if (onEnergy != null) ...[
                       EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey, onBand: true),
-                      const SizedBox(width: 6),
+                      SizedBox(width: context.px(6)),
                     ],
                     StreakPill(days: streakDays, onTap: onStreak),
                   ],
@@ -94,13 +96,13 @@ class AppHeader extends StatelessWidget {
                   isHome ? 'MoodyDo' : sectionTitle,
                   key: const ValueKey('header-title'),
                   maxLines: 1,
-                  style: AppText.brand.copyWith(color: ink, fontSize: 19),
+                  style: AppText.brand.copyWith(color: ink, fontSize: context.px(14)),
                 ),
               ),
             ),
           ),
           SizedBox(
-            width: _slot,
+            width: slot,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -112,7 +114,7 @@ class AppHeader extends StatelessWidget {
                       child: InkResponse(
                         radius: 22,
                         onTap: onNotifications,
-                        child: const SizedBox.square(dimension: 38, child: Icon(Icons.notifications_none_rounded, color: ink, size: 23)),
+                        child: SizedBox.square(dimension: context.px(26), child: Icon(Icons.notifications_none_rounded, color: ink, size: context.px(15))),
                       ),
                     ),
                     if (notificationBadge > 0)
@@ -141,12 +143,12 @@ class AppHeader extends StatelessWidget {
                       radius: 22,
                       onTap: onAccount,
                       child: Container(
-                        width: 30,
-                        height: 30,
-                        margin: const EdgeInsets.only(left: 2),
+                        width: context.px(24),
+                        height: context.px(24),
+                        margin: EdgeInsets.only(left: context.px(4)),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .2), border: Border.all(color: Colors.white.withValues(alpha: .3))),
-                        child: Text((initial ?? '').isEmpty ? '·' : initial!, style: AppText.pill.copyWith(color: ink, fontSize: 13)),
+                        child: Text((initial ?? '').isEmpty ? '·' : initial!, style: AppText.pill.copyWith(color: ink, fontSize: context.px(10))),
                       ),
                     ),
                   ),
@@ -201,8 +203,8 @@ class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateM
         borderRadius: BorderRadius.circular(99),
         onTap: widget.onTap,
         child: Container(
-          height: 28,
-          padding: const EdgeInsets.fromLTRB(6, 0, 9, 0),
+          height: context.px(26),
+          padding: context.pad(5, 0, 8, 0),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(99),
             color: Colors.white.withValues(alpha: .16),
@@ -221,13 +223,13 @@ class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateM
                 ),
                 child: Icon(
                   Icons.local_fire_department_rounded,
-                  size: 17,
+                  size: context.px(13),
                   color: on ? const Color(0xFFFFA040) : Colors.white.withValues(alpha: .45),
                   shadows: on ? const [Shadow(color: Color(0xFFFF8A28), blurRadius: 8)] : null,
                 ),
               ),
-              const SizedBox(width: 2),
-              Text('${widget.days}', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: 13)),
+              SizedBox(width: context.px(2)),
+              Text('${widget.days}', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5))),
             ],
           ),
         ),

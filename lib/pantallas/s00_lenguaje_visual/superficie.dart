@@ -1,6 +1,7 @@
 // Qué hace: 0 · Las superficies: fondo, tarjetas y relleno marcado; en claro las
 //   tarjetas son blancas y flotan.
-// Usado por: pantallas/s00_lenguaje_visual/sesion.dart
+// Usado por: pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 
