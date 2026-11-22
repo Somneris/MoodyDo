@@ -1,9 +1,8 @@
 // Qué hace: Marco común de los diálogos y hojas de la app.
-// Usado por: screens/flows.dart, screens/shell_screen.dart,
-//   screens/streak_screen.dart, screens/welcome_screen.dart,
-//   widgets/activity_list_sheet.dart, widgets/daily_check_in.dart,
-//   widgets/demo_seed_section.dart, widgets/moody_badge.dart,
-//   widgets/moody_dialogs.dart, widgets/routine_editor.dart,
+// Usado por: screens/shell_screen.dart, screens/streak_screen.dart,
+//   screens/welcome_screen.dart, widgets/activity_list_sheet.dart,
+//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
+//   widgets/moody_badge.dart, widgets/routine_editor.dart,
 //   widgets/sync_section.dart, widgets/why_sheet.dart
 // Depende de: services/keyboard_guard.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart

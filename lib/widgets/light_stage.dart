@@ -1,7 +1,8 @@
 // Qué hace: La luz de cada pantalla: una franja de color arriba (en oscuro, un
 //   resplandor) y, al escribir, una luz que sube desde abajo.
-// Usado por: screens/home_screen.dart, screens/lists_screen.dart,
-//   screens/shell_screen.dart, widgets/plan_conversation.dart,
+// Usado por: screens/flows.dart, screens/home_screen.dart,
+//   screens/lists_screen.dart, screens/shell_screen.dart,
+//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
 //   widgets/session_scaffold.dart
 // Depende de: theme/app_theme.dart
 // Notas: Una sola luz principal por pantalla. Los colores cambian en 0,8 s.

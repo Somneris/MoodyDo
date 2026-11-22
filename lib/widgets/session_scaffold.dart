@@ -1,7 +1,8 @@
 // Qué hace: Una sesión con Moody a pantalla completa: arriba ‹, la esfera y ✕ (que
 //   pide confirmar), la pregunta sobre la franja de color, el contenido y, al
 //   fondo, la tarjeta de la actividad que se está trabajando.
-// Usado por: screens/flows.dart, widgets/plan_conversation.dart
+// Usado por: screens/flows.dart, widgets/moody_dialogs.dart,
+//   widgets/plan_conversation.dart
 // Depende de: models/task.dart, services/haptics.dart, services/time_format.dart,
 //   theme/app_theme.dart, widgets/light_stage.dart, widgets/moody_orb.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart
@@ -294,4 +295,111 @@ class _MiniIcon extends StatelessWidget {
     decoration: BoxDecoration(shape: BoxShape.circle, color: (on ? color : context.moody.textMuted).withValues(alpha: .16)),
     child: Icon(icon, size: 11, color: on ? color : context.moody.textMuted),
   );
+}
+
+/// Una opción de una pregunta de Moody.
+class SessionOption<T> {
+  const SessionOption(this.key, this.label, this.value, {this.detail, this.icon, this.recommended = false});
+
+  final String key;
+  final String label;
+  final T? value;
+  final String? detail;
+  final IconData? icon;
+  final bool recommended;
+}
+
+/// Una pregunta de Moody como sesión a pantalla completa: la pregunta sobre la
+/// franja y las opciones apiladas, cerca del pulgar. Devuelve el valor de la
+/// opción elegida (o `null` si se cierra).
+Future<T?> showSessionQuestion<T>(
+  BuildContext context, {
+  required String message,
+  required List<SessionOption<T>> options,
+  String? eyebrow,
+  String? detail,
+  OrbMood orb = OrbMood.ask,
+  StageTone tone = StageTone.blue,
+  Task? work,
+  Widget? footer,
+}) => Navigator.of(context).push<T>(
+  MaterialPageRoute<T>(
+    fullscreenDialog: true,
+    builder: (context) => SessionScaffold(
+      eyebrow: eyebrow,
+      message: message,
+      detail: detail,
+      orb: orb,
+      tone: tone,
+      confirmClose: false,
+      work: work,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final option in options) _OptionCard<T>(option: option),
+          ?footer,
+        ],
+      ),
+    ),
+  ),
+);
+
+class _OptionCard<T> extends StatelessWidget {
+  const _OptionCard({required this.option});
+
+  final SessionOption<T> option;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final base = moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4);
+    final rec = option.recommended;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: rec ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .35), blurRadius: 22, spreadRadius: -6, offset: const Offset(0, 8))] : null,
+        ),
+        child: Material(
+          color: rec ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: rec ? AppColors.leafDeep.withValues(alpha: .7) : moody.stroke, width: rec ? 1.5 : 1),
+          ),
+          child: InkWell(
+            key: ValueKey(option.key),
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              Haptics.selection();
+              Navigator.pop(context, option.value);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (option.icon != null) ...[Icon(option.icon, size: 19, color: rec ? AppColors.leafDeep : moody.textSecondary), const SizedBox(width: 10)],
+                      Expanded(child: Text(option.label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15))),
+                      if (option.detail != null)
+                        Flexible(
+                          child: Text(option.detail!, textAlign: TextAlign.right, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600)),
+                        ),
+                    ],
+                  ),
+                  if (rec)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('🍃 Te recomiendo esta', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

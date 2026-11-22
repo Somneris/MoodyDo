@@ -5,8 +5,8 @@
 //   widgets/energy_ring.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
 //   models/category.dart, models/task.dart, state/app_controller.dart,
-//   theme/app_theme.dart, widgets/moody_badge.dart, widgets/moody_leaf.dart,
-//   widgets/sheets.dart, paquete provider
+//   theme/app_theme.dart, widgets/light_stage.dart, widgets/moody_badge.dart,
+//   widgets/moody_orb.dart, widgets/session_scaffold.dart, paquete provider
 // Notas: Solo preguntan o informan; flows.dart aplica el resultado.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,152 +17,52 @@ import '../models/category.dart';
 import '../models/task.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import 'moody_leaf.dart';
 import 'moody_badge.dart';
-import 'sheets.dart';
+import 'light_stage.dart';
+import 'moody_orb.dart';
+import 'session_scaffold.dart';
 
-/// Marco común: esfera, mensaje breve y contenido.
-class _OrbDialog extends StatelessWidget {
-  const _OrbDialog({required this.message, required this.children, this.subtitle});
-
-  final String message;
-  final String? subtitle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Center(child: MoodyLeaf(size: 64)),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 18),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: moody.textSecondary),
-            ),
-          ],
-          const SizedBox(height: 14),
-          ...children,
-        ],
-      ),
-    );
-  }
-}
-
-class _ChoiceButton extends StatelessWidget {
-  const _ChoiceButton({super.key, required this.icon, required this.color, required this.label, required this.onTap});
-
-  final IconData icon;
-  final Color color;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 10),
-              Expanded(child: Text(label, style: AppText.body.copyWith(color: context.moody.textPrimary))),
-            ],
-          ),
-        ),
-      ),
-    ),
+/// AT2 / MK1: «¿La hiciste?». Solo pregunta, sin recomendar nada: solo la
+/// persona sabe si la hizo. Reagendar abre después la recomendación.
+Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task, {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  final end = task.scheduledEnd ?? task.deadline ?? task.scheduledDate;
+  final days = end == null ? 0 : DateTime(at.year, at.month, at.day).difference(DateTime(end.year, end.month, end.day)).inDays;
+  final since = days <= 0 ? 'Terminó hoy y sigue sin marcar.' : days == 1 ? 'Pasó 1 día desde que terminó, sin marcarla.' : 'Pasaron $days días desde que terminó, sin marcarla.';
+  return showSessionQuestion<OverdueAnswer>(
+    context,
+    eyebrow: days <= 0 ? 'Sin marcar' : 'Atrasada',
+    message: '¿Hiciste «${task.title}»?',
+    detail: task.reagendaCount > 0 ? '$since Ya la habías movido antes.' : since,
+    orb: OrbMood.alert,
+    tone: StageTone.orange,
+    work: task,
+    options: [
+      SessionOption('overdue-done', 'Sí, la hice', OverdueAnswer.done, icon: Icons.check_rounded, detail: 'carita, tiempo y hora'),
+      SessionOption('overdue-not-done', 'No, reagendarla', OverdueAnswer.notDone, icon: Icons.event_repeat_rounded, detail: 'te digo cuándo'),
+      SessionOption('overdue-cancel', 'Ya no la necesito', OverdueAnswer.cancelled, icon: Icons.close_rounded),
+    ],
   );
 }
-
-/// "¿Llegaste a realizarla?". Si ya se había reagendado, lo recuerda sin culpar.
-Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task) =>
-    showMoodyDialog<OverdueAnswer>(
-      context,
-      maxWidth: 420,
-      builder: (dialogContext) => _OrbDialog(
-        message: '¿Llegaste a realizarla?',
-        subtitle: task.reagendaCount > 0
-            ? 'Ya la habías movido antes. Decide lo que hoy te sirva.'
-            : task.title,
-        children: [
-          _ChoiceButton(
-            key: const ValueKey('overdue-done'),
-            icon: Icons.check_circle_rounded,
-            color: AppColors.leafDeep,
-            label: 'Sí, la hice, pero olvidé marcarla',
-            onTap: () => Navigator.pop(dialogContext, OverdueAnswer.done),
-          ),
-          _ChoiceButton(
-            key: const ValueKey('overdue-not-done'),
-            icon: Icons.event_repeat_rounded,
-            color: AppColors.electricBlue,
-            label: 'No la hice, quiero reagendarla',
-            onTap: () => Navigator.pop(dialogContext, OverdueAnswer.notDone),
-          ),
-          _ChoiceButton(
-            key: const ValueKey('overdue-cancel'),
-            icon: Icons.cancel_rounded,
-            color: AppColors.moodNeutral,
-            label: 'Ya no necesito hacerla, quiero cancelarla',
-            onTap: () => Navigator.pop(dialogContext, OverdueAnswer.cancelled),
-          ),
-          const Center(child: MoodyBadge(topic: AlgorithmTopic.overdue)),
-        ],
-      ),
-    );
 
 /// Qué hacer si queda poca energía cerca de dormir y aún hay pendientes.
 enum SlowDownChoice { rest, reorganize }
 
-Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next, {required double energy}) =>
-    showMoodyDialog<SlowDownChoice>(
-      context,
-      maxWidth: 420,
-      builder: (dialogContext) => _OrbDialog(
-        message: 'Te queda poca energía. ¿Movemos algo para mañana y descansas?',
-        subtitle: 'Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %) y aún tienes «${next.title}».',
-        children: [
-          _ChoiceButton(
-            key: const ValueKey('slow-rest'),
-            icon: Icons.self_improvement_rounded,
-            color: AppColors.leafDeep,
-            label: 'Tomar un descanso',
-            onTap: () => Navigator.pop(dialogContext, SlowDownChoice.rest),
-          ),
-          _ChoiceButton(
-            key: const ValueKey('slow-reorganize'),
-            icon: Icons.event_repeat_rounded,
-            color: AppColors.electricBlue,
-            label: 'Mover «${next.title}»',
-            onTap: () => Navigator.pop(dialogContext, SlowDownChoice.reorganize),
-          ),
-          TextButton(
-            key: const ValueKey('slow-continue'),
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Sigo como voy'),
-          ),
-        ],
-      ),
-    );
+/// EN: con poca energía, descansar o mover algo para mañana.
+Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next, {required double energy}) => showSessionQuestion<SlowDownChoice>(
+  context,
+  eyebrow: 'Energía ${energy.round()} %',
+  message: 'Te queda poca energía. ¿Movemos algo para mañana y descansas?',
+  detail: 'Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %) y aún tienes «${next.title}».',
+  orb: OrbMood.alert,
+  tone: StageTone.orange,
+  work: next,
+  options: [
+    SessionOption('slow-reorganize', 'Mover «${next.title}»', SlowDownChoice.reorganize, icon: Icons.event_repeat_rounded, recommended: (next.importance ?? 2) < 3),
+    SessionOption('slow-rest', 'Tomar un descanso', SlowDownChoice.rest, icon: Icons.self_improvement_rounded),
+    const SessionOption('slow-continue', 'Sigo como voy', null, icon: Icons.bolt_rounded),
+  ],
+);
 
 class RestChoice {
   const RestChoice(this.kind, this.minutes);

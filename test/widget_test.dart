@@ -1051,7 +1051,7 @@ void main() {
 
       await _openTodayTask(tester, 'Cita fija');
       await _tapKey(tester, 'detail-reschedule');
-      expect(find.text('Es fija'), findsOneWidget);
+      expect(find.text('«Cita fija» es fija'), findsOneWidget);
       await tester.tap(find.text('Dejarla como está'));
       await tester.pumpAndSettle();
       expect(find.text('¿Cuándo quieres hacer esta actividad?'), findsNothing);
@@ -1327,7 +1327,7 @@ void main() {
       await _pumpApp(tester, harness);
 
       await _tapKey(tester, 'notice-overdue');
-      expect(find.text('¿Llegaste a realizarla?'), findsOneWidget);
+      expect(find.text('¿Hiciste «Vencida»?'), findsOneWidget);
       expect((await harness.tasks.loadTasks()).single.isClosed, isFalse);
       await tester.tap(find.byKey(const ValueKey('overdue-cancel')));
       await tester.pumpAndSettle();
@@ -1364,7 +1364,7 @@ void main() {
       var task = (await harness.tasks.loadTasks()).single;
       expect(task.resolution, before.resolution, reason: 'nada cambió');
       expect(task.reagendaCount, before.reagendaCount);
-      expect(find.text('¿Llegaste a realizarla?'), findsOneWidget, reason: 'vuelve la pregunta con sus tres opciones');
+      expect(find.text('¿Hiciste «Vencida»?'), findsOneWidget, reason: 'vuelve la pregunta con sus tres opciones');
 
       await tester.tap(find.byKey(const ValueKey('overdue-not-done')));
       await _settlePlanning(tester);

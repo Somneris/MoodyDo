@@ -9,9 +9,9 @@
 //   services/sound_service.dart, services/time_format.dart,
 //   state/app_controller.dart, theme/app_theme.dart,
 //   widgets/completion_dialog.dart, widgets/energy_ring.dart,
-//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
-//   widgets/session_scaffold.dart, widgets/sheets.dart, widgets/task_sheets.dart,
-//   widgets/ui_kit.dart, paquete provider
+//   widgets/light_stage.dart, widgets/moody_dialogs.dart, widgets/moody_orb.dart,
+//   widgets/plan_conversation.dart, widgets/session_scaffold.dart,
+//   widgets/task_sheets.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
 //   algoritmo.
 import 'dart:async';
@@ -31,8 +31,9 @@ import '../widgets/completion_dialog.dart';
 import '../widgets/energy_ring.dart' show flySpendTo;
 import '../widgets/moody_dialogs.dart';
 import '../widgets/plan_conversation.dart';
+import '../widgets/light_stage.dart';
+import '../widgets/moody_orb.dart';
 import '../widgets/session_scaffold.dart';
-import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart' show TaskLabels;
@@ -95,21 +96,18 @@ class AppFlows {
   /// Propone aprovechar el espacio que quedó libre. Se aplica solo si el usuario
   /// acepta, y aceptarlo no vuelve a proponer nada: no hay cadenas de cambios.
   static Future<void> _offerFreedSlot(BuildContext context, FreedSlotSuggestion freed) async {
-    final accepted = await showMoodyDialog<bool>(
+    // P3: el espacio que quedó libre le sirve a otra tarea.
+    final accepted = await showSessionQuestion<bool>(
       context,
-      maxWidth: 420,
-      builder: (dialogContext) => SheetScaffold(
-        title: 'Te quedó un espacio libre',
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Ahora no')),
-          FilledButton(
-            key: const ValueKey('freed-accept'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Adelantarla'),
-          ),
-        ],
-        children: [Text(freed.message, textAlign: TextAlign.center)],
-      ),
+      eyebrow: 'Te quedó un espacio libre',
+      message: freed.message,
+      orb: OrbMood.done,
+      tone: StageTone.green,
+      work: freed.task,
+      options: [
+        const SessionOption('freed-accept', 'Adelantarla', true, icon: Icons.fast_forward_rounded, recommended: true),
+        const SessionOption('freed-later', 'Ahora no', false, icon: Icons.schedule_rounded),
+      ],
     );
     if (accepted != true || !context.mounted) return;
     final result = await _controller(context).applyPlanOption(
@@ -126,26 +124,19 @@ class AppFlows {
 
   /// Un compromiso fijo solo se mueve si el usuario le quita antes esa condición.
   static Future<bool> _confirmUnfix(BuildContext context, Task task) async {
-    final accepted = await showMoodyDialog<bool>(
+    // P1: si es fija, primero pide permiso para moverla.
+    final accepted = await showSessionQuestion<bool>(
       context,
-      maxWidth: 420,
-      builder: (dialogContext) => SheetScaffold(
-        title: 'Es fija',
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Dejarla como está')),
-          FilledButton(
-            key: const ValueKey('unfix-accept'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Permitir moverla'),
-          ),
-        ],
-        children: [
-          Text(
-            '«${task.title}» no se puede mover. ¿Quieres quitarle esa condición?',
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+      eyebrow: 'Reprogramar',
+      message: '«${task.title}» es fija',
+      detail: '¿Quieres quitarle esa condición para moverla?',
+      orb: OrbMood.alert,
+      tone: StageTone.orange,
+      work: task,
+      options: const [
+        SessionOption('unfix-accept', 'Permitir moverla', true, icon: Icons.lock_open_rounded),
+        SessionOption('unfix-keep', 'Dejarla como está', false, icon: Icons.lock_rounded),
+      ],
     );
     return accepted == true;
   }
@@ -257,7 +248,7 @@ class AppFlows {
   static Future<void> _resolveOverdue(BuildContext context, Task task) async {
     final controller = _controller(context);
     while (context.mounted) {
-      final answer = await showOverdueDialog(context, task);
+      final answer = await showOverdueDialog(context, task, now: controller.now);
       if (answer == null || !context.mounted) return;
       if (answer == OverdueAnswer.notDone) {
         final saved = await plan(
