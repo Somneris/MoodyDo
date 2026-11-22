@@ -105,6 +105,7 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
   - márcala a tiempo, con los minutos que quedan;
   - sigue sin marcar;
   - poca energía;
+  - mejor lugar, para una tarea a la que le pusiste la hora («Mantener» no vuelve a preguntar);
   - notas;
   - mañana.
 - **Primera apertura del día:** «¿Qué tal dormiste?» va dentro del reposo y la barra queda bloqueada hasta responder. Después, «Hoy empiezas con X % de energía» rueda a «¡Dale con toda!».
@@ -126,7 +127,9 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 - **Primero se elige el tipo:** aparecen tres botones pegados a la barra y nada viene elegido. Después, el tipo queda a la izquierda, como antes.
 - **La importancia** ya no viene en «Media».
 - **Horas sueltas de 1 a 5** («de 3 a 4», «a las 5») sin mañana ni tarde se entienden de la tarde.
-- **Error corregido:** al elegir el tipo se cerraba el teclado, porque el campo cambiaba de posición en la fila.
+- **Errores corregidos:**
+  - al elegir el tipo se cerraba el teclado, porque el campo cambiaba de posición en la fila;
+  - el detalle decía «Atrasada» a lo que había terminado hacía minutos; ahora dice «Sin marcar», y atrasada es desde el día siguiente.
 
 ### Algoritmo
 
@@ -169,7 +172,7 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 Estas partes no se llevaron todavía a la app:
 
 - **Marcar:**
-  - el aviso «Mejor lugar» (AV4) y el de sueño (AV6);
+  - el aviso de sueño (AV6);
   - el recordatorio temporal para marcar;
   - «marcada tarde» con la hora aproximada en ruedas.
 - **Eventos y notas:**
