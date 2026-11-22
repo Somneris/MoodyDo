@@ -1,7 +1,7 @@
 // Qué hace: La nota de 0 a 10 de un hueco: cada pilar da puntos fijos según una
 //   tabla, para que cada valor esté definido de antemano y se explique suma por
 //   suma.
-// Usado por: algorithm/placement_advisor.dart
+// Usado por: algorithm/placement_advisor.dart, screens/algorithm_tour_screen.dart
 // Depende de: algorithm/energy_curve.dart, models/task.dart,
 //   models/user_profile.dart
 // Notas: El pilar 1 (disponibilidad) filtra antes y no suma. Si un pilar no aplica,

@@ -5,14 +5,13 @@
 //   widgets/moody_dialogs.dart, widgets/task_sheets.dart
 // Depende de: algorithm/category_memory.dart, algorithm/energy_curve.dart,
 //   algorithm/insights.dart, algorithm/plan_advisor.dart,
-//   algorithm/plan_explainer.dart, algorithm/slot_scorer.dart
+//   algorithm/plan_explainer.dart
 // Notas: Las cifras salen de las constantes reales del código.
 import 'category_memory.dart';
 import 'energy_curve.dart';
 import 'insights.dart';
 import 'plan_advisor.dart';
 import 'plan_explainer.dart';
-import 'slot_scorer.dart';
 
 /// Partes de la app que son del algoritmo (lo fundamental del proyecto). Cada
 /// una se marca con la insignia «Moody» y explica cómo funciona. Las cifras
@@ -37,18 +36,17 @@ class TopicText {
 String _percent(double value) => '${(value * 100).round()} %';
 
 TopicText topicText(AlgorithmTopic topic) {
-  final weights = SlotScoringWeights();
   switch (topic) {
     case AlgorithmTopic.planning:
-      return TopicText(
-        title: 'Cómo elijo un horario',
-        what: 'Primero descarto lo imposible y después puntúo cada espacio libre de 0 a 100.',
+      return const TopicText(
+        title: 'Cómo elijo dónde ponerla',
+        what: 'Primero descarto lo imposible y después le doy a cada hueco libre una nota de 0 a 10.',
         rule:
             'Restricciones duras: tus horas de sueño, tus rutinas, lo que ya tienes, el pasado y la fecha límite. '
-            'Puntaje = suma de cada criterio por su peso: prioridad ${_percent(weights.priority)}, energía ${_percent(weights.energyCompatibility)}, '
-            'urgencia ${_percent(weights.urgency)}, hora deseada ${_percent(weights.temporalIntent)}, satisfacción ${_percent(weights.satisfaction)}, '
-            'preferencias ${_percent(weights.preferences)} y equilibrio entre categorías ${_percent(weights.categoryBalance)}. Te muestro como máximo 3 opciones.',
-        check: 'Toca «Ver por qué» en una opción: verás el puntaje de cada criterio y los datos de tu agenda que usé.',
+            'La nota suma puntos fijos por pilar: energía y franjas hasta 3, importancia hasta 1,5, la jornada que pediste hasta 1,5, '
+            'la fecha límite hasta 1, no juntar lo exigente hasta 1, la carga del día hasta 0,75, tu historial en esa jornada hasta 0,75 '
+            'y la variedad del día hasta 0,5. Te recomiendo la de mayor nota; otra opción solo si es 1 punto mejor.',
+        check: 'Toca «Ver por qué» en la opción recomendada: verás la nota de cada pilar.',
       );
     case AlgorithmTopic.why:
       return TopicText(
@@ -58,7 +56,7 @@ TopicText topicText(AlgorithmTopic topic) {
             'Miro lo que tienes justo antes y después (hasta ${PlanExplainer.neighbourWindow.inHours} h), si algo es exigente, tu energía a esa hora, '
             'tus franjas productivas, cuánto cumples en esa franja (con al menos ${PlanExplainer.minPeriodSamples} casos), '
             'si el día o el siguiente están cargados (${PlanExplainer.busyCount} actividades o ${PlanExplainer.busyMinutes ~/ 60} h) y tu fecha límite. '
-            'Si eliges algo con ${PlanExplainer.noticeableGap.round()} puntos menos que lo mejor, te digo en qué pierde.',
+            'Si eliges algo con 1 punto menos (de 10) que lo mejor, te digo en qué pierde.',
         check: 'Abre el calendario de ese día y compara: lo que menciono debe estar ahí.',
       );
     case AlgorithmTopic.energy:

@@ -38,7 +38,6 @@ import 'package:moodydo/screens/home_screen.dart';
 import 'package:moodydo/widgets/moody_orb.dart';
 import 'package:moodydo/widgets/plan_conversation.dart';
 import 'package:moodydo/screens/algorithm_tour_screen.dart';
-import 'package:moodydo/algorithm/slot_scorer.dart';
 import 'package:moodydo/widgets/task_sheets.dart';
 
 import 'support/memory_storage.dart';
@@ -2373,9 +2372,11 @@ void main() {
     expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);
     for (var i = 0; i < AlgorithmTourScreen.pages - 1; i++) {
       if (i == 4) {
-        final weights = SlotScoringWeights();
-        expect(tester.widget<Text>(find.byKey(const ValueKey('tour-weight-Prioridad'))).data, '${(weights.priority * 100).round()} %');
+        // La tabla de puntos fijos: la energía es lo que más pesa.
+        expect(tester.widget<Text>(find.byKey(const ValueKey('tour-weight-Energía y franjas'))).data, '3,0');
+        expect(tester.widget<Text>(find.byKey(const ValueKey('tour-weight-Importancia'))).data, '1,5');
       }
+      if (i == 5) expect(find.byKey(const ValueKey('tour-crossing')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('tour-next')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

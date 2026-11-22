@@ -3,19 +3,20 @@
 //   reales, qué aprende y cómo probarlo.
 // Usado por: screens/profile_screen.dart, screens/settings_screen.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
-//   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
-//   algorithm/slot_scorer.dart, motion/motion.dart, theme/app_theme.dart,
+//   algorithm/pillar_scorer.dart, algorithm/plan_advisor.dart,
+//   algorithm/plan_explainer.dart, motion/motion.dart, theme/app_theme.dart,
 //   widgets/leaf_logo.dart
 // Notas: Se abre desde Preferencias del Perfil y desde Ajustes.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../algorithm/pillar_scorer.dart' show formatScore;
+
 import '../algorithm/category_memory.dart';
 import '../algorithm/insights.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/plan_explainer.dart';
-import '../algorithm/slot_scorer.dart';
 import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../widgets/leaf_logo.dart';
@@ -27,7 +28,7 @@ import '../widgets/leaf_logo.dart';
 class AlgorithmTourScreen extends StatefulWidget {
   const AlgorithmTourScreen({super.key});
 
-  static const pages = 8;
+  static const pages = 10;
 
   @override
   State<AlgorithmTourScreen> createState() => _AlgorithmTourScreenState();
@@ -54,7 +55,6 @@ class _AlgorithmTourScreenState extends State<AlgorithmTourScreen> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final weights = SlotScoringWeights();
     final cards = <Widget>[
       const _Page(
         title: 'Lo que de verdad hace MoodyDo',
@@ -76,10 +76,36 @@ class _AlgorithmTourScreenState extends State<AlgorithmTourScreen> {
         line: 'Descarto tus horas de sueño, tus rutinas, lo que ya tienes, el pasado y lo que va después de tu fecha límite. Lo que no cabe nunca se ofrece.',
         child: _ConstraintsDemo(),
       ),
-      _Page(
-        title: 'Después, la fórmula',
-        line: 'Cada espacio libre recibe un puntaje de 0 a 100: la suma de cada criterio por su peso. Gana el más alto; te muestro máximo 3.',
-        child: _FormulaDemo(weights: weights),
+      const _Page(
+        title: 'Después, la nota de 0 a 10',
+        line: 'Cada hueco libre recibe una nota: cada pilar da puntos fijos según una tabla. Lo que más pesa es tu energía en ese momento. Te recomiendo el de mayor nota; tú eliges.',
+        child: _FormulaDemo(),
+      ),
+      const _Page(
+        title: 'Cuando algo se cruza',
+        line: 'Te doy tres salidas: otro momento, mover lo otro o las dos a la vez. Te recomiendo la primera regla que se cumpla.',
+        child: _RulesDemo(
+          key: ValueKey('tour-crossing'),
+          rules: [
+            'Si lo otro es fijo y ese día hay otro hueco: otro momento.',
+            'Si lo otro es flexible, menos importante y tiene otro buen lugar: moverlo.',
+            'Si las dos son cortas (30 min o menos): las dos a la vez.',
+            'Si no hay otro hueco y vence ese día: guardarla igual.',
+            'Si no: otro momento.',
+          ],
+        ),
+      ),
+      const _Page(
+        title: 'Reprogramar, atrasadas y poca energía',
+        line: 'Uso la misma nota en todas partes. Solo cambia qué comparo.',
+        child: _RulesDemo(
+          key: ValueKey('tour-sections'),
+          rules: [
+            'Reprogramar: busco en los próximos 7 días y nunca te propongo el lugar donde ya está.',
+            'Atrasadas: primero te pregunto si la hiciste. Solo si eliges reagendar, te recomiendo cuándo, desde hoy.',
+            'Poca energía: lo que vence hoy o mañana, hazlo hoy; lo demás lo muevo si hay un lugar 1 punto mejor en 3 días.',
+          ],
+        ),
       ),
       const _Page(
         title: 'Lo que aprendo de ti',
@@ -432,24 +458,26 @@ class _ConstraintsDemo extends StatelessWidget {
   );
 }
 
+/// La nota de 0 a 10: el máximo de cada pilar y un ejemplo con dos huecos.
 class _FormulaDemo extends StatelessWidget {
-  const _FormulaDemo({required this.weights});
+  const _FormulaDemo();
 
-  final SlotScoringWeights weights;
+  /// (pilar, máximo, mañana, tarde) del ejemplo de la propuesta.
+  static const pillars = [
+    ('Energía y franjas', 3.0, 3.0, 1.5),
+    ('Importancia', 1.5, 1.5, 1.2),
+    ('Jornada pedida', 1.5, 0.75, 0.75),
+    ('Fecha límite', 1.0, 0.5, 0.5),
+    ('No juntar lo exigente', 1.0, 1.0, 1.0),
+    ('Carga del día', 0.75, 0.45, 0.45),
+    ('Tu historial', 0.75, 0.75, 0.45),
+    ('Variedad del día', 0.5, 0.25, 0.25),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final criteria = [
-      ('Prioridad', weights.priority, 100.0, 100.0),
-      ('Energía', weights.energyCompatibility, 85.0, 55.0),
-      ('Urgencia', weights.urgency, 40.0, 40.0),
-      ('Hora deseada', weights.temporalIntent, 100.0, 10.0),
-      ('Satisfacción', weights.satisfaction, 50.0, 50.0),
-      ('Preferencias', weights.preferences, 90.0, 40.0),
-      ('Equilibrio', weights.categoryBalance, 70.0, 70.0),
-    ];
-    double total(int column) => criteria.fold(0.0, (sum, c) => sum + c.$2 * (column == 0 ? c.$3 : c.$4));
+    double total(int column) => pillars.fold(0.0, (sum, p) => sum + (column == 0 ? p.$3 : p.$4));
     return _Loop(
       duration: const Duration(milliseconds: 4000),
       builder: (context, t) {
@@ -457,49 +485,83 @@ class _FormulaDemo extends StatelessWidget {
         return Column(
           key: const ValueKey('tour-formula'),
           children: [
-            Text('puntaje = Σ peso × criterio', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 16)),
+            Text('nota = suma de los pilares (máx. 10)', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 16)),
             const SizedBox(height: 10),
-            for (final (label, weight, _, _) in criteria)
+            for (final (label, max, _, _) in pillars)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   children: [
-                    SizedBox(width: 108, child: Text(label, style: AppText.caption.copyWith(color: moody.textSecondary))),
+                    SizedBox(width: 132, child: Text(label, style: AppText.caption.copyWith(color: moody.textSecondary))),
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
-                          widthFactor: (weight / 0.22 * grow).clamp(0.02, 1.0),
+                          widthFactor: (max / 3.0 * grow).clamp(0.02, 1.0),
                           child: Container(height: 10, decoration: BoxDecoration(color: AppColors.leaf, borderRadius: BorderRadius.circular(5))),
                         ),
                       ),
                     ),
                     SizedBox(
                       width: 40,
-                      child: Text('${(weight * 100).round()} %', key: ValueKey('tour-weight-$label'), textAlign: TextAlign.right, style: AppText.caption.copyWith(color: moody.textPrimary)),
+                      child: Text(formatScore(max), key: ValueKey('tour-weight-$label'), textAlign: TextAlign.right, style: AppText.caption.copyWith(color: moody.textPrimary)),
                     ),
                   ],
                 ),
               ),
             const SizedBox(height: 12),
-            Text('Ejemplo: «Estudiar mañana a las 9»', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
+            Text('Ejemplo: «Estudiar mañana», importancia alta', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Row(
               children: [
-                Expanded(child: _box(context, '9:00 → ${total(0).round()} puntos', color: AppColors.leafDeep, icon: Icons.emoji_events_rounded)),
+                Expanded(child: _box(context, 'Mañana → ${formatScore(total(0))}', color: AppColors.leafDeep, icon: Icons.emoji_events_rounded)),
                 const SizedBox(width: 8),
-                Expanded(child: _box(context, '16:00 → ${total(1).round()} puntos', color: AppColors.amber)),
+                Expanded(child: _box(context, 'Tarde → ${formatScore(total(1))}', color: AppColors.amber)),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              'A las 9 pidió esa hora, está en su franja productiva y tiene más energía. Valores de ejemplo.',
+              'En la mañana tiene más energía, es su franja y cumple más ahí. Si la diferencia es de 1 punto o más, te recomiendo otra opción.',
               textAlign: TextAlign.center,
               style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+/// Reglas numeradas, en palabras.
+class _RulesDemo extends StatelessWidget {
+  const _RulesDemo({super.key, required this.rules});
+
+  final List<String> rules;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Column(
+      children: [
+        for (final (i, rule) in rules.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.leaf.withValues(alpha: .16)),
+                  child: Text('${i + 1}', style: AppText.pill.copyWith(color: AppColors.leafDeep, fontSize: 13)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(rule, style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14.5))),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
