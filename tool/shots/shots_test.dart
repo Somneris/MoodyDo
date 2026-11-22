@@ -155,6 +155,43 @@ void main() {
     await shot(tester, '12b-hora');
   });
 
+  for (final (name, text) in [
+    ('15-revisar-libre', 'Estudiar cálculo mañana a las 22'),
+    ('15b-revisar-buena', 'Estudiar cálculo mañana a las 10:30'),
+    ('16-revisar-cruce', 'Estudiar cálculo mañana a las 3 pm'),
+    ('17-revisar-rutina', 'Estudiar cálculo el viernes a las 12:30'),
+    ('18-revisar-sueno', 'Estudiar cálculo mañana a las 5 am'),
+  ]) {
+    testWidgets('revisar $name', (tester) async {
+      await tester.runAsync(_fonts);
+      final now = DateTime(2026, 11, 11, 10, 20);
+      late AppController controller;
+      await tester.runAsync(() async => controller = await _controller(() => now));
+      await pump(tester, controller);
+      final field = find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField));
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pick-task')));
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+      await tap('field-category');
+      await tap('category-Estudio');
+      await tap('field-priority');
+      await tap('priority-3');
+      await tap('field-satisfaction');
+      await tap('satisfaction-neutral');
+      await tap('plan-send');
+      await tester.pump(const Duration(milliseconds: 700));
+      await shot(tester, name);
+    });
+  }
+
   testWidgets('completar', (tester) async {
     await tester.runAsync(_fonts);
     final now = DateTime(2026, 11, 11, 10, 20);
