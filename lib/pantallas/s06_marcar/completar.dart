@@ -2,7 +2,9 @@
 //   qué hora, y el gasto de energía.
 // Usado por: pantallas/flujos.dart
 // Depende de: algorithm/energy_curve.dart, models/task.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart
 import 'dart:math' as math;
 

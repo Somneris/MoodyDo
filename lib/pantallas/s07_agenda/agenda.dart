@@ -3,6 +3,7 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: models/task.dart, models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
 //   pantallas/s07_agenda/dia.dart, pantallas/s07_agenda/mes.dart,
 //   pantallas/s08_listas/listas.dart, pantallas/s10_cuenta/rutinas.dart,
@@ -10,6 +11,8 @@
 //   paquete provider
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task.dart';
@@ -298,7 +301,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       key: const ValueKey('calendar-day-title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.headline.copyWith(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+                      style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
                     ),
                     Text(_daySubtitle(controller, day, month), style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
                   ],
@@ -357,7 +360,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text('Sin horario · ${untimed.length}', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                            child: Text('Sin horario · ${untimed.length}', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                           ),
                           TextButton(
                             key: const ValueKey('untimed-close'),
@@ -488,7 +491,7 @@ class _UntimedTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppText.body.copyWith(
                   color: task.isCompleted ? moody.textMuted : moody.textPrimary,
-                  fontSize: 13.5,
+                  fontSize: context.px(8.9),
                   decoration: task.isCompleted ? TextDecoration.lineThrough : null,
                 ),
               ),
@@ -549,7 +552,7 @@ class _Segmented extends StatelessWidget {
         duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
         decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .92) : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: 13, color: on ? const Color(0xFF10141C) : Colors.white.withValues(alpha: .85))),
+        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: on ? const Color(0xFF10141C) : Colors.white.withValues(alpha: .85))),
       ),
     );
     return Container(
@@ -585,7 +588,7 @@ class _Pill extends StatelessWidget {
       },
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: solid ? 18 : 13, vertical: 7),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: 13, color: solid ? const Color(0xFF10141C) : Colors.white)),
+        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid ? const Color(0xFF10141C) : Colors.white)),
       ),
     ),
   );
@@ -627,7 +630,7 @@ class _WeekView extends StatelessWidget {
                     Text(
                       'Semana del ${start.day} al ${end.day}',
                       key: const ValueKey('week-title'),
-                      style: AppText.headline.copyWith(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                      style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
                     ),
                     Text('${month[0].toUpperCase()}${month.substring(1)} ${end.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
                   ],
@@ -675,9 +678,9 @@ class _WeekView extends StatelessWidget {
                     children: [
                       Text(
                         TaskLabels.weekdaysShort[day.weekday - 1].toUpperCase(),
-                        style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 11),
+                        style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(7.2)),
                       ),
-                      Text('${day.day}', style: AppText.cardTitle.copyWith(color: isToday ? AppColors.leafDeep : moody.textPrimary, fontSize: 18)),
+                      Text('${day.day}', style: AppText.cardTitle.copyWith(color: isToday ? AppColors.leafDeep : moody.textPrimary, fontSize: context.px(11.8))),
                     ],
                   ),
                 ),

@@ -3,10 +3,13 @@
 // Usado por: pantallas/s08_listas/listas.dart
 // Depende de: models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s07_agenda/fila_actividad.dart, services/time_format.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task.dart';
@@ -97,7 +100,7 @@ class ImportantScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.flag_rounded, size: 18, color: AppColors.priority(level)),
                   const SizedBox(width: 6),
-                  Text('Prioridad ${TaskLabels.priority(level).toLowerCase()}', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                  Text('Prioridad ${TaskLabels.priority(level).toLowerCase()}', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                   const Spacer(),
                   Text('${tasks.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
                 ],
@@ -173,7 +176,7 @@ class RescheduledScreen extends StatelessWidget {
                         decoration: AppSurfaces.tonal(task.reagendaCount > 0 ? AppColors.flame : AppColors.amber, radius: 10, alpha: 0.14),
                         child: Text(
                           task.reagendaCount > 0 ? 'Por no hacerla a tiempo' : 'Nueva planificación',
-                          style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 11, fontWeight: FontWeight.w700),
+                          style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: context.px(7.2), fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -200,7 +203,7 @@ class RescheduledScreen extends StatelessWidget {
                   ),
                   Text(
                     'Se movió ${task.rescheduleCount + task.reagendaCount} ${task.rescheduleCount + task.reagendaCount == 1 ? 'vez' : 'veces'}${task.isCompleted ? ' · completada' : ''}',
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
                   ),
                 ],
               ),

@@ -1,9 +1,12 @@
 // Qué hace: 11 · Panel de notificaciones (N1).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/notification_service.dart,
 //   services/time_format.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/notification_service.dart';
@@ -320,7 +323,7 @@ class _Item extends StatelessWidget {
                         style: AppText.body.copyWith(
                           color: moody.textPrimary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                          fontSize: context.px(9.2),
                         ),
                       ),
                       if (record.body.isNotEmpty)
@@ -328,7 +331,7 @@ class _Item extends StatelessWidget {
                           record.body,
                           style: AppText.caption.copyWith(
                             color: moody.textSecondary,
-                            fontSize: 12.5,
+                            fontSize: context.px(8.2),
                           ),
                         ),
                       const SizedBox(height: 2),
@@ -336,7 +339,7 @@ class _Item extends StatelessWidget {
                         '${TaskLabels.day(record.at, today: now)} · ${TimeFormat.clock(record.at)}',
                         style: AppText.caption.copyWith(
                           color: moody.textMuted,
-                          fontSize: 11.5,
+                          fontSize: context.px(7.6),
                         ),
                       ),
                     ],

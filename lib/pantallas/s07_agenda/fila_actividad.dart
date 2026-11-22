@@ -3,10 +3,13 @@
 // Usado por: pantallas/s08_listas/categoria.dart,
 //   pantallas/s08_listas/lista_rapida.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/estallido.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s07_agenda/tarjeta_detalle.dart
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
 import '../s00_lenguaje_visual/estallido.dart';
@@ -90,7 +93,7 @@ class TaskTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
-                    fontSize: 16,
+                    fontSize: context.px(10.5),
                     fontWeight: FontWeight.w900,
                     color: done ? moody.textMuted : moody.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
@@ -109,7 +112,7 @@ class TaskTile extends StatelessWidget {
                     if (extra.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                        child: Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
                       ),
                     ],
                   ],
@@ -161,7 +164,7 @@ class _TimeChip extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.caption.copyWith(color: done ? moody.textMuted : moody.textPrimary, fontSize: 11.5, fontWeight: FontWeight.w800),
+              style: AppText.caption.copyWith(color: done ? moody.textMuted : moody.textPrimary, fontSize: context.px(7.6), fontWeight: FontWeight.w800),
             ),
           ),
         ],

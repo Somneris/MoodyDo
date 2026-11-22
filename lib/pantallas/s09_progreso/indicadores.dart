@@ -1,11 +1,14 @@
 // Qué hace: 9 · Páginas de los indicadores (PI1–PI3).
 // Usado por: pantallas/s09_progreso/progreso.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
 import '../s00_lenguaje_visual/movimiento.dart';
@@ -63,7 +66,7 @@ class IndicatorPage extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 18)),
+        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.8))),
         centerTitle: true,
       ),
       body: Center(
@@ -75,7 +78,7 @@ class IndicatorPage extends StatelessWidget {
               Center(child: GlowingIcon(icon: icon, color: color, size: 64, flame: flame)),
               const SizedBox(height: 10),
               Center(
-                child: GlowingNumber(value: value, color: color, fontSize: 44),
+                child: GlowingNumber(value: value, color: color, fontSize: context.px(28.9)),
               ),
               Center(
                 child: Text(
@@ -90,7 +93,7 @@ class IndicatorPage extends StatelessWidget {
                   explanation!,
                   key: const ValueKey('indicator-explanation'),
                   textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 15.5, height: 1.35),
+                  style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(10.2), height: 1.35),
                 ),
               ],
               if (summary != null) ...[const SizedBox(height: 14), summary!],
@@ -108,7 +111,7 @@ class IndicatorPage extends StatelessWidget {
                       key: ValueKey('section-$name'),
                       tilePadding: const EdgeInsets.symmetric(horizontal: 4),
                       childrenPadding: EdgeInsets.zero,
-                      title: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                      title: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                       trailing: Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
                       children: [for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen)],
                     ),
@@ -118,7 +121,7 @@ class IndicatorPage extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8, bottom: 6),
                     child: Row(
                       children: [
-                        Expanded(child: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
+                        Expanded(child: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8)))),
                         Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
                       ],
                     ),
@@ -171,9 +174,9 @@ class _EntryTile extends StatelessWidget {
                         entry.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+                        style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
                       ),
-                      Text(entry.detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                      Text(entry.detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
                     ],
                   ),
                 ),

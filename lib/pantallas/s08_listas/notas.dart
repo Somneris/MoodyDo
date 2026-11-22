@@ -2,9 +2,12 @@
 // Usado por: pantallas/s01_reposo/reposo.dart, pantallas/s08_listas/listas.dart
 // Depende de: models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task.dart';
@@ -93,7 +96,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                     child: Text(
                                       '${note.createdAt == null ? 'Modificada' : 'Creada'} ${TaskLabels.day(moment)} · ${TimeFormat.clock(moment)}',
                                       key: ValueKey('note-date-${note.id}'),
-                                      style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                                      style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
                                     ),
                                   ),
                               ],

@@ -3,9 +3,12 @@
 // Usado por: pantallas/s07_agenda/detalle.dart,
 //   pantallas/s07_agenda/fila_actividad.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   services/time_format.dart
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
 import '../../services/time_format.dart';
@@ -118,7 +121,7 @@ class TaskPreviewCard extends StatelessWidget {
                         when,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9), fontWeight: FontWeight.w700),
                       ),
                     ),
                     if (badge != null) ...[
@@ -126,7 +129,7 @@ class TaskPreviewCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(color: AppColors.leaf.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-                        child: Text(badge!, style: AppText.caption.copyWith(color: AppColors.leafDeep, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                        child: Text(badge!, style: AppText.caption.copyWith(color: AppColors.leafDeep, fontSize: context.px(6.9), fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ],

@@ -3,11 +3,14 @@
 // Usado por: pantallas/flujos.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
 //   models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/insignia.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/variables.dart,
 //   pantallas/s07_agenda/tarjeta_detalle.dart, services/time_format.dart
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../algorithm/algorithm_topics.dart';
 import '../../algorithm/plan_advisor.dart';
@@ -148,7 +151,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     Widget link(String label, VoidCallback onTap, {Key? key, Color? color}) => TextButton(
       key: key,
       onPressed: onTap,
-      child: Text(label, style: AppText.pill.copyWith(color: color ?? moody.textSecondary, fontSize: 14)),
+      child: Text(label, style: AppText.pill.copyWith(color: color ?? moody.textSecondary, fontSize: context.px(9.2))),
     );
     final List<Widget> actions;
     if (_confirmDelete) {
@@ -238,7 +241,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                   Flexible(
                     child: Text(
                       [kindLabel, ?origin, ?status].join(' · '),
-                      style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 12),
+                      style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(7.9)),
                     ),
                   ),
                 ],
@@ -250,7 +253,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                 textAlign: TextAlign.center,
                 textCapitalization: TextCapitalization.sentences,
                 maxLines: null,
-                style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 21),
+                style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13.8)),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Título',
@@ -270,7 +273,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                   _whenLine(task, now)!,
                   key: const ValueKey('detail-when'),
                   textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 14),
+                  style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
                 ),
               const SizedBox(height: 10),
               // Los iconos de las variables en una fila (se tocan para editar).
@@ -375,7 +378,7 @@ class _SheetButton extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-          child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: foreground, fontSize: 15)),
+          child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: foreground, fontSize: context.px(9.8))),
         ),
       ),
     );
@@ -413,7 +416,7 @@ class _Origin extends StatelessWidget {
                 Flexible(
                   child: Text(
                     byAlgorithm ? 'Lo recomendó MoodyDo' : 'Lo elegiste tú',
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 12),
+                    style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(7.9)),
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -429,7 +432,7 @@ class _Origin extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.9)),
           ),
         ],
         if (!byAlgorithm && better != null && better!.slot != null) ...[
@@ -437,7 +440,7 @@ class _Origin extends StatelessWidget {
           Text(
             'Si yo lo hubiera elegido, te propondría:',
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+            style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(8.2)),
           ),
           const SizedBox(height: 6),
           TaskPreviewCard(task: task, start: better!.slot!.start, end: better!.slot!.end, today: now, highlight: true, badge: 'MoodyDo'),
@@ -446,7 +449,7 @@ class _Origin extends StatelessWidget {
             better!.reason,
             key: const ValueKey('detail-better-reason'),
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 12.5),
+            style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: context.px(8.2)),
           ),
         ],
       ],

@@ -3,10 +3,13 @@
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s07_agenda/fila_actividad.dart, services/retention_service.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../algorithm/category_memory.dart';
@@ -157,7 +160,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               child: Text(
                                 value,
                                 textAlign: TextAlign.right,
-                                style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14),
+                                style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(9.2)),
                               ),
                             ),
                           ],
@@ -185,7 +188,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
               Text(
                 'Actividades',
                 textAlign: TextAlign.center,
-                style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 17),
+                style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.2)),
               ),
               Text(
                 'Solo se conservan ${RetentionService.keptDays} días tras cerrarse. Las métricas de arriba no se pierden.',

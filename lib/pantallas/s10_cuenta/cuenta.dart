@@ -2,8 +2,9 @@
 //   en una ventana (C&A6).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s09_progreso/progreso.dart
-// Depende de: pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/como_funciona.dart,
+// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s10_cuenta/como_funciona.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/sincronizar.dart,
 //   pantallas/s10_cuenta/tutorial.dart, state/app_controller.dart,
@@ -11,6 +12,8 @@
 // Notas: La contraseña se cambia con un enlace al correo (C&A7): nunca pasa por la
 //   app.
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/app_controller.dart';
@@ -191,7 +194,7 @@ Future<void> showAppearance(BuildContext context) => showDialog<void>(
                 children: [
                   Icon(icon, color: on ? AppColors.electricBlue : moody.textSecondary),
                   const SizedBox(height: 6),
-                  Text(SettingsScreen.themeLabel(mode), style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 13)),
+                  Text(SettingsScreen.themeLabel(mode), style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(8.5))),
                 ],
               ),
             ),
@@ -209,7 +212,7 @@ Future<void> showAppearance(BuildContext context) => showDialog<void>(
           key: const ValueKey('appearance-dialog'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Apariencia', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 20)),
+            Text('Apariencia', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13.1))),
             const SizedBox(height: 14),
             Row(children: [option(ThemeMode.system, Icons.contrast_rounded), option(ThemeMode.light, Icons.light_mode_rounded), option(ThemeMode.dark, Icons.dark_mode_rounded)]),
             const SizedBox(height: 16),
@@ -254,7 +257,7 @@ class _GroupLabel extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(6, 18, 6, 8),
     child: Text(
       text,
-      style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12.5),
+      style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(8.2)),
     ),
   );
 }
@@ -317,14 +320,14 @@ class SettingsRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14.5),
+                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.5)),
                   ),
                   if (summary != null && summary!.isNotEmpty)
                     Text(
                       summary!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+                      style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.9)),
                     ),
                 ],
               ),

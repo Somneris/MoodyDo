@@ -3,11 +3,14 @@
 //   pantallas/s09_progreso/progreso.dart
 // Depende de: algorithm/profile_indicators.dart, algorithm/streak_calculator.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart,
 //   pantallas/s08_listas/hoja_lista.dart, services/time_format.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../algorithm/profile_indicators.dart';
@@ -44,7 +47,7 @@ class StreakScreen extends StatelessWidget {
         Text(
           '${summary.currentStreak}',
           key: const ValueKey('streak-number'),
-          style: AppText.metric.copyWith(fontSize: 72, height: 1.0, color: moody.textPrimary),
+          style: AppText.metric.copyWith(fontSize: context.px(47.3), height: 1.0, color: moody.textPrimary),
         ),
         Text(
           summary.currentStreak == 1 ? 'día seguido' : 'días seguidos',
@@ -70,7 +73,7 @@ class StreakScreen extends StatelessWidget {
             'descansar un día solo reinicia el contador.',
             key: const ValueKey('streak-rule'),
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.9)),
           ),
         ),
       ],
@@ -235,7 +238,7 @@ class _Milestone extends StatelessWidget {
                   : '${achievement.progress.clamp(0, achievement.goal)} de ${achievement.goal}',
               key: ValueKey('milestone-state-${achievement.id}'),
               textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: unlocked ? AppColors.amber : moody.textSecondary, fontSize: 11.5),
+              style: AppText.caption.copyWith(color: unlocked ? AppColors.amber : moody.textSecondary, fontSize: context.px(7.6)),
             ),
           ],
         ),

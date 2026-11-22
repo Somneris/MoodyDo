@@ -1,12 +1,14 @@
 // Qué hace: 9 · Piezas de Progreso: periodo, indicador principal y laterales,
 //   partículas, hallazgos y logros.
 // Usado por: pantallas/s09_progreso/progreso.dart
-// Depende de: algorithm/insights.dart,
+// Depende de: algorithm/insights.dart, pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../algorithm/insights.dart';
 import '../s00_lenguaje_visual/movimiento.dart';
@@ -56,7 +58,7 @@ class PeriodChips extends StatelessWidget {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-            child: Text(label, style: AppText.pill.copyWith(fontSize: 12.5, color: on ? const Color(0xFF10141C) : Colors.white)),
+            child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.2), color: on ? const Color(0xFF10141C) : Colors.white)),
           ),
         ),
       ),
@@ -130,18 +132,18 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
             ),
           ),
           const SizedBox(height: 10),
-          Text(widget.label ?? 'Aún te conozco', style: AppText.headline.copyWith(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+          Text(widget.label ?? 'Aún te conozco', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
           Text(
             'CALIDAD DE PLANIFICACIÓN',
-            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .8), fontWeight: FontWeight.w800, letterSpacing: 1.3, fontSize: 10),
+            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .8), fontWeight: FontWeight.w800, letterSpacing: 1.3, fontSize: context.px(6.6)),
           ),
           const SizedBox(height: 10),
           Text.rich(
             widget.verdict,
             key: const ValueKey('quality-verdict'),
             textAlign: TextAlign.center,
-            style: AppText.body.copyWith(color: Colors.white, fontSize: 14.5),
+            style: AppText.body.copyWith(color: Colors.white, fontSize: context.px(9.5)),
           ),
         ],
       ),
@@ -198,14 +200,14 @@ class SideIndicator extends StatelessWidget {
                     child: Icon(icon, color: shown, size: 32),
                   ),
                   const SizedBox(height: 4),
-                  Text(word, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 19, fontWeight: FontWeight.w900)),
-                  Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                  Text(word, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(12.5), fontWeight: FontWeight.w900)),
+                  Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
                   const SizedBox(height: 3),
                   Text(
                     label.toUpperCase(),
                     textAlign: TextAlign.center,
                     maxLines: 2,
-                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w900, fontSize: 9.5, letterSpacing: .8, height: 1.15),
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w900, fontSize: context.px(6.2), letterSpacing: .8, height: 1.15),
                   ),
                 ],
               ),
@@ -303,7 +305,7 @@ class _FindingsCarouselState extends State<FindingsCarousel> {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Lo que encontré', style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 16))),
+            Expanded(child: Text('Lo que encontré', style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: context.px(10.5)))),
             Text('${page + 1} de ${items.length}', style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700)),
           ],
         ),
@@ -331,11 +333,11 @@ class _FindingsCarouselState extends State<FindingsCarousel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MEJORAR', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w900, letterSpacing: 1.1, fontSize: 10)),
+                  Text('MEJORAR', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w900, letterSpacing: 1.1, fontSize: context.px(6.6))),
                   const SizedBox(height: 4),
-                  Text(current.text, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15.5, height: 1.25)),
+                  Text(current.text, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(10.2), height: 1.25)),
                   const SizedBox(height: 4),
-                  Text(current.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5)),
+                  Text(current.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(8.2))),
                 ],
               ),
             ),
@@ -395,7 +397,7 @@ class AchievementsCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(allGood ? '¡Semana de logros!' : '¡Vas muy bien en esto!', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15.5)),
+                    Text(allGood ? '¡Semana de logros!' : '¡Vas muy bien en esto!', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(10.2))),
                     Text(allGood ? 'Todo va bien: sigue así' : 'Sigue así', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
                   ],
                 ),
@@ -415,7 +417,7 @@ class AchievementsCard extends StatelessWidget {
                     child: Icon(icon, size: 15, color: AppColors.leafDeep),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(text, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 13.5))),
+                  Expanded(child: Text(text, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(8.9)))),
                 ],
               ),
             ),

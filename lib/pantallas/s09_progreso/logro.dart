@@ -1,11 +1,14 @@
 // Qué hace: 9 · La celebración de un logro, con su sonido.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: algorithm/streak_calculator.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s12_identidad/sonidos.dart,
 //   services/haptics.dart
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../algorithm/streak_calculator.dart';
 import '../../services/haptics.dart';
@@ -73,8 +76,8 @@ class _AchievementCelebrationState extends State<AchievementCelebration> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('¡Logro desbloqueado!', style: AppText.caption.copyWith(color: AppColors.flame, fontWeight: FontWeight.w800)),
-                        Text(widget.achievement.title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 17)),
-                        Text(widget.achievement.description, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                        Text(widget.achievement.title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.2))),
+                        Text(widget.achievement.description, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
                       ],
                     ),
                   ),

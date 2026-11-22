@@ -6,6 +6,7 @@
 //   algorithm/insights.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/insignia.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
@@ -17,6 +18,8 @@
 //   state/session_controller.dart, sync/sync_service.dart, paquete provider
 // Notas: Las preferencias se editan desde «Cuenta y ajustes» (sección 10).
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../algorithm/algorithm_topics.dart';
@@ -119,7 +122,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-    child: Text(text, style: AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: 18)),
+    child: Text(text, style: AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: context.px(11.8))),
   );
 }
 
@@ -154,7 +157,7 @@ class _Card extends StatelessWidget {
                 Icon(icon, size: 18, color: AppColors.electricBlue),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                  child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                 ),
                 if (topic != null) MoodyBadge(topic: topic!),
                 if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
@@ -175,7 +178,7 @@ class _Empty extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: 12.5));
+  Widget build(BuildContext context) => Text(text, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: context.px(8.2)));
 }
 
 // -----------------------------------------------------------------------------
@@ -235,7 +238,7 @@ class AccountHeader extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: hasName
-                      ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: 22))
+                      ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(14.4)))
                       : const Icon(Icons.person_rounded, color: Colors.white, size: 26),
                 ),
                 const SizedBox(width: 12),
@@ -255,7 +258,7 @@ class AccountHeader extends StatelessWidget {
                                 hasName ? name : 'Añade tu nombre',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppText.cardTitle.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: 17),
+                                style: AppText.cardTitle.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: context.px(11.2)),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -268,7 +271,7 @@ class AccountHeader extends StatelessWidget {
                         key: const ValueKey('profile-account'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
                       ),
                       const SizedBox(height: 2),
                       Row(
@@ -281,7 +284,7 @@ class AccountHeader extends StatelessWidget {
                               key: const ValueKey('profile-sync-state'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11),
+                              style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.2)),
                             ),
                           ),
                         ],
@@ -357,7 +360,7 @@ class AccountHeader extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: hasName
-                            ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: 30))
+                            ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19.7)))
                             : const Icon(Icons.person_rounded, color: Colors.white, size: 36),
                       ),
                       if (!controller.isGuest)
@@ -396,7 +399,7 @@ class AccountHeader extends StatelessWidget {
                             hasName ? name : 'Añade tu nombre',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.headline.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: 21),
+                            style: AppText.headline.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: context.px(13.8)),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -430,7 +433,7 @@ class AccountHeader extends StatelessWidget {
                           key: const ValueKey('profile-sync-state'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11),
+                          style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.2)),
                         ),
                       ),
                     ],
@@ -721,14 +724,14 @@ class _QualitySummary extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
       child: Column(
         children: [
-          Text(quality.label ?? 'Sin datos', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 22)),
+          Text(quality.label ?? 'Sin datos', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(14.4))),
           if (quality.rate != null)
             Text('${(quality.rate! * 100).round()} % según lo planificado', style: AppText.caption.copyWith(color: moody.textSecondary)),
           const SizedBox(height: 8),
           Text(
             quality.summary,
             textAlign: TextAlign.center,
-            style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14),
+            style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(9.2)),
           ),
           const SizedBox(height: 8),
           const MoodyBadge(topic: AlgorithmTopic.quality),
@@ -850,11 +853,11 @@ class _Distribution extends StatelessWidget {
                       decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(2)),
                     ),
                     const SizedBox(width: 5),
-                    Text('Real', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                    Text('Real', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
                     const SizedBox(width: 12),
                     Container(width: 2, height: 12, color: moody.textPrimary),
                     const SizedBox(width: 5),
-                    Text('Lo que quisieras', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                    Text('Lo que quisieras', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -939,13 +942,13 @@ class _ShareRow extends StatelessWidget {
                 ),
                 Text(
                   '${share.realPercent.round()} %${share.desiredPercent == null ? '' : ' de ${share.desiredPercent!.round()} %'}',
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
                 ),
                 if (difference != null && difference.abs() >= 5) ...[
                   const SizedBox(width: 6),
                   Text(
                     '${difference > 0 ? '+' : '−'}${difference.abs().round()}',
-                    style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12),
+                    style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(7.9)),
                   ),
                 ],
               ],
@@ -1068,10 +1071,10 @@ class _Activity extends StatelessWidget {
                               children: [
                                 Icon(icon, size: 15, color: color),
                                 const SizedBox(width: 4),
-                                Text('$count', style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: 19)),
+                                Text('$count', style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: context.px(12.5))),
                               ],
                             ),
-                            Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5)),
+                            Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
                           ],
                         ),
                       ),
@@ -1114,7 +1117,7 @@ class _Activity extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Text('${indicators.byWeekday[day]!.length}', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11)),
+                            Text('${indicators.byWeekday[day]!.length}', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.2))),
                             const SizedBox(height: 2),
                             TweenAnimationBuilder<double>(
                               tween: Tween(begin: 0, end: indicators.byWeekday[day]!.length / max),
@@ -1292,9 +1295,9 @@ class _RecommendationsState extends State<_Recommendations> {
                       children: [
                         Text(
                           insight.text,
-                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
                         ),
-                        Text(insight.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
+                        Text(insight.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
                       ],
                     ),
                   ),

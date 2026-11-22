@@ -1,10 +1,13 @@
 // Qué hace: 7 · La cuadrícula del mes (AG1).
 // Usado por: pantallas/s07_agenda/agenda.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
@@ -138,7 +141,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                     key: ValueKey('month-title-${_visibleMonth.year}-${_visibleMonth.month}'),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${name[0].toUpperCase()}${name.substring(1)}', style: AppText.headline.copyWith(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                      Text('${name[0].toUpperCase()}${name.substring(1)}', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800)),
                       Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
                     ],
                   ),
@@ -163,7 +166,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                   child: Text(
                     letter,
                     textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: moody.isDark ? moody.textMuted : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12),
+                    style: AppText.caption.copyWith(color: moody.isDark ? moody.textMuted : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(7.9)),
                   ),
                 ),
             ],
@@ -288,7 +291,7 @@ class _DayCell extends StatelessWidget {
                   child: Text(
                     day.day == 1 ? '1' : '${day.day}',
                     style: AppText.body.copyWith(
-                      fontSize: 13,
+                      fontSize: context.px(8.5),
                       fontWeight: isToday || day.day == 1 ? FontWeight.w800 : FontWeight.w600,
                       color: isToday ? Colors.white : (past ? moody.textMuted : moody.textPrimary),
                     ),
@@ -299,7 +302,7 @@ class _DayCell extends StatelessWidget {
                 Text(
                   TaskLabels.months[day.month - 1].substring(0, 3),
                   textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: AppColors.electricBlue, fontSize: 9.5, fontWeight: FontWeight.w800, height: 1),
+                  style: AppText.caption.copyWith(color: AppColors.electricBlue, fontSize: context.px(6.2), fontWeight: FontWeight.w800, height: 1),
                 )
               else
                 const SizedBox(height: 4),
@@ -310,7 +313,7 @@ class _DayCell extends StatelessWidget {
                   '+$hidden',
                   key: ValueKey('month-more-$key'),
                   textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 10, fontWeight: FontWeight.w800),
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(6.6), fontWeight: FontWeight.w800),
                 ),
             ],
           ),
@@ -337,7 +340,7 @@ class _Card extends StatelessWidget {
     final twoLines = start != null && item.kind != AgendaKind.routine;
     final titleStyle = AppText.caption.copyWith(
       color: text,
-      fontSize: 9.5,
+      fontSize: context.px(6.2),
       fontWeight: FontWeight.w700,
       height: 1.1,
       decoration: item.done ? TextDecoration.lineThrough : null,
@@ -373,7 +376,7 @@ class _Card extends StatelessWidget {
                       softWrap: false,
                       style: AppText.caption.copyWith(
                         color: text.withValues(alpha: 0.75),
-                        fontSize: 8,
+                        fontSize: context.px(5.3),
                         fontWeight: FontWeight.w600,
                         height: 1.05,
                       ),

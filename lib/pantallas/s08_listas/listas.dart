@@ -3,12 +3,15 @@
 // Usado por: pantallas/s07_agenda/agenda.dart
 // Depende de: pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/categoria.dart,
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
 //   pantallas/s08_listas/notas.dart, services/haptics.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/haptics.dart';
@@ -50,7 +53,7 @@ class ListsScreen extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
                   ),
-                  Text('Listas', style: AppText.headline.copyWith(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                  Text('Listas', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -158,8 +161,8 @@ class _WarnRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(
             children: [
-              Expanded(child: Text('Por resolver', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: 15))),
-              Text('$count ›', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: 15)),
+              Expanded(child: Text('Por resolver', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: context.px(9.8)))),
+              Text('$count ›', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: context.px(9.8))),
             ],
           ),
         ),

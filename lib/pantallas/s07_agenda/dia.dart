@@ -2,9 +2,12 @@
 //   resaltada o lo sin marcar.
 // Usado por: pantallas/s07_agenda/agenda.dart, state/app_controller.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart,
 //   services/time_format.dart
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
 import '../../services/haptics.dart';
@@ -105,7 +108,7 @@ class DayGrid extends StatelessWidget {
                         : Text(
                             TimeFormat.hour(hour),
                             textAlign: TextAlign.right,
-                            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
+                            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.6)),
                           ),
                   ),
                   Positioned(
@@ -313,7 +316,7 @@ class _GridBlock extends StatelessWidget {
                       if (task.scheduledStart != null)
                         TextSpan(
                           text: '${TimeFormat.clock(task.scheduledStart!)}  ',
-                          style: TextStyle(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 11),
+                          style: TextStyle(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(7.2)),
                         ),
                       TextSpan(text: task.title),
                     ],
@@ -323,7 +326,7 @@ class _GridBlock extends StatelessWidget {
                   style: AppText.caption.copyWith(
                     color: done ? moody.textMuted : moody.textPrimary,
                     fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
+                    fontSize: context.px(8.2),
                     decoration: done ? TextDecoration.lineThrough : null,
                   ),
                 ),

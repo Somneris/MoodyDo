@@ -4,9 +4,12 @@
 //   pantallas/s09_progreso/racha.dart
 // Depende de: models/task.dart, models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart, services/time_format.dart
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
 import '../../models/user_profile.dart';
@@ -78,7 +81,7 @@ Future<void> showActivityList(
                 key: ValueKey('section-$name'),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 4),
                 childrenPadding: EdgeInsets.zero,
-                title: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                title: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                 trailing: Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
                 children: [for (final entry in entries) _entryTile(sheetContext, entry, onOpen)],
               ),
@@ -89,7 +92,7 @@ Future<void> showActivityList(
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15)),
+                    child: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
                   ),
                   Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
                 ],
@@ -135,9 +138,9 @@ Widget _entryTile(BuildContext context, ActivityEntry entry, void Function(Task 
                     entry.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.body.copyWith(color: context.moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+                    style: AppText.body.copyWith(color: context.moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
                   ),
-                  Text(entry.detail, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: 12)),
+                  Text(entry.detail, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: context.px(7.9))),
                 ],
               ),
             ),
