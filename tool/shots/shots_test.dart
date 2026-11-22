@@ -13,6 +13,7 @@ import 'package:moodydo/models/daily_log.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
 import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/memory_storage.dart';
+import 'package:moodydo/services/sound_service.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/app_controller.dart';
@@ -51,6 +52,7 @@ Future<AppController> _controller(DateTime Function() clock, {bool checkedIn = t
 }
 
 void main() {
+  Sounds.player = (_) async {};
   final dark = Platform.environment['SHOTS_DARK'] == '1';
   final suffix = dark ? 'dark' : 'light';
 
@@ -146,6 +148,27 @@ void main() {
     await shot(tester, '11-sesion-lugares');
     await tap('placement-why-link');
     await shot(tester, '12-ver-por-que');
+  });
+
+  testWidgets('completar', (tester) async {
+    await tester.runAsync(_fonts);
+    final now = DateTime(2026, 11, 11, 10, 20);
+    late AppController controller;
+    await tester.runAsync(() async => controller = await _controller(() => now));
+    await pump(tester, controller);
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('agenda-today')));
+    await tester.pumpAndSettle();
+    final block = find.descendant(of: find.byKey(const ValueKey('day-grid')), matching: find.textContaining('Clase de Cálculo', findRichText: true)).first;
+    await tester.ensureVisible(block);
+    await tester.pumpAndSettle();
+    await tester.tap(block);
+    await tester.pumpAndSettle();
+    await shot(tester, '13-detalle');
+    await tester.tap(find.byKey(const ValueKey('detail-complete')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await shot(tester, '14-completar');
   });
 
   testWidgets('primera apertura', (tester) async {
