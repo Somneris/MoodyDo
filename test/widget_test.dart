@@ -35,6 +35,7 @@ import 'package:moodydo/widgets/app_header.dart';
 import 'package:moodydo/widgets/bottom_nav.dart';
 import 'package:moodydo/widgets/day_timeline.dart';
 import 'package:moodydo/screens/home_screen.dart';
+import 'package:moodydo/widgets/moody_orb.dart';
 import 'package:moodydo/widgets/plan_conversation.dart';
 import 'package:moodydo/screens/algorithm_tour_screen.dart';
 import 'package:moodydo/algorithm/slot_scorer.dart';
@@ -298,6 +299,14 @@ Future<void> _openTodayTask(WidgetTester tester, String title) async {
 Future<void> _completeToday(WidgetTester tester, String title) async {
   await _openTodayTask(tester, title);
   await _tapKey(tester, 'detail-complete');
+}
+
+/// Cierra una sesión con Moody: la ✕ pide «¿Salir? Sí».
+Future<void> _closeSession(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Cerrar'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('session-exit')));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pressOrb(WidgetTester tester) async {
@@ -988,8 +997,7 @@ void main() {
       await _tapKey(tester, 'day-today');
       await _tapKey(tester, 'part-any');
       expect(find.byKey(const ValueKey('week-preview')), findsOneWidget);
-      await tester.tap(find.byTooltip('Cerrar'));
-      await tester.pumpAndSettle();
+      await _closeSession(tester);
 
       expect(await harness.tasks.loadTasks(), isEmpty);
       expect(_mainFieldWidget(tester).controller!.text, 'Leer capítulo');
@@ -1042,7 +1050,7 @@ void main() {
       await _tapKey(tester, 'detail-reschedule');
       await _settlePlanning(tester);
       expect(find.text('¿Para cuándo?'), findsOneWidget);
-      expect(find.byKey(const ValueKey('leaf-expression-question')), findsOneWidget);
+      expect(tester.widget<MoodyOrb>(find.byType(MoodyOrb).first).mood, OrbMood.ask, reason: 'la esfera pregunta');
       await _tapKey(tester, 'day-tomorrow');
       expect(find.byKey(const ValueKey('part-morning')), findsOneWidget, reason: 'mañana ofrece las tres jornadas');
       await _tapKey(tester, 'part-afternoon');
@@ -1051,7 +1059,7 @@ void main() {
       expect(find.byKey(const ValueKey('part-morning')), findsOneWidget, reason: 'se puede volver atrás');
       await _tapKey(tester, 'part-afternoon');
       await _tapKey(tester, 'placement-0');
-      expect(find.byKey(const ValueKey('placement-why')), findsOneWidget, reason: 'primero el porqué');
+      expect(find.textContaining('Mejor opción ·'), findsOneWidget, reason: 'cada lugar lleva su nota y la mejor va marcada');
       await _tapKey(tester, 'placement-choose');
       await _tapKey(tester, 'time-apply');
 
@@ -1288,8 +1296,7 @@ void main() {
       await _settlePlanning(tester);
       await _settlePlanning(tester);
       expect(find.byKey(const ValueKey('day-today')), findsOneWidget);
-      await tester.tap(find.byTooltip('Cerrar'));
-      await tester.pumpAndSettle();
+      await _closeSession(tester);
 
       var task = (await harness.tasks.loadTasks()).single;
       expect(task.resolution, before.resolution, reason: 'nada cambió');
@@ -1485,8 +1492,7 @@ void main() {
     await _settlePlanning(tester);
     expect(find.textContaining('A esa hora tienes tu rutina «Taller»'), findsOneWidget);
     expect(find.byKey(const ValueKey('conflict-keep')), findsOneWidget, reason: 'se permite guardar de todas formas, pero no se recomienda');
-    await tester.tap(find.byTooltip('Cerrar'));
-    await tester.pumpAndSettle();
+    await _closeSession(tester);
 
     await _openPreference(tester, 'pref-routines');
     await tester.tap(find.byKey(const ValueKey('range-Taller')));
@@ -2379,7 +2385,7 @@ void main() {
     expect(find.byKey(const ValueKey('algorithm-tour')), findsNothing);
   });
 
-  testWidgets('the Moody badge explains the algorithm part it marks', (tester) async {
+  testWidgets('«¿Cómo decido?» explains in words and «Ver por qué» shows the score pillar by pillar', (tester) async {
     final harness = _Harness();
     await harness.withAvailability();
     await _pumpApp(tester, harness);
@@ -2387,10 +2393,26 @@ void main() {
     await _fillRequired(tester);
     await _pressOrb(tester);
     await _settlePlanning(tester);
-    await tester.tap(find.byKey(const ValueKey('moody-badge-planning')));
+    await _tapKey(tester, 'day-today');
+    await _tapKey(tester, 'part-any');
+    // «¿Cómo decido?» lo explica en palabras.
+    await tester.tap(find.byKey(const ValueKey('how-decide')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('moody-topic')), findsOneWidget);
-    expect(find.textContaining('prioridad 22 %'), findsOneWidget, reason: 'las cifras son las del código');
+    expect(find.byKey(const ValueKey('how-sheet')), findsOneWidget);
+    expect(find.textContaining('de 0 a 10'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar').last);
+    await tester.pumpAndSettle();
+    // «Ver por qué» muestra la suma pilar por pilar.
+    await _tapKey(tester, 'placement-why-link');
+    expect(find.byKey(const ValueKey('why-sheet')), findsOneWidget);
+    expect(find.text('Recomendada'), findsOneWidget);
+    expect(find.byKey(const ValueKey('why-pillar-5')), findsOneWidget);
+    expect(find.byKey(const ValueKey('why-total')), findsOneWidget);
+    if (find.byKey(const ValueKey('why-option-1')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('why-option-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Por qué quedó debajo'), findsOneWidget, reason: 'otra opción muestra lo que le falta');
+    }
   });
 
   testWidgets('the streak button opens the streak page and an achievement explains how to get it', (tester) async {

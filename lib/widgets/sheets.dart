@@ -4,8 +4,8 @@
 //   widgets/activity_list_sheet.dart, widgets/completion_dialog.dart,
 //   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
 //   widgets/moody_badge.dart, widgets/moody_dialogs.dart,
-//   widgets/plan_conversation.dart, widgets/routine_editor.dart,
-//   widgets/sync_section.dart, widgets/task_sheets.dart
+//   widgets/routine_editor.dart, widgets/sync_section.dart,
+//   widgets/task_sheets.dart, widgets/why_sheet.dart
 // Depende de: services/keyboard_guard.dart, theme/app_theme.dart,
 //   widgets/ui_kit.dart
 import 'package:flutter/material.dart';

@@ -12,7 +12,8 @@
 //   widgets/input_bar.dart, widgets/month_agenda.dart,
 //   widgets/notifications_panel.dart, widgets/plan_cards.dart,
 //   widgets/plan_conversation.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/sheets.dart, widgets/task_sheets.dart
+//   widgets/routine_editor.dart, widgets/session_scaffold.dart,
+//   widgets/sheets.dart, widgets/task_sheets.dart
 // Depende de: models/task.dart, services/category_style.dart,
 //   services/time_format.dart, theme/app_theme.dart
 import 'package:flutter/material.dart';

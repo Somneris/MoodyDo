@@ -1,0 +1,297 @@
+// Qué hace: Una sesión con Moody a pantalla completa: arriba ‹, la esfera y ✕ (que
+//   pide confirmar), la pregunta sobre la franja de color, el contenido y, al
+//   fondo, la tarjeta de la actividad que se está trabajando.
+// Usado por: widgets/plan_conversation.dart
+// Depende de: models/task.dart, services/haptics.dart, services/time_format.dart,
+//   theme/app_theme.dart, widgets/light_stage.dart, widgets/moody_orb.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Notas: Los botones de decisión van abajo, cerca del pulgar.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../models/task.dart';
+import '../services/haptics.dart';
+import '../services/time_format.dart';
+import '../theme/app_theme.dart';
+import 'light_stage.dart';
+import 'moody_orb.dart';
+import 'task_fields.dart' show formatDuration;
+import 'ui_kit.dart';
+
+class SessionScaffold extends StatefulWidget {
+  const SessionScaffold({
+    super.key,
+    required this.message,
+    required this.body,
+    this.eyebrow,
+    this.detail,
+    this.orb = OrbMood.ask,
+    this.tone = StageTone.blue,
+    this.onBack,
+    this.work,
+    this.howTo,
+    this.messageKey,
+    this.confirmClose = true,
+  });
+
+  /// Lo que se trabaja, en pequeño y mayúsculas sobre la pregunta.
+  final String? eyebrow;
+
+  /// La pregunta o la frase de Moody, en grande y blanca.
+  final String message;
+  final Key? messageKey;
+
+  /// Una línea pequeña bajo la pregunta.
+  final String? detail;
+
+  /// «¿Cómo decido?», pequeño bajo la pregunta.
+  final VoidCallback? howTo;
+
+  final Widget body;
+  final OrbMood orb;
+  final StageTone tone;
+  final VoidCallback? onBack;
+
+  /// La actividad al fondo.
+  final Task? work;
+
+  /// Pedir «¿Salir? Sí» antes de cerrar.
+  final bool confirmClose;
+
+  @override
+  State<SessionScaffold> createState() => _SessionScaffoldState();
+}
+
+class _SessionScaffoldState extends State<SessionScaffold> {
+  bool _confirming = false;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _close() {
+    if (!widget.confirmClose || _confirming) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    Haptics.selection();
+    setState(() => _confirming = true);
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _confirming = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
+    return Scaffold(
+      backgroundColor: moody.background,
+      body: LightStage(
+        tone: widget.tone,
+        band: .38,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 96,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: widget.onBack == null
+                                ? null
+                                : IconButton(
+                                    key: const ValueKey('conv-back'),
+                                    tooltip: 'Atrás',
+                                    onPressed: widget.onBack,
+                                    icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 30),
+                                  ),
+                          ),
+                        ),
+                        Expanded(child: Center(child: MoodyOrb(mood: widget.orb, size: 58, onBand: !moody.isDark))),
+                        SizedBox(
+                          width: 96,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: AnimatedSwitcher(
+                              duration: duration,
+                              child: _confirming
+                                  ? Material(
+                                      key: const ValueKey('session-exit'),
+                                      color: Colors.white,
+                                      shape: const StadiumBorder(),
+                                      child: InkWell(
+                                        customBorder: const StadiumBorder(),
+                                        onTap: _close,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                          child: Text('¿Salir? Sí', style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: 13)),
+                                        ),
+                                      ),
+                                    )
+                                  : IconButton(
+                                      key: const ValueKey('session-close'),
+                                      tooltip: 'Cerrar',
+                                      onPressed: _close,
+                                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 6),
+                    child: Column(
+                      children: [
+                        if (widget.eyebrow != null && widget.eyebrow!.trim().isNotEmpty)
+                          Text(
+                            widget.eyebrow!.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .8), fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 11),
+                          ),
+                        const SizedBox(height: 4),
+                        AnimatedSwitcher(
+                          duration: duration,
+                          child: Text(
+                            widget.message,
+                            key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
+                            textAlign: TextAlign.center,
+                            style: AppText.headline.copyWith(color: Colors.white, fontSize: 21, height: 1.24, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        if (widget.detail != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(widget.detail!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: 13)),
+                          ),
+                        if (widget.howTo != null)
+                          GestureDetector(
+                            key: const ValueKey('how-decide'),
+                            onTap: widget.howTo,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                '¿Cómo decido?',
+                                style: AppText.caption.copyWith(
+                                  color: Colors.white.withValues(alpha: .78),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: Colors.white.withValues(alpha: .6),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: widget.body,
+                    ),
+                  ),
+                  if (widget.work != null) WorkCard(task: widget.work!),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// La actividad que se trabaja: el título y, en la misma línea, la hora y los
+/// tres iconos pequeños (categoría, importancia y satisfacción).
+class WorkCard extends StatelessWidget {
+  const WorkCard({super.key, required this.task});
+
+  final Task task;
+
+  String _when() {
+    final start = task.scheduledStart;
+    final date = task.scheduledDate;
+    final duration = task.hasKnownDuration ? formatDuration(task.durationMinutes!) : null;
+    final day = date == null ? 'Sin día' : TaskLabels.day(date);
+    final time = start == null || task.allDay ? (date == null ? '' : ' · sin hora') : ' ${TimeFormat.clock(start)}';
+    return '$day$time${duration == null ? '' : ' · $duration'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final kindColor = task.isEvent ? AppColors.electricBlue : AppColors.leafDeep;
+    return Container(
+      key: const ValueKey('session-work'),
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+      decoration: BoxDecoration(
+        color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: moody.stroke),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: kindColor.withValues(alpha: .16)),
+            child: Icon(task.isEvent ? Icons.calendar_today_rounded : Icons.check_rounded, size: 16, color: kindColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title.isEmpty ? 'Nueva actividad' : task.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14)),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(child: Text(_when(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12))),
+                    const SizedBox(width: 6),
+                    _MiniIcon(icon: Icons.sell_rounded, color: TaskLabels.categoryColor(task.category), on: task.category != null),
+                    _MiniIcon(icon: Icons.flag_rounded, color: AppColors.priority(task.importance ?? 2), on: task.importance != null),
+                    _MiniIcon(icon: Icons.sentiment_satisfied_rounded, color: AppColors.leaf, on: task.satisfaction != null),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniIcon extends StatelessWidget {
+  const _MiniIcon({required this.icon, required this.color, required this.on});
+
+  final IconData icon;
+  final Color color;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 18,
+    height: 18,
+    margin: const EdgeInsets.only(left: 3),
+    decoration: BoxDecoration(shape: BoxShape.circle, color: (on ? color : context.moody.textMuted).withValues(alpha: .16)),
+    child: Icon(icon, size: 11, color: on ? color : context.moody.textMuted),
+  );
+}

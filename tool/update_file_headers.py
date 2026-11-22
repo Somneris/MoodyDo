@@ -110,6 +110,8 @@ DOCS = {
     'widgets/moody_leaf.dart': ('La hoja viva de MoodyDo: cambia de aura según el estado (azul, verde, naranja, rojo), gira sus aros mientras planifica y puede transformarse en el icono de lo que dice.', 'Solo trazos y degradados, sin shaders ni desenfoque, para verse igual en cualquier GPU.'),
     'widgets/notifications_panel.dart': ('Panel lateral de notificaciones: próximos avisos e historial (avisos, atrasos y logros) con marcar leídas y limpiar.', 'Tocar un aviso abre su actividad.'),
     'widgets/achievement_celebration.dart': ('Aviso destacado y animado de un logro recién desbloqueado, con Cerrar y Ver logros.', 'No bloquea la pantalla.'),
+    'widgets/session_scaffold.dart': ('Una sesión con Moody a pantalla completa: arriba ‹, la esfera y ✕ (que pide confirmar), la pregunta sobre la franja de color, el contenido y, al fondo, la tarjeta de la actividad que se está trabajando.', 'Los botones de decisión van abajo, cerca del pulgar.'),
+    'widgets/why_sheet.dart': ('«Ver por qué» y «¿Cómo decido?»: la tarjeta de cada lugar con su nota, la hoja con la suma pilar por pilar (y cuánto le falta a otra opción frente a la recomendada) y la explicación en palabras.', None),
     'widgets/sheets.dart': ('Marco común de los diálogos y hojas de la app.', None),
     'widgets/sync_section.dart': ('Estado de la sincronización y acciones de la cuenta: entrar, crear cuenta y cerrar sesión.', 'Antes de cerrar sesión intenta enviar lo pendiente.'),
     'widgets/preference_editors.dart': ('Editores compartidos de sueño y momentos de rendimiento, y el aviso cuando una franja cae en el sueño.', 'Los usan la configuración inicial y el Perfil.'),

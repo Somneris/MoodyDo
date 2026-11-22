@@ -9,8 +9,9 @@
 //   widgets/field_circles.dart, widgets/input_bar.dart, widgets/month_agenda.dart,
 //   widgets/notifications_panel.dart, widgets/plan_cards.dart,
 //   widgets/plan_conversation.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart, widgets/ui_kit.dart
+//   widgets/routine_editor.dart, widgets/session_scaffold.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart,
+//   widgets/why_sheet.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Dart puro. Toda hora visible pasa por aquí.
 class TimeFormat {

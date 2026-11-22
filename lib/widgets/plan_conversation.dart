@@ -2,19 +2,18 @@
 //   (día, jornada, si se puede mover, qué hacer si se cruza algo) y muestra en un
 //   mini calendario dónde ubicarlo; la hora la elige la persona.
 // Usado por: screens/flows.dart
-// Depende de: algorithm/algorithm_topics.dart,
-//   algorithm/available_slot_generator.dart, algorithm/placement_advisor.dart,
-//   algorithm/plan_advisor.dart, models/task.dart, services/haptics.dart,
-//   services/time_format.dart, state/app_controller.dart, theme/app_theme.dart,
-//   widgets/moody_badge.dart, widgets/moody_leaf.dart, widgets/plan_cards.dart,
-//   widgets/sheets.dart, widgets/task_fields.dart, widgets/ui_kit.dart, paquete
+// Depende de: algorithm/available_slot_generator.dart,
+//   algorithm/placement_advisor.dart, algorithm/plan_advisor.dart,
+//   models/task.dart, services/haptics.dart, services/time_format.dart,
+//   state/app_controller.dart, theme/app_theme.dart, widgets/light_stage.dart,
+//   widgets/moody_leaf.dart, widgets/moody_orb.dart, widgets/session_scaffold.dart,
+//   widgets/task_fields.dart, widgets/ui_kit.dart, widgets/why_sheet.dart, paquete
 //   provider
 // Notas: Se puede volver atrás en cada paso; nada se guarda hasta el final.
 //   Reprogramar usa la misma conversación.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../algorithm/algorithm_topics.dart';
 import '../algorithm/available_slot_generator.dart';
 import '../algorithm/placement_advisor.dart';
 import '../algorithm/plan_advisor.dart';
@@ -23,10 +22,11 @@ import '../services/haptics.dart';
 import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
-import 'moody_badge.dart';
 import 'moody_leaf.dart';
-import 'plan_cards.dart';
-import 'sheets.dart';
+import 'light_stage.dart';
+import 'moody_orb.dart';
+import 'session_scaffold.dart';
+import 'why_sheet.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
 
@@ -203,7 +203,7 @@ class _PlanConversationState extends State<PlanConversation> {
       final deadline = task.deadline;
       if (deadline != null) {
         final last = DateTime(deadline.year, deadline.month, deadline.day);
-        return _placements(task, _daysBetween(_today, last), record: record, intro: 'Antes de ${TaskLabels.day(last, today: _now).toLowerCase()} te propongo:');
+        return _placements(task, _daysBetween(_today, last), record: record, intro: 'Antes de ${TaskLabels.day(last, today: _now).toLowerCase()},');
       }
       return _askDay(task, record: record);
     }
@@ -306,7 +306,8 @@ class _PlanConversationState extends State<PlanConversation> {
       expression = LeafExpression.sad;
     } else {
       final best = options.first;
-      message = '${intro ?? 'Te propongo estos lugares.'} El mejor: ${best.describe(_today).replaceFirst(RegExp('^Hoy'), 'hoy')}.';
+      final day = PlacementCard.dayLabel(best.day, _today);
+      message = '${intro == null ? 'Te' : '$intro te'} recomiendo ${day == 'Hoy' || day == 'Mañana' ? day.toLowerCase() : 'el ${day.toLowerCase()}'} ${best.part.phrase.replaceFirst('en la ', 'por la ')}';
     }
     _go(
       _state.copyWith(stage: _Stage.placements, task: task, days: days, part: part, clearPart: part == null, placements: shown, clearSelected: true, message: message, expression: expression),
@@ -446,67 +447,65 @@ class _PlanConversationState extends State<PlanConversation> {
   // Interfaz
   // ---------------------------------------------------------------------------
 
+  OrbMood get _orb => switch (_state.stage) {
+    _Stage.thinking => OrbMood.think,
+    _ => switch (_state.expression) {
+      LeafExpression.worried || LeafExpression.sad => OrbMood.alert,
+      LeafExpression.happy => _state.stage == _Stage.check ? OrbMood.done : OrbMood.ask,
+      _ => OrbMood.ask,
+    },
+  };
+
+  StageTone get _tone => switch (_orb) {
+    OrbMood.alert => StageTone.orange,
+    OrbMood.done => StageTone.green,
+    _ => StageTone.blue,
+  };
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return SheetScaffold(
-      title: _state.moving != null ? 'Mover «${_state.task.title}»' : (_state.task.title.isEmpty ? 'Planificar' : _state.task.title),
-      children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 72,
-              child: _history.isEmpty
-                  ? null
-                  : Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        key: const ValueKey('conv-back'),
-                        tooltip: 'Atrás',
-                        onPressed: _saving ? null : _back,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      ),
-                    ),
+    final thinking = _state.stage == _Stage.thinking;
+    return SessionScaffold(
+      eyebrow: _state.moving != null ? 'Mover «${_state.task.title}»' : _state.task.title,
+      message: thinking ? 'Revisando tu agenda…' : _state.message,
+      messageKey: ValueKey('conv-message-${_state.message}'),
+      orb: _orb,
+      tone: _tone,
+      onBack: _history.isEmpty || _saving ? null : _back,
+      howTo: _state.stage == _Stage.placements || _state.stage == _Stage.askPart ? () => showHowDecide(context, reschedule: widget.reschedule) : null,
+      work: _state.task,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (thinking)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Center(child: MoodyOrb(mood: OrbMood.think, size: 116, onBand: false)),
+            )
+          else
+            AnimatedSwitcher(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+              child: KeyedSubtree(key: ValueKey('${_state.stage}-${_history.length}'), child: _body(context, moody)),
             ),
-            Expanded(
-              child: Center(
-                child: MoodyLeaf(size: 60, thinking: _state.stage == _Stage.thinking, expression: _state.expression, pulseToken: _history.length),
-              ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
             ),
-            const SizedBox(width: 72, child: Align(alignment: Alignment.centerRight, child: MoodyBadge(topic: AlgorithmTopic.planning, compact: true))),
-          ],
-        ),
-        const SizedBox(height: 8),
-        AnimatedSwitcher(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
-          child: Text(
-            _state.message,
-            key: ValueKey('conv-message-${_state.message}'),
-            textAlign: TextAlign.center,
-            style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: 16.5),
-          ),
-        ),
-        const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-          child: KeyedSubtree(key: ValueKey('${_state.stage}-${_history.length}'), child: _body(context, moody)),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _choices(List<(String, String, IconData?, VoidCallback)> options) => Wrap(
-    alignment: WrapAlignment.center,
-    spacing: 8,
-    runSpacing: 8,
+  Widget _choices(List<(String, String, IconData?, VoidCallback)> options, {String? recommended}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final (key, label, icon, onTap) in options)
-        _Choice(key: ValueKey(key), label: label, icon: icon, onTap: _saving ? null : onTap),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _Choice(key: ValueKey(key), label: label, icon: icon, onTap: _saving ? null : onTap, recommended: key == recommended),
+        ),
     ],
   );
 
@@ -591,10 +590,34 @@ class _PlanConversationState extends State<PlanConversation> {
           return _choices([('placements-other-day', 'Otro día', Icons.calendar_month_rounded, () => _askDay(task.withoutSchedule()))]);
         }
         final best = options.reduce((a, b) => a.score >= b.score ? a : b);
-        final same = sameCriteria([for (final o in options) o.explanation.breakdown]);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            for (final (i, option) in options.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PlacementCard(
+                  key: ValueKey('placement-card-$i'),
+                  placement: option,
+                  today: _today,
+                  best: identical(option, best),
+                  bestScore: best.score,
+                  selected: selected == i,
+                  onTap: () => setState(() => _state = _state.copyWith(selected: i)),
+                  onWhy: () => showWhy(context, options: options, selected: i, best: options.indexOf(best), today: _today),
+                  onChoose: () {
+                    final chosen = options[i];
+                    _go(_state.copyWith(
+                      stage: _Stage.pickTime,
+                      task: task.copyWith(scheduledDate: chosen.day),
+                      gap: chosen.gap,
+                      message: '¿A qué hora? Tienes libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}. Te sugiero las ${TimeFormat.clock(chosen.gap.start)}.',
+                      expression: LeafExpression.question,
+                    ));
+                  },
+                ),
+              ),
+            const SizedBox(height: 4),
             WeekPreview(
               key: const ValueKey('week-preview'),
               days: {for (final o in options) o.day, ..._state.days.take(7)}.toList()..sort(),
@@ -605,46 +628,20 @@ class _PlanConversationState extends State<PlanConversation> {
               today: _today,
               onSelect: (index) => setState(() => _state = _state.copyWith(selected: index)),
             ),
-            if (selected == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('Toca una opción para ver por qué.', textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary)),
-              )
-            else ...[
-              const SizedBox(height: 10),
-              Text(
-                options[selected].describe(_today),
-                key: const ValueKey('placement-title'),
-                textAlign: TextAlign.center,
-                style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14.5),
-              ),
-              const SizedBox(height: 6),
-              const Center(child: MoodyBadge(topic: AlgorithmTopic.why)),
-              const SizedBox(height: 4),
-              ExplanationFacts(key: const ValueKey('placement-why'), facts: options[selected].explanation.facts, limit: 5),
-              if (same.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${same.join(', ')}: iguales en todas las opciones, no deciden.',
-                    key: const ValueKey('placement-same'),
-                    textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
-                  ),
-                ),
+            if (selected != null) ...[
               const SizedBox(height: 10),
               Center(
                 child: PrimaryButton.green(
                   key: const ValueKey('placement-choose'),
                   icon: Icons.check_rounded,
-                  label: 'Elegir este lugar',
+                  label: 'Elegir y poner la hora',
                   onPressed: () {
                     final chosen = options[selected];
                     _go(_state.copyWith(
                       stage: _Stage.pickTime,
                       task: task.copyWith(scheduledDate: chosen.day),
                       gap: chosen.gap,
-                      message: '¿A qué hora? Tienes libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}.',
+                      message: '¿A qué hora? Tienes libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}. Te sugiero las ${TimeFormat.clock(chosen.gap.start)}.',
                       expression: LeafExpression.question,
                     ));
                   },
@@ -696,6 +693,18 @@ class _PlanConversationState extends State<PlanConversation> {
               highlight: (check.start, check.end, task.title),
               today: _today,
             ),
+            if (check.pillars != null && check.free && !task.isEvent)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  check.better == null
+                      ? '${check.pillars!.label} de 10 · ${check.best == null || check.best!.score <= check.pillars!.total ? 'el mejor lugar de ese día' : 'cerca del mejor (${check.best!.pillars.label})'}'
+                      : 'Tu hora: ${check.pillars!.label} · la mía: ${check.better!.pillars.label}',
+                  key: const ValueKey('check-score'),
+                  textAlign: TextAlign.center,
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12.5),
+                ),
+              ),
             const SizedBox(height: 12),
             if (check.free)
               _choices([
@@ -728,29 +737,54 @@ String _lower(String text) => text.isEmpty ? text : '${text[0].toLowerCase()}${t
 String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 
 class _Choice extends StatelessWidget {
-  const _Choice({super.key, required this.label, this.icon, this.onTap});
+  const _Choice({super.key, required this.label, this.icon, this.onTap, this.recommended = false});
 
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
+  final bool recommended;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return Material(
-      color: AppColors.electricBlue.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
+    final base = moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4);
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[Icon(icon, size: 18, color: AppColors.electricBlue), const SizedBox(width: 6)],
-              Flexible(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14))),
-            ],
+        boxShadow: recommended ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .35), blurRadius: 22, spreadRadius: -6, offset: const Offset(0, 8))] : null,
+      ),
+      child: Material(
+        color: recommended ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: recommended ? AppColors.leafDeep.withValues(alpha: .7) : moody.stroke, width: recommended ? 1.5 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap == null
+              ? null
+              : () {
+                  Haptics.selection();
+                  onTap!();
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (icon != null) ...[Icon(icon, size: 19, color: recommended ? AppColors.leafDeep : moody.textSecondary), const SizedBox(width: 10)],
+                    Expanded(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15))),
+                  ],
+                ),
+                if (recommended)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('🍃 Te recomiendo esta', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -898,8 +932,14 @@ class _Block extends StatelessWidget {
 
 /// Abre la conversación; devuelve el resultado ya guardado (o `null`).
 Future<PlanOutcome?> showPlanConversation(BuildContext context, Task task, {bool reschedule = false, Future<bool> Function()? beforeSave}) =>
-    showMoodyDialog<PlanOutcome>(
-      context,
-      maxWidth: 520,
-      builder: (_) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave),
+    Navigator.of(context).push<PlanOutcome>(
+      PageRouteBuilder<PlanOutcome>(
+        transitionDuration: AppMotion.duration(context, const Duration(milliseconds: 320)),
+        reverseTransitionDuration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+        pageBuilder: (_, _, _) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)), child: child),
+        ),
+      ),
     );

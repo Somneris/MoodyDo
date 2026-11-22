@@ -20,8 +20,8 @@
 //   widgets/completion_dialog.dart, widgets/day_timeline.dart,
 //   widgets/field_circles.dart, widgets/home_components.dart,
 //   widgets/input_bar.dart, widgets/moody_dialogs.dart, widgets/plan_cards.dart,
-//   widgets/plan_conversation.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart, widgets/ui_kit.dart
+//   widgets/plan_conversation.dart, widgets/session_scaffold.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
 //   se siguen leyendo.
