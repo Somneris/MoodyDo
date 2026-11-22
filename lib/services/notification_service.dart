@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -77,6 +78,11 @@ class LocalNotificationScheduler implements NotificationScheduler {
     importance: Importance.high,
     priority: Priority.high,
     category: AndroidNotificationCategory.reminder,
+    // El icono pequeño es la esfera de MoodyDo en blanco (Android no acepta el
+    // icono adaptable de la app ahí); el grande, la esfera a color.
+    icon: 'ic_notification',
+    largeIcon: DrawableResourceAndroidBitmap('ic_notification_large'),
+    color: Color(0xFF2D7CFF),
   );
 
   /// Inicializa el plugin y pide permiso (Android 13+). En otras
@@ -91,7 +97,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
       // Se programan instantes absolutos: no hace falta la zona del sistema.
       tz.setLocalLocation(tz.UTC);
       await plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
         onDidReceiveNotificationResponse: (response) => NotificationTaps.add(response.payload),
       );
       final launch = await plugin.getNotificationAppLaunchDetails();

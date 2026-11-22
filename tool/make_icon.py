@@ -52,9 +52,12 @@ def render(size, dark, t=2.3, scale=1.0, background=True):
     halo = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     hd = ImageDraw.Draw(halo)
     hc = hexrgb('#6EA8FF')
-    hd.ellipse([cx - r * 1.1, cy - r * 1.1, cx + r * 1.1, cy + r * 1.1], fill=hc + (70 if dark else 45,))
-    halo = halo.filter(ImageFilter.GaussianBlur(r * .35))
-    img = Image.alpha_composite(img, halo)
+    # El halo solo en oscuro: en claro, su azul difuminado volvía grisáceo el
+    # fondo blanco del icono.
+    if dark:
+        hd.ellipse([cx - r * 1.1, cy - r * 1.1, cx + r * 1.1, cy + r * 1.1], fill=hc + (70,))
+        halo = halo.filter(ImageFilter.GaussianBlur(r * .35))
+        img = Image.alpha_composite(img, halo)
     out = []
     for (x, y, z, a, ring, ps, shell) in points():
         wv = 1 + .05 * math.sin(3 * a + t * 1.7 + ring)
@@ -93,10 +96,11 @@ def render(size, dark, t=2.3, scale=1.0, background=True):
 
     shape = bez((0, L), (L * .95, L * .45), (L * .85, -L * .55), (L * .12, -L * 1.02)) + bez((L * .12, -L * 1.02), (-L * .55, -L * .7), (-L * .95, L * .2), (0, L))
     poly = [tr(*p) for p in shape]
-    glow = Image.new('RGBA', (s, s), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).polygon(poly, fill=(80, 255, 180, 140) if dark else (120, 230, 180, 90))
-    glow = glow.filter(ImageFilter.GaussianBlur(L * .35))
-    img = Image.alpha_composite(img, glow)
+    if dark:
+        glow = Image.new('RGBA', (s, s), (0, 0, 0, 0))
+        ImageDraw.Draw(glow).polygon(poly, fill=(80, 255, 180, 140))
+        glow = glow.filter(ImageFilter.GaussianBlur(L * .35))
+        img = Image.alpha_composite(img, glow)
     # Degradado de la hoja: de claro arriba a profundo abajo.
     grad = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     gp = grad.load()
@@ -134,6 +138,17 @@ if __name__ == '__main__':
             render(px, night, scale=1.15).save(os.path.join(folder, 'ic_launcher.png'))
             # Capa de primer plano del icono adaptable (108 dp, zona segura 66 dp).
             render(int(px * 108 / 48), night, scale=.78, background=False).save(os.path.join(folder, 'ic_launcher_foreground.png'))
+    # Notificaciones: Android pide un icono pequeño blanco sobre transparente
+    # (24 dp); el grande es la esfera a color.
+    for dpi, px in {'mdpi': 24, 'hdpi': 36, 'xhdpi': 48, 'xxhdpi': 72, 'xxxhdpi': 96}.items():
+        folder = os.path.join(RES, f'drawable-{dpi}')
+        os.makedirs(folder, exist_ok=True)
+        icon = render(px, False, scale=1.2, background=False)
+        alpha = icon.getchannel('A').point(lambda v: 255 if v > 70 else int(v * 255 / 70))
+        white = Image.new('RGBA', icon.size, (255, 255, 255, 0))
+        white.putalpha(alpha)
+        white.save(os.path.join(folder, 'ic_notification.png'))
+    render(192, False, scale=1.15).save(os.path.join(RES, 'drawable-xxxhdpi', 'ic_notification_large.png'))
     render(512, False, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_claro.png'))
     render(512, True, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_oscuro.png'))
     print('ok')
