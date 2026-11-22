@@ -12,14 +12,16 @@
 //   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
-//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/sincronizar.dart,
-//   pantallas/s11_notificaciones/panel.dart, state/session_controller.dart
+//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/preferencias.dart,
+//   pantallas/s10_cuenta/sincronizar.dart, pantallas/s11_notificaciones/panel.dart,
+//   state/session_controller.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,
 //   algorithm/energy_curve.dart, algorithm/energy_estimator.dart,
-//   algorithm/placement_advisor.dart, algorithm/plan_advisor.dart,
-//   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/pillar_rules.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
+//   algorithm/schedule_recommendation_engine.dart,
 //   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart,
 //   pantallas/s07_agenda/dia.dart, services/app_settings_repository.dart,
@@ -39,6 +41,7 @@ import '../algorithm/category_rules.dart';
 import '../algorithm/energy_calculator.dart';
 import '../algorithm/energy_curve.dart';
 import '../algorithm/energy_estimator.dart';
+import '../algorithm/pillar_rules.dart';
 import '../algorithm/placement_advisor.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
@@ -93,7 +96,8 @@ class PlanOutcome extends ActionResult {
       super(ok: false);
 
   final Task? task;
-  final FreedSlotSuggestion? freed;
+  /// P3: el espacio que quedó libre al reprogramar y qué podría ocuparlo.
+  final FreedSlotOffer? freed;
 }
 
 /// Respuestas a "¿Llegaste a realizarla?".
@@ -202,8 +206,108 @@ class AppController extends ChangeNotifier {
     _reconcilePending = true;
     scheduleMicrotask(() {
       _reconcilePending = false;
+      _updateMarkReminder();
+      service.configure(leads: _settings.leads, markReminder: _settings.markReminderOn);
       service.reconcile(_tasks);
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Marcar a tiempo (sección 6 del artifact)
+  // ---------------------------------------------------------------------------
+
+  /// Margen para marcar a tiempo una actividad con hora: 1 h después del fin.
+  static const markMargin = Duration(hours: 1);
+
+  /// Marcada tarde: se marcó después de su margen (con hora) o después de su
+  /// día (sin hora). Cuenta como cumplida, pero aparte para «Marcar a tiempo».
+  static bool isMarkedLate(Task task) {
+    final marked = task.confirmedAt ?? task.completedAt;
+    if (!task.isCompleted || marked == null) return false;
+    final end = task.scheduledEnd;
+    if (end != null && !task.allDay && task.scheduledHour != null) return marked.isAfter(end.add(markMargin));
+    final date = task.scheduledDate;
+    return date != null && !marked.isBefore(DateTime(date.year, date.month, date.day + 1));
+  }
+
+  /// Actividades con hora que ya terminaron en los últimos [days] días:
+  /// (marcadas a tiempo, olvidadas o marcadas tarde, total).
+  (int, int, int) markStats(int days) {
+    final from = now.subtract(Duration(days: days));
+    var onTime = 0, forgotten = 0;
+    for (final task in _tasks) {
+      final end = task.scheduledEnd;
+      if (task.isNote || task.allDay || task.scheduledHour == null || end == null) continue;
+      if (task.resolution == TaskResolution.cancelled) continue;
+      if (end.isBefore(from) || end.add(markMargin).isAfter(now)) continue;
+      if (task.isCompleted && !isMarkedLate(task)) {
+        onTime++;
+      } else {
+        forgotten++;
+      }
+    }
+    return (onTime, forgotten, onTime + forgotten);
+  }
+
+  /// El recordatorio temporal: se activa si en 14 días se olvidó marcar el
+  /// 30 % o más (con al menos 10 actividades) y se apaga cuando en 7 días se
+  /// marca a tiempo el 85 % o más.
+  void _updateMarkReminder() {
+    final on = _settings.markReminderOn;
+    bool next = on;
+    if (!on) {
+      final (_, forgotten, total) = markStats(14);
+      next = total >= 10 && forgotten / total >= .30;
+    } else {
+      final (onTime, _, total) = markStats(7);
+      if (total >= 5 && onTime / total >= .85) next = false;
+    }
+    if (next == on) return;
+    _settings = _settings.copyWith(markReminderOn: next);
+    unawaited(_saveSettingsQuietly());
+  }
+
+  bool get markReminderOn => _settings.markReminderOn;
+  List<int> get leads => _settings.leads;
+
+  /// C&A5: los avisos antes (hasta dos; `null` es «Ninguno»).
+  Future<void> setLeads(int? first, int? second) async {
+    _settings = _settings.copyWith(leads: [?first, ?second]);
+    notifyListeners();
+    await _saveSettingsQuietly();
+    _syncNotifications();
+  }
+
+  /// EV5 «Lo olvidé»: se anota. Devuelve `true` si van 2 en 14 días y no hay
+  /// avisos antes: Moody ofrece uno 30 min antes.
+  Future<bool> recordForgotEvent() async {
+    final from = now.subtract(const Duration(days: 14));
+    final kept = [
+      for (final day in _settings.forgotEvents)
+        if (DateTime.tryParse(day)?.isAfter(from) ?? false) day,
+      DailyLog.keyFor(now),
+    ];
+    _settings = _settings.copyWith(forgotEvents: kept);
+    await _saveSettingsQuietly();
+    return kept.length >= 2 && _settings.leads.isEmpty;
+  }
+
+  /// AV6: planificó 3 veces o más en su horario de sueño en 14 días.
+  int get sleepPlansRecent {
+    final from = now.subtract(const Duration(days: 14));
+    return _profile.history.outOfHoursLog.where((r) => r.reason == 'sleep' && r.at.isAfter(from)).length;
+  }
+
+  bool get showSleepNotice {
+    if (sleepPlansRecent < 3) return false;
+    final dismissed = DateTime.tryParse(_settings.sleepNoticeDismissedOn ?? '');
+    return dismissed == null || now.difference(dismissed).inDays >= 7;
+  }
+
+  Future<void> dismissSleepNotice() async {
+    _settings = _settings.copyWith(sleepNoticeDismissedOn: DailyLog.keyFor(now));
+    notifyListeners();
+    await _saveSettingsQuietly();
   }
   final ScheduleRecommendationEngine recommendationEngine;
   final AgendaReplanner replanner;
@@ -641,12 +745,39 @@ class AppController extends ChangeNotifier {
 
   /// Lo que MoodyDo propondría para una actividad ubicada a mano, si es
   /// claramente mejor.
-  PlanOption? betterSlotFor(Task task) => planAdvisor.betterThan(
-    task: task,
+  ///
+  /// AV4: con la nota por pilares, un lugar ese día al menos 1 punto mejor.
+  PlanOption? betterSlotFor(Task task) {
+    final current = task.scheduledStart;
+    final place = placementAdvisor.betterPlace(
+      task: task,
+      agenda: _tasks,
+      profile: _profile,
+      now: now,
+      energyState: energyState,
+      todayStart: morningEnergy,
+      todaySpent: spentToday,
+    );
+    if (place == null || current == null) return null;
+    final mine = placementAdvisor.checkTime(task: task, start: current, agenda: _tasks, profile: _profile, now: now, energyState: energyState, todayStart: morningEnergy, todaySpent: spentToday).pillars;
+    final minutes = PillarRules.minutesOf(task);
+    return PlanOption(
+      kind: PlanOptionKind.recommended,
+      label: '',
+      reason: mine == null ? '' : 'tiene ${place.pillars.label} frente a ${mine.label}',
+      slot: AvailableSlot(start: place.gap.start, end: place.gap.start.add(Duration(minutes: minutes))),
+    );
+  }
+
+  /// EN1: con poca energía, qué hacer hoy y qué mover, con la nota por pilares.
+  List<EnergyDecision> lowEnergyDecisions() => placementAdvisor.lowEnergyPlan(
+    pending: pendingToday.where((task) => !task.isCompleted).toList(),
     agenda: _tasks,
     profile: _profile,
     now: now,
     energyState: energyState,
+    todayStart: morningEnergy,
+    todaySpent: spentToday,
   );
 
   /// Opciones alrededor de un día elegido en el calendario.
@@ -762,15 +893,17 @@ class AppController extends ChangeNotifier {
     final task = existing != null
         ? taskById(existing.id)!
         : _tasks.firstWhere((task) => !before.contains(task.id));
-    FreedSlotSuggestion? freed;
+    FreedSlotOffer? freed;
     if (moved && oldStart != null && oldEnd != null) {
-      freed = planAdvisor.freedSlotSuggestion(
+      freed = placementAdvisor.freedSlotOffer(
         freed: AvailableSlot(start: oldStart, end: oldEnd),
         // La actividad que el usuario acaba de mover no vuelve a su sitio.
         agenda: _tasks.where((other) => other.id != existing.id),
         profile: _profile,
         now: now,
         energyState: energyState,
+        todayStart: morningEnergy,
+        todaySpent: spentToday,
       );
     }
     return PlanOutcome(saved.message, task: task, freed: freed);

@@ -1,7 +1,7 @@
 // Qué hace: 10 · Rutinas (C&A4): cada una con sus días y horas.
 // Usado por: pantallas/s07_agenda/agenda.dart,
-//   pantallas/s09_progreso/progreso.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,

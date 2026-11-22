@@ -1,6 +1,7 @@
 // Qué hace: 0 · Las proporciones del artifact: cada medida en px del teléfono del
 //   artifact (256 × 554) se multiplica por la escala de la pantalla real.
-// Usado por: pantallas/s00_lenguaje_visual/anillo_energia.dart,
+// Usado por: pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/anillo_energia.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/encabezado.dart,
 //   pantallas/s00_lenguaje_visual/marco.dart,
@@ -9,15 +10,16 @@
 //   pantallas/s02_escribir/barra.dart, pantallas/s02_escribir/variables.dart,
 //   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/completar.dart,
-//   pantallas/s07_agenda/agenda.dart, pantallas/s07_agenda/detalle.dart,
-//   pantallas/s07_agenda/dia.dart, pantallas/s07_agenda/fila_actividad.dart,
-//   pantallas/s07_agenda/mes.dart, pantallas/s07_agenda/tarjeta_detalle.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
-//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
-//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/indicadores.dart,
-//   pantallas/s09_progreso/logro.dart, pantallas/s09_progreso/partes.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
-//   pantallas/s10_cuenta/cuenta.dart, pantallas/s11_notificaciones/panel.dart
+//   pantallas/s06_marcar/energia.dart, pantallas/s07_agenda/agenda.dart,
+//   pantallas/s07_agenda/detalle.dart, pantallas/s07_agenda/dia.dart,
+//   pantallas/s07_agenda/fila_actividad.dart, pantallas/s07_agenda/mes.dart,
+//   pantallas/s07_agenda/tarjeta_detalle.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
+//   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/logro.dart,
+//   pantallas/s09_progreso/partes.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/cuenta.dart,
+//   pantallas/s11_notificaciones/panel.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.
 import 'dart:math' as math;

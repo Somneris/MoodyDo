@@ -10,13 +10,15 @@
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
-//   pantallas/s08_listas/notas.dart, services/haptics.dart,
-//   services/time_format.dart, state/app_controller.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s10_cuenta/preferencias.dart,
+//   services/haptics.dart, services/time_format.dart, state/app_controller.dart,
 //   state/device_preferences.dart, paquete provider
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../s10_cuenta/preferencias.dart' show openSleepEditor;
 import 'package:provider/provider.dart';
 
 import '../../algorithm/energy_curve.dart';
@@ -385,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 await controller.markLowEnergyOffered();
                 _confirm('Perfecto, seguimos. No te lo vuelvo a preguntar hoy.', 'AV3-$todayKey');
               }),
-              _Action('Cansado', _ActionStyle.warn, () => AppFlows.maybeAskLowEnergy(context)),
+              _Action('Cansado', _ActionStyle.warn, () => AppFlows.lowEnergyPlan(context), key: 'av3-tired'),
             ],
           ),
         );
@@ -448,6 +450,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             actions: [
               _Action('Ver mis notas', _ActionStyle.plain, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())), key: 'notice-notes'),
               _Action('Ahora no', _ActionStyle.text, () => setState(() => _hidden.add('AV5-$todayKey'))),
+            ],
+          ),
+        );
+      }
+      // AV6: planificó 3 veces o más en su horario de sueño en 14 días.
+      if (controller.showSleepNotice) {
+        notices.add(
+          _Notice(
+            'AV6',
+            text: [
+              const TextSpan(text: 'Estas semanas planificaste '),
+              TextSpan(text: '${controller.sleepPlansRecent} veces', style: const TextStyle(fontWeight: FontWeight.w800)),
+              const TextSpan(text: ' en tu horario de sueño. ¿Cambiaron tus horas de dormir?'),
+            ],
+            actions: [
+              _Action('Revisar mi sueño', _ActionStyle.plain, () => openSleepEditor(context), key: 'notice-sleep'),
+              _Action('Ahora no', _ActionStyle.text, controller.dismissSleepNotice, key: 'notice-sleep-dismiss'),
             ],
           ),
         );

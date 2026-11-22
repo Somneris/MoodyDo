@@ -2,7 +2,8 @@
 //   reposo, escuchando, pensando, preguntando, alerta, listo, explicando y energía.
 // Usado por: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/preguntas.dart
+//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
+//   pantallas/s06_marcar/preguntas.dart
 // Depende de: pantallas/s00_lenguaje_visual/movimiento.dart
 // Notas: Se detiene con «reducir movimiento».
 import 'dart:math' as math;

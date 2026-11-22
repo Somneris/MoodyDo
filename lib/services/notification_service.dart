@@ -294,6 +294,27 @@ class NotificationService extends ChangeNotifier {
 
   List<NotificationRecord> _history = const [];
   bool _started = false;
+
+  /// C&A5: hasta dos avisos antes de cada actividad, en minutos («Ninguno»
+  /// por defecto). El recordatorio a la hora siempre está.
+  List<int> _leads = const [];
+
+  /// El recordatorio temporal para marcar: 10 min después de que termine cada
+  /// actividad que siga sin marcar. Moody lo activa y lo apaga solo.
+  bool _markReminder = false;
+
+  /// Minutos después del fin para el recordatorio de marcar.
+  static const markReminderDelay = Duration(minutes: 10);
+
+  List<int> get leads => _leads;
+  bool get markReminder => _markReminder;
+
+  /// Cambia los avisos antes y el recordatorio para marcar; la próxima
+  /// conciliación los aplica.
+  void configure({List<int>? leads, bool? markReminder}) {
+    if (leads != null) _leads = [for (final m in leads) if (m > 0) m]..sort((a, b) => b.compareTo(a));
+    if (markReminder != null) _markReminder = markReminder;
+  }
   Future<void> _queue = Future.value();
 
   /// Todo el historial, del más reciente al más antiguo.
@@ -313,6 +334,8 @@ class NotificationService extends ChangeNotifier {
   bool get supported => scheduler.supportsScheduling;
   int get upcomingCount => upcoming.length;
   int get unreadCount => feed.where((r) => !r.read).length;
+
+  static String _minutesText(int minutes) => minutes >= 60 && minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
 
   /// Id estable por tarea (31 bits, distinto de los avisos de atrasos).
   static int idFor(String taskId) {
@@ -461,14 +484,29 @@ class NotificationService extends ChangeNotifier {
       ];
     }
 
-    final desired = <int, (Task, DateTime)>{};
+    // Lo que debería estar programado: (actividad, cuándo, título, texto).
+    final desired = <int, (Task, DateTime, String, String)>{};
     for (final task in tasks) {
       final id = task.id;
       final start = task.scheduledStart;
-      if (id == null || start == null || !task.isActive || !start.isAfter(now)) continue;
-      // Avisa unos minutos antes para poder prepararse; si ya no hay tiempo, al empezar.
-      final early = start.subtract(leadTime);
-      desired[idFor(id)] = (task, early.isAfter(now) ? early : start);
+      if (id == null || start == null || !task.isActive) continue;
+      if (start.isAfter(now)) {
+        // A la hora: solo el título y, debajo, de qué hora a qué hora.
+        final early = start.subtract(leadTime);
+        desired[idFor(id)] = (task, early.isAfter(now) ? early : start, task.title, _body(task, start));
+        // C&A5: los avisos antes.
+        for (final (k, minutes) in _leads.take(2).indexed) {
+          final at = start.subtract(Duration(minutes: minutes));
+          if (!at.isAfter(now)) continue;
+          desired[idFor('$id#lead${k + 1}')] = (task, at, task.title, 'Empieza en ${_minutesText(minutes)} · ${_body(task, start)}');
+        }
+      }
+      // El recordatorio temporal para marcar.
+      final end = task.scheduledEnd;
+      if (_markReminder && !task.allDay && task.hasKnownDuration && end != null && !task.isCompleted) {
+        final at = end.add(markReminderDelay);
+        if (at.isAfter(now)) desired[idFor('$id#mark')] = (task, at, '¿Terminaste «${task.title}»?', 'Márcala para saber cómo te fue.');
+      }
     }
 
     final next = <NotificationRecord>[];
@@ -481,7 +519,7 @@ class NotificationService extends ChangeNotifier {
       final wanted = desired[record.notificationId];
       if (!record.at.isAfter(now) && (wanted == null || wanted.$2 == record.at)) {
         next.add(record.copyWith(status: NotificationStatus.reached, updatedAt: now));
-      } else if (wanted == null || wanted.$2 != record.at || wanted.$1.title != record.title) {
+      } else if (wanted == null || wanted.$2 != record.at || wanted.$3 != record.title) {
         await scheduler.cancel(record.notificationId);
         next.add(record.copyWith(status: NotificationStatus.cancelled, updatedAt: now));
       } else {
@@ -493,10 +531,7 @@ class NotificationService extends ChangeNotifier {
     if (scheduler.supportsScheduling) {
       for (final entry in desired.entries) {
         if (active.containsKey(entry.key)) continue;
-        final (task, at) = entry.value;
-        // Solo el título y, debajo, de qué hora a qué hora.
-        final title = task.title;
-        final body = _body(task, task.scheduledStart!);
+        final (task, at, title, body) = entry.value;
         await scheduler.schedule(id: entry.key, title: title, body: body, at: at, payload: task.id);
         next.add(NotificationRecord(
           notificationId: entry.key,

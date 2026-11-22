@@ -1453,9 +1453,10 @@ void main() {
       expect(find.textContaining('Te queda poca energía', findRichText: true), findsOneWidget);
       await tester.tap(find.text('Cansado'));
       await tester.pumpAndSettle();
-      expect(find.text('Te queda poca energía. ¿Movemos algo para mañana y descansas?'), findsOneWidget);
-      expect(find.textContaining('aún tienes «Repasar»'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('slow-continue')));
+      // EN1: cada actividad de hoy con su veredicto y la razón de la regla.
+      expect(find.text('Esto es lo que te recomiendo'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('energy-row-0')), matching: find.text('Repasar')), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 21, reason: 'nada se mueve sin consentimiento');
 

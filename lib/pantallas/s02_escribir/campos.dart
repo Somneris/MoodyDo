@@ -1,6 +1,6 @@
 // Qué hace: 2 · Los campos y sus ventanas: fecha, hora, duración y satisfacción;
 //   reglas para pasar valores entre tareas.
-// Usado por: pantallas/s00_lenguaje_visual/sesion.dart,
+// Usado por: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s02_escribir/barra.dart, pantallas/s02_escribir/variables.dart,
 //   pantallas/s03_planificar/conversacion.dart, pantallas/s07_agenda/detalle.dart,
 //   pantallas/s07_agenda/tarjeta_detalle.dart,

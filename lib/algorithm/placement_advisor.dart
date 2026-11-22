@@ -1,7 +1,8 @@
 // Qué hace: El algoritmo como secretaria: revisa si un horario está libre (cruces,
 //   rutina, sueño, vecinos) y, cuando hay que elegir, recomienda dónde: día,
 //   jornada y antes o después de qué; la hora la elige la persona.
-// Usado por: pantallas/s03_planificar/conversacion.dart,
+// Usado por: algorithm/pillar_rules.dart,
+//   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, state/app_controller.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/category_memory.dart, algorithm/energy_curve.dart,

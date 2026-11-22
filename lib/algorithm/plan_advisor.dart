@@ -179,16 +179,6 @@ class PlanDecision {
     estimatedDuration: estimate,
   );
 }
-
-/// Propuesta para aprovechar un espacio que quedó libre.
-class FreedSlotSuggestion {
-  const FreedSlotSuggestion({required this.task, required this.slot, required this.message});
-
-  final Task task;
-  final AvailableSlot slot;
-  final String message;
-}
-
 class PlanAdvisor {
   PlanAdvisor({
     AvailableSlotGenerator? slotGenerator,
@@ -301,32 +291,6 @@ class PlanAdvisor {
       marginMinutes: margin,
     );
     return _explained(decision, sized, agenda, profile, now, energyState);
-  }
-
-  /// Para una actividad que la persona ubicó por su cuenta: la opción del
-  /// algoritmo si es claramente mejor (al menos [PlanExplainer.noticeableGap]
-  /// puntos), con la explicación del horario actual comparado. `null` si lo
-  /// elegido ya está bien.
-  PlanOption? betterThan({
-    required Task task,
-    required Iterable<Task> agenda,
-    required UserProfile profile,
-    required DateTime now,
-    EnergyState? energyState,
-  }) {
-    final start = task.scheduledStart;
-    if (start == null || !task.isActive || task.isEvent || start.isBefore(now)) return null;
-    final memory = CategoryMemory(profile);
-    final sized = task.hasKnownDuration ? task : task.copyWith(durationMinutes: memory.suggestedDuration(task.category) ?? nominalMinutes);
-    final others = agenda.where((other) => other.id != task.id && other.isActive).toList();
-    final slot = AvailableSlot(start: start, end: start.add(Duration(minutes: sized.durationMinutes!)));
-    final scoring = sized.withoutSchedule().copyWith(preferredStartAt: start);
-    final current = scorer.score(task: scoring, slot: slot, profile: profile, agenda: others, now: now, energyState: energyState);
-    final decision = evaluate(draft: task.withoutSchedule().copyWith(preferredStartAt: start), agenda: agenda, profile: profile, now: now, energyState: energyState);
-    final best = decision.best;
-    if (best == null || best.slot == null || best.slot!.start == start) return null;
-    if (best.explanation!.score - current.score < PlanExplainer.noticeableGap) return null;
-    return best;
   }
 
   /// Añade a cada opción su explicación y, a las que quedan claramente por
@@ -813,55 +777,6 @@ class PlanAdvisor {
       slot: slot,
       moves: moves,
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Espacio liberado
-  // ---------------------------------------------------------------------------
-
-  /// Busca una tarea que aproveche el espacio de [freed]. Propone como máximo
-  /// una y no encadena cambios: aceptarla no vuelve a llamar a este método.
-  FreedSlotSuggestion? freedSlotSuggestion({
-    required AvailableSlot freed,
-    required Iterable<Task> agenda,
-    required UserProfile profile,
-    required DateTime now,
-    EnergyState? energyState,
-  }) {
-    if (!freed.end.isAfter(now)) return null;
-    final start = freed.start.isBefore(now) ? now : freed.start;
-    final available = freed.end.difference(start).inMinutes;
-    final all = agenda.where((task) => task.isActive).toList();
-    FreedSlotSuggestion? best;
-    double bestScore = -1;
-    for (final task in all) {
-      if (task.isEvent || task.isFixed || !task.hasKnownDuration) continue;
-      final current = task.scheduledStart;
-      if (current != null && !current.isAfter(freed.start)) continue;
-      if ((task.importance ?? 1) < 2 && task.deadline == null) continue;
-      final minutes = task.durationMinutes!;
-      if (minutes > available) continue;
-      final slot = _slotAt(start, minutes);
-      if (task.deadline != null && slot.end.isAfter(task.deadline!)) continue;
-      final others = all.where((other) => other.id != task.id).toList();
-      if (others.any((other) => _overlaps(other, slot))) continue;
-      final breakdown = scorer.score(
-        task: task.withoutSchedule(),
-        slot: slot,
-        profile: profile,
-        agenda: others,
-        now: now,
-        energyState: energyState,
-      );
-      if (!breakdown.isTemporallyValid || breakdown.score <= bestScore) continue;
-      bestScore = breakdown.score;
-      best = FreedSlotSuggestion(
-        task: task,
-        slot: slot,
-        message: 'Ahora tienes libre ${_formatSlot(freed)}. ¿Quieres adelantar «${task.title}»?',
-      );
-    }
-    return best;
   }
 
   // ---------------------------------------------------------------------------

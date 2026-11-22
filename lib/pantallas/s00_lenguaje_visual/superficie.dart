@@ -3,7 +3,8 @@
 // Usado por: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s02_escribir/barra.dart, pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/completar.dart
+//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/completar.dart,
+//   pantallas/s06_marcar/energia.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 

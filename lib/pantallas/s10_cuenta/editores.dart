@@ -1,6 +1,6 @@
 // Qué hace: 10 · Editores de sueño (C&A3) y franjas productivas.
-// Usado por: pantallas/s09_progreso/progreso.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart
+// Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,

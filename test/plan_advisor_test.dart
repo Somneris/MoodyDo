@@ -309,46 +309,6 @@ void main() {
     });
   });
 
-  group('espacio liberado', () {
-    final freed = AvailableSlot(start: DateTime(2026, 11, 13, 15), end: DateTime(2026, 11, 13, 17));
-
-    test('20. propone una tarea útil que quepa y sea posterior o sin fecha', () {
-      final pending = task('Informe', importance: 3, minutes: 90);
-      final suggestion = advisor.freedSlotSuggestion(freed: freed, agenda: [pending], profile: profile, now: now);
-      expect(suggestion?.task.id, 'Informe');
-      expect(suggestion!.slot.start, freed.start);
-      expect(suggestion.slot.availableMinutes, 90);
-      expect(suggestion.message, contains('Informe'));
-    });
-
-    test('20. no propone fijas, eventos, cerradas, sin duración ni lo que no cabe', () {
-      final agenda = [
-        task('Fija', hour: 18, day: 14, fixed: true, importance: 3),
-        task('Evento', hour: 18, day: 14, type: TaskType.event, importance: 3),
-        task('Larga', importance: 3, minutes: 300),
-        task('Hecha', importance: 3).copyWith(isCompleted: true),
-        Task(id: 'SinDuración', title: 'SinDuración', importance: 3, schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable),
-        task('Anterior', hour: 8, day: 12, importance: 3),
-      ];
-      expect(advisor.freedSlotSuggestion(freed: freed, agenda: agenda, profile: profile, now: now), isNull);
-    });
-
-    test('20. entre varias elige la de mayor prioridad', () {
-      final suggestion = advisor.freedSlotSuggestion(
-        freed: freed,
-        agenda: [task('Media', importance: 2, minutes: 60), task('Alta', importance: 3, minutes: 60)],
-        profile: profile,
-        now: now,
-      );
-      expect(suggestion?.task.id, 'Alta');
-    });
-
-    test('un espacio ya pasado no se ofrece', () {
-      final past = AvailableSlot(start: DateTime(2026, 11, 8, 15), end: DateTime(2026, 11, 8, 17));
-      expect(advisor.freedSlotSuggestion(freed: past, agenda: [task('Alta', importance: 3)], profile: profile, now: now), isNull);
-    });
-  });
-
   group('fuera de horario', () {
     final sleeper = profile.copyWith(
       sleepWindow: const SleepWindow(bedtimeEarliest: 23 * 60, bedtimeLatest: 23 * 60, wakeEarliest: 6 * 60, wakeLatest: 6 * 60),

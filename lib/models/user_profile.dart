@@ -3,18 +3,18 @@
 // Usado por: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/energy_curve.dart, algorithm/energy_estimator.dart,
-//   algorithm/insights.dart, algorithm/pillar_scorer.dart,
-//   algorithm/placement_advisor.dart, algorithm/plan_advisor.dart,
-//   algorithm/plan_explainer.dart, algorithm/profile_indicators.dart,
-//   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
-//   algorithm/slot_scorer.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
-//   demo/week_scenario.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
-//   pantallas/s09_progreso/progreso.dart,
+//   algorithm/insights.dart, algorithm/pillar_rules.dart,
+//   algorithm/pillar_scorer.dart, algorithm/placement_advisor.dart,
+//   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
+//   algorithm/profile_indicators.dart, algorithm/profile_learning.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
+//   demo/demo_seeder.dart, demo/month_scenario.dart, demo/week_scenario.dart,
+//   pantallas/s07_agenda/agenda.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s08_listas/hoja_lista.dart, pantallas/s09_progreso/progreso.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
-//   services/user_profile_repository.dart, state/app_controller.dart,
-//   sync/guest_migration.dart, sync/sync_service.dart
+//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/preferencias.dart,
+//   pantallas/s10_cuenta/rutinas.dart, services/user_profile_repository.dart,
+//   state/app_controller.dart, sync/guest_migration.dart, sync/sync_service.dart
 // Depende de: models/category.dart
 import 'category.dart';
 

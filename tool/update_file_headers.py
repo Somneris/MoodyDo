@@ -14,6 +14,9 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'algorithm/pillar_rules.dart': ('Reglas del artifact con la nota por pilares: el espacio que quedó libre (P3, P3b), poca energía (EN1) y la mejor hora (AV4).', 'Dart puro. Nunca mueve nada: la persona confirma.'),
+    'pantallas/s06_marcar/energia.dart': ('6 · Poca energía: EN1 (cada actividad de hoy con «Hazla hoy» o a dónde moverla, y su razón) y EN2 (confirmar).', 'Nada se mueve sin confirmar.'),
+    'pantallas/s10_cuenta/preferencias.dart': ('10 · Las preferencias que usa Moody: categorías y prioridades (C&A2), sueño (C&A3), franjas productivas y rutinas (C&A4).', 'Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.'),
     'pantallas/s00_lenguaje_visual/escala.dart': ('0 · Las proporciones del artifact: cada medida en px del teléfono del artifact (256 × 554) se multiplica por la escala de la pantalla real.', 'Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.'),
     'pantallas/s00_lenguaje_visual/superficie.dart': ('0 · Las superficies: fondo, tarjetas y relleno marcado; en claro las tarjetas son blancas y flotan.', None),
     'main.dart': ('Punto de entrada: inicia Firebase y las notificaciones, y arma la app con su tema y sus preferencias.', None),

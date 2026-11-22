@@ -1,8 +1,8 @@
 // Qué hace: Reglas de las categorías: valores iniciales, reparto automático de
 //   porcentajes para sumar 100 y límites de categorías activas.
-// Usado por: demo/month_scenario.dart, pantallas/s09_progreso/progreso.dart,
-//   pantallas/s10_cuenta/categorias.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart, state/app_controller.dart
+// Usado por: demo/month_scenario.dart, pantallas/s10_cuenta/categorias.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/preferencias.dart, state/app_controller.dart
 // Depende de: models/category.dart
 // Notas: Dart puro. Devuelve listas nuevas; no guarda nada.
 import '../models/category.dart';

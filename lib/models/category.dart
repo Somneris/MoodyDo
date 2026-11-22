@@ -4,10 +4,10 @@
 //   algorithm/energy_estimator.dart, algorithm/insights.dart,
 //   demo/week_scenario.dart, models/user_profile.dart,
 //   pantallas/s06_marcar/preguntas.dart, pantallas/s08_listas/categoria.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/categorias.dart,
+//   pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   services/app_settings_repository.dart, services/category_style.dart,
-//   state/app_controller.dart
+//   pantallas/s10_cuenta/preferencias.dart, services/app_settings_repository.dart,
+//   services/category_style.dart, state/app_controller.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Son agregados que sobreviven al borrado de los registros individuales.
 //   Task.category guarda el nombre de la categoría.

@@ -306,7 +306,7 @@ void main() {
       final draft = app.taskById('Salida')!.copyWith(scheduledDate: DateTime(2026, 11, 14));
       final decision = app.planDecisionFor(draft);
       final result = await app.applyPlanOption(draft, decision.options.first);
-      expect(result.freed?.task.id, 'Informe');
+      expect(result.freed?.best.task.id, 'Informe');
       expect(result.freed!.slot.start, DateTime(2026, 11, 13, 15));
       expect(app.taskById('Informe')!.scheduledDate, isNull, reason: 'es solo una propuesta');
     });

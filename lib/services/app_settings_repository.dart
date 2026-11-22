@@ -24,7 +24,25 @@ class AppSettings {
     this.lowEnergyAskedOn,
     this.pendingRest,
     this.lastRetentionOn,
+    this.leads = const [],
+    this.markReminderOn = false,
+    this.forgotEvents = const [],
+    this.sleepNoticeDismissedOn,
   });
+
+  /// C&A5: avisos antes de cada actividad, en minutos (hasta dos; vacío es
+  /// «Ninguno»).
+  final List<int> leads;
+
+  /// El recordatorio temporal para marcar está activo (Moody lo activa y lo
+  /// apaga solo).
+  final bool markReminderOn;
+
+  /// Días (aaaa-mm-dd) en que se respondió «Lo olvidé» a un evento (EV5).
+  final List<String> forgotEvents;
+
+  /// Día en que se cerró el aviso de sueño (AV6), para no repetirlo esa semana.
+  final String? sleepNoticeDismissedOn;
 
   /// Día en que ya se aplicó la retención, para no repetirla.
   final String? lastRetentionOn;
@@ -50,7 +68,15 @@ class AppSettings {
     String? lastRetentionOn,
     bool clearPendingRest = false,
     bool clearDisplayName = false,
+    List<int>? leads,
+    bool? markReminderOn,
+    List<String>? forgotEvents,
+    String? sleepNoticeDismissedOn,
   }) => AppSettings(
+    leads: leads ?? this.leads,
+    markReminderOn: markReminderOn ?? this.markReminderOn,
+    forgotEvents: forgotEvents ?? this.forgotEvents,
+    sleepNoticeDismissedOn: sleepNoticeDismissedOn ?? this.sleepNoticeDismissedOn,
     lowEnergyAskedOn: lowEnergyAskedOn ?? this.lowEnergyAskedOn,
     lastRetentionOn: lastRetentionOn ?? this.lastRetentionOn,
     pendingRest: clearPendingRest ? null : pendingRest ?? this.pendingRest,
@@ -68,6 +94,10 @@ class AppSettings {
     'lowEnergyAskedOn': lowEnergyAskedOn,
     'pendingRest': pendingRest?.toJson(),
     'lastRetentionOn': lastRetentionOn,
+    'leads': leads,
+    'markReminderOn': markReminderOn,
+    'forgotEvents': forgotEvents,
+    'sleepNoticeDismissedOn': sleepNoticeDismissedOn,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -81,6 +111,10 @@ class AppSettings {
     lowEnergyAskedOn: json['lowEnergyAskedOn'] as String?,
     pendingRest: PendingRest.fromJson(json['pendingRest']),
     lastRetentionOn: json['lastRetentionOn'] as String?,
+    leads: [for (final v in (json['leads'] as List?) ?? const []) if (v is int) v],
+    markReminderOn: json['markReminderOn'] as bool? ?? false,
+    forgotEvents: [for (final v in (json['forgotEvents'] as List?) ?? const []) if (v is String) v],
+    sleepNoticeDismissedOn: json['sleepNoticeDismissedOn'] as String?,
   );
 }
 

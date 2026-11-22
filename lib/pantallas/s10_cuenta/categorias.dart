@@ -1,6 +1,6 @@
 // Qué hace: 10 · Categorías y prioridades (C&A2, C&A2b).
-// Usado por: pantallas/s09_progreso/progreso.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart
+// Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart
 import 'package:flutter/material.dart';
