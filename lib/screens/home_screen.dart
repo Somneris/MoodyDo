@@ -25,6 +25,7 @@ import '../widgets/daily_check_in.dart' show kWakeFaces;
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/light_stage.dart';
 import '../widgets/moody_orb.dart';
+import '../widgets/ui_kit.dart' show TaskLabels;
 import 'flows.dart';
 import 'notes_screen.dart';
 
@@ -337,6 +338,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             _Action('Cansado', _ActionStyle.warn, () => AppFlows.maybeAskLowEnergy(context)),
           ],
         ));
+      }
+      // AV4: una tarea a la que la persona le puso la hora tiene un lugar
+      // claramente mejor. Solo las de los próximos 7 días y como mucho un
+      // aviso; «Mantener» no vuelve a preguntar por esa tarea.
+      final limit = today.add(const Duration(days: 7));
+      final mine = controller.tasks
+          .where((task) =>
+              task.isActive &&
+              !task.isNote &&
+              !task.isEvent &&
+              !task.generatedByAlgorithm &&
+              task.scheduledStart != null &&
+              task.scheduledStart!.isAfter(now) &&
+              task.scheduledStart!.isBefore(limit) &&
+              !_hidden.contains('AV4-${task.id}'))
+          .take(4);
+      for (final task in mine) {
+        final better = controller.betterSlotFor(task);
+        final slot = better?.slot;
+        if (slot == null) continue;
+        final day = _dayOf(slot.start) == today ? 'hoy' : _dayOf(slot.start) == tomorrowDay ? 'mañana' : 'el ${TaskLabels.day(slot.start).toLowerCase()}';
+        notices.add(_Notice(
+          'AV4-${task.id}',
+          text: [
+            TextSpan(text: 'Elegiste las ${TimeFormat.clock(task.scheduledStart!)} para '),
+            _ref(task, onBand: false),
+            TextSpan(text: '. Te recomiendo $day a las ${TimeFormat.clock(slot.start)}${better!.reason.isEmpty ? '' : ': ${better.reason[0].toLowerCase()}${better.reason.substring(1)}'}'),
+          ],
+          actions: [
+            _Action('Ver la recomendación', _ActionStyle.good, () => AppFlows.openTask(context, task), key: 'notice-better'),
+            _Action('Mantener', _ActionStyle.text, () => _confirm('Mantuviste las ${TimeFormat.clock(task.scheduledStart!)}.', 'AV4-${task.id}')),
+          ],
+        ));
+        break;
       }
       final notes = controller.notes;
       if (notes.isNotEmpty && now.hour < 21 && !_hidden.contains('AV5-$todayKey')) {

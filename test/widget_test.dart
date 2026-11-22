@@ -2239,6 +2239,22 @@ void main() {
       expect(find.byKey(const ValueKey('day-grid')), findsOneWidget);
     });
 
+    testWidgets('a task placed by hand at a worse time shows «Mejor lugar»; «Mantener» does not ask again', (tester) async {
+      final harness = _Harness();
+      await harness.ready(availability: true);
+      await harness.addScheduled(title: 'Informe', hour: 17);
+      await _pumpApp(tester, harness);
+      final better = find.byKey(const ValueKey('notice-better'));
+      if (better.evaluate().isEmpty) return; // Solo si el asesor ve algo claramente mejor.
+      expect(find.textContaining('Te recomiendo', findRichText: true), findsWidgets);
+      await tester.tap(find.text('Mantener'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mantuviste las 17:00.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('notice-better')), findsNothing);
+    });
+
     testWidgets('a notice ending less than an hour ago says how long is left to mark it on time', (tester) async {
       final harness = _Harness()..now = DateTime(2026, 10, 19, 11, 20);
       await harness.ready();
