@@ -4,6 +4,9 @@
 // Depende de: algorithm/placement_advisor.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/esfera.dart,
+//   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart, services/haptics.dart,
@@ -15,6 +18,9 @@ import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
+import '../s00_lenguaje_visual/luz.dart';
+import '../s00_lenguaje_visual/esfera.dart';
+import '../s00_lenguaje_visual/sesion.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/escala.dart';
@@ -168,12 +174,19 @@ String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase(
 /// «Ver por qué»: la nota de cada opción, con la recomendada marcada, y la
 /// suma de la elegida pilar por pilar. Si no es la recomendada, al lado va
 /// cuánto le falta en cada pilar.
-Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today}) => showMoodyDialog<void>(
-  context,
-  maxWidth: 520,
-  builder: (_) => _WhySheet(options: options, initial: selected, best: best, today: today),
+Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today}) => Navigator.of(context).push<void>(
+  PageRouteBuilder<void>(
+    transitionDuration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+    reverseTransitionDuration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+    pageBuilder: (_, _, _) => _WhySheet(options: options, initial: selected, best: best, today: today),
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+  ),
 );
 
+/// CD1 y CD2: una sesión morada, con Moody explicando. Arriba, la nota de cada
+/// opción (la recomendada marcada); debajo, la suma de la elegida pilar por
+/// pilar. Si no es la recomendada, a la derecha va cuánto le falta en cada
+/// pilar. Lo que da igual en todas va en gris.
 class _WhySheet extends StatefulWidget {
   const _WhySheet({required this.options, required this.initial, required this.best, required this.today});
 
@@ -189,126 +202,118 @@ class _WhySheet extends StatefulWidget {
 class _WhySheetState extends State<_WhySheet> {
   late int _selected = widget.initial;
 
+  String _place(Placement option) => '${PlacementCard.dayLabel(option.day, widget.today)} ${option.part.phrase.replaceFirst('en la ', 'por la ')}';
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final chosen = widget.options[_selected];
     final best = widget.options[widget.best];
     final compare = _selected != widget.best;
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
     // Los pilares que dan lo mismo en todas las opciones no deciden.
     bool same(int number) => widget.options.every((o) => o.pillars.pillar(number).points == chosen.pillars.pillar(number).points);
     String delta(double value) => value == 0 ? '0' : '${value > 0 ? '+' : '−'}${formatScore(value.abs())}';
-    return SheetScaffold(
+    return SessionScaffold(
       key: const ValueKey('why-sheet'),
-      title: compare ? 'Por qué quedó debajo' : 'Por qué te la recomiendo',
-      children: [
-        for (final (i, option) in widget.options.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Material(
-              color: i == _selected ? AppColors.leaf.withValues(alpha: .12) : moody.surfaceSunken,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: i == _selected ? AppColors.leafDeep : Colors.transparent, width: 1.6),
-              ),
-              child: InkWell(
-                key: ValueKey('why-option-$i'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => _selected = i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${PlacementCard.dayLabel(option.day, widget.today)} ${option.part.phrase.replaceFirst('en la ', 'por la ')}',
-                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
+      eyebrow: PlacementCard.dayLabel(best.day, widget.today),
+      message: compare ? 'Por qué quedó debajo' : 'Por qué te recomiendo ${best.part.phrase.replaceFirst('en la ', 'la ')}',
+      orb: OrbMood.learn,
+      tone: StageTone.purple,
+      band: .30,
+      confirmClose: false,
+      actions: [MoodyButton.secondary(key: const ValueKey('why-back'), label: 'Volver a las opciones', onPressed: () => Navigator.of(context).maybePop())],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // `.score`: la nota de cada opción.
+          for (final (i, option) in widget.options.indexed)
+            Padding(
+              padding: EdgeInsets.only(bottom: context.px(4)),
+              child: Material(
+                color: i == _selected ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), Superficie.de(context)) : Superficie.de(context),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(context.px(12)),
+                  side: i == _selected ? BorderSide(color: green, width: 2) : BorderSide.none,
+                ),
+                child: InkWell(
+                  key: ValueKey('why-option-$i'),
+                  borderRadius: BorderRadius.circular(context.px(12)),
+                  onTap: () => setState(() => _selected = i),
+                  child: Padding(
+                    padding: context.pad(11, 8, 11, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(_place(option), style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5))),
                         ),
-                      ),
-                      if (i == widget.best)
-                        Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: AppColors.leafDeep, borderRadius: BorderRadius.circular(99)),
-                          child: Text(
-                            'Recomendada',
-                            style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5),
+                        if (i == widget.best)
+                          Container(
+                            margin: EdgeInsets.only(right: context.px(6)),
+                            padding: context.pad(6, 1, 6, 1),
+                            decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(99)),
+                            child: Text('Recomendada', style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
                           ),
-                        ),
-                      Text(option.pillars.label, style: AppText.headline.copyWith(color: i == _selected ? AppColors.leafDeep : moody.textPrimary, fontSize: 17)),
-                    ],
+                        Text(option.pillars.label, style: AppText.headline.copyWith(color: i == _selected ? green : moody.textPrimary, fontSize: context.px(15))),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        const SizedBox(height: 8),
-        if (compare)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              'Puntos · frente a la recomendada',
-              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 11),
+          SizedBox(height: context.px(8)),
+          if (compare)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('Puntos · frente a la recomendada', style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9))),
             ),
+          // `.sum`: la suma pilar por pilar.
+          _row(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
+          for (final p in chosen.pillars.pillars)
+            _row(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? delta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
+          _row(context, '', 'Total', '', chosen.pillars.label, compare ? delta(chosen.score - best.score) : null, false, bold: true),
+          SizedBox(height: context.px(6)),
+          Text(
+            'Cada pilar da puntos fijos según una tabla y la suma va de 0 a 10. Lo que da lo mismo en todas las opciones va en gris: no decide.',
+            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9)),
           ),
-        _row(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
-        for (final p in chosen.pillars.pillars)
-          _row(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? delta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
-        const Divider(height: 18),
-        _row(context, '', 'Total', '', chosen.pillars.label, compare ? delta(chosen.score - best.score) : null, false, bold: true),
-        const SizedBox(height: 8),
-        Text(
-          'Cada pilar da puntos fijos según una tabla y la suma va de 0 a 10. Lo que da lo mismo en todas las opciones va en gris: no decide.',
-          style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _row(BuildContext context, String n, String name, String reason, String points, String? delta, bool same, {bool bold = false}) {
     final moody = context.moody;
     final color = same ? moody.textMuted : moody.textPrimary;
-    return Padding(
+    return Container(
       key: n.isEmpty ? const ValueKey('why-total') : ValueKey('why-pillar-$n'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: context.pad(2, 3, 2, 3),
+      decoration: BoxDecoration(border: bold ? null : Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08)))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 18,
-            child: Text(
-              n,
-              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800),
-            ),
+            width: context.px(16),
+            child: Text(n, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(10))),
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  reason.isEmpty ? name : reason,
-                  style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5),
-                ),
-                if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11)),
+                Text(reason.isEmpty ? name : reason, style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(bold ? 11 : 10))),
+                if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
               ],
             ),
           ),
           SizedBox(
-            width: 38,
-            child: Text(
-              points,
-              textAlign: TextAlign.right,
-              style: AppText.pill.copyWith(color: color, fontSize: bold ? 15 : 13.5),
-            ),
+            width: context.px(30),
+            child: Text(points, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: color, fontSize: context.px(bold ? 11 : 10))),
           ),
           if (delta != null)
             SizedBox(
-              width: 46,
-              child: Text(
-                delta,
-                textAlign: TextAlign.right,
-                style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFC46A00) : moody.textMuted, fontSize: 13),
-              ),
+              width: context.px(36),
+              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFC46A00) : moody.textMuted, fontSize: context.px(10))),
             ),
         ],
       ),

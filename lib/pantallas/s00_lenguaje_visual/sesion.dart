@@ -1,7 +1,7 @@
 // Qué hace: 0 · Sesión con Moody (VS2, VS3): pantalla completa con ‹, la esfera y ✕
 //   («¿Salir? Sí»), la pregunta grande, las opciones y la actividad al fondo.
 // Usado por: pantallas/flujos.dart, pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s06_marcar/preguntas.dart
+//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/preguntas.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
@@ -41,6 +41,7 @@ class SessionScaffold extends StatefulWidget {
     this.messageKey,
     this.confirmClose = true,
     this.actions = const [],
+    this.band = Medidas.franjaSesion,
   });
 
   /// Lo que se trabaja, en pequeño y mayúsculas sobre la pregunta.
@@ -69,6 +70,9 @@ class SessionScaffold extends StatefulWidget {
 
   /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
   final List<Widget> actions;
+
+  /// Qué fracción del alto ocupa la franja de color (`--bh`).
+  final double band;
 
   @override
   State<SessionScaffold> createState() => _SessionScaffoldState();
@@ -128,7 +132,7 @@ class _SessionScaffoldState extends State<SessionScaffold> {
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
-        band: Medidas.franjaSesion,
+        band: widget.band,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
