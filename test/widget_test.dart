@@ -353,7 +353,7 @@ void main() {
     final origin = tester.getTopLeft(grid);
     await tester.longPressAt(origin + Offset(120, 9 * DayGrid.hourHeight + 4));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.textContaining('09:00')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('field-row')), matching: find.textContaining('09:00')), findsOneWidget);
   });
 
   testWidgets('header and navigation stay in sync while jumping across pages', (tester) async {
@@ -840,24 +840,27 @@ void main() {
 
       await _type(tester, 'Estudiar mañana a las 9');
       expect(find.byKey(const ValueKey('part-date')), findsNothing, reason: 'ya no hay fila de etiquetas: se ve en la píldora');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mañana 09:00')), findsOneWidget, reason: 'el círculo se llena solo');
+      // C1: una sola burbuja con el día y la hora, cada uno con su ✕.
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mañana')), findsOneWidget, reason: 'la burbuja se llena sola');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when-time')), matching: find.text('09:00')), findsOneWidget);
 
       // La X de la píldora borra el valor y lo escrito a la vez.
       await _tapKey(tester, 'field-when-clear');
       expect(_mainFieldWidget(tester).controller!.text, 'Estudiar');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.byType(Text)), findsNothing);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('+ día')), findsOneWidget);
 
       // Un evento muestra el rango completo.
       await _type(tester, 'Reunión hoy de 6 a 8 de la tarde');
       await _tapKey(tester, 'type-toggle');
       await _tapKey(tester, 'type-event');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Hoy 18:00–20:00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Hoy')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when-time')), matching: find.text('18:00–20:00')), findsOneWidget, reason: 'un evento muestra el rango');
       await _tapKey(tester, 'type-toggle');
       await _tapKey(tester, 'type-task');
 
       // Borrarla del texto la quita de la píldora.
       await _type(tester, 'Estudiar');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.byType(Text)), findsNothing, reason: 'vuelve a ser un círculo');
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('+ día')), findsOneWidget, reason: 'vuelve a estar vacía');
 
       // Elegir la fecha en el calendario reemplaza la expresión escrita.
       await _type(tester, 'Estudiar hoy');
@@ -875,7 +878,8 @@ void main() {
 
       await _type(tester, 'Repasar apuntes');
       double x(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dx;
-      expect(x('field-when'), lessThan(x('field-category')));
+      // La burbuja de cuándo va arriba y los iconos, debajo y en orden.
+      expect(tester.getTopLeft(find.byKey(const ValueKey('field-when'))).dy, lessThan(tester.getTopLeft(find.byKey(const ValueKey('field-category'))).dy));
       expect(x('field-category'), lessThan(x('field-priority')));
       expect(x('field-priority'), lessThan(x('field-satisfaction')));
       expect(find.byKey(const ValueKey('field-flexibility')), findsNothing, reason: 'solo en los eventos');
@@ -890,13 +894,15 @@ void main() {
       await _tapKey(tester, 'satisfaction-hard');
 
       expect(_mainFieldWidget(tester).controller!.text, 'Repasar apuntes');
-      expect(find.byTooltip('Prioridad: Alta'), findsOneWidget);
+      expect(find.byTooltip('Importancia alta'), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('field-priority')), matching: find.text('Alta')), findsNothing, reason: 'solo el icono con su color');
 
-      // Abrir y cerrar un círculo no cambia nada.
+      // Abrir y cerrar con «Listo» no cambia nada (C1b: el selector ocupa el
+      // lugar de los iconos mientras se elige).
       await _tapKey(tester, 'field-priority');
-      await _tapKey(tester, 'field-priority');
-      expect(find.byTooltip('Prioridad: Alta'), findsOneWidget);
+      expect(find.byKey(const ValueKey('field-satisfaction')), findsNothing);
+      await _tapKey(tester, 'options-done');
+      expect(find.byTooltip('Importancia alta'), findsOneWidget);
     });
 
     testWidgets('the type button sits on the left and its buttons stay centered with long text', (tester) async {
@@ -911,7 +917,7 @@ void main() {
       expect((toggle.dy - bar.center.dy).abs(), lessThan(2), reason: 'centrado');
       final send = tester.getCenter(find.byKey(const ValueKey('plan-send')));
       expect((send.dy - bar.center.dy).abs(), lessThan(2), reason: 'centrado aunque haya varias líneas');
-      expect(find.descendant(of: find.byKey(const ValueKey('plan-send')), matching: find.byIcon(Icons.save_rounded)), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('plan-send')), matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
     });
 
     testWidgets('the X cancels and the field suggests examples', (tester) async {
@@ -2258,7 +2264,7 @@ void main() {
       expect(find.byKey(const ValueKey('creating-block')), findsNothing, reason: 'un toque simple no crea');
       await tester.longPressAt(Offset(blockTop.dx + 40, blockTop.dy + 52));
       await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.textContaining('11:00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-row')), matching: find.textContaining('11:00')), findsOneWidget);
       expect(find.byKey(const ValueKey('creating-block')), findsOneWidget, reason: 'señala dónde se crea');
 
       await _type(tester, 'Repasar');

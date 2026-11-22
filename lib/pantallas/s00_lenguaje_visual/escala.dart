@@ -6,6 +6,7 @@
 //   pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s02_escribir/barra.dart, pantallas/s02_escribir/variables.dart,
 //   pantallas/s03_planificar/conversacion.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.

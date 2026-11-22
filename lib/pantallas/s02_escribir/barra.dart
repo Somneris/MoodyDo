@@ -3,6 +3,8 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/variables.dart, services/haptics.dart,
 //   services/input_interpreter_service.dart, services/time_format.dart
@@ -19,6 +21,8 @@ import '../s00_lenguaje_visual/tema.dart';
 import 'variables.dart';
 import 'campos.dart';
 import '../s00_lenguaje_visual/componentes.dart';
+import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/superficie.dart';
 
 /// Espacio inferior que dejan las listas para que la barra flotante no tape
 /// el último elemento.
@@ -38,13 +42,7 @@ enum EntryKind {
 }
 
 /// Ejemplos que rotan en el campo vacío para enseñar a escribir.
-const kInputExamples = [
-  'Estudiar mañana a las 9',
-  'Reunión el viernes de 3 a 4',
-  'Comprar pan hoy',
-  'Leer durante 30 minutos',
-  'Entregar el informe antes del lunes',
-];
+const kInputExamples = ['Estudiar mañana a las 9', 'Reunión el viernes de 3 a 4', 'Comprar pan hoy', 'Leer durante 30 minutos', 'Entregar el informe antes del lunes'];
 
 Color _partColor(TextPartKind kind) => switch (kind) {
   TextPartKind.date => AppColors.electricBlue,
@@ -198,13 +196,7 @@ class InputBarState extends State<InputBar> {
 
   /// Abre la creación con una fecha y hora ya puestas (calendario).
   void startAt(DateTime start) {
-    final placed = Task(
-      id: null,
-      title: '',
-      scheduledDate: DateTime(start.year, start.month, start.day),
-      scheduledHour: start.hour,
-      scheduledMinute: start.minute,
-    );
+    final placed = Task(id: null, title: '', scheduledDate: DateTime(start.year, start.month, start.day), scheduledHour: start.hour, scheduledMinute: start.minute);
     setState(() {
       // Crear desde un espacio del día es crear una actividad.
       if (_chosen == null || _chosen == EntryKind.note) _chosen = EntryKind.task;
@@ -431,10 +423,15 @@ class InputBarState extends State<InputBar> {
                       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
                       child: Container(
                         key: const ValueKey('input-extras'),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: AppSurfaces.raised(context, radius: 22, depth: 6),
+                        margin: EdgeInsets.only(bottom: context.px(6)),
+                        decoration: BoxDecoration(
+                          color: Superficie.de(context).withValues(alpha: .94),
+                          borderRadius: BorderRadius.circular(context.px(22)),
+                          border: Border.all(color: Colors.white.withValues(alpha: context.moody.isDark ? .16 : .35)),
+                          boxShadow: Superficie.sombra(context),
+                        ),
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                          padding: context.pad(11, 11, 11, 10),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
@@ -442,16 +439,16 @@ class InputBarState extends State<InputBar> {
                               _preview(context, moody, draft, interpretation),
                               if (_message != null)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 8),
+                                  padding: EdgeInsets.only(top: context.px(6)),
                                   child: Text(
                                     _message!,
                                     key: const ValueKey('input-message'),
                                     textAlign: TextAlign.center,
-                                    style: AppText.caption.copyWith(color: AppColors.flame, fontWeight: FontWeight.w800),
+                                    style: AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
                                   ),
                                 ),
                               if (_kind != EntryKind.note) ...[
-                                const SizedBox(height: 10),
+                                SizedBox(height: context.px(6)),
                                 FieldCircles(
                                   key: const ValueKey('input-fields'),
                                   task: draft,
@@ -486,31 +483,31 @@ class InputBarState extends State<InputBar> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(_kind.icon, size: 14, color: _kind.color),
-            const SizedBox(width: 4),
+            Icon(_kind.icon, size: context.px(10), color: _kind.color),
+            SizedBox(width: context.px(3)),
             Text(
               _kind.label,
               key: const ValueKey('input-preview-type'),
-              style: AppText.caption.copyWith(color: _kind.color, fontWeight: FontWeight.w800, fontSize: 12),
+              style: AppText.caption.copyWith(color: _kind.color, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
             ),
           ],
         ),
-        const SizedBox(height: 2),
+        SizedBox(height: context.px(6)),
         Text(
           title.trim().isEmpty ? (_kind == EntryKind.note ? 'Nueva nota' : 'Nueva actividad') : title,
           key: const ValueKey('input-preview-title'),
           maxLines: 2,
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
-          style: AppText.headline.copyWith(color: title.trim().isEmpty ? moody.textMuted : moody.textPrimary, fontSize: 18),
+          style: AppText.headline.copyWith(color: title.trim().isEmpty ? moody.textMuted : moody.textPrimary, fontSize: context.px(15), height: 1.2),
         ),
         if (_kind == EntryKind.note)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: EdgeInsets.only(top: context.px(6)),
             child: Text(
-              'Las notas no se planifican. Podrás convertirlas en una actividad después.',
+              'Una nota es algo sin fecha ni hora. Se guarda en Notas.',
               textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10)),
             ),
           )
         // Fecha, hora y duración se ven en sus círculos; el límite no tiene
@@ -534,7 +531,7 @@ class InputBarState extends State<InputBar> {
 
   Widget _bar(BuildContext context, MoodyColors moody, Task draft) {
     final ready = _missingFields(draft).isEmpty;
-    final base = AppSurfaces.raised(context, radius: 28, depth: 6);
+    final base = AppSurfaces.raised(context, radius: context.px(24), depth: 6);
     return AnimatedContainer(
       key: const ValueKey('task-input-bar'),
       duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
@@ -546,7 +543,7 @@ class InputBarState extends State<InputBar> {
           BoxShadow(color: (_chosen?.color ?? AppColors.electricBlue).withValues(alpha: _active ? 0.32 : 0), blurRadius: 26, spreadRadius: 1),
         ],
       ),
-      padding: const EdgeInsets.all(6),
+      padding: context.pad(4, 4, 4, 4),
       child: Row(
         // Los botones quedan centrados aunque el texto ocupe varias líneas.
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -556,14 +553,17 @@ class InputBarState extends State<InputBar> {
           AnimatedSize(
             duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
             child: _chosen != null
-                ? Padding(padding: const EdgeInsets.only(right: 8), child: _TypeToggle(kind: _kind, onChoose: _choose))
-                : const SizedBox(width: 10, height: 42),
+                ? Padding(
+                    padding: EdgeInsets.only(right: context.px(6)),
+                    child: _TypeToggle(kind: _kind, onChoose: _choose),
+                  )
+                : SizedBox(width: context.px(9), height: context.px(29)),
           ),
           Expanded(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.25),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                padding: EdgeInsets.symmetric(vertical: context.px(6)),
                 child: TextField(
                   controller: _controller,
                   focusNode: _focusNode,
@@ -574,12 +574,12 @@ class InputBarState extends State<InputBar> {
                   onSubmitted: (_) => _submit(),
                   onTapOutside: (_) => _focusNode.unfocus(),
                   onChanged: (_) => setState(() => _message = null),
-                  style: AppText.body.copyWith(color: moody.textPrimary),
+                  style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(11.5)),
                   decoration: InputDecoration(
                     hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputExamples[_example],
                     // Una sola línea: el alto de la barra depende solo de lo escrito.
                     hintMaxLines: 1,
-                    hintStyle: AppText.body.copyWith(color: moody.textMuted, overflow: TextOverflow.ellipsis),
+                    hintStyle: AppText.body.copyWith(color: moody.textMuted, overflow: TextOverflow.ellipsis, fontSize: context.px(11.5)),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -611,11 +611,15 @@ class InputBarState extends State<InputBar> {
                 onTap: _submit,
                 child: AnimatedContainer(
                   duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-                  width: 42,
-                  height: 42,
-                  // Atenuado mientras falten datos; tocarlo explica cuáles.
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: ready ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.28)),
-                  child: Icon(_kind == EntryKind.note ? Icons.bookmark_add_rounded : Icons.save_rounded, color: Colors.white, size: 21),
+                  width: context.px(29),
+                  height: context.px(29),
+                  // `.send`: oscuro en claro, blanco en oscuro; atenuado mientras
+                  // falten datos (tocarlo explica cuáles).
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (moody.isDark ? const Color(0xFFF4F6FA) : const Color(0xFF10141C)).withValues(alpha: ready ? 1 : .35),
+                  ),
+                  child: Icon(Icons.arrow_upward_rounded, color: moody.isDark ? const Color(0xFF05070B) : Colors.white, size: context.px(15)),
                 ),
               ),
             ),
@@ -753,10 +757,7 @@ class _TypeToggleState extends State<_TypeToggle> {
                                 duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
                                 margin: const EdgeInsets.symmetric(horizontal: 2),
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: option == kind ? option.color.withValues(alpha: 0.16) : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
+                                decoration: BoxDecoration(color: option == kind ? option.color.withValues(alpha: 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(18)),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -787,10 +788,11 @@ class _TypeToggleState extends State<_TypeToggle> {
             onTap: _portal.toggle,
             child: AnimatedContainer(
               duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: kind.color.withValues(alpha: 0.14)),
-              child: Icon(kind.icon, color: kind.color, size: 21),
+              width: context.px(29),
+              height: context.px(29),
+              // `.tyb`: el color del tipo, con su brillo.
+              decoration: BoxDecoration(shape: BoxShape.circle, color: kind.color, boxShadow: [BoxShadow(color: kind.color.withValues(alpha: .7), blurRadius: context.px(12), spreadRadius: -context.px(2))]),
+              child: Icon(kind.icon, color: Colors.white, size: context.px(14)),
             ),
           ),
         ),
@@ -811,7 +813,7 @@ class _TypePick extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: context.px(6)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -819,9 +821,9 @@ class _TypePick extends StatelessWidget {
             message ?? '¿Qué vas a crear?',
             key: const ValueKey('type-pick-message'),
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: 13),
+            style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: context.px(10)),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: context.px(6)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -829,9 +831,9 @@ class _TypePick extends StatelessWidget {
               children: [
                 for (final kind in EntryKind.values)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: EdgeInsets.symmetric(horizontal: context.px(3)),
                     child: Material(
-                      color: moody.surface,
+                      color: Superficie.fondo(context),
                       elevation: 3,
                       shadowColor: Colors.black26,
                       shape: StadiumBorder(side: BorderSide(color: kind.color.withValues(alpha: .35))),
@@ -843,13 +845,13 @@ class _TypePick extends StatelessWidget {
                           onChoose(kind);
                         },
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                          padding: context.pad(13, 9, 13, 9),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(kind.icon, size: 18, color: kind.color),
-                              const SizedBox(width: 6),
-                              Text(kind.label, style: AppText.pill.copyWith(color: kind.color, fontSize: 14)),
+                              Icon(kind.icon, size: context.px(13), color: kind.color),
+                              SizedBox(width: context.px(4)),
+                              Text(kind.label, style: AppText.pill.copyWith(color: kind.color, fontSize: context.px(11.5))),
                             ],
                           ),
                         ),
