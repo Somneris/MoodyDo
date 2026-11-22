@@ -4,10 +4,13 @@
 // Depende de: algorithm/streak_calculator.dart, services/haptics.dart,
 //   theme/app_theme.dart
 // Notas: No bloquea la pantalla.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../algorithm/streak_calculator.dart';
 import '../services/haptics.dart';
+import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 
 /// Aviso destacado de un logro recién desbloqueado: aparece con un rebote y
@@ -28,6 +31,7 @@ class _AchievementCelebrationState extends State<AchievementCelebration> {
   void initState() {
     super.initState();
     Haptics.success();
+    unawaited(Sounds.play(AppSound.streak));
   }
 
   @override

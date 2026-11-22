@@ -11,7 +11,8 @@ enum AppSound {
   complete('sounds/complete.wav'),
   confirm('sounds/confirm.wav'),
   accept('sounds/accept.wav'),
-  notice('sounds/notice.wav');
+  notice('sounds/notice.wav'),
+  streak('sounds/streak.wav');
 
   const AppSound(this.asset);
 
