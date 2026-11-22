@@ -1,15 +1,22 @@
-// Qué hace: Entrada: la configuración inicial (sueño, franjas, categorías y
-//   rutinas).
+// Qué hace: 13 · Configuración inicial (Q1–Q5): Moody pregunta el nombre, las
+//   prioridades, el sueño, las franjas y las rutinas.
 // Usado por: pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/entrada.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, pantallas/s00_lenguaje_visual/componentes.dart,
-//   pantallas/s00_lenguaje_visual/fondo.dart,
-//   pantallas/s00_lenguaje_visual/hoja_moody.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/esfera.dart,
+//   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
 //   pantallas/s10_cuenta/tutorial.dart, services/haptics.dart,
 //   services/time_format.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+
+import '../s00_lenguaje_visual/luz.dart';
+
+import '../s00_lenguaje_visual/esfera.dart';
+
+import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../algorithm/category_rules.dart';
@@ -19,9 +26,7 @@ import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import '../s00_lenguaje_visual/fondo.dart';
 import 'categorias.dart';
-import '../s00_lenguaje_visual/hoja_moody.dart';
 import 'rutinas.dart';
 import 'editores.dart';
 import '../s00_lenguaje_visual/componentes.dart';
@@ -108,7 +113,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final _nameField = TextEditingController(text: context.read<AppController>().displayName ?? '');
 
   int _step = 0;
-  int _pulse = 0;
   bool _forward = true;
 
   // Preparación: muestra lo que realmente se acaba de guardar.
@@ -130,7 +134,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() {
       _forward = step > _step;
       _step = step;
-      _pulse++;
     });
   }
 
@@ -176,7 +179,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _saved = false;
       _revealed = 0;
       _prepError = null;
-      _pulse++;
     });
     // Se guarda primero: lo que aparece después ya está guardado de verdad.
     controller.beginOnboardingFinish();
@@ -201,7 +203,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Haptics.selection();
       setState(() {
         _revealed = i;
-        _pulse++;
       });
     }
     await wait(500);
@@ -209,7 +210,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     Haptics.success();
     setState(() {
       _configured = true;
-      _pulse++;
     });
     await wait(900);
     if (!mounted) return;
@@ -227,10 +227,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     if (_tutorial) return TutorialScreen(onDone: _finishTutorial);
     final moody = context.moody;
-    final progress = (_step / _questions).clamp(0.0, 1.0);
     return Scaffold(
       backgroundColor: moody.background,
-      body: AmbientBackground(
+      body: LightStage(
+        tone: _configured ? StageTone.green : StageTone.blue,
+        band: _preparing ? 1 : Medidas.franjaSesion,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -245,30 +246,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           IconButton(
                             tooltip: 'Atrás',
                             onPressed: () => _go(_step - 1),
-                            icon: Icon(Icons.arrow_back_rounded, color: moody.textSecondary),
+                            icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
                           )
                         else if (widget.editing && !_preparing)
                           IconButton(
                             tooltip: 'Cerrar',
                             onPressed: () => Navigator.of(context).maybePop(),
-                            icon: Icon(Icons.close_rounded, color: moody.textSecondary),
+                            icon: const Icon(Icons.close_rounded, color: Colors.white),
                           )
                         else
                           const SizedBox(width: 48),
+                        // Q1–Q5: «1 de 5» y la esfera preguntando, como las sesiones.
                         Expanded(
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: _preparing ? 1 : progress),
-                            duration: AppMotion.duration(context, const Duration(milliseconds: 400)),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, value, _) => ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: value,
-                                minHeight: 5,
-                                backgroundColor: moody.surfaceSunken,
-                                color: AppColors.leaf,
-                                semanticsLabel: 'Progreso de la configuración',
-                              ),
+                          child: Center(
+                            child: MoodyOrb(
+                              mood: _configured ? OrbMood.done : (_preparing ? OrbMood.think : OrbMood.ask),
+                              size: context.px(_preparing ? 90 : 58),
+                              onBand: !moody.isDark,
                             ),
                           ),
                         ),
@@ -276,12 +270,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  MoodyLeaf(
-                    size: _preparing ? 130 : (_step == 0 ? 140 : 84),
-                    mood: _configured ? LeafMood.good : LeafMood.calm,
-                    thinking: _preparing && !_configured,
-                    pulseToken: _pulse,
-                  ),
+                  if (!_preparing)
+                    Padding(
+                      padding: EdgeInsets.only(top: context.px(8)),
+                      child: Text(
+                        '${_step + 1} de $_questions',
+                        key: const ValueKey('onboarding-step'),
+                        style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontWeight: FontWeight.w800, letterSpacing: context.px(.76), fontSize: context.px(Medidas.preguntaContexto)),
+                      ),
+                    ),
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: AppMotion.duration(context, const Duration(milliseconds: 360)),
@@ -322,7 +319,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final moody = context.moody;
     void update(VoidCallback change) => setState(() {
       change();
-      _pulse++;
     });
     return switch (_step) {
       0 => _Question(
@@ -532,30 +528,15 @@ class _Question extends StatelessWidget {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            padding: context.pad(16, 4, 16, 12),
             child: Column(
               children: [
-                Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: 22, color: moody.textPrimary)),
+                Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: context.px(Medidas.pregunta), color: Colors.white, fontWeight: FontWeight.w700, height: 1.24)),
                 if (why != null) ...[
-                  const SizedBox(height: 6),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        const WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Padding(
-                            padding: EdgeInsets.only(right: 5),
-                            child: Icon(Icons.info_outline_rounded, size: 15, color: AppColors.electricBlue),
-                          ),
-                        ),
-                        TextSpan(text: why),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: moody.textSecondary),
-                  ),
+                  SizedBox(height: context.px(6)),
+                  Text(why!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(Medidas.preguntaDetalle))),
                 ],
-                const SizedBox(height: 18),
+                SizedBox(height: context.px(14)),
                 ...children,
                 if (footer != null) ...[
                   const SizedBox(height: 10),
@@ -566,8 +547,8 @@ class _Question extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
-          child: SizedBox(width: double.infinity, child: PrimaryButton(label: primaryLabel, onPressed: onPrimary)),
+          padding: context.pad(13, 0, 13, 14),
+          child: MoodyButton(key: const ValueKey('onboarding-primary'), label: primaryLabel, glow: onPrimary == null ? null : StageTone.blue.colorFor(moody.isDark), onPressed: onPrimary),
         ),
       ],
     );

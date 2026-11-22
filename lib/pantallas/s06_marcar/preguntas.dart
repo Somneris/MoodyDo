@@ -1,8 +1,7 @@
 // Qué hace: 6 · Preguntas de Moody: «¿La hiciste?» (MK1, AT2) y poca energía (EN1,
 //   EN2).
 // Usado por: pantallas/flujos.dart,
-//   pantallas/s00_lenguaje_visual/anillo_energia.dart,
-//   pantallas/s10_cuenta/tutorial.dart
+//   pantallas/s00_lenguaje_visual/anillo_energia.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
 //   models/category.dart, models/task.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,

@@ -1,5 +1,6 @@
-// Qué hace: Entrada: bienvenida, crear cuenta, iniciar sesión o entrar como
-//   invitado.
+// Qué hace: 13 · Entrada: bienvenida (E0); crear cuenta, iniciar sesión y
+//   restablecer la contraseña a pantalla completa (E1–E3b), con cada error junto a
+//   su campo.
 // Usado por: pantallas/s10_cuenta/entrada.dart,
 //   pantallas/s10_cuenta/sincronizar.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
@@ -9,6 +10,7 @@
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart,
 //   state/session_controller.dart, sync/remote_store.dart, paquete provider
+// Notas: La contraseña nunca se guarda: va directo a Firebase.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 

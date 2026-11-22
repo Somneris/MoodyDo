@@ -6,7 +6,7 @@
 //   pantallas/s00_lenguaje_visual/hoja_moody.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/completar.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/partes.dart,
-//   pantallas/s10_cuenta/como_funciona.dart, pantallas/s10_cuenta/tutorial.dart
+//   pantallas/s10_cuenta/como_funciona.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';

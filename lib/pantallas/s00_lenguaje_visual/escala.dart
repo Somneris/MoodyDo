@@ -22,8 +22,9 @@
 //   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/bienvenida.dart, pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/editores.dart,
-//   pantallas/s10_cuenta/notificaciones.dart,
+//   pantallas/s10_cuenta/notificaciones.dart, pantallas/s10_cuenta/tutorial.dart,
 //   pantallas/s11_notificaciones/panel.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.

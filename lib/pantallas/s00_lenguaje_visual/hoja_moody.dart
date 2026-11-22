@@ -1,8 +1,7 @@
 // Qué hace: 0 · La hoja de Moody dibujada, con sus expresiones (bienvenida,
 //   configuración inicial y tutorial).
 // Usado por: pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/tutorial.dart
+//   pantallas/s10_cuenta/entrada.dart
 // Depende de: pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart
 import 'dart:math' as math;

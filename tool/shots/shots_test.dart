@@ -7,6 +7,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
+import 'package:moodydo/pantallas/s10_cuenta/tutorial.dart';
+import 'package:moodydo/pantallas/s00_lenguaje_visual/movimiento.dart';
+import 'package:moodydo/pantallas/s00_lenguaje_visual/tema.dart';
+import 'package:moodydo/state/session_controller.dart';
+import 'package:provider/provider.dart';
+
 import 'package:moodydo/demo/week_scenario.dart';
 import 'package:moodydo/main.dart';
 import 'package:moodydo/models/daily_log.dart';
@@ -217,6 +224,27 @@ void main() {
       await shot(tester, name);
     });
   }
+
+  testWidgets('entrada', (tester) async {
+    await tester.runAsync(_fonts);
+    final session = SessionController(device: MemoryKeyValueStorage(), clock: () => DateTime(2026, 11, 11, 9));
+    await tester.runAsync(session.init);
+    tester.view.physicalSize = phone * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Future<void> show(Widget page, String name) async {
+      await tester.pumpWidget(ChangeNotifierProvider<SessionController>.value(
+        value: session,
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: dark ? AppTheme.dark() : AppTheme.light(), home: MotionScope(ambient: false, child: KeyedSubtree(key: ValueKey(name), child: page))),
+      ));
+      await tester.pumpAndSettle();
+      await shot(tester, name);
+    }
+    await show(const WelcomeScreen(), '30-bienvenida');
+    await show(const AuthPanel(register: true), '31-crear-cuenta');
+    await show(const AuthPanel(register: false), '32-iniciar-sesion');
+    await show(TutorialScreen(onDone: () {}), '33-tutorial');
+  });
 
   testWidgets('completar', (tester) async {
     await tester.runAsync(_fonts);
