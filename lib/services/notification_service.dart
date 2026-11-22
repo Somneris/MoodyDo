@@ -274,7 +274,9 @@ class NotificationService extends ChangeNotifier {
   static const maxHistory = 100;
 
   /// Antelación de los avisos de tareas y eventos.
-  static const leadTime = Duration(minutes: 10);
+  /// Avisos antes de empezar: ninguno por defecto (el recordatorio es a la
+  /// hora). Se conserva para elegir uno en los ajustes.
+  static const leadTime = Duration.zero;
 
   /// Hora del aviso de lo que quedó sin resolver el día anterior.
   static const overdueMorningHour = 9;
@@ -485,7 +487,8 @@ class NotificationService extends ChangeNotifier {
       for (final entry in desired.entries) {
         if (active.containsKey(entry.key)) continue;
         final (task, at) = entry.value;
-        final title = task.isEvent ? 'Evento: ${task.title}' : 'Tarea: ${task.title}';
+        // Solo el título y, debajo, de qué hora a qué hora.
+        final title = task.title;
         final body = _body(task, task.scheduledStart!);
         await scheduler.schedule(id: entry.key, title: title, body: body, at: at, payload: task.id);
         next.add(NotificationRecord(
@@ -556,8 +559,8 @@ class NotificationService extends ChangeNotifier {
 
   static String _body(Task task, DateTime start) {
     final time = TimeFormat.clock(start);
-    final duration = task.hasKnownDuration ? ' · ${task.durationMinutes} min' : '';
-    return 'Empieza a las $time$duration';
+    final end = task.scheduledEnd;
+    return task.hasKnownDuration && end != null ? '$time–${TimeFormat.clock(end)}' : 'A las $time';
   }
 
   Future<List<NotificationRecord>> _load() async {

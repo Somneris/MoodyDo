@@ -64,7 +64,7 @@ void main() {
   NotificationService service(FakeScheduler scheduler, MemoryStorage storage) =>
       NotificationService(scheduler: scheduler, storage: storage, clock: () => now);
 
-  test('schedules each future item once, 10 minutes before it starts, with its id', () async {
+  test('schedules each future item once, at its start, with only its title and its hours', () async {
     final scheduler = FakeScheduler();
     final notifications = service(scheduler, MemoryStorage());
     final agenda = [task('a', hour: 9), task('b', hour: 14, event: true)];
@@ -74,9 +74,9 @@ void main() {
 
     expect(scheduler.tasks.length, 2);
     expect(scheduler.scheduleCalls, 2, reason: 'conciliar de nuevo no duplica');
-    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 8, 50));
-    expect(scheduler.scheduled[NotificationService.idFor('b')]!.$1, startsWith('Evento'));
-    expect(scheduler.scheduled[NotificationService.idFor('b')]!.$2, DateTime(2026, 11, 2, 13, 50));
+    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 9), reason: 'a la hora; los avisos antes son opcionales');
+    expect(scheduler.scheduled[NotificationService.idFor('b')]!.$1, 'Tarea b', reason: 'solo el título, sin «Evento:»');
+    expect(scheduler.scheduled[NotificationService.idFor('b')]!.$2, DateTime(2026, 11, 2, 14));
     expect(scheduler.payloads[NotificationService.idFor('a')], 'a', reason: 'tocarla abre la actividad');
     expect(notifications.upcomingCount, 2);
   });
@@ -130,7 +130,7 @@ void main() {
     await notifications.reconcile([task('a', hour: 9), task('b', hour: 10)]);
 
     await notifications.reconcile([task('a', hour: 11), task('b', hour: 10, done: true)]);
-    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 10, 50));
+    expect(scheduler.scheduled[NotificationService.idFor('a')]!.$2, DateTime(2026, 11, 2, 11));
     expect(scheduler.scheduled.containsKey(NotificationService.idFor('b')), isFalse);
 
     await notifications.reconcile(const []);
