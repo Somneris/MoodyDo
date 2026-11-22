@@ -392,7 +392,7 @@ class _OptionCard<T> extends StatelessWidget {
                   if (rec)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('🍃 Te recomiendo esta', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
+                      child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.eco_rounded, size: 14, color: AppColors.leafDeep))), const TextSpan(text: 'Te recomiendo esta')]), style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
                     ),
                 ],
               ),

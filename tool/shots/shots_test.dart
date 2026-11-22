@@ -155,16 +155,19 @@ void main() {
     await shot(tester, '12b-hora');
   });
 
-  for (final (name, text) in [
-    ('15-revisar-libre', 'Estudiar cálculo mañana a las 22'),
-    ('15b-revisar-buena', 'Estudiar cálculo mañana a las 10:30'),
-    ('16-revisar-cruce', 'Estudiar cálculo mañana a las 3 pm'),
-    ('17-revisar-rutina', 'Estudiar cálculo el viernes a las 12:30'),
-    ('18-revisar-sueno', 'Estudiar cálculo mañana a las 5 am'),
+  for (final (name, text, at, steps) in [
+    ('15-revisar-libre', 'Estudiar cálculo mañana a las 22', 10, <String>[]),
+    ('15b-revisar-buena', 'Estudiar cálculo mañana a las 10:30', 10, <String>[]),
+    ('16-revisar-cruce', 'Estudiar cálculo mañana a las 3 pm', 10, <String>[]),
+    ('17-revisar-rutina', 'Estudiar cálculo el viernes a las 12:30', 10, <String>[]),
+    ('18-revisar-sueno', 'Estudiar cálculo mañana a las 5 am', 10, <String>[]),
+    ('19-dia-termina', 'Estudiar cálculo hoy', 23, <String>[]),
+    ('19b-no-recomiendo', 'Estudiar cálculo hoy', 23, ['day-today-anyway']),
+    ('20-jornada-llena', 'Estudiar cálculo mañana', 10, ['part-afternoon']),
   ]) {
     testWidgets('revisar $name', (tester) async {
       await tester.runAsync(_fonts);
-      final now = DateTime(2026, 11, 11, 10, 20);
+      final now = DateTime(2026, 11, 11, at, at == 23 ? 45 : 20);
       late AppController controller;
       await tester.runAsync(() async => controller = await _controller(() => now));
       await pump(tester, controller);
@@ -188,6 +191,10 @@ void main() {
       await tap('satisfaction-neutral');
       await tap('plan-send');
       await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      for (final step in steps) {
+        await tap(step);
+      }
       await shot(tester, name);
     });
   }

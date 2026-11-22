@@ -33,7 +33,7 @@ import 'task_fields.dart';
 import 'ui_kit.dart';
 
 /// Pasos de la conversación.
-enum _Stage { thinking, askDay, askEventTimes, askFlex, askPart, placements, pickTime, check, pickMove }
+enum _Stage { thinking, askDay, askEventTimes, askFlex, askPart, placements, pickTime, check, pickMove, notAdvised }
 
 /// Una foto de la conversación: permite volver atrás paso a paso.
 class _ConvState {
@@ -53,6 +53,8 @@ class _ConvState {
     this.movingFor,
     this.fromPlacement = false,
     this.fixedDay = false,
+    this.lateToday = false,
+    this.noRoom,
   });
 
   final _Stage stage;
@@ -81,6 +83,12 @@ class _ConvState {
   /// «Solo ese día»: la tarea no se mueve de ese día.
   final bool fixedDay;
 
+  /// D2: hoy ya casi termina y se ofrece otro día.
+  final bool lateToday;
+
+  /// U5: el día pedido no tiene espacio; se puede dejar sin hora.
+  final DateTime? noRoom;
+
   _ConvState copyWith({
     _Stage? stage,
     Task? task,
@@ -100,6 +108,8 @@ class _ConvState {
     Task? movingFor,
     bool? fromPlacement,
     bool? fixedDay,
+    bool lateToday = false,
+    DateTime? noRoom,
   }) => _ConvState(
     stage: stage ?? this.stage,
     task: task ?? this.task,
@@ -116,6 +126,8 @@ class _ConvState {
     movingFor: movingFor ?? this.movingFor,
     fromPlacement: fromPlacement ?? this.fromPlacement,
     fixedDay: fixedDay ?? this.fixedDay,
+    lateToday: lateToday,
+    noRoom: noRoom,
   );
 }
 
@@ -264,12 +276,33 @@ class _PlanConversationState extends State<PlanConversation> {
 
   void _askPart(Task task, DateTime day, {bool record = true}) {
     final parts = _advisor.dayParts(day, _controller.profile, _now);
-    if (parts.isEmpty) {
+    // D2: hoy queda menos tiempo despierto del que pide la tarea.
+    var shortToday = false;
+    if (day == _today && parts.isNotEmpty) {
+      final (_, bed) = PlacementAdvisor.awake(_controller.profile);
+      var left = bed - (_now.hour * 60 + _now.minute);
+      if (left < -6 * 60) left += 24 * 60;
+      final needed = task.hasKnownDuration ? task.durationMinutes! : PlacementAdvisor.nominalMinutes;
+      shortToday = left < needed;
+    }
+    if (parts.isEmpty || shortToday) {
+      final today = day == _today;
+      String? detail;
+      if (today) {
+        final (_, bed) = PlacementAdvisor.awake(_controller.profile);
+        var left = bed - (_now.hour * 60 + _now.minute);
+        if (left < -6 * 60) left += 24 * 60;
+        detail = left > 0
+            ? 'Te quedan ${left >= 60 ? '${left ~/ 60} h ${left % 60 == 0 ? '' : '${left % 60} min '}' : '$left min '}antes de tu hora de dormir. ¿Lo ponemos otro día?'
+            : 'Ya es tu hora de dormir. ¿Lo ponemos otro día?';
+      }
       _go(
         _state.copyWith(
           stage: _Stage.askDay,
           task: task.withoutSchedule(),
-          message: '${day == _today ? 'Hoy' : TaskLabels.day(day, today: _now)} ya no te quedan horas despierto. ¿Otro día?',
+          message: today ? 'Hoy ya casi termina' : '${TaskLabels.day(day, today: _now)} ya no te quedan horas despierto. ¿Otro día?',
+          detail: detail,
+          lateToday: today,
           expression: LeafExpression.worried,
         ),
         record: record,
@@ -310,6 +343,8 @@ class _PlanConversationState extends State<PlanConversation> {
     );
     if (options.isNotEmpty) _sawPlacements = true;
     String message;
+    String? detail;
+    DateTime? noRoom;
     LeafExpression expression = LeafExpression.happy;
     var shown = options;
     if (part != null && days.length == 1) {
@@ -329,10 +364,36 @@ class _PlanConversationState extends State<PlanConversation> {
       final best = all.isEmpty ? null : all.first;
       if (options.isEmpty) {
         expression = LeafExpression.worried;
-        message = best == null
-            ? '${part.label} no te queda espacio, ni en otra jornada de ese día.'
-            : '${part.label} no te queda espacio; ${best.part.phrase} sí (${TimeFormat.clock(best.gap.start)}–${TimeFormat.clock(best.gap.end)}).';
-        shown = best == null ? const [] : [best];
+        message = '${_capitalize(part.phrase)} no te queda espacio';
+        final window = _advisor.dayParts(days.first, controller.profile, _now).where((w) => w.part == part).firstOrNull;
+        final busy =
+            window == null
+                  ? const <Task>[]
+                  : [
+                      for (final t in controller.tasks)
+                        if (t.id != task.id && t.isActive && !t.isNote && !t.allDay && t.scheduledStart != null && t.scheduledStart!.isBefore(window.end) && t.scheduledEnd!.isAfter(window.start)) t,
+                    ]
+              ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+        if (busy.isNotEmpty) {
+          final items = [for (final t in busy) '«${t.title}» de ${TimeFormat.clock(t.scheduledStart!)} a ${TimeFormat.clock(t.scheduledEnd!)}'];
+          detail = 'La ${items.length == 1 ? 'ocupa' : 'ocupan'} ${items.length == 1 ? items.first : '${items.sublist(0, items.length - 1).join(', ')} y ${items.last}'}.';
+        }
+        // La misma jornada otro día cercano, y la mejor de ese día.
+        final later = _withoutCurrent(
+          _advisor.placementsFor(
+            task: task,
+            days: [for (var i = 1; i <= 6; i++) days.first.add(Duration(days: i))],
+            part: part,
+            agenda: controller.tasks,
+            profile: controller.profile,
+            now: _now,
+            energyState: controller.energyState,
+            limit: 1,
+            todayStart: controller.morningEnergy,
+            todaySpent: controller.spentToday,
+          ),
+        );
+        shown = [...later, ?best]..sort((a, b) => b.score.compareTo(a.score));
       } else {
         final mine = options.first;
         message = '${part.label[0]}${part.label.substring(1)}: tienes libre de ${TimeFormat.clock(mine.gap.start)} a ${TimeFormat.clock(mine.gap.end)}, ${mine.position}.';
@@ -342,6 +403,29 @@ class _PlanConversationState extends State<PlanConversation> {
           expression = LeafExpression.worried;
         }
       }
+    } else if (options.isEmpty && days.length == 1) {
+      final day = days.first;
+      final hours = task.hasKnownDuration ? task.durationMinutes! : PlacementAdvisor.nominalMinutes;
+      final size = hours >= 60 ? '${hours ~/ 60} h${hours % 60 == 0 ? '' : ' ${hours % 60} min'}' : '$hours min';
+      final label = PlacementCard.dayLabel(day, _today);
+      message = '${label == 'Hoy' || label == 'Mañana' ? label : 'El ${label.toLowerCase()}'} no tiene espacio para $size';
+      expression = LeafExpression.worried;
+      noRoom = task.isEvent ? null : day;
+      final later = _withoutCurrent(
+        _advisor.placementsFor(
+          task: task,
+          days: [for (var i = 1; i <= 7; i++) day.add(Duration(days: i))],
+          agenda: controller.tasks,
+          profile: controller.profile,
+          now: _now,
+          energyState: controller.energyState,
+          limit: 1,
+          todayStart: controller.morningEnergy,
+          todaySpent: controller.spentToday,
+        ),
+      );
+      if (later.isNotEmpty) detail = 'El día más cercano con espacio es ${PlacementCard.dayLabel(later.first.day, _today).toLowerCase()}.';
+      shown = later;
     } else if (options.isEmpty) {
       message = 'No encuentro espacio en esos días. ¿Probamos otro?';
       expression = LeafExpression.sad;
@@ -352,7 +436,19 @@ class _PlanConversationState extends State<PlanConversation> {
           '${intro == null ? 'Te' : '$intro te'} recomiendo ${day == 'Hoy' || day == 'Mañana' ? day.toLowerCase() : 'el ${day.toLowerCase()}'} ${best.part.phrase.replaceFirst('en la ', 'por la ')}';
     }
     _go(
-      _state.copyWith(stage: _Stage.placements, task: task, days: days, part: part, clearPart: part == null, placements: shown, clearSelected: true, message: message, expression: expression),
+      _state.copyWith(
+        stage: _Stage.placements,
+        task: task,
+        days: days,
+        part: part,
+        clearPart: part == null,
+        placements: shown,
+        clearSelected: true,
+        message: message,
+        detail: detail,
+        noRoom: noRoom,
+        expression: expression,
+      ),
       record: record,
     );
   }
@@ -684,6 +780,40 @@ class _PlanConversationState extends State<PlanConversation> {
       case _Stage.askDay:
         final tomorrow = _today.add(const Duration(days: 1));
         final sunday = _today.add(Duration(days: 7 - _today.weekday));
+        if (_state.lateToday) {
+          return _choices(recommended: 'day-tomorrow', [
+            ('day-tomorrow', 'Mañana · ${_weekday(tomorrow)}', Icons.wb_twilight_rounded, () => _route(task.copyWith(scheduledDate: tomorrow))),
+            if (!task.isEvent)
+              (
+                'day-week',
+                'Esta semana · hasta el domingo',
+                Icons.date_range_rounded,
+                () => _placements(task, _daysBetween(tomorrow, sunday.isAfter(tomorrow) ? sunday : tomorrow.add(const Duration(days: 6)))),
+              ),
+            (
+              'day-pick',
+              'Elegir día',
+              Icons.calendar_month_rounded,
+              () async {
+                final picked = await showDateDialog(context, initial: tomorrow, first: _today);
+                if (picked?.date != null && mounted) _route(task.copyWith(scheduledDate: picked!.date));
+              },
+            ),
+            (
+              'day-today-anyway',
+              'Hacerlo hoy de todos modos',
+              Icons.nightlight_round,
+              () => _go(
+                _state.copyWith(
+                  stage: _Stage.notAdvised,
+                  message: 'No te lo recomiendo',
+                  detail: 'Dormir bien es lo que te da energía mañana. Si lo haces hoy, mañana empezarás con menos.',
+                  expression: LeafExpression.worried,
+                ),
+              ),
+            ),
+          ]);
+        }
         return _choices([
           ('day-today', 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
           ('day-tomorrow', 'Mañana · ${_weekday(tomorrow)}', Icons.wb_twilight_rounded, () => _route(task.copyWith(scheduledDate: tomorrow))),
@@ -793,7 +923,11 @@ class _PlanConversationState extends State<PlanConversation> {
         final options = _state.placements;
         final selected = _state.selected;
         if (options.isEmpty) {
-          return _choices([('placements-other-day', 'Otro día', Icons.calendar_month_rounded, () => _askDay(task.withoutSchedule()))]);
+          return _choices([
+            if (_state.noRoom case final day?)
+              ('placements-date-only', 'Dejarla ese día sin hora', Icons.event_available_rounded, () => _save(task.withoutSchedule().copyWith(scheduledDate: day), dateOnly: true)),
+            ('placements-other-day', 'Otro día', Icons.calendar_month_rounded, () => _askDay(task.withoutSchedule())),
+          ]);
         }
         final best = options.reduce((a, b) => a.score >= b.score ? a : b);
         return Column(
@@ -863,6 +997,14 @@ class _PlanConversationState extends State<PlanConversation> {
               ),
             ],
             const SizedBox(height: 6),
+            if (_state.noRoom case final day?)
+              Center(
+                child: TextButton(
+                  key: const ValueKey('placements-date-only'),
+                  onPressed: _saving ? null : () => _save(task.withoutSchedule().copyWith(scheduledDate: day), dateOnly: true),
+                  child: Text('Dejarla ese día sin hora', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 14)),
+                ),
+              ),
             Center(
               child: TextButton(key: const ValueKey('placements-other-day'), onPressed: () => _askDay(task.withoutSchedule()), child: const Text('Prefiero otro día')),
             ),
@@ -1025,6 +1167,30 @@ class _PlanConversationState extends State<PlanConversation> {
                 textAlign: TextAlign.center,
                 style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
               ),
+          ],
+        );
+      case _Stage.notAdvised:
+        final tomorrow = _today.add(const Duration(days: 1));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: PrimaryButton.green(
+                key: const ValueKey('late-tomorrow'),
+                icon: Icons.wb_twilight_rounded,
+                label: 'Mejor mañana',
+                onPressed: () => _route(task.copyWith(scheduledDate: tomorrow)),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: TextButton(
+                key: const ValueKey('late-anyway'),
+                onPressed: _saving ? null : () => _save(task.withoutSchedule().copyWith(scheduledDate: _today), dateOnly: true),
+                child: Text('Hacerlo igual', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 14)),
+              ),
+            ),
           ],
         );
       case _Stage.pickMove:
