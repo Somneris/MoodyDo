@@ -50,21 +50,6 @@ const List<CompletionFace> kCompletionFaces = [
   ('feeling-tired', TaskEnergyFeedback.tired, 1, Icons.sentiment_dissatisfied_rounded, AppColors.flame, 'Más o menos'),
 ];
 
-/// Tiempo real que se puede elegir: «No sé», de 5 en 5 hasta la hora, de 15
-/// en 15 hasta las 2 h y luego por horas hasta las 15 h.
-const List<int?> kActualMinutes = [
-  null, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, //
-  60, 75, 90, 105, 120, 150, 180, //
-  240, 300, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900,
-];
-
-String actualMinutesLabel(int? minutes) {
-  if (minutes == null) return 'No sé';
-  if (minutes < 60) return '$minutes min';
-  final rest = minutes % 60;
-  return rest == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h $rest min';
-}
-
 /// Una carita grande que flota (sube y baja como respirando). La elegida
 /// crece y brilla.
 class FloatingFace extends StatefulWidget {

@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../algorithm/energy_curve.dart';
 import '../models/daily_log.dart';
 import '../models/task.dart';
 import '../services/haptics.dart';
@@ -21,7 +22,6 @@ import '../services/time_format.dart';
 import '../state/app_controller.dart';
 import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
-import '../widgets/daily_check_in.dart' show kWakeFaces;
 import '../widgets/input_bar.dart' show kFloatingBarClearance;
 import '../widgets/light_stage.dart';
 import '../widgets/moody_orb.dart';
@@ -51,6 +51,16 @@ String greetingFor(DateTime now, String? name) {
   final who = name?.trim() ?? '';
   return who.isEmpty ? part : '$part, $who';
 }
+
+
+/// R1 · Las caritas de «¿Qué tal dormiste?»: fijan la energía de partida.
+const kWakeFaces = [
+  ('wake-great', DailyMood.great, EnergyCurve.morningGreat, Icons.sentiment_very_satisfied_rounded, AppColors.electricBlue, 'Superbién'),
+  ('wake-normal', DailyMood.neutral, EnergyCurve.morningNormal, Icons.sentiment_satisfied_rounded, AppColors.leafDeep, 'Normal'),
+  ('wake-tired', DailyMood.tired, EnergyCurve.morningTired, Icons.bedtime_rounded, kWakeTired, 'Cansado'),
+];
+
+const kWakeTired = Color(0xFFC9752E);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
