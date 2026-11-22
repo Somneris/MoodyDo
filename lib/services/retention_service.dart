@@ -1,4 +1,4 @@
-// Qué hace: Decide qué registros individuales ya cumplieron los 30 días de
+// Qué hace: Decide qué registros individuales ya cumplieron los 60 días de
 //   conservación y qué debe recordar la racha de ellos.
 // Usado por: screens/category_detail_screen.dart, state/app_controller.dart
 // Depende de: models/daily_log.dart, models/task.dart
@@ -11,7 +11,7 @@ class RetentionService {
   const RetentionService({this.days = keptDays});
 
   /// Días que se conservan los registros individuales.
-  static const keptDays = 30;
+  static const keptDays = 60;
 
   /// Días de actividad que se recuerdan para la racha.
   static const maxArchivedDays = 800;

@@ -1,7 +1,8 @@
 // Qué hace: La energía del día con reglas fijas: empieza según «¿Cómo amaneciste?»,
 //   baja hasta 5 % a la hora de dormir (a la mitad en modo Focus), resta el gasto
 //   de lo completado y suma los descansos.
-// Usado por: algorithm/algorithm_topics.dart, algorithm/slot_scorer.dart,
+// Usado por: algorithm/algorithm_topics.dart, algorithm/pillar_scorer.dart,
+//   algorithm/placement_advisor.dart, algorithm/slot_scorer.dart,
 //   screens/flows.dart, state/app_controller.dart, widgets/completion_dialog.dart,
 //   widgets/daily_check_in.dart, widgets/energy_ring.dart,
 //   widgets/moody_dialogs.dart

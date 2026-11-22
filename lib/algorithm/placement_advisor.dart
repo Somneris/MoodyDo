@@ -3,7 +3,8 @@
 //   jornada y antes o después de qué; la hora la elige la persona.
 // Usado por: state/app_controller.dart, widgets/plan_conversation.dart
 // Depende de: algorithm/available_slot_generator.dart,
-//   algorithm/category_memory.dart, algorithm/plan_explainer.dart,
+//   algorithm/category_memory.dart, algorithm/energy_curve.dart,
+//   algorithm/pillar_scorer.dart, algorithm/plan_explainer.dart,
 //   algorithm/slot_scorer.dart, models/energy_state.dart, models/task.dart,
 //   models/user_profile.dart, services/time_format.dart
 // Notas: Dart puro. Puntúa huecos libres por jornada, no inicios de 15 en 15
@@ -11,23 +12,16 @@
 import 'available_slot_generator.dart';
 import 'category_memory.dart';
 import 'plan_explainer.dart';
+import 'energy_curve.dart';
+import 'pillar_scorer.dart';
 import 'slot_scorer.dart';
+
+export 'pillar_scorer.dart' show DayPart, PillarPoints, PillarScore, formatScore, kRecommendGap;
 import '../models/energy_state.dart';
 import '../models/task.dart';
 import '../models/user_profile.dart';
 import '../services/time_format.dart';
 
-/// Jornadas del día. Se ajustan a las horas despierto de cada persona.
-enum DayPart {
-  morning('Mañana', 'en la mañana'),
-  afternoon('Tarde', 'en la tarde'),
-  night('Noche', 'en la noche');
-
-  const DayPart(this.label, this.phrase);
-
-  final String label;
-  final String phrase;
-}
 
 /// Una jornada concreta de un día: de dónde a dónde (ya recortada a «ahora»).
 class DayPartWindow {
@@ -51,6 +45,7 @@ class Placement {
     required this.part,
     required this.gap,
     required this.explanation,
+    required this.pillars,
     this.before,
     this.after,
   });
@@ -62,7 +57,15 @@ class Placement {
   final Task? after;
   final SlotExplanation explanation;
 
-  double get score => explanation.score;
+  /// La nota de 0 a 10, pilar por pilar.
+  final PillarScore pillars;
+
+  /// La nota de 0 a 10 con un decimal.
+  double get score => pillars.total;
+
+  /// Hora que Moody sugiere dentro del hueco: el inicio, o justo antes de lo
+  /// que viene después si lo de antes es exigente.
+  DateTime suggestedStart(int minutes) => gap.start;
 
   /// «antes de Gimnasio», «entre Clase y Gimnasio», «después de Clase» o
   /// «con la jornada libre».
@@ -93,7 +96,15 @@ class TimeCheck {
     this.after,
     this.explanation,
     this.better,
+    this.pillars,
+    this.best,
   });
+
+  /// La nota de 0 a 10 de esta hora, pilar por pilar.
+  final PillarScore? pillars;
+
+  /// El mejor lugar de ese día, para comparar («tu hora 5,2 · la mía 8,1»).
+  final Placement? best;
 
   final DateTime start;
   final DateTime end;
@@ -145,8 +156,11 @@ class PlacementAdvisor {
   /// Tamaño con que se busca un hueco para una tarea sin duración.
   static const nominalMinutes = 30;
 
-  /// Diferencia de puntaje a partir de la cual se recomienda otra opción.
-  static const recommendGap = PlanExplainer.noticeableGap;
+  /// Diferencia de nota (de 0 a 10) a partir de la cual se recomienda otra
+  /// opción: 1 punto.
+  static const recommendGap = kRecommendGap;
+
+  final PillarScorer pillarScorer = const PillarScorer();
 
   /// Horas despierto de un día, en minutos.
   static (int, int) awake(UserProfile profile) {
@@ -195,12 +209,16 @@ class PlacementAdvisor {
     DayPart? part,
     EnergyState? energyState,
     int limit = 3,
+    DayPart? requested,
+    double todayStart = 100,
+    double todaySpent = 0,
   }) {
     final sized = _sized(task, profile).withoutSchedule();
     final minutes = sized.durationMinutes!;
-    final others = agenda.where((other) => other.id != task.id && other.isActive && !other.isNote).toList();
+    final all = agenda.toList();
+    final others = all.where((other) => other.id != task.id && other.isActive && !other.isNote).toList();
     final free = slotGenerator.generate(task: sized, profile: profile, agenda: others, now: now);
-    final candidates = <Placement>[];
+    final gaps = <(DateTime, DayPart, AvailableSlot)>[];
     for (final day in days) {
       for (final window in dayParts(day, profile, now)) {
         if (part != null && window.part != part) continue;
@@ -208,11 +226,21 @@ class PlacementAdvisor {
           final start = slot.start.isAfter(window.start) ? slot.start : window.start;
           final end = slot.end.isBefore(window.end) ? slot.end : window.end;
           if (end.difference(start).inMinutes < minutes || end.difference(start).inMinutes < minimumGapMinutes) continue;
-          candidates.add(_placement(sized, day, window.part, AvailableSlot(start: start, end: end), others, profile, now, energyState, minutes));
+          gaps.add((day, window.part, AvailableSlot(start: start, end: end)));
         }
       }
     }
-    candidates.sort((a, b) => b.score.compareTo(a.score));
+    final earliest = gaps.isEmpty ? null : gaps.map((g) => g.$3.start).reduce((a, b) => a.isBefore(b) ? a : b);
+    final candidates = [
+      for (final (day, windowPart, gap) in gaps)
+        _placement(sized, day, windowPart, gap, others, profile, now, energyState, minutes,
+            history: all, earliest: earliest, requested: requested ?? part, todayStart: todayStart, todaySpent: todaySpent),
+    ];
+    // Mayor nota primero; si empatan, la más temprana.
+    candidates.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.gap.start.compareTo(b.gap.start);
+    });
     final multiDay = days.length > 1;
     final picked = <Placement>[];
     for (final candidate in candidates) {
@@ -224,7 +252,43 @@ class PlacementAdvisor {
     return picked;
   }
 
-  Placement _placement(Task task, DateTime day, DayPart part, AvailableSlot gap, List<Task> others, UserProfile profile, DateTime now, EnergyState? energyState, int minutes) {
+  /// Lo que ya se habrá gastado ese día antes de [start]: lo real de hoy y el
+  /// gasto base de lo planificado que termina antes.
+  double _spentBefore(DateTime start, List<Task> others, DateTime now, double todaySpent) {
+    final day = DateTime(start.year, start.month, start.day);
+    final today = DateTime(now.year, now.month, now.day);
+    var spent = day == today ? todaySpent : 0.0;
+    for (final other in others) {
+      final s = other.scheduledStart;
+      final e = other.scheduledEnd;
+      if (s == null || e == null || other.allDay || !_sameDay(s, day) || e.isAfter(start)) continue;
+      if (day == today && !e.isAfter(now)) continue;
+      spent += EnergyCurve.baseSpend(other);
+    }
+    return spent;
+  }
+
+  PillarScore _pillars(Task task, DateTime start, DateTime end, List<Task> others, UserProfile profile, DateTime now,
+      {required List<Task> history, DateTime? earliest, DayPart? requested, double todayStart = 100, double todaySpent = 0}) {
+    final today = DateTime(now.year, now.month, now.day);
+    final isToday = DateTime(start.year, start.month, start.day) == today;
+    return pillarScorer.score(
+      task: task,
+      start: start,
+      end: end,
+      now: now,
+      profile: profile,
+      agenda: others,
+      history: history,
+      earliest: earliest,
+      requested: requested,
+      startEnergy: isToday ? todayStart : 100,
+      spentBefore: _spentBefore(start, others, now, todaySpent),
+    );
+  }
+
+  Placement _placement(Task task, DateTime day, DayPart part, AvailableSlot gap, List<Task> others, UserProfile profile, DateTime now, EnergyState? energyState, int minutes,
+      {required List<Task> history, DateTime? earliest, DayPart? requested, double todayStart = 100, double todaySpent = 0}) {
     // Se evalúa en el centro del hueco: así cuenta la energía de ese momento.
     final room = gap.availableMinutes - minutes;
     final start = gap.start.add(Duration(minutes: room ~/ 2 ~/ 5 * 5));
@@ -242,7 +306,9 @@ class PlacementAdvisor {
         if (after == null || other.scheduledStart!.isBefore(after.scheduledStart!)) after = other;
       }
     }
-    return Placement(day: DateTime(day.year, day.month, day.day), part: part, gap: gap, before: before, after: after, explanation: explanation);
+    final pillars = _pillars(task, gap.start, gap.start.add(Duration(minutes: minutes)), others, profile, now,
+        history: history, earliest: earliest, requested: requested, todayStart: todayStart, todaySpent: todaySpent);
+    return Placement(day: DateTime(day.year, day.month, day.day), part: part, gap: gap, before: before, after: after, explanation: explanation, pillars: pillars);
   }
 
   /// Revisa un horario concreto: qué se cruza, si es sueño o rutina, qué hay
@@ -255,6 +321,8 @@ class PlacementAdvisor {
     required UserProfile profile,
     required DateTime now,
     EnergyState? energyState,
+    double todayStart = 100,
+    double todaySpent = 0,
   }) {
     final sized = _sized(task, profile);
     final minutes = sized.durationMinutes!;
@@ -275,12 +343,17 @@ class PlacementAdvisor {
     final scoring = sized.withoutSchedule().copyWith(preferredStartAt: start);
     final breakdown = scorer.score(task: scoring, slot: slot, profile: profile, agenda: others, now: now, energyState: energyState);
     final explanation = explainer.explain(task: scoring, slot: slot, breakdown: breakdown, agenda: others, profile: profile, now: now, requested: start);
+    final all = agenda.toList();
+    final pillars = _pillars(scoring, start, end, others, profile, now, history: all, todayStart: todayStart, todaySpent: todaySpent);
     Placement? better;
-    if (task.importance == 3 && !task.isEvent) {
+    Placement? best;
+    if (!task.isEvent) {
       final day = DateTime(start.year, start.month, start.day);
-      final options = placementsFor(task: task, days: [day], agenda: agenda, profile: profile, now: now, energyState: energyState, limit: 1);
-      if (options.isNotEmpty && options.first.score - breakdown.score >= recommendGap && !(start.isAfter(options.first.gap.start) && start.isBefore(options.first.gap.end))) {
-        better = options.first;
+      final options = placementsFor(task: task, days: [day], agenda: agenda, profile: profile, now: now, energyState: energyState, limit: 1, todayStart: todayStart, todaySpent: todaySpent);
+      if (options.isNotEmpty) best = options.first;
+      // Se recomienda otra hora solo si es al menos 1 punto mejor.
+      if (best != null && best.score - pillars.total >= recommendGap && !(!start.isBefore(best.gap.start) && start.isBefore(best.gap.end))) {
+        better = best;
       }
     }
     return TimeCheck(
@@ -293,6 +366,8 @@ class PlacementAdvisor {
       after: explanation.after,
       explanation: explanation,
       better: better,
+      pillars: pillars,
+      best: best,
     );
   }
 

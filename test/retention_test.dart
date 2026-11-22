@@ -1,4 +1,4 @@
-// Cubre: la retención de 30 días: qué se borra, qué nunca se borra y que las
+// Cubre: la retención de 60 días: qué se borra, qué nunca se borra y que las
 // métricas y la racha sobreviven al borrado de los registros individuales.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algorithm/category_memory.dart';
@@ -16,7 +16,7 @@ import 'support/memory_storage.dart';
 
 void main() {
   final now = DateTime(2026, 11, 9, 8);
-  final old = now.subtract(const Duration(days: 31));
+  final old = now.subtract(const Duration(days: 61));
   final recent = now.subtract(const Duration(days: 5));
   const service = RetentionService();
 
@@ -32,7 +32,7 @@ void main() {
   );
 
   group('selección', () {
-    test('elige completadas y canceladas de más de 30 días', () {
+    test('elige completadas y canceladas de más de 60 días', () {
       final cancelled = Task(id: 'c', title: 'c', resolution: TaskResolution.cancelled, resolvedAt: old, statsRecorded: true);
       expect(service.expired([done('a', old), cancelled], now).map((t) => t.id), ['a', 'c']);
     });
@@ -85,7 +85,7 @@ void main() {
       final app = build();
       await app.load();
 
-      expect(app.taskById('viejo'), isNull, reason: 'superó los 30 días');
+      expect(app.taskById('viejo'), isNull, reason: 'superó los 60 días');
       expect(app.taskById('reciente'), isNotNull);
       expect(app.taskById('activa'), isNotNull);
       final persisted = await TaskRepository(storage: storage, clock: () => clock).loadTasks();
@@ -98,14 +98,14 @@ void main() {
     });
 
     test('la racha no pierde los días borrados', () async {
-      final days = [for (var i = 1; i <= 35; i++) now.subtract(Duration(days: i))];
+      final days = [for (var i = 1; i <= 65; i++) now.subtract(Duration(days: i))];
       await seed([for (var i = 0; i < days.length; i++) done('d$i', days[i], recorded: false)]);
       final before = build();
       await before.load();
-      expect(before.tasks.length, lessThan(35), reason: 'se borraron los más antiguos');
-      expect(before.streak.currentStreak, 35);
-      expect(before.streak.bestStreak, 35);
-      expect(before.streak.completedTasks, 35);
+      expect(before.tasks.length, lessThan(65), reason: 'se borraron los más antiguos');
+      expect(before.streak.currentStreak, 65);
+      expect(before.streak.bestStreak, 65);
+      expect(before.streak.completedTasks, 65);
     });
 
     test('se ejecuta una vez al día y no duplica lo archivado', () async {

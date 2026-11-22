@@ -20,7 +20,7 @@ MoodyDo usa un **sistema de recomendación heurístico de puntuación ponderada 
 | **Sistema de recomendación** | Propone hasta tres horarios y la persona elige. Nunca mueve ni agenda nada por su cuenta. |
 | **Heurístico** | Busca una solución buena, rápida y razonable, no la óptima teórica. Organizar una semana es un problema combinatorio, y además la «mejor» agenda depende de preferencias que cambian de un día para otro. |
 | **Restricciones duras** | Primero descarta lo imposible: horas de sueño, rutinas, otros compromisos, el pasado, después de la fecha límite. Lo que no cabe no se ofrece, por bueno que parezca. |
-| **Puntuación ponderada (multicriterio)** | Cada horario posible recibe una nota de 0 a 100 que combina siete criterios con pesos distintos. |
+| **Puntuación ponderada (multicriterio)** | Cada hueco posible recibe una nota de 0 a 10: cada pilar da puntos fijos según una tabla (sección 3.4). |
 | **Aprendizaje estadístico acotado** | Recuerda promedios y conteos por categoría: cuánto tarda de verdad, cuánto se reprograma, en qué franjas cumple. No entrena un modelo ni usa servicios externos. |
 | **Determinista y explicable** | Con los mismos datos da siempre la misma respuesta, y cada recomendación se puede justificar con sus datos. |
 
@@ -149,39 +149,58 @@ En los eventos sí hace falta saber a qué hora terminan.
 - Si la persona lo confirma, se respeta y queda registrado.
 - Si ocurre 3 o más veces en 30 días, el Perfil sugiere revisar el horario de sueño o la rutina. Si pasa tanto, quizá ese horario ya no es real.
 
-### 3.4 Puntuación: cuál hueco es mejor
+### 3.4 Puntuación: la nota de 0 a 10 por pilares
 
-**Qué hace.** Cada hueco recibe una nota de 0 a 100. Primero se calculan los siete criterios por separado, cada uno de 0 a 100. Luego se combinan según su importancia relativa:
+**Qué hace.** Cada hueco libre recibe una **nota de 0 a 10 con un decimal**. Cada pilar da **puntos fijos según una tabla**, así que cada valor está definido de antemano y la nota se puede explicar suma por suma. El pilar 1 no suma: filtra lo que no cabe.
 
-| Criterio | Importancia relativa | Qué mide |
-| --- | ---: | --- |
-| Prioridad | 22 % | Si la tarea es alta, media o baja. |
-| Energía | 18 % | Si la energía proyectada a esa hora alcanza para lo que cuesta la tarea. |
-| Urgencia | 18 % | Cuán cerca está la fecha límite (se mira una semana adelante). |
-| Hora deseada | 14 % | Cuán cerca está de la hora que pidió. Si no pidió ninguna, lo importante y urgente tiende a ir antes. |
-| Satisfacción | 10 % | Si la disfruta, le es neutral o le cuesta. |
-| Preferencias | 10 % | Sus franjas productivas y el historial de cumplimiento en cada franja. |
-| Equilibrio entre categorías | 8 % | Si esa categoría recibe menos o más tiempo del que la persona quiere darle. |
+**Qué se puntúa.** Un **hueco libre**: un día, una jornada y el espacio libre que hay en ella (por ejemplo, «el martes en la tarde, de 3:00 a 5:30»). Si una jornada tiene dos huecos, cada uno lleva su nota. Cuando la persona da una hora exacta, se calcula la nota de esa hora.
 
-**Por qué esos pesos.**
+| # | Pilar | Máx. | Cómo da los puntos |
+| --- | --- | ---: | --- |
+| 1 | Disponibilidad (sueño, rutinas, agenda, lo que ya pasó) | filtro | Cabe o no cabe. No suma. |
+| 2 | Importancia: qué tan pronto | 1,5 | **Alta:** primer hueco posible 1,5; hoy 1,2; al día siguiente 0,9; después 0,5. **Media:** hoy o mañana 1,0; después 0,6. **Baja:** 0,75 en todas. |
+| 3 | Fecha límite | 1,0 | Sin límite: 0,5 en todas. Con límite: dos días antes o más 1,0; el día anterior 0,6; el mismo día 0,3. |
+| 4 | Jornada que pidió | 1,5 | Coincide 1,5; otra jornada 0; no pidió ninguna 0,75 en todas. |
+| 5 | Energía y franjas productivas | 3,0 | Energía que le quedaría tras el gasto esperado. **Alta**, 70 % o más: 2,0. **Buena**, 50–69 %: 1,5. **Media**, 35–49 %: 1,0. **Baja**, 15–34 %: 0,5. **Muy baja**, menos de 15 %: 0. Suma 1,0 si cae en una franja productiva. |
+| 6 | No juntar lo exigente | 1,0 | Nada exigente justo antes ni justo después: 1,0. Justo después de algo exigente: 0,5. Entre dos cosas exigentes: 0,25. Es exigente lo que tiene un gasto esperado de 8 % o más. |
+| 7 | Carga del día | 0,75 | Liviano, 2 actividades o menos: 0,75. Normal, 3 o 4: 0,45. Ocupado, 5 o más o 6 h: 0,15. |
+| 8 | Historial en esa jornada | 0,75 | Cumple el 70 % o más: 0,75. Entre 40 % y 69 %: 0,45. Menos de 40 %: 0,15. Con menos de 5 registros: 0,4 en todas. |
+| 9 | Variedad del día (desempate) | 0,5 | Ese día no hay otra actividad de la misma categoría: 0,5. Ya hay una: 0,25. |
+| | **Total** | **10** | |
 
-- **Prioridad, energía y urgencia suman el 58 %.** Son las tres variables que el anteproyecto pone en el centro: importancia, estado de la persona y tiempo.
-- **La hora deseada pesa bastante** porque cuando alguien pide «a las 9» lo normal es respetarlo.
-- **El equilibrio entre categorías es el más liviano.** Es una aspiración, no una obligación, y nunca debe ganarle a un vencimiento.
+**Cómo se usa la nota.**
 
-**Ejemplo del equilibrio entre categorías.** Laura quiere dedicar el 40 % de su tiempo al estudio. En las últimas dos semanas solo le dedicó el 30 %. Ese criterio sube para las tareas de Estudio: le faltan 10 puntos, así que las favorece un poco. Si ya estuviera en 50 %, las frenaría un poco.
+- **La recomendada** es la de mayor nota. Una opción es «posible» si está a menos de 1 punto y «menos conveniente» si está a 1 punto o más.
+- **Otra jornada u otra hora** se recomiendan solo si son al menos 1 punto mejores.
+- **Si dos empatan,** gana la más temprana.
 
-**Por qué los puntajes se parecían.** Antes se puntuaban inicios de 15 en 15 minutos, y dos horarios cercanos salían casi iguales (uno o dos puntos de diferencia). No era un error de cálculo, sino del diseño:
+**Por qué esos valores.** El orden sigue al anteproyecto. El título nombra prioridades, energía, satisfacción y tiempo. El alcance (§4.1) fija como factores determinantes la prioridad, la duración, la energía y la disponibilidad. Los pesos se agrupan en cinco niveles:
 
-- **Prioridad, satisfacción y urgencia** son de la tarea, no del horario. La urgencia se mide desde *ahora*. Valen lo mismo en todos los horarios y suman la mitad del peso.
-- **La energía** quedaba neutra si no se había elegido la de la tarea.
-- **Lo único que cambiaba** entre las 9:00 y las 9:15 era la hora deseada, las preferencias y, poco, el equilibrio.
+| Nivel | Pilares | Puntos | Por qué |
+| --- | --- | --- | --- |
+| 1 | Energía y franjas | 3,0 (30 %) | Es lo que el proyecto quiere probar (§4.1: «si la incorporación de variables subjetivas como el nivel de energía produce mejoras»). El anteproyecto cita que una tarea exigente en un horario de fatiga dura más y sale peor [5]. Además, es lo único que cambia a lo largo del día, así que es lo que más distingue un hueco de otro. |
+| 2 | Importancia y jornada pedida | 1,5 cada uno (15 %) | La prioridad es un factor determinante (§4.1) y la jornada es la intención de la persona. Juntas pesan lo mismo que la energía: la intención gana a una diferencia pequeña de energía, pero no a una grande. |
+| 3 | Fecha límite y no juntar lo exigente | 1,0 cada uno (10 %) | La fecha límite casi siempre ya limitó los días; aquí solo afina. No juntar lo exigente evita la fatiga [5]. |
+| 4 | Carga del día e historial | 0,75 cada uno (7,5 %) | Afinan entre opciones parecidas. El historial necesita datos y no debe mandar mientras son pocos. |
+| 5 | Variedad del día | 0,5 (5 %) | Solo desempata. |
 
-**Cómo se resolvió.**
+**Dentro de cada pilar** hay tres reglas:
 
-- Ahora se comparan **ventanas**: un hueco libre de una jornada (por ejemplo, «el martes en la tarde, de 3:00 a 5:30»), puntuado en su punto medio y con lo que hay alrededor. Dos ventanas sí se diferencian.
-- La energía compara la energía que habrá en esa ventana con lo que suele gastar esa categoría (ver 3.7), así que nunca queda neutra.
-- Al explicar, los criterios que valen igual en todas las opciones se agrupan en una línea («Prioridad, satisfacción y urgencia: iguales en todas las opciones»). Solo se detallan los que sí distinguen.
+- **Escalones fijos que bajan.** El mejor caso da el máximo y cada escalón da menos.
+- **Cuando el pilar no aplica, da la mitad del máximo en todas las opciones.** Así no premia ni castiga por falta de datos y no decide.
+- **La importancia baja no tiene escalones,** porque no tiene prisa.
+
+**¿Por qué la satisfacción no es un pilar propio?** Porque es la misma en todos los huecos de una tarea: sumarla aparte daría los mismos puntos a todos y no ayudaría a elegir. Entra por el pilar que más pesa, la energía: lo que aburre (satisfacción 1 o 2) gasta 1,5 veces más, lo neutral (3) 1,25 veces y lo que se disfruta, lo normal. Una tarea aburrida necesita un hueco con más energía, y Moody la manda a las mejores horas. Además, la carita al completar es la satisfacción percibida, que el anteproyecto pide medir (§4.1).
+
+**¿Lo fácil primero o lo exigente primero?** No hay una regla que sirva para todos:
+
+- **Está respaldado** que rendimos mejor en lo exigente durante nuestras horas de más energía, que cambian de persona a persona (el «efecto de sincronía»). Eso lo hace el pilar 5.
+- **También** que encadenar cosas exigentes cansa [5]. Eso lo hace el pilar 6.
+- **Está dividido** si conviene empezar por lo fácil. Da impulso, pero escoger siempre lo fácil primero baja el rendimiento a largo plazo.
+
+Por eso Moody no impone ninguno de los dos órdenes ni lo pregunta.
+
+**Dónde está.** En `lib/algorithm/pillar_scorer.dart`. `PlacementAdvisor` ordena con esta nota los lugares que propone y la usa para comparar una hora elegida con el mejor lugar del día. El puntaje anterior de 0 a 100 (`SlotScorer`) se sigue usando solo para redactar las explicaciones con datos (antes y después, energía, franjas).
 
 ### 3.5 La conversación: recomendar dónde, no una hora exacta
 
@@ -189,20 +208,13 @@ En los eventos sí hace falta saber a qué hora terminan.
 
 **Las jornadas** se ajustan a las horas despierta de cada persona: la mañana va desde que se levanta hasta las 12:00, la tarde de 12:00 a 6:00 p. m. y la noche desde las 6:00 p. m. hasta la hora de dormir.
 
-#### El orden de los pilares (y por qué)
+#### El orden de los pilares
 
-| # | Pilar | Por qué va en ese lugar |
-| --- | --- | --- |
-| 1 | **Disponibilidad** (sueño, rutinas, agenda, lo que ya pasó) | Lo imposible se descarta antes de opinar. Es lo primero que hace una secretaria: mirar la agenda. |
-| 2 | **Importancia** | Decide qué tan pronto conviene hacerla y si puede adelantarse a otras. |
-| 3 | **Fecha y si se puede mover** (antes o después del día pedido) | Define en qué días buscar. |
-| 4 | **Jornada que pide la persona** | Es su intención: se respeta primero y solo se sugiere otra con una razón clara. |
-| 5 | **Franjas productivas y energía** | Ajusta la jornada pedida con lo que la persona declaró y con su energía. |
-| 6 | **Lo que hay antes y después** | Decide la posición: «antes del Gimnasio», «después de la Clase». Lo importante o disfrutable va antes de lo pesado. |
-| 7 | **Carga del día y del siguiente, fecha límite** | Desempata entre días: mejor un día liviano, o adelantarse si mañana está lleno. |
-| 8 | **Historial** (cumplimiento por franja, reprogramaciones) | Afina con lo que de verdad pasó. Va al final porque necesita datos acumulados. |
+Los pilares, su orden, sus puntos y por qué pesan lo que pesan están en la sección 3.4. En la conversación se usan así:
 
-La satisfacción y el equilibrio entre categorías siguen en el puntaje con poco peso: desempatan.
+- **Disponibilidad** decide qué huecos existen.
+- **La fecha** y si se puede mover definen en qué días buscar.
+- **La nota de 0 a 10** ordena los huecos y decide cuál va recomendado.
 
 #### Los eventos (tienen inicio y fin)
 
@@ -225,7 +237,7 @@ Al crear un evento, la barra ya exige el día, el inicio y el fin (o «todo el d
    - Sí: revisa esa hora (paso 5).
    - No, y es hoy o mañana: pregunta la jornada (paso 3).
    - No, y es un día más lejano: pregunta si se puede mover (paso 4).
-3. **«¿En qué jornada?»** Solo ofrece las que quedan: a las 3:00 p. m., «ahora–6:00 p. m. (tarde)» y «noche». Luego dice qué huecos hay («En la tarde tienes libre de 3:00 a 5:30, antes del Gimnasio») y, si otra jornada es claramente mejor (10 puntos o más), lo dice con su porqué. La persona marca la hora con la rueda o elige «Sin hora».
+3. **«¿En qué jornada?»** Solo ofrece las que quedan: a las 3:00 p. m., «ahora–6:00 p. m. (tarde)» y «noche». Luego dice qué huecos hay («En la tarde tienes libre de 3:00 a 5:30, antes del Gimnasio») y, si otra jornada es claramente mejor (1 punto o más de los 10), lo dice con su porqué. La persona marca la hora con la rueda o elige «Sin hora».
 4. **Día lejano:** «¿Se puede hacer antes del martes?» con tres respuestas: **solo ese día**, **antes o ese día**, **ese día o después**. Con margen, busca en esos días y muestra hasta tres ubicaciones en un mini calendario de la semana; la recomendada brilla.
 5. **Con día y hora:** si está libre, lo dice con sus vecinos. Si es importante y la hora es mala (poca energía, después de algo exigente, fuera de sus franjas), recomienda otra jornada; la persona decide.
 
@@ -264,7 +276,7 @@ Cada opción lleva una explicación hecha de **hechos**. Cada hecho sale de un d
 
 - **El resumen** de cada opción toma los dos hechos más fuertes a favor. Por ejemplo: «Es tu franja productiva y el día siguiente ya está cargado».
 - **Las demás opciones** dicen en qué se diferencian de la recomendada, en lugar de repetir lo mismo. Por ejemplo: «A favor: antes no tienes nada. En contra: ese día ya está cargado».
-- **Comparar con la mejor:** si otra jornada tiene 10 puntos o más que la elegida, se dice con datos. La persona siempre puede quedarse con la suya; solo queda informada.
+- **Comparar con la mejor:** si otra jornada tiene 1 punto o más que la elegida (de 10), se dice con datos. La persona siempre puede quedarse con la suya; solo queda informada.
 - **El porqué** de cada ubicación muestra sus hechos y solo los criterios que la distinguen; los que valen igual en todas se agrupan en una línea.
 
 #### 3.5.2 Elegir otro día en el calendario
@@ -281,7 +293,7 @@ Cuando la persona elige un día, MoodyDo:
 
 Cada actividad guarda si su horario lo **recomendó MoodyDo**, con la razón que se dio en ese momento, o si lo **eligió la persona**.
 
-En el detalle de algo elegido a mano, si hoy el asesor ve un horario con al menos 10 puntos más, lo muestra: «Si yo lo hubiera elegido, te propondría…», con su porqué. No cambia nada; solo informa.
+En el detalle de algo elegido a mano, si hoy el asesor ve un horario con al menos 1 punto más (de 10), lo muestra: «Si yo lo hubiera elegido, te propondría…», con su porqué. No cambia nada; solo informa.
 
 ### 3.6 Memoria por categoría: lo que aprende
 
@@ -392,7 +404,7 @@ Describe sin juzgar ni afirmar causas, y **nunca cambia el perfil sola**.
 
 ### 3.10 Limpieza de datos antiguos (retención)
 
-**Qué hace.** Una vez al día borra las actividades completadas o canceladas de más de 30 días, solo si ya quedaron en la memoria.
+**Qué hace.** Una vez al día borra las actividades completadas o canceladas de más de 60 días, solo si ya quedaron en la memoria. Son 60 y no 30 porque Progreso compara los últimos 30 días con los 30 anteriores.
 
 **Qué nunca borra:**
 
@@ -721,7 +733,7 @@ flowchart TD
     NE["«No encuentro espacio en esos días»"]
     OT(["Otro día · vuelve a T0"])
     MC["Hasta 3 ubicaciones en el mini calendario<br/>la mejor brilla<br/>un día: todas de ese día<br/>varios días: nunca dos de la misma jornada"]
-    REC{"¿Pidió jornada y otra<br/>es 10 puntos o más mejor?"}
+    REC{"¿Pidió jornada y otra<br/>es 1 punto o más mejor?"}
     AV["«Aunque te recomendaría la noche…»<br/>y la muestra también"]
     TOCA{"Toca una: ve su porqué<br/>los criterios iguales van en una línea"}
     HORA{"«¿A qué hora?»<br/>rueda dentro del hueco"}
@@ -763,7 +775,7 @@ flowchart TD
     L{"¿Viene de una<br/>ubicación propuesta?"}
     G1(["Se guarda sin volver a preguntar<br/>«Lo recomendó MoodyDo»"])
     LB["«Está libre» con lo de antes y después"]
-    IMP{"¿Tarea de importancia alta y otra<br/>jornada 10 puntos o más mejor ese día?"}
+    IMP{"¿Otra hora de ese día<br/>es 1 punto o más mejor?"}
     G2(["Se guarda<br/>«Lo elegiste tú»"])
     CON{"«Es importante:<br/>te recomendaría la mañana…»"}
     T2(["T2 con ese día"])

@@ -277,14 +277,14 @@ class _PlanConversationState extends State<PlanConversation> {
 
   void _placements(Task task, List<DateTime> days, {DayPart? part, bool record = true, String? intro}) {
     final controller = _controller;
-    final options = _withoutCurrent(_advisor.placementsFor(task: task, days: days, part: part, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState));
+    final options = _withoutCurrent(_advisor.placementsFor(task: task, days: days, part: part, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState, todayStart: controller.morningEnergy, todaySpent: controller.spentToday));
     if (options.isNotEmpty) _sawPlacements = true;
     String message;
     LeafExpression expression = LeafExpression.happy;
     var shown = options;
     if (part != null && days.length == 1) {
       // Dijo una jornada: se respeta, pero si otra es claramente mejor, se dice.
-      final all = _advisor.placementsFor(task: task, days: days, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState, limit: 3);
+      final all = _advisor.placementsFor(task: task, days: days, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState, limit: 3, todayStart: controller.morningEnergy, todaySpent: controller.spentToday, requested: part);
       final best = all.isEmpty ? null : all.first;
       if (options.isEmpty) {
         expression = LeafExpression.worried;
@@ -333,13 +333,14 @@ class _PlanConversationState extends State<PlanConversation> {
             before: widget.task,
             after: option.after,
             explanation: option.explanation,
+            pillars: option.pillars,
           ),
     ];
   }
 
   void _check(Task task, {bool record = true, bool fromPlacement = false}) {
     final controller = _controller;
-    final check = _advisor.checkTime(task: task, start: task.scheduledStart!, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState);
+    final check = _advisor.checkTime(task: task, start: task.scheduledStart!, agenda: controller.tasks, profile: controller.profile, now: _now, energyState: controller.energyState, todayStart: controller.morningEnergy, todaySpent: controller.spentToday);
     // Desde una ubicación propuesta y libre, se guarda sin volver a preguntar.
     if (fromPlacement && check.free) {
       _save(task, check: check, fromPlacement: true);
