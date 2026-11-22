@@ -1127,6 +1127,36 @@ void main() {
       expect(event.scheduledStart, DateTime(2026, 10, 19, 18));
       expect(event.durationMinutes, 5 * 60);
     });
+
+    testWidgets('moving the other activity recommends a place first and confirms both changes together', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      final meeting = await harness.addScheduled(title: 'Reunión', hour: 19, flexibility: TaskSchedulingFlexibility.reprogrammable);
+      await _pumpApp(tester, harness);
+
+      await tester.tap(_mainField());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pick-event')));
+      await tester.pumpAndSettle();
+      await _type(tester, 'Trabajar hoy de 6 a 11');
+      await _fillRequired(tester, category: 'Trabajo');
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      await _tapKey(tester, 'conflict-move');
+      expect(find.text('¿Cuál quieres mover?'), findsOneWidget);
+      await _tapKey(tester, 'move-${meeting.id}');
+      expect(find.byKey(const ValueKey('move-best')), findsOneWidget, reason: 'la recomendación de Moody va primero');
+      await _tapKey(tester, 'move-best');
+      await _tapKey(tester, 'time-apply');
+      expect(find.byKey(const ValueKey('confirm-both')), findsOneWidget, reason: 'los dos cambios se confirman juntos');
+      expect((await harness.tasks.loadTasks()).length, 1, reason: 'nada se guarda antes de confirmar');
+      await _tapKey(tester, 'confirm-both');
+      final tasks = await harness.tasks.loadTasks();
+      final moved = tasks.firstWhere((t) => t.id == meeting.id);
+      final work = tasks.firstWhere((t) => t.title != 'Reunión');
+      expect(moved.scheduledStart, isNot(DateTime(2026, 10, 19, 19)));
+      expect(work.scheduledStart, DateTime(2026, 10, 19, 18));
+    });
   });
 
   group('completar', () {
