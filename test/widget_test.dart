@@ -2291,6 +2291,8 @@ void main() {
       await _pumpApp(tester, harness);
       expect(find.text('Hoy no tienes nada planificado'), findsOneWidget);
       expect(find.text('Mañana tienes 1 actividad.'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('home-see')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home-see')));
       await tester.pumpAndSettle();
       expect(find.text('Martes 20'), findsOneWidget);
