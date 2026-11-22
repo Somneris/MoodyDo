@@ -5,7 +5,7 @@
 //   screens/notes_screen.dart, services/haptics.dart, services/time_format.dart,
 //   state/app_controller.dart, state/device_preferences.dart, theme/app_theme.dart,
 //   widgets/daily_check_in.dart, widgets/input_bar.dart, widgets/light_stage.dart,
-//   widgets/moody_orb.dart, paquete provider
+//   widgets/moody_orb.dart, widgets/ui_kit.dart, paquete provider
 // Notas: El texto grande sigue un orden de prioridad fijo y cambia con una rueda.
 //   Los avisos van anclados abajo, cerca del pulgar.
 import 'dart:async';

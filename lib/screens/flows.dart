@@ -7,9 +7,10 @@
 // Depende de: algorithm/energy_curve.dart, algorithm/plan_advisor.dart,
 //   models/task.dart, motion/fly_to_target.dart, services/haptics.dart,
 //   services/sound_service.dart, services/time_format.dart,
-//   state/app_controller.dart, widgets/completion_dialog.dart,
-//   widgets/energy_ring.dart, widgets/moody_dialogs.dart,
-//   widgets/plan_conversation.dart, widgets/sheets.dart, widgets/task_sheets.dart,
+//   state/app_controller.dart, theme/app_theme.dart,
+//   widgets/completion_dialog.dart, widgets/energy_ring.dart,
+//   widgets/moody_dialogs.dart, widgets/plan_conversation.dart,
+//   widgets/session_scaffold.dart, widgets/sheets.dart, widgets/task_sheets.dart,
 //   widgets/ui_kit.dart, paquete provider
 // Notas: Coordina diálogos y mensajes; las reglas viven en AppController y en el
 //   algoritmo.
@@ -30,8 +31,10 @@ import '../widgets/completion_dialog.dart';
 import '../widgets/energy_ring.dart' show flySpendTo;
 import '../widgets/moody_dialogs.dart';
 import '../widgets/plan_conversation.dart';
+import '../widgets/session_scaffold.dart';
 import '../widgets/sheets.dart';
 import '../widgets/task_sheets.dart';
+import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart' show TaskLabels;
 
 /// Flujos de interacción reutilizados por varias pantallas. Coordinan hojas,
@@ -315,7 +318,24 @@ class AppFlows {
         await reschedule(context, current);
       case TaskDetailAction.plan:
         await plan(context, current.copyWith(isNote: false));
+      case TaskDetailAction.notAttended:
+        await notAttended(context, current);
     }
+  }
+
+  /// «No asistí»: una sola pregunta de un toque. «Se canceló» no cuenta;
+  /// «No pude ir» y «Lo olvidé» cuentan como planificado y no hecho.
+  static Future<void> notAttended(BuildContext context, Task task) async {
+    final controller = _controller(context);
+    final answer = await Navigator.of(context).push<OverdueAnswer>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => MissedEventSession(task: task),
+      ),
+    );
+    if (answer == null || !context.mounted) return;
+    final result = await controller.resolveOverdue(task, answer);
+    if (context.mounted) showResult(context, result);
   }
 
   /// Guarda las ediciones del panel. Un cambio de horario pasa por el algoritmo;
@@ -334,5 +354,60 @@ class AppFlows {
     if (!context.mounted) return null;
     showResult(context, result);
     return result.ok ? controller.taskById(edited.id) ?? edited : null;
+  }
+}
+
+/// EV5: ¿qué pasó con el evento al que no asististe?
+class MissedEventSession extends StatelessWidget {
+  const MissedEventSession({super.key, required this.task});
+
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final start = task.scheduledStart;
+    final end = task.scheduledEnd;
+    final when = start == null
+        ? null
+        : '${TaskLabels.day(start)} ${TimeFormat.clock(start)}${end == null ? '' : '–${TimeFormat.clock(end)}'}';
+    Widget option(String key, String label, String detail, OverdueAnswer answer) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: moody.stroke)),
+        child: InkWell(
+          key: ValueKey(key),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Haptics.selection();
+            Navigator.pop(context, answer);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15))),
+                Text(detail, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return SessionScaffold(
+      eyebrow: when,
+      message: '¿Qué pasó con «${task.title}»?',
+      confirmClose: false,
+      work: task,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          option('missed-cancelled', 'Se canceló', 'no cuenta', OverdueAnswer.cancelled),
+          option('missed-cant', 'No pude ir', 'no realizado', OverdueAnswer.notDone),
+          option('missed-forgot', 'Lo olvidé', 'no realizado', OverdueAnswer.notDone),
+        ],
+      ),
+    );
   }
 }

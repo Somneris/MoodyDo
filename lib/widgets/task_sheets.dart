@@ -5,7 +5,7 @@
 // Depende de: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
 //   models/task.dart, services/time_format.dart, theme/app_theme.dart,
 //   widgets/field_circles.dart, widgets/moody_badge.dart, widgets/plan_cards.dart,
-//   widgets/sheets.dart, widgets/task_fields.dart, widgets/ui_kit.dart
+//   widgets/task_fields.dart, widgets/ui_kit.dart
 // Notas: Con cambios aparecen Guardar y Deshacer cambios; devuelve la acción a
 //   flows.dart.
 import 'package:flutter/material.dart';
@@ -18,11 +18,10 @@ import '../theme/app_theme.dart';
 import 'field_circles.dart';
 import 'moody_badge.dart';
 import 'plan_cards.dart';
-import 'sheets.dart';
 import 'task_fields.dart';
 import 'ui_kit.dart';
 
-enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete }
+enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete, notAttended }
 
 /// Resultado del panel de detalles: la acción y la tarea con las ediciones.
 class TaskDetailResult {
@@ -143,206 +142,243 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           : null,
     };
     final kindLabel = task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea');
-    final idle = !_confirmDelete && !edited;
-    return SheetScaffold(
-      title: '',
-      subtitle: status,
-      // Eliminar es un icono en la esquina, junto a la X.
-      headerActions: [
-        if (!_confirmDelete)
-          IconButton(
-            key: const ValueKey('detail-delete'),
-            tooltip: 'Eliminar',
-            onPressed: () => setState(() => _confirmDelete = true),
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+    final now = widget.now ?? DateTime.now();
+    final end = task.scheduledEnd;
+    final passed = task.isActive && task.isEvent && end != null && !end.isAfter(now);
+    final origin = task.isNote || task.scheduledStart == null ? null : (task.generatedByAlgorithm ? 'Lo recomendó Moody' : 'Lo elegiste tú');
+    Widget link(String label, VoidCallback onTap, {Key? key, Color? color}) => TextButton(
+      key: key,
+      onPressed: onTap,
+      child: Text(label, style: AppText.pill.copyWith(color: color ?? moody.textSecondary, fontSize: 14)),
+    );
+    final List<Widget> actions;
+    if (_confirmDelete) {
+      actions = [
+        Text(
+          '¿Eliminar «${widget.task.title}»? Esta acción no se puede deshacer.',
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: AppColors.red),
+        ),
+        const SizedBox(height: 10),
+        _SheetButton(
+          label: 'Eliminar definitivamente',
+          color: AppColors.red,
+          onTap: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, widget.task)),
+        ),
+        link('Conservar', () => setState(() => _confirmDelete = false)),
+      ];
+    } else if (edited) {
+      actions = [
+        _SheetButton(key: const ValueKey('detail-save'), label: 'Guardar', solid: true, onTap: () => _finish(TaskDetailAction.save)),
+        link('Deshacer cambios', _undo, key: const ValueKey('detail-undo')),
+      ];
+    } else if (task.isNote) {
+      actions = [
+        _SheetButton(key: const ValueKey('detail-plan'), label: 'Planificar', solid: true, onTap: () => _finish(TaskDetailAction.plan)),
+        Tooltip(message: 'Eliminar', child: link('Eliminar', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
+      ];
+    } else if (task.isClosed) {
+      actions = [
+        _SheetButton(key: const ValueKey('detail-reopen'), label: 'Reabrir', onTap: () => _finish(TaskDetailAction.reopen)),
+        if (task.resolution == TaskResolution.notDone)
+          _SheetButton(key: const ValueKey('detail-reschedule'), label: 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
+        Tooltip(message: 'Eliminar', child: link('Eliminar', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
+      ];
+    } else if (passed) {
+      // Un evento que ya pasó: Asistí, No asistí o Eliminar (nunca ocurrió).
+      actions = [
+        Row(
+          children: [
+            Expanded(child: _SheetButton(key: const ValueKey('detail-complete'), label: 'Asistí', accent: AppColors.leafDeep, onTap: () => _finish(TaskDetailAction.complete))),
+            const SizedBox(width: 8),
+            Expanded(child: _SheetButton(key: const ValueKey('detail-not-attended'), label: 'No asistí', onTap: () => _finish(TaskDetailAction.notAttended))),
+          ],
+        ),
+        Tooltip(message: 'Eliminar', child: link('Eliminar: nunca ocurrió', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
+      ];
+    } else {
+      actions = [
+        if (!task.isEvent || task.scheduledStart == null || !task.scheduledStart!.isAfter(now))
+          _SheetButton(
+            key: const ValueKey('detail-complete'),
+            label: task.isEvent ? 'Asistí' : 'Completar',
+            solid: true,
+            onTap: () => _finish(TaskDetailAction.complete),
           ),
-      ],
-      // La acción principal arriba y a todo el ancho; reprogramar debajo.
-      verticalActions: idle,
-      actions: _confirmDelete
-          ? [
-              TextButton(onPressed: () => setState(() => _confirmDelete = false), child: const Text('Conservar')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.red),
-                onPressed: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, widget.task)),
-                child: const Text('Eliminar definitivamente'),
-              ),
-            ]
-          : edited
-          // Con cambios: guardarlos o volver a como estaba.
-          ? [
-              TextButton.icon(
-                key: const ValueKey('detail-undo'),
-                onPressed: _undo,
-                icon: const Icon(Icons.undo_rounded, size: 18),
-                label: const Text('Deshacer cambios'),
-              ),
-              FilledButton(
-                key: const ValueKey('detail-save'),
-                onPressed: () => _finish(TaskDetailAction.save),
-                child: const Text('Guardar'),
-              ),
-            ]
-          : [
-              if (task.isNote)
-                PrimaryButton(
-                  key: const ValueKey('detail-plan'),
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'Planificar',
-                  onPressed: () => _finish(TaskDetailAction.plan),
-                )
-              else ...[
-                if (task.isClosed)
-                  FilledButton.icon(
-                    key: const ValueKey('detail-reopen'),
-                    onPressed: () => _finish(TaskDetailAction.reopen),
-                    icon: const Icon(Icons.undo_rounded, size: 18),
-                    label: const Text('Reabrir'),
-                  )
-                else
-                  PrimaryButton.green(
-                    key: const ValueKey('detail-complete'),
-                    icon: task.isEvent ? Icons.event_available_rounded : Icons.check_rounded,
-                    label: task.isEvent ? 'Asistí' : 'Completar',
-                    onPressed: () => _finish(TaskDetailAction.complete),
+        _SheetButton(key: const ValueKey('detail-reschedule'), label: 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
+        Tooltip(message: 'Eliminar', child: link('Eliminar', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
+      ];
+    }
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.justCreated)
+                Center(
+                  child: Container(
+                    key: const ValueKey('detail-created'),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: AppSurfaces.tonal(AppColors.leaf, radius: 14, alpha: 0.14),
+                    child: Text(_createdSummary(task), style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700)),
                   ),
-                if (task.isActive || task.resolution == TaskResolution.notDone)
-                  OutlinedButton.icon(
-                    key: const ValueKey('detail-reschedule'),
-                    onPressed: () => _finish(TaskDetailAction.reschedule),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: const Text('Reprogramar'),
-                  ),
-              ],
-            ],
-      children: [
-        if (widget.justCreated)
-          Center(
-            child: Container(
-              key: const ValueKey('detail-created'),
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: AppSurfaces.tonal(AppColors.leaf, radius: 14, alpha: 0.14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+                ),
+              // El tipo y quién lo eligió, en pequeño.
+              Row(
+                key: const ValueKey('detail-kind'),
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: AppColors.leafDeep, size: 16),
-                  const SizedBox(width: 6),
+                  Icon(task.isNote ? Icons.sticky_note_2_rounded : (task.isEvent ? Icons.calendar_today_rounded : Icons.check_rounded), size: 14, color: kindColor),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      _createdSummary(task),
-                      style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
+                      [kindLabel, ?origin, ?status].join(' · '),
+                      style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 12),
                     ),
                   ),
                 ],
               ),
-            ),
+              TextField(
+                key: const ValueKey('detail-title'),
+                controller: _title,
+                onChanged: (_) => setState(() {}),
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: null,
+                style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 21),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Título',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  prefixIcon: const SizedBox(width: 22),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 22),
+                  suffixIcon: Icon(Icons.edit_rounded, key: const ValueKey('detail-title-edit'), size: 16, color: moody.textMuted),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 22),
+                ),
+              ),
+              // La hora justo debajo del título.
+              if (_whenLine(task, now) != null)
+                Text(
+                  _whenLine(task, now)!,
+                  key: const ValueKey('detail-when'),
+                  textAlign: TextAlign.center,
+                  style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              const SizedBox(height: 10),
+              // Los iconos de las variables en una fila (se tocan para editar).
+              if (!task.isNote || _error != null) ...[
+                FieldCircles(
+                  key: const ValueKey('detail-fields'),
+                  whenAsIcon: true,
+                  task: _draft,
+                  now: widget.now,
+                  categories: widget.categories,
+                  durationUnknown: _durationUnknown,
+                  onDurationUnknown: (value) => setState(() => _durationUnknown = value),
+                  missing: _error == null ? const {} : {?_missingGroup(task)},
+                  onChanged: (field, updated) => setState(() {
+                    _draft = applyTaskField(_draft, updated, field);
+                    if (field == TaskField.time) _draft = applyTaskField(_draft, updated, TaskField.date);
+                    _error = null;
+                  }),
+                ),
+                const SizedBox(height: 6),
+              ],
+              TextField(
+                controller: _description,
+                onChanged: (_) => setState(() {}),
+                minLines: 1,
+                maxLines: 3,
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.sentences,
+                style: AppText.body.copyWith(color: moody.textPrimary),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Añade una descripción',
+                  hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                ),
+              ),
+              if (!task.isNote && task.scheduledStart != null && !task.generatedByAlgorithm && widget.better != null) ...[
+                const SizedBox(height: 6),
+                _Origin(task: widget.task, better: widget.better, now: widget.now),
+              ],
+              if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    if (task.energyFeedback != null) 'energía: ${TaskLabels.feedback(task.energyFeedback!).toLowerCase()}',
+                    if (task.actualDurationMinutes != null) '${task.actualDurationMinutes} min reales',
+                    if (task.actualSatisfaction != null) 'satisfacción ${task.actualSatisfaction}/5',
+                  ].join(' · '),
+                  textAlign: TextAlign.center,
+                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                ),
+              ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
+                ),
+              const SizedBox(height: 12),
+              for (final action in actions) Padding(padding: const EdgeInsets.only(bottom: 6), child: action),
+            ],
           ),
-        if (_confirmDelete)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              '¿Eliminar "${widget.task.title}"? Esta acción no se puede deshacer.',
-              textAlign: TextAlign.center,
-              style: AppText.body.copyWith(color: AppColors.red),
-            ),
-          ),
-        Row(
-          key: const ValueKey('detail-kind'),
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(task.isNote ? Icons.sticky_note_2_rounded : (task.isEvent ? Icons.event_rounded : Icons.check_circle_outline_rounded), size: 15, color: kindColor),
-            const SizedBox(width: 4),
-            Text(kindLabel, style: AppText.caption.copyWith(color: kindColor, fontWeight: FontWeight.w800, fontSize: 12)),
-          ],
         ),
-        TextField(
-          key: const ValueKey('detail-title'),
-          controller: _title,
-          onChanged: (_) => setState(() {}),
-          textAlign: TextAlign.center,
-          textCapitalization: TextCapitalization.sentences,
-          maxLines: null,
-          style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 20),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Título',
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            // El lápiz dice que el título se edita; el hueco de la izquierda
-            // lo mantiene centrado.
-            prefixIcon: const SizedBox(width: 22),
-            prefixIconConstraints: const BoxConstraints(minWidth: 22),
-            suffixIcon: Icon(Icons.edit_rounded, key: const ValueKey('detail-title-edit'), size: 16, color: moody.textMuted),
-            suffixIconConstraints: const BoxConstraints(minWidth: 22),
-          ),
+      ),
+    );
+  }
+
+  /// «Ayer, 18:00–19:00», «Mar 25, 10:00–11:00», «Hoy, sin hora».
+  String? _whenLine(Task task, DateTime now) {
+    final start = task.scheduledStart;
+    final date = task.scheduledDate ?? start;
+    if (date == null) return task.isNote ? null : 'Sin fecha';
+    final day = TaskLabels.day(date, today: now);
+    if (start == null || task.allDay) return task.allDay ? '$day, todo el día' : '$day, sin hora';
+    final end = task.scheduledEnd;
+    return task.hasKnownDuration && end != null ? '$day, ${TimeFormat.clock(start)}–${TimeFormat.clock(end)}' : '$day, ${TimeFormat.clock(start)}';
+  }
+}
+
+/// Un botón de la hoja: principal (negro), con acento o secundario.
+class _SheetButton extends StatelessWidget {
+  const _SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.accent, this.color});
+
+  final String label;
+  final VoidCallback onTap;
+  final bool solid;
+  final Color? accent;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final background = color ?? (solid ? moody.textPrimary : moody.surfaceSunken);
+    final foreground = color != null || solid ? (color != null ? Colors.white : moody.background) : moody.textPrimary;
+    return Material(
+      color: background,
+      shape: StadiumBorder(side: accent == null ? BorderSide.none : BorderSide(color: accent!, width: 1.6)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: foreground, fontSize: 15)),
         ),
-        const SizedBox(height: 10),
-        if (!task.isNote || _error != null) ...[
-          FieldCircles(
-            key: const ValueKey('detail-fields'),
-            task: _draft,
-            now: widget.now,
-            categories: widget.categories,
-            durationUnknown: _durationUnknown,
-            onDurationUnknown: (value) => setState(() => _durationUnknown = value),
-            missing: _error == null ? const {} : {?_missingGroup(task)},
-            onChanged: (field, updated) => setState(() {
-              _draft = applyTaskField(_draft, updated, field);
-              if (field == TaskField.time) _draft = applyTaskField(_draft, updated, TaskField.date);
-              _error = null;
-            }),
-          ),
-          const SizedBox(height: 10),
-        ],
-        TextField(
-          controller: _description,
-          onChanged: (_) => setState(() {}),
-          minLines: 1,
-          maxLines: 3,
-          textAlign: TextAlign.center,
-          textCapitalization: TextCapitalization.sentences,
-          style: AppText.body.copyWith(color: moody.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Añade una descripción',
-            hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-          ),
-        ),
-        if (!task.isNote && task.scheduledStart != null) ...[
-          const SizedBox(height: 8),
-          _Origin(task: widget.task, better: widget.better, now: widget.now),
-        ],
-        if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            [
-              if (task.lastAttemptOutcome != null)
-                switch (task.lastAttemptOutcome!) {
-                  TaskAttemptOutcome.completed => task.isEvent ? 'Asististe' : 'Completada',
-                  TaskAttemptOutcome.postponed => 'Pospuesta',
-                  TaskAttemptOutcome.interrupted => 'Interrumpida',
-                },
-              if (task.energyFeedback != null) 'energía: ${TaskLabels.feedback(task.energyFeedback!).toLowerCase()}',
-              if (task.actualDurationMinutes != null) '${task.actualDurationMinutes} min reales',
-              if (task.actualSatisfaction != null) 'satisfacción ${task.actualSatisfaction}/5',
-            ].join(' · '),
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textSecondary),
-          ),
-        ],
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-          ),
-      ],
+      ),
     );
   }
 }
@@ -426,8 +462,11 @@ Future<TaskDetailResult?> showTaskDetail(
   List<String> categories = const [],
   bool justCreated = false,
   PlanOption? better,
-}) => showMoodyDialog<TaskDetailResult>(
-  context,
-  maxWidth: 480,
+}) => showModalBottomSheet<TaskDetailResult>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: context.moody.background,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
   builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better),
 );

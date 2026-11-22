@@ -1,7 +1,7 @@
 // Qué hace: Una sesión con Moody a pantalla completa: arriba ‹, la esfera y ✕ (que
 //   pide confirmar), la pregunta sobre la franja de color, el contenido y, al
 //   fondo, la tarjeta de la actividad que se está trabajando.
-// Usado por: widgets/plan_conversation.dart
+// Usado por: screens/flows.dart, widgets/plan_conversation.dart
 // Depende de: models/task.dart, services/haptics.dart, services/time_format.dart,
 //   theme/app_theme.dart, widgets/light_stage.dart, widgets/moody_orb.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart

@@ -34,12 +34,16 @@ class FieldCircles extends StatefulWidget {
     this.onDurationUnknown,
     this.missing = const {},
     this.onClearWhen,
+    this.whenAsIcon = false,
   });
 
   final Task task;
 
   /// La X de la píldora de fecha y hora: borra el valor y lo escrito.
   final VoidCallback? onClearWhen;
+
+  /// La fecha y hora solo como icono (cuando ya se lee en otra parte).
+  final bool whenAsIcon;
   final void Function(TaskField field, Task updated) onChanged;
   final List<String> categories;
   final DateTime? now;
@@ -178,7 +182,7 @@ class _FieldCirclesState extends State<FieldCircles> {
         icon: Icons.schedule_rounded,
         tooltip: 'Fecha y hora',
         value: _whenLabel,
-        showText: true,
+        showText: !widget.whenAsIcon,
         color: AppColors.electricBlue,
         open: _open == _Circle.when,
         missing: whenMissing,

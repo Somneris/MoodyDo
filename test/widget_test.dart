@@ -447,7 +447,7 @@ void main() {
 
       await _openTodayTask(tester, 'Escribir informe');
       expect(visible(tester), isFalse);
-      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.tapAt(const Offset(195, 60)); // fuera de la hoja
       await tester.pumpAndSettle();
       expect(visible(tester), isFalse);
     });
@@ -980,8 +980,8 @@ void main() {
       expect(find.byKey(const ValueKey('detail-created')), findsOneWidget);
       expect(find.byType(TaskDetailPanel), findsOneWidget);
       expect(find.byKey(const ValueKey('detail-go-calendar')), findsNothing, reason: 'basta con la X');
-      expect(find.text('Lo recomendó MoodyDo'), findsOneWidget, reason: 'dice quién eligió el horario');
-      await tester.tap(find.byTooltip('Cerrar'));
+      expect(find.textContaining('Lo recomendó Moody'), findsOneWidget, reason: 'dice quién eligió el horario');
+      await tester.tapAt(const Offset(195, 60)); // fuera de la hoja
       await tester.pumpAndSettle();
       expect(find.byType(TaskDetailPanel), findsNothing);
     });
@@ -1199,7 +1199,7 @@ void main() {
     });
 
     testWidgets('an event is marked as attended, not as a completed task', (tester) async {
-      final harness = _Harness();
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 16, 30);
       await harness.ready();
       await harness.tasks.addTask(Task(
         id: null,
@@ -1221,7 +1221,55 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue);
       await tester.tap(find.textContaining('Reunión', findRichText: true).first);
       await tester.pumpAndSettle();
-      expect(find.text('Asististe'), findsWidgets);
+      expect(find.textContaining('Asististe'), findsWidgets);
+    });
+
+    testWidgets('a past event offers Asistí, No asistí and delete; «No asistí» asks what happened', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 16, 30);
+      await harness.ready();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Reunión',
+        type: TaskType.event,
+        category: 'Trabajo',
+        importance: 2,
+        satisfaction: 3,
+        durationMinutes: 60,
+        scheduledDate: DateTime(2026, 10, 19),
+        scheduledHour: 15,
+        scheduledMinute: 0,
+      ));
+      await _pumpApp(tester, harness);
+      await _openTodayTask(tester, 'Reunión');
+      expect(find.byKey(const ValueKey('detail-complete')), findsOneWidget);
+      expect(find.text('Eliminar: nunca ocurrió'), findsOneWidget);
+      await _tapKey(tester, 'detail-not-attended');
+      expect(find.text('¿Qué pasó con «Reunión»?'), findsOneWidget);
+      await _tapKey(tester, 'missed-cancelled');
+      final task = (await harness.tasks.loadTasks()).single;
+      expect(task.resolution, TaskResolution.cancelled, reason: '«Se canceló» no cuenta en tu contra');
+    });
+
+    testWidgets('a future event offers only Reprogramar and Eliminar', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.tasks.addTask(Task(
+        id: null,
+        title: 'Reunión',
+        type: TaskType.event,
+        category: 'Trabajo',
+        importance: 2,
+        satisfaction: 3,
+        durationMinutes: 60,
+        scheduledDate: DateTime(2026, 10, 19),
+        scheduledHour: 15,
+        scheduledMinute: 0,
+      ));
+      await _pumpApp(tester, harness);
+      await _openTodayTask(tester, 'Reunión');
+      expect(find.byKey(const ValueKey('detail-complete')), findsNothing);
+      expect(find.byKey(const ValueKey('detail-reschedule')), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail-when')), findsOneWidget, reason: 'la hora va bajo el título');
     });
 
     testWidgets('silenced sounds do not play', (tester) async {

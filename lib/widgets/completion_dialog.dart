@@ -2,8 +2,7 @@
 //   (empieza en «No sé») y «Terminada» con el gasto en palabras.
 // Usado por: screens/flows.dart, widgets/daily_check_in.dart
 // Depende de: algorithm/energy_curve.dart, models/task.dart, motion/motion.dart,
-//   services/haptics.dart, theme/app_theme.dart, widgets/moody_leaf.dart,
-//   widgets/sheets.dart
+//   services/haptics.dart, theme/app_theme.dart
 // Notas: La carita es la satisfacción real y multiplica el gasto; con «No sé» el
 //   tiempo no se registra.
 import 'dart:math' as math;

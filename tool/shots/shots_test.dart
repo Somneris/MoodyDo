@@ -166,6 +166,12 @@ void main() {
     await tester.tap(block);
     await tester.pumpAndSettle();
     await shot(tester, '13-detalle');
+    await tester.tap(find.byKey(const ValueKey('detail-not-attended')));
+    await shot(tester, '13b-no-asisti');
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(block);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('detail-complete')));
     await tester.pump(const Duration(milliseconds: 600));
     await shot(tester, '14-completar');
