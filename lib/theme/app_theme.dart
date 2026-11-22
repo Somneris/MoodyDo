@@ -19,9 +19,10 @@
 //   widgets/moody_dialogs.dart, widgets/moody_leaf.dart,
 //   widgets/notifications_panel.dart, widgets/plan_cards.dart,
 //   widgets/plan_conversation.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/session_scaffold.dart,
-//   widgets/sheets.dart, widgets/sync_section.dart, widgets/task_fields.dart,
-//   widgets/task_sheets.dart, widgets/ui_kit.dart, widgets/why_sheet.dart
+//   widgets/progress_parts.dart, widgets/routine_editor.dart,
+//   widgets/session_scaffold.dart, widgets/sheets.dart, widgets/sync_section.dart,
+//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart,
+//   widgets/why_sheet.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/material.dart';
 

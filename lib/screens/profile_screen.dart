@@ -1,8 +1,8 @@
-// Qué hace: Perfil centrado: avatar con su botón de sincronizar, nombre, correo y
-//   estado pequeño; tres indicadores que flotan (la racha activa brilla como una
-//   llama), «Moody dice» con lo más fuerte del algoritmo, recomendaciones en
-//   frases, las gráficas plegadas en «Ver detalles» y preferencias.
-// Usado por: screens/shell_screen.dart
+// Qué hace: Progreso: el triángulo de indicadores (calidad arriba; racha y
+//   cumplimiento de la semana o de 30 días abajo), lo que conviene mejorar, los
+//   logros, las gráficas plegadas y las preferencias. La cuenta va en «Cuenta y
+//   ajustes».
+// Usado por: screens/settings_screen.dart, screens/shell_screen.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/category_rules.dart,
 //   algorithm/insights.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
@@ -12,11 +12,11 @@
 //   state/app_controller.dart, state/session_controller.dart,
 //   sync/sync_service.dart, theme/app_theme.dart, widgets/activity_list_sheet.dart,
 //   widgets/category_share_editor.dart, widgets/moody_badge.dart,
-//   widgets/moody_leaf.dart, widgets/preference_editors.dart,
+//   widgets/preference_editors.dart, widgets/progress_parts.dart,
 //   widgets/routine_editor.dart, widgets/sync_section.dart,
 //   widgets/task_fields.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Cada indicador abre su página completa con las actividades que lo
-//   justifican; lo del algoritmo lleva la insignia «Moody».
+//   justifican.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,9 +34,9 @@ import '../sync/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/activity_list_sheet.dart';
 import '../widgets/moody_badge.dart';
-import '../widgets/moody_leaf.dart';
 import '../widgets/category_share_editor.dart';
 import '../widgets/preference_editors.dart';
+import '../widgets/progress_parts.dart';
 import '../widgets/routine_editor.dart';
 import '../widgets/sync_section.dart';
 import '../widgets/task_fields.dart' show formatDuration;
@@ -55,13 +55,32 @@ String _percent(double? rate) => rate == null ? '—' : '${(rate * 100).round()}
 
 /// Perfil: quién eres, cómo vas y lo que configuraste. Cada cifra abre las
 /// actividades que la justifican.
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  /// Últimos 30 días en lugar de esta semana.
+  bool _month = false;
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: controller.now);
+    final insights = const InsightEngine().forProfile(controller.profile, indicators: indicators);
+    final streak = controller.streak;
+    final quality = indicators.quality;
+    final logros = <(IconData, String)>[
+      for (final insight in insights.where((i) => i.good)) (Icons.check_rounded, insight.text),
+      if (streak.currentStreak >= 3) (Icons.local_fire_department_rounded, 'Llevas ${streak.currentStreak} días de racha'),
+      if ((quality.rate ?? 0) >= .85) (Icons.verified_rounded, 'Cumpliste ${quality.onPlan.length} de ${quality.total} como las planeaste'),
+      if ((indicators.weekly.rate ?? 0) >= .7)
+        (Icons.task_alt_rounded, 'Esta semana completaste ${indicators.weekly.completed.length} de ${indicators.weekly.total}'),
+    ];
+    final improve = insights.where((i) => !i.good).toList();
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -71,11 +90,18 @@ class ProfileScreen extends StatelessWidget {
             key: const ValueKey('profile-scroll'),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              const _Header(),
-              const SizedBox(height: 12),
-              _Indicators(indicators: indicators),
-              const SizedBox(height: 14),
-              _MoodySays(indicators: indicators),
+              PeriodChips(month: _month, onChanged: (month) => setState(() => _month = month)),
+              _Indicators(indicators: indicators, month: _month),
+              const SizedBox(height: 18),
+              if (improve.isNotEmpty) FindingsCarousel(key: const ValueKey('moody-says'), findings: improve),
+              if (improve.isEmpty && logros.isEmpty)
+                Text(
+                  'Cuando tenga registros suficientes, te diré algo cierto sobre ti.',
+                  key: const ValueKey('moody-says-text'),
+                  textAlign: TextAlign.center,
+                  style: AppText.body.copyWith(color: context.moody.textSecondary),
+                ),
+              if (logros.isNotEmpty) ...[const SizedBox(height: 14), AchievementsCard(items: logros.take(4).toList(), allGood: improve.isEmpty)],
               const _SectionTitle('Tu rendimiento'),
               _Recommendations(indicators: indicators),
               _Details(indicators: indicators),
@@ -160,8 +186,13 @@ class _Empty extends StatelessWidget {
 // Encabezado
 // -----------------------------------------------------------------------------
 
-class _Header extends StatelessWidget {
-  const _Header();
+/// La cuenta: avatar con sincronizar, nombre, correo y estado. Va en
+/// «Cuenta y ajustes».
+class AccountHeader extends StatelessWidget {
+  const AccountHeader({super.key, this.showSettings = true});
+
+  /// El engranaje que abre los ajustes (no hace falta dentro de ellos).
+  final bool showSettings;
 
   Future<void> _rename(BuildContext context, AppController controller) async {
     final name = await showDialog<String>(
@@ -319,16 +350,17 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
-            right: 0,
-            top: 0,
-            child: IconButton(
-              key: const ValueKey('profile-settings'),
-              tooltip: 'Ajustes',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
-              icon: Icon(Icons.settings_rounded, color: moody.textSecondary),
+          if (showSettings)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: IconButton(
+                key: const ValueKey('profile-settings'),
+                tooltip: 'Ajustes',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+                icon: Icon(Icons.settings_rounded, color: moody.textSecondary),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -369,9 +401,10 @@ class _NameDialogState extends State<_NameDialog> {
 // -----------------------------------------------------------------------------
 
 class _Indicators extends StatelessWidget {
-  const _Indicators({required this.indicators});
+  const _Indicators({required this.indicators, this.month = false});
 
   final ProfileIndicators indicators;
+  final bool month;
 
   void _open(BuildContext context, Task task) => AppFlows.openTask(context, task);
 
@@ -383,149 +416,159 @@ class _Indicators extends StatelessWidget {
     final weekly = indicators.weekly;
     final streak = controller.streak;
     final bestDay = indicators.bestDay;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: _Indicator(
-              key: const ValueKey('indicator-quality'),
-              phase: 0,
-              icon: Icons.verified_rounded,
-              color: AppColors.electricBlue,
-              value: quality.label ?? '—',
-              label: 'Calidad de planificación',
-              detail: quality.total == 0 ? 'Sin datos aún' : '${quality.onPlan.length} de ${quality.total} como se planificó',
-              onTap: () => _page(
-                context,
-                title: 'Calidad de planificación',
-                icon: Icons.verified_rounded,
-                color: AppColors.electricBlue,
-                value: quality.label ?? '—',
-                label: 'Calidad de planificación',
-                explanation: quality.total == 0
-                    ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos.'
-                    : 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
-                collapsed: true,
-                summary: _QualitySummary(quality: quality),
-                onOpen: (task) => _open(context, task),
-                empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
-                sections: [
-                  (
-                    'Según lo planificado',
-                    [
-                      for (final task in quality.onPlan)
-                        ActivityEntry.task(task, detail: 'Completada ${shortMoment(task.completedAt!, today: today).toLowerCase()}'),
-                    ],
-                  ),
-                  ('Reprogramadas', [for (final task in quality.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
-                  (
-                    'No realizadas',
-                    [for (final task in quality.notDone) ActivityEntry.task(task, detail: 'Planificada ${_plannedLabel(task, today)}')],
-                  ),
-                  (
-                    'Eliminadas',
-                    [
-                      for (final record in quality.deleted.reversed)
-                        ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
-                    ],
-                  ),
-                ],
-              ),
+    void openQuality() => _page(
+      context,
+      title: 'Calidad de planificación',
+      icon: Icons.verified_rounded,
+      color: AppColors.electricBlue,
+      value: quality.label ?? '—',
+      label: 'Calidad de planificación',
+      explanation: quality.total == 0
+          ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos.'
+          : 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
+      collapsed: true,
+      summary: _QualitySummary(quality: quality),
+      onOpen: (task) => _open(context, task),
+      empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
+      sections: [
+        (
+          'Según lo planificado',
+          [for (final task in quality.onPlan) ActivityEntry.task(task, detail: 'Completada ${shortMoment(task.completedAt!, today: today).toLowerCase()}')],
+        ),
+        ('Reprogramadas', [for (final task in quality.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
+        ('No realizadas', [for (final task in quality.notDone) ActivityEntry.task(task, detail: 'Planificada ${_plannedLabel(task, today)}')]),
+        (
+          'Eliminadas',
+          [
+            for (final record in quality.deleted.reversed)
+              ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
+          ],
+        ),
+      ],
+    );
+    void openStreak() => _page(
+      context,
+      title: 'Tu racha',
+      icon: Icons.local_fire_department_rounded,
+      color: AppColors.flame,
+      value: '${streak.currentStreak}',
+      label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
+      flame: streak.currentStreak > 0,
+      explanation: 'Días seguidos completando al menos una actividad. Tu mejor racha: ${streak.bestStreak} días.',
+      onOpen: (task) => _open(context, task),
+      empty: 'Completa una actividad para empezar tu racha.',
+      sections: [
+        if (bestDay != null)
+          (
+            'Tu mejor día · ${TaskLabels.day(bestDay, today: today)}',
+            [for (final task in indicators.bestDayTasks) ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}')],
+          ),
+      ],
+      trailing: (pageContext) => TextButton.icon(
+        key: const ValueKey('open-achievements'),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Racha y logros')),
+              body: const StreakScreen(),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Indicator(
-              key: const ValueKey('profile-streak'),
-              phase: 0.33,
-              icon: Icons.local_fire_department_rounded,
-              color: AppColors.flame,
-              flame: streak.currentStreak > 0,
-              dim: streak.currentStreak == 0,
-              value: '${streak.currentStreak}',
-              label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
-              detail: bestDay == null ? 'Sin mejor día aún' : 'Mejor día: ${TaskLabels.day(bestDay, today: today).toLowerCase()}',
-              onTap: () => _page(
-                context,
-                title: 'Tu racha',
-                icon: Icons.local_fire_department_rounded,
-                color: AppColors.flame,
-                value: '${streak.currentStreak}',
-                label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
-                flame: streak.currentStreak > 0,
-                explanation: 'Días seguidos completando al menos una actividad. Tu mejor racha: ${streak.bestStreak} días.',
-                onOpen: (task) => _open(context, task),
-                empty: 'Completa una actividad para empezar tu racha.',
-                sections: [
-                  if (bestDay != null)
-                    (
-                      'Tu mejor día · ${TaskLabels.day(bestDay, today: today)}',
-                      [
-                        for (final task in indicators.bestDayTasks)
-                          ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}'),
-                      ],
+        ),
+        icon: const Icon(Icons.emoji_events_rounded, size: 18),
+        label: const Text('Racha y logros'),
+      ),
+    );
+    void openWeek() => _page(
+      context,
+      title: 'Esta semana',
+      icon: Icons.task_alt_rounded,
+      color: AppColors.leafDeep,
+      value: _percent(weekly.rate),
+      label: 'Cumplimiento semanal',
+      explanation: weekly.total == 0
+          ? 'Aún no hay actividades esta semana.'
+          : 'Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
+      onOpen: (task) => _open(context, task),
+      empty: 'Aún no hay actividades esta semana.',
+      sections: [
+        for (final entry in weekly.byDay.entries)
+          (
+            '${_weekdayNames[entry.key.weekday - 1]} ${entry.key.day}',
+            [for (final task in entry.value) ActivityEntry.task(task, detail: 'Completada a las ${TimeFormat.clock(task.completedAt!)}')],
+          ),
+        ('Pendientes', [for (final task in weekly.pending) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
+      ],
+    );
+    // Últimos 30 días: lo completado de lo planificado.
+    final since = today.subtract(const Duration(days: 30));
+    final planned = controller.tasks
+        .where(
+          (t) =>
+              !t.isNote &&
+              t.scheduledDate != null &&
+              !t.scheduledDate!.isBefore(DateTime(since.year, since.month, since.day)) &&
+              t.scheduledDate!.isBefore(today) &&
+              t.resolution != TaskResolution.cancelled,
+        )
+        .toList();
+    final monthDone = planned.where((t) => t.isCompleted).length;
+    final monthRate = planned.isEmpty ? null : monthDone / planned.length;
+    return Column(
+      children: [
+        MainIndicator(
+          label: quality.label,
+          verdict: quality.total == 0
+              ? const TextSpan(text: 'Pronto podré decirte cómo vas.')
+              : TextSpan(
+                  children: [
+                    const TextSpan(text: 'Cumpliste '),
+                    TextSpan(
+                      text: '${quality.onPlan.length} de ${quality.total}',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
                     ),
-                ],
-                trailing: (pageContext) => TextButton.icon(
-                  key: const ValueKey('open-achievements'),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(title: const Text('Racha y logros')),
-                          body: const StreakScreen(),
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.emoji_events_rounded, size: 18),
-                  label: const Text('Racha y logros'),
+                    const TextSpan(text: ' como las planeaste'),
+                  ],
+                ),
+          onTap: openQuality,
+        ),
+        const SizedBox(height: 14),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SideIndicator(
+                  key: const ValueKey('profile-streak'),
+                  icon: Icons.local_fire_department_rounded,
+                  color: AppColors.flame,
+                  word: '${streak.currentStreak} ${streak.currentStreak == 1 ? 'día' : 'días'}',
+                  detail: streak.bestStreak > streak.currentStreak
+                      ? 'tu mejor: ${streak.bestStreak}'
+                      : (streak.currentStreak > 0 ? '¡tu mejor racha!' : 'completa algo hoy'),
+                  label: 'Racha',
+                  off: streak.currentStreak == 0,
+                  onTap: openStreak,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Indicator(
-              key: const ValueKey('indicator-week'),
-              phase: 0.66,
-              icon: Icons.task_alt_rounded,
-              color: AppColors.leafDeep,
-              value: _percent(weekly.rate),
-              label: 'Cumplimiento semanal',
-              detail: weekly.total == 0 ? 'Sin actividades esta semana' : 'Completaste ${weekly.completed.length} de ${weekly.total}',
-              onTap: () => _page(
-                context,
-                title: 'Esta semana',
-                icon: Icons.task_alt_rounded,
-                color: AppColors.leafDeep,
-                value: _percent(weekly.rate),
-                label: 'Cumplimiento semanal',
-                explanation: weekly.total == 0
-                    ? 'Aún no hay actividades esta semana.'
-                    : 'Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
-                onOpen: (task) => _open(context, task),
-                empty: 'Aún no hay actividades esta semana.',
-                sections: [
-                  for (final entry in weekly.byDay.entries)
-                    (
-                      '${_weekdayNames[entry.key.weekday - 1]} ${entry.key.day}',
-                      [
-                        for (final task in entry.value)
-                          ActivityEntry.task(task, detail: 'Completada a las ${TimeFormat.clock(task.completedAt!)}'),
-                      ],
-                    ),
-                  (
-                    'Pendientes',
-                    [for (final task in weekly.pending) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')],
-                  ),
-                ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: SideIndicator(
+                  key: const ValueKey('indicator-week'),
+                  icon: Icons.calendar_month_rounded,
+                  color: AppColors.electricBlue,
+                  word: rateWord(month ? monthRate : weekly.rate),
+                  detail: month
+                      ? (planned.isEmpty ? 'aún sin datos' : '$monthDone de ${planned.length}')
+                      : (weekly.total == 0 ? 'aún sin datos' : '${weekly.completed.length} de ${weekly.total}'),
+                  label: month ? 'Cumplimiento del mes' : 'Cumplimiento semanal',
+                  off: (month ? monthRate : weekly.rate) == null,
+                  onTap: openWeek,
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -580,64 +623,6 @@ class _QualitySummary extends StatelessWidget {
   }
 }
 
-/// Un indicador sin tarjeta: el icono que flota con su halo, la cifra grande
-/// con brillo y el nombre en mayúsculas de su color. La racha activa brilla
-/// como una llama y es la más grande; apagada queda gris y quieta.
-class _Indicator extends StatelessWidget {
-  const _Indicator({
-    super.key,
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-    required this.detail,
-    required this.onTap,
-    this.flame = false,
-    this.dim = false,
-    this.phase = 0,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-  final String detail;
-  final VoidCallback onTap;
-  final bool flame;
-  final bool dim;
-  final double phase;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final shown = dim ? moody.textMuted : color;
-    return Tooltip(
-      message: detail,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GlowingIcon(icon: icon, color: color, size: flame ? 42 : 30, flame: flame, dim: dim, phase: phase),
-              GlowingNumber(value: value, color: color, fontSize: flame ? 34 : 26, dim: dim),
-              const SizedBox(height: 2),
-              Text(
-                label.toUpperCase(),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: AppText.caption.copyWith(color: shown, fontWeight: FontWeight.w900, fontSize: 10.5, letterSpacing: 0.6, height: 1.15),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Abre la página completa de un indicador.
 void _page(
   BuildContext context, {
@@ -673,58 +658,6 @@ void _page(
     ),
   ),
 );
-
-/// «Moody dice»: lo más fuerte que el algoritmo puede decir de ti, con su dato.
-class _MoodySays extends StatelessWidget {
-  const _MoodySays({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<AppController>();
-    final moody = context.moody;
-    final insights = const InsightEngine().forProfile(controller.profile, indicators: indicators);
-    final top = insights.isEmpty ? null : insights.first;
-    return Container(
-      key: const ValueKey('moody-says'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.electricBlue.withValues(alpha: 0.10), AppColors.leaf.withValues(alpha: 0.10)],
-        ),
-        border: Border.all(color: AppColors.cyan.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const MoodyLeaf(size: 26),
-              const SizedBox(width: 6),
-              Text('MOODY DICE', style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-              const Spacer(),
-              const MoodyBadge(topic: AlgorithmTopic.insights, compact: true),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            top?.text ?? 'Cuando tenga registros suficientes, te diré algo cierto sobre ti.',
-            key: const ValueKey('moody-says-text'),
-            style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 19, height: 1.25),
-          ),
-          if (top != null) ...[
-            const SizedBox(height: 6),
-            Text(top.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5)),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 /// Las gráficas, plegadas bajo «Ver detalles».
 class _Details extends StatefulWidget {
@@ -951,13 +884,8 @@ class _Activity extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final today = context.watch<AppController>().now;
-    void list(String title, String explanation, List<(String, List<ActivityEntry>)> sections) => showActivityList(
-      context,
-      title: title,
-      explanation: explanation,
-      sections: sections,
-      onOpen: (task) => AppFlows.openTask(context, task),
-    );
+    void list(String title, String explanation, List<(String, List<ActivityEntry>)> sections) =>
+        showActivityList(context, title: title, explanation: explanation, sections: sections, onOpen: (task) => AppFlows.openTask(context, task));
     final counts = [
       (
         'count-completed',
@@ -966,13 +894,7 @@ class _Activity extends StatelessWidget {
         indicators.completed.length,
         'Completadas',
         () => list('Completadas', 'Lo que completaste en los últimos 30 días.', [
-          (
-            'Completadas',
-            [
-              for (final task in indicators.completed.reversed)
-                ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
-            ],
-          ),
+          ('Completadas', [for (final task in indicators.completed.reversed) ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today))]),
         ]),
       ),
       (
@@ -1065,26 +987,19 @@ class _Activity extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                         onTap: indicators.byWeekday[day]!.isEmpty
                             ? null
-                            : () => list(
-                                _weekdayNames[day - 1],
-                                'Lo que completaste los ${_weekdayNames[day - 1].toLowerCase()} de los últimos 30 días.',
-                                [
-                                  (
-                                    'Completadas',
-                                    [
-                                      for (final task in indicators.byWeekday[day]!)
-                                        ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                            : () => list(_weekdayNames[day - 1], 'Lo que completaste los ${_weekdayNames[day - 1].toLowerCase()} de los últimos 30 días.', [
+                                (
+                                  'Completadas',
+                                  [
+                                    for (final task in indicators.byWeekday[day]!)
+                                      ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
+                                  ],
+                                ),
+                              ]),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Text(
-                              '${indicators.byWeekday[day]!.length}',
-                              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11),
-                            ),
+                            Text('${indicators.byWeekday[day]!.length}', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11)),
                             const SizedBox(height: 2),
                             TweenAnimationBuilder<double>(
                               tween: Tween(begin: 0, end: indicators.byWeekday[day]!.length / max),
@@ -1157,10 +1072,7 @@ class _Periods extends StatelessWidget {
                   if (indicators.byPeriod[period]?.isNotEmpty ?? false)
                     (
                       '${period.label}${declared.contains(period) ? ' · la elegiste' : ''}',
-                      [
-                        for (final task in indicators.byPeriod[period]!)
-                          ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
-                      ],
+                      [for (final task in indicators.byPeriod[period]!) ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today))],
                     ),
               ],
             ),
@@ -1484,10 +1396,7 @@ class _SleepEditorState extends State<_SleepEditor> {
               if (choice != 'keep' || !context.mounted) return;
               await _save(context, profile.copyWith(sleepWindow: sleep));
             },
-      child: SleepTimesEditor(
-        sleep: _sleep,
-        onChanged: (sleep) => setState(() => _sleep = sleep),
-      ),
+      child: SleepTimesEditor(sleep: _sleep, onChanged: (sleep) => setState(() => _sleep = sleep)),
     );
   }
 }
@@ -1542,8 +1451,7 @@ class _RoutinesEditor extends StatelessWidget {
           final result = await controller.savePlanningPreferences(
             profile.copyWith(
               fixedRoutines: [
-                for (final range in ranges)
-                  FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
+                for (final range in ranges) FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
               ],
             ),
           );

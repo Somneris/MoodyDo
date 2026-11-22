@@ -2,8 +2,8 @@
 //   vibración, tutorial y configuración inicial.
 // Usado por: screens/profile_screen.dart, screens/shell_screen.dart
 // Depende de: screens/algorithm_tour_screen.dart, screens/onboarding_screen.dart,
-//   screens/tutorial_screen.dart, state/app_controller.dart,
-//   state/device_preferences.dart, theme/app_theme.dart,
+//   screens/profile_screen.dart, screens/tutorial_screen.dart,
+//   state/app_controller.dart, state/device_preferences.dart, theme/app_theme.dart,
 //   widgets/demo_seed_section.dart, widgets/ui_kit.dart, paquete provider
 // Notas: Se abre con el engranaje del Perfil.
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ import '../state/device_preferences.dart';
 import '../theme/app_theme.dart';
 import '../widgets/demo_seed_section.dart';
 import '../widgets/ui_kit.dart';
+import 'profile_screen.dart' show AccountHeader;
 import 'onboarding_screen.dart';
 import 'algorithm_tour_screen.dart';
 import 'tutorial_screen.dart';
@@ -49,7 +50,7 @@ class SettingsScreen extends StatelessWidget {
         backgroundColor: moody.background,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: Text('Ajustes', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
+        title: Text('Cuenta y ajustes', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -58,6 +59,8 @@ class SettingsScreen extends StatelessWidget {
             key: const ValueKey('settings-list'),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
+              const AccountHeader(showSettings: false),
+              const SizedBox(height: 12),
               section('Apariencia', [
                 label('Tema'),
                 const SizedBox(height: 6),

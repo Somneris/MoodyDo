@@ -1,7 +1,8 @@
 // Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
 //   con los datos de los que sale.
 // Usado por: algorithm/algorithm_topics.dart, screens/algorithm_tour_screen.dart,
-//   screens/category_detail_screen.dart, screens/profile_screen.dart
+//   screens/category_detail_screen.dart, screens/profile_screen.dart,
+//   widgets/progress_parts.dart
 // Depende de: algorithm/category_memory.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/user_profile.dart
 // Notas: Dart puro. Describe lo observado sin afirmar causas y calla si la muestra
@@ -12,9 +13,12 @@ import '../models/user_profile.dart';
 import 'profile_indicators.dart';
 
 class Insight {
-  const Insight({required this.text, required this.evidence, this.category});
+  const Insight({required this.text, required this.evidence, this.category, this.good = false});
 
   final String text;
+
+  /// Algo que va bien (un logro), no algo que conviene mejorar.
+  final bool good;
 
   /// Datos de origen, para que el usuario pueda comprobar la conclusión.
   final String evidence;
@@ -56,38 +60,46 @@ class InsightEngine {
         final lower = share.name.toLowerCase();
         final points = difference.abs().round();
         if (difference >= 10) {
-          result.add(Insight(
-            text: 'Esta semana dedicaste un $points % más a $lower de lo que habías previsto.',
-            evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
-            category: share.name,
-          ));
+          result.add(
+            Insight(
+              text: 'Esta semana dedicaste un $points % más a $lower de lo que habías previsto.',
+              evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
+              category: share.name,
+            ),
+          );
         } else if (difference <= -10) {
-          result.add(Insight(
-            text: 'Esta semana dedicaste un $points % menos a $lower de lo que habías previsto.',
-            evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
-            category: share.name,
-          ));
+          result.add(
+            Insight(
+              text: 'Esta semana dedicaste un $points % menos a $lower de lo que habías previsto.',
+              evidence: '${share.realPercent.round()} % de tu tiempo; querías ${share.desiredPercent!.round()} %.',
+              category: share.name,
+            ),
+          );
         }
       }
     }
     final shares = indicators.shares;
     if (indicators.completed.length >= minSamples && shares.isNotEmpty && shares.first.realPercent >= 60) {
       final top = shares.first;
-      result.add(Insight(
-        text: 'Tu tiempo está favoreciendo a ${top.name.toLowerCase()} sobre las demás categorías.',
-        evidence: '${top.realPercent.round()} % de tu tiempo registrado.',
-        category: top.name,
-      ));
+      result.add(
+        Insight(
+          text: 'Tu tiempo está favoreciendo a ${top.name.toLowerCase()} sobre las demás categorías.',
+          evidence: '${top.realPercent.round()} % de tu tiempo registrado.',
+          category: top.name,
+        ),
+      );
     }
     final outside = indicators.outOfHours;
     if (outside.length >= outOfHoursPattern) {
       final sleep = outside.where((record) => record.reason == 'sleep').length;
-      result.add(Insight(
-        text: sleep * 2 >= outside.length
-            ? 'Has agendado varias actividades en tu horario de sueño. ¿Sigue siendo tu horario real?'
-            : 'Has agendado varias actividades encima de tus rutinas. ¿Conviene revisarlas?',
-        evidence: '${outside.length} en los últimos 30 días ($sleep en horario de sueño).',
-      ));
+      result.add(
+        Insight(
+          text: sleep * 2 >= outside.length
+              ? 'Has agendado varias actividades en tu horario de sueño. ¿Sigue siendo tu horario real?'
+              : 'Has agendado varias actividades encima de tus rutinas. ¿Conviene revisarlas?',
+          evidence: '${outside.length} en los últimos 30 días ($sleep en horario de sueño).',
+        ),
+      );
     }
     return result;
   }
@@ -130,58 +142,58 @@ class InsightEngine {
       final estimated = stats.averageEstimatedMinutes!;
       final actual = stats.averageActualMinutes!;
       final ratio = estimated == 0 ? 0 : mean / estimated;
-      final evidence =
-          '${stats.durationSamples} tareas: estimas ${estimated.round()} min y tardas ${actual.round()} min en promedio.';
+      final evidence = '${stats.durationSamples} tareas: estimas ${estimated.round()} min y tardas ${actual.round()} min en promedio.';
       if (ratio.abs() <= accurateRatio) {
-        result.add(Insight(
-          text: 'Sueles calcular bien la duración de tus tareas de $lower.',
-          evidence: evidence,
-          category: name,
-        ));
+        result.add(Insight(text: 'Sueles calcular bien la duración de tus tareas de $lower.', good: true, evidence: evidence, category: name));
       } else if (ratio >= underestimateRatio) {
-        result.add(Insight(
-          text: 'Tus tareas de $lower suelen necesitar más tiempo del que estimas.',
-          evidence: evidence,
-          category: name,
-        ));
+        result.add(Insight(text: 'Tus tareas de $lower suelen necesitar más tiempo del que estimas.', evidence: evidence, category: name));
       }
     }
 
     final records = stats.outcomes + stats.rescheduled;
     if (records >= minSamples && stats.rescheduled / records >= CategoryMemory.reschedulePatternRate) {
-      result.add(Insight(
-        text: 'Tus tareas de $lower se reprograman con frecuencia.',
-        evidence: '${stats.rescheduled} reprogramaciones en $records registros.',
-        category: name,
-      ));
+      result.add(
+        Insight(
+          text: 'Tus tareas de $lower se reprograman con frecuencia.',
+          evidence: '${stats.rescheduled} reprogramaciones en $records registros.',
+          category: name,
+        ),
+      );
     }
 
     final decided = stats.completed + stats.notDone;
     if (decided >= minSamples && stats.notDone / decided >= 0.3) {
-      result.add(Insight(
-        text: 'Varias tareas de $lower se quedan sin hacer. Quizá ayude darles menos o más tiempo.',
-        evidence: '${stats.notDone} sin hacer de $decided.',
-        category: name,
-      ));
+      result.add(
+        Insight(
+          text: 'Varias tareas de $lower se quedan sin hacer. Quizá ayude darles menos o más tiempo.',
+          evidence: '${stats.notDone} sin hacer de $decided.',
+          category: name,
+        ),
+      );
     }
 
     final best = stats.bestPeriod;
     final total = stats.completedByPeriod.values.fold<int>(0, (sum, count) => sum + count);
     if (best != null && total >= minSamples && stats.completedByPeriod[best]! / total >= 0.5) {
-      result.add(Insight(
-        text: 'Sueles cumplir tus tareas de $lower ${_periodPhrase(best)}.',
-        evidence: '${stats.completedByPeriod[best]} de $total completadas en esa franja.',
-        category: name,
-      ));
+      result.add(
+        Insight(
+          text: 'Sueles cumplir tus tareas de $lower ${_periodPhrase(best)}.',
+          good: true,
+          evidence: '${stats.completedByPeriod[best]} de $total completadas en esa franja.',
+          category: name,
+        ),
+      );
     }
 
     final responses = stats.energyGood + stats.energySame + stats.energyTired;
     if (responses >= minSamples && stats.energyTired / responses >= 0.5) {
-      result.add(Insight(
-        text: 'Tras tareas de $lower sueles responder que estás cansado.',
-        evidence: '${stats.energyTired} de $responses respuestas. Es una coincidencia observada, no una causa.',
-        category: name,
-      ));
+      result.add(
+        Insight(
+          text: 'Tras tareas de $lower sueles responder que estás cansado.',
+          evidence: '${stats.energyTired} de $responses respuestas. Es una coincidencia observada, no una causa.',
+          category: name,
+        ),
+      );
     }
     return result;
   }

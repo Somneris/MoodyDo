@@ -243,8 +243,9 @@ Future<void> _openCalendarDay(WidgetTester tester, DateTime day) async {
   await tester.pumpAndSettle();
 }
 
+/// «Cuenta y ajustes» se abre desde el avatar del encabezado.
 Future<void> _openSettings(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('profile-settings')));
+  await tester.tap(find.byKey(const ValueKey('header-account')));
   await tester.pumpAndSettle();
 }
 
@@ -1678,7 +1679,7 @@ void main() {
 
     /// Lo que muestra el indicador y su detalle (en el texto de ayuda).
     String indicatorValue(WidgetTester tester, String key) => [
-      ...tester.widgetList<Text>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text))).map((text) => text.data),
+      ...tester.widgetList<Text>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text))).map((text) => text.data ?? text.textSpan?.toPlainText()),
       ...tester.widgetList<Tooltip>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Tooltip))).map((tip) => tip.message),
     ].join(' | ');
 
@@ -1695,22 +1696,21 @@ void main() {
       expect((await harness.profiles.loadProfile())!.history.processedFeedbackIds, ['a']);
     });
 
-    testWidgets('the header shows the account, the gear opens settings, and there is no form in view', (tester) async {
+    testWidgets('the account lives in «Cuenta y ajustes», opened from the avatar; Progreso has no form', (tester) async {
       await openProfile(tester);
+      expect(find.byKey(const ValueKey('profile-name')), findsNothing, reason: 'Progreso solo muestra cómo vas');
+      expect(find.byType(TextField), findsNothing);
+      await _openSettings(tester);
       expect(find.byKey(const ValueKey('profile-name')), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const ValueKey('profile-account'))).data, 'Cuenta invitada');
       expect(find.byKey(const ValueKey('guest-register')), findsOneWidget);
-      expect(find.byKey(const ValueKey('sounds-switch')), findsNothing, reason: 'los ajustes están tras el engranaje');
-      expect(find.byType(TextField), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('profile-settings')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('sounds-switch')), findsOneWidget);
       expect(find.byKey(const ValueKey('repeat-tutorial')), findsOneWidget);
     });
 
     testWidgets('shows useful empty states and invents nothing without data', (tester) async {
       await openProfile(tester);
-      expect(indicatorValue(tester, 'indicator-quality'), contains('—'));
+      expect(indicatorValue(tester, 'indicator-quality'), contains('Aún te conozco'));
       expect(indicatorValue(tester, 'indicator-week'), contains('—'));
       expect(find.textContaining('Cuando tenga registros suficientes'), findsOneWidget, reason: '«Moody dice» no inventa');
       expect(find.textContaining('Al completar actividades verás'), findsNothing, reason: 'las gráficas empiezan plegadas');
@@ -1779,8 +1779,8 @@ void main() {
 
       expect(indicatorValue(tester, 'indicator-quality'), contains('Mejorable'), reason: '4 de 7 (57 %) se dice en palabras');
       expect(indicatorValue(tester, 'indicator-quality'), contains('4 de 7'));
-      expect(indicatorValue(tester, 'indicator-week'), contains('50 %'));
-      expect(indicatorValue(tester, 'indicator-week'), contains('Completaste 1 de 2'));
+      expect(indicatorValue(tester, 'indicator-week'), contains('Regular'), reason: 'la palabra va en grande');
+      expect(indicatorValue(tester, 'indicator-week'), contains('1 de 2'), reason: 'la cifra va pequeña debajo');
 
       await tester.tap(find.byKey(const ValueKey('indicator-quality')));
       await tester.pumpAndSettle();

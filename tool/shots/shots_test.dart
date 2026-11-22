@@ -92,6 +92,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await shot(tester, '06-progreso');
+    await tester.drag(find.byKey(const ValueKey('profile-scroll')), const Offset(0, -500));
+    await shot(tester, '06b-progreso-abajo');
+    await tester.tap(find.byKey(const ValueKey('header-account')));
+    await shot(tester, '06c-cuenta');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
     await tester.pumpAndSettle();
     final field = find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField));
