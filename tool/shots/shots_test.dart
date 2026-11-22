@@ -148,6 +148,11 @@ void main() {
     await shot(tester, '11-sesion-lugares');
     await tap('placement-why-link');
     await shot(tester, '12-ver-por-que');
+    await tester.tap(find.byTooltip('Cerrar').last);
+    await tester.pumpAndSettle();
+    await tap('placement-card-0');
+    await tap('placement-choose');
+    await shot(tester, '12b-hora');
   });
 
   testWidgets('completar', (tester) async {

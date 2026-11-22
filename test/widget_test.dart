@@ -25,7 +25,6 @@ import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/screens/indicator_pages.dart';
 import 'package:moodydo/screens/welcome_screen.dart';
 import 'package:moodydo/theme/app_theme.dart';
-import 'package:moodydo/widgets/completion_dialog.dart' show kActualMinutes;
 import 'package:moodydo/widgets/input_bar.dart';
 import 'package:moodydo/screens/tutorial_screen.dart';
 import 'package:moodydo/widgets/ui_kit.dart';
