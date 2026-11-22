@@ -9,7 +9,8 @@
 //   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s00_lenguaje_visual/ventanas.dart, services/haptics.dart,
+//   pantallas/s00_lenguaje_visual/ventanas.dart,
+//   pantallas/s10_cuenta/como_funciona_moody.dart, services/haptics.dart,
 //   services/time_format.dart
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
+import '../s10_cuenta/como_funciona_moody.dart' show openHowSection;
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/sesion.dart';
@@ -358,7 +360,15 @@ Future<void> showHowDecide(BuildContext context, {bool reschedule = false}) => s
               ],
             ),
           ),
-        Text('Todo lo explico con más detalle en Cuenta › ¿Cómo funciona Moody?', style: AppText.caption.copyWith(color: moody.textMuted)),
+        // CD3 lleva a «¿Cómo funciona Moody?», en la sección de este paso.
+        MoodyButton.link(
+          key: const ValueKey('how-more'),
+          label: 'Ver más en ¿Cómo funciona Moody?',
+          onPressed: () {
+            Navigator.of(context).pop();
+            openHowSection(context, reschedule ? 'reprogramar' : 'planificar');
+          },
+        ),
       ],
     );
   },

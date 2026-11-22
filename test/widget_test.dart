@@ -2493,6 +2493,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('C&A8: «¿Cómo funciona Moody?» is a list by section and each section explains its rule', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    await _openPreference(tester, 'settings-how');
+    await tester.tap(find.byKey(const ValueKey('how-cruces')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('how-page-cruces')), findsOneWidget);
+    expect(find.text('Te recomiendo la primera regla que se cumpla'), findsOneWidget);
+    expect(find.textContaining('Si lo otro es fijo y ese día hay otro hueco'), findsOneWidget);
+  });
+
   testWidgets('"how do you work" walks through the algorithm with its real weights', (tester) async {
     final harness = _Harness();
     await harness.ready();
@@ -2500,6 +2512,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await tester.pumpAndSettle();
     await _openPreference(tester, 'settings-how');
+    expect(find.byKey(const ValueKey('how-moody')), findsOneWidget, reason: 'C&A8: por secciones');
+    await tester.tap(find.byKey(const ValueKey('how-tour')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);
     for (var i = 0; i < AlgorithmTourScreen.pages - 1; i++) {
       if (i == 4) {

@@ -4,12 +4,12 @@
 //   pantallas/s09_progreso/progreso.dart
 // Depende de: pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s09_progreso/progreso.dart,
-//   pantallas/s10_cuenta/como_funciona.dart,
+//   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/preferencias.dart,
-//   pantallas/s10_cuenta/sincronizar.dart, pantallas/s10_cuenta/tutorial.dart,
-//   state/app_controller.dart, state/device_preferences.dart,
-//   state/session_controller.dart, paquete provider
+//   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/notificaciones.dart,
+//   pantallas/s10_cuenta/preferencias.dart, pantallas/s10_cuenta/sincronizar.dart,
+//   pantallas/s10_cuenta/tutorial.dart, state/app_controller.dart,
+//   state/device_preferences.dart, state/session_controller.dart, paquete provider
 // Notas: La contraseña se cambia con un enlace al correo (C&A7): nunca pasa por la
 //   app.
 import 'package:flutter/material.dart';
@@ -27,7 +27,7 @@ import '../s09_progreso/progreso.dart' show AccountHeader;
 import 'notificaciones.dart';
 import 'preferencias.dart';
 import 'configuracion_inicial.dart';
-import 'como_funciona.dart';
+import 'como_funciona_moody.dart';
 import 'tutorial.dart';
 
 /// «Cuenta y ajustes»: la cuenta arriba, las preferencias que usa Moody y, al
@@ -125,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
                   const _GroupLabel('Más'),
                   _Group(
                     children: [
-                      SettingsRow(key: const ValueKey('settings-how'), icon: Icons.help_outline_rounded, title: '¿Cómo funciona Moody?', onTap: () => showAlgorithmTour(context)),
+                      SettingsRow(key: const ValueKey('settings-how'), icon: Icons.help_outline_rounded, title: '¿Cómo funciona Moody?', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowMoodyWorksScreen()))),
                       SettingsRow(key: const ValueKey('repeat-tutorial'), icon: Icons.play_arrow_rounded, title: 'Ver el tutorial', onTap: () => showTutorial(context)),
                       SettingsRow(
                         key: const ValueKey('repeat-questionnaire'),

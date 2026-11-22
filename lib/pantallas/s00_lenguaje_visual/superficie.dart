@@ -5,7 +5,9 @@
 //   pantallas/s02_escribir/barra.dart, pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/completar.dart,
 //   pantallas/s06_marcar/energia.dart, pantallas/s08_listas/categoria_lista.dart,
-//   pantallas/s08_listas/notas.dart, pantallas/s10_cuenta/categorias.dart
+//   pantallas/s08_listas/notas.dart, pantallas/s10_cuenta/categorias.dart,
+//   pantallas/s10_cuenta/como_funciona_moody.dart,
+//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/notificaciones.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 

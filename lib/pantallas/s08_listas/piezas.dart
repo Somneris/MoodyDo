@@ -1,7 +1,9 @@
 // Qué hace: 8 · Piezas de Listas: la página con su luz y título (lTop), los títulos
 //   de grupo, la fila (.lr) y la lista vacía (LIS4).
 // Usado por: pantallas/s08_listas/categoria_lista.dart,
-//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart
+//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
+//   pantallas/s10_cuenta/como_funciona_moody.dart,
+//   pantallas/s10_cuenta/notificaciones.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart, pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';

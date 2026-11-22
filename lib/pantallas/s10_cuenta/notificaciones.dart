@@ -1,3 +1,10 @@
+// Qué hace: 10 · Notificaciones (C&A5): recordatorio para marcar («Temporal»),
+//   avisos antes, avisos importantes e ideas de Moody.
+// Usado por: pantallas/s10_cuenta/cuenta.dart
+// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
+//   state/app_controller.dart, paquete provider
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';

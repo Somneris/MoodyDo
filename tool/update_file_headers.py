@@ -14,6 +14,8 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'pantallas/s10_cuenta/como_funciona_moody.dart': ('10b · ¿Cómo funciona Moody? (C&A8): una sección por cada parte de la app, y su página (C&A8b) con lo que hace Moody y con qué regla.', '«¿Cómo decido?» abre aquí la sección de su paso. El recorrido animado sigue en como_funciona.dart.'),
+    'pantallas/s10_cuenta/notificaciones.dart': ('10 · Notificaciones (C&A5): recordatorio para marcar («Temporal»), avisos antes, avisos importantes e ideas de Moody.', None),
     'pantallas/s08_listas/piezas.dart': ('8 · Piezas de Listas: la página con su luz y título (lTop), los títulos de grupo, la fila (.lr) y la lista vacía (LIS4).', None),
     'pantallas/s08_listas/categoria_lista.dart': ('8 · Una categoría (LIS2, LIS2b): la luz de su color, filtros y grupos Atrasadas, Próximas y Notas.', 'Abajo lleva a lo que Moody sabe de ella (categoria.dart).'),
     'algorithm/pillar_rules.dart': ('Reglas del artifact con la nota por pilares: el espacio que quedó libre (P3, P3b), poca energía (EN1) y la mejor hora (AV4).', 'Dart puro. Nunca mueve nada: la persona confirma.'),
@@ -62,7 +64,7 @@ DOCS = {
     'pantallas/s09_progreso/progreso.dart': ('9 · Progreso (PR1–PR7): la calidad arriba, la racha y el cumplimiento, «Lo que encontré» y los logros.', 'Las preferencias se editan desde «Cuenta y ajustes» (sección 10).'),
     'pantallas/s08_listas/notas.dart': ('8 · Notas (LIS3): las cosas sin fecha ni hora (notas, y tareas o eventos sin día), con la sugerencia de planificar una.', None),
     'pantallas/s08_listas/lista_rapida.dart': ('8 · Una lista rápida (importantes, reprogramadas, todas) y la lista vacía (LIS4).', None),
-    'pantallas/s10_cuenta/como_funciona.dart': ('10b · ¿Cómo funciona Moody? (C&A8, C&A8b).', None),
+    'pantallas/s10_cuenta/como_funciona.dart': ('10b · El recorrido animado del algoritmo («Verlo paso a paso» en C&A8).', None),
     'pantallas/s10_cuenta/cuenta.dart': ('10 · Cuenta y ajustes (C&A1): la cuenta, Preferencias y Más; Apariencia en una ventana (C&A6).', 'La contraseña se cambia con un enlace al correo (C&A7): nunca pasa por la app.'),
     'pantallas/s10_cuenta/entrada.dart': ('Entrada: decide si mostrar la bienvenida, la configuración inicial o la app.', None),
     'pantallas/s00_lenguaje_visual/marco.dart': ('0 · El marco de la app: encabezado, luz, las tres secciones, la barra y la navegación (VS1).', 'Bloquea la barra mientras falta «¿Qué tal dormiste?» (R1).'),

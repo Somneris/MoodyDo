@@ -13,9 +13,9 @@
 //   pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
-//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/preferencias.dart,
-//   pantallas/s10_cuenta/sincronizar.dart, pantallas/s11_notificaciones/panel.dart,
-//   state/session_controller.dart
+//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/notificaciones.dart,
+//   pantallas/s10_cuenta/preferencias.dart, pantallas/s10_cuenta/sincronizar.dart,
+//   pantallas/s11_notificaciones/panel.dart, state/session_controller.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,

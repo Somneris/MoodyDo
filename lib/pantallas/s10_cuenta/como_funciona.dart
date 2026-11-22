@@ -1,5 +1,5 @@
-// Qué hace: 10b · ¿Cómo funciona Moody? (C&A8, C&A8b).
-// Usado por: pantallas/s10_cuenta/cuenta.dart
+// Qué hace: 10b · El recorrido animado del algoritmo («Verlo paso a paso» en C&A8).
+// Usado por: pantallas/s10_cuenta/como_funciona_moody.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   algorithm/pillar_scorer.dart, algorithm/plan_advisor.dart,
 //   algorithm/plan_explainer.dart, pantallas/s00_lenguaje_visual/logo.dart,

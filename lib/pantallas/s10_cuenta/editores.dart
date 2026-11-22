@@ -1,8 +1,8 @@
 // Qué hace: 10 · Editores de sueño (C&A3) y franjas productivas.
 // Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/preferencias.dart
-// Depende de: models/user_profile.dart,
-//   pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: models/user_profile.dart, pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   services/time_format.dart
 import 'package:flutter/material.dart';
