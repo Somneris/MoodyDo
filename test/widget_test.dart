@@ -152,7 +152,7 @@ Future<void> _finishPlan(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     Finder? next;
-    for (final key in ['plan-save', 'conflict-keep', 'time-apply', 'placement-choose', 'placement-0', 'part-any', 'flex-only', 'day-today', 'event-times-ok']) {
+    for (final key in ['plan-save', 'conflict-keep', 'time-apply', 'placement-choose', 'placement-card-0', 'part-any', 'flex-only', 'day-today', 'event-times-ok']) {
       final finder = find.byKey(ValueKey(key));
       if (finder.evaluate().isNotEmpty) {
         next = finder;
@@ -715,7 +715,7 @@ void main() {
       await _settlePlanning(tester);
       // Mañana, sin hora: se elige la jornada y luego «Sin hora».
       await _tapKey(tester, 'part-any');
-      await _tapKey(tester, 'placement-0');
+      await _tapKey(tester, 'placement-card-0');
       await _tapKey(tester, 'placement-choose');
       await _tapKey(tester, 'time-none');
 
@@ -1023,7 +1023,7 @@ void main() {
       await _settlePlanning(tester);
       await _tapKey(tester, 'day-today');
       await _tapKey(tester, 'part-any');
-      expect(find.byKey(const ValueKey('week-preview')), findsOneWidget);
+      expect(find.byKey(const ValueKey('placement-card-0')), findsOneWidget);
       await _closeSession(tester);
 
       expect(await harness.tasks.loadTasks(), isEmpty);
@@ -1081,11 +1081,11 @@ void main() {
       await _tapKey(tester, 'day-tomorrow');
       expect(find.byKey(const ValueKey('part-morning')), findsOneWidget, reason: 'mañana ofrece las tres jornadas');
       await _tapKey(tester, 'part-afternoon');
-      expect(find.byKey(const ValueKey('week-preview')), findsOneWidget, reason: 'las opciones se ven en el calendario');
+      expect(find.byKey(const ValueKey('placement-card-0')), findsOneWidget, reason: 'U1: las opciones del día');
       await _tapKey(tester, 'conv-back');
       expect(find.byKey(const ValueKey('part-morning')), findsOneWidget, reason: 'se puede volver atrás');
       await _tapKey(tester, 'part-afternoon');
-      await _tapKey(tester, 'placement-0');
+      await _tapKey(tester, 'placement-card-0');
       expect(find.textContaining('Mejor opción ·'), findsOneWidget, reason: 'cada lugar lleva su nota y la mejor va marcada');
       await _tapKey(tester, 'placement-choose');
       await _tapKey(tester, 'time-apply');

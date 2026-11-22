@@ -109,7 +109,11 @@ class _SessionScaffoldState extends State<SessionScaffold> {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: size, height: size, child: Icon(icon, color: Colors.white, size: context.px(16))),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, color: Colors.white, size: context.px(16)),
+          ),
         ),
       ),
     );
@@ -140,12 +144,14 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                           width: side,
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: widget.onBack == null
-                                ? null
-                                : _glass(context, key: const ValueKey('conv-back'), tooltip: 'Atrás', icon: Icons.chevron_left_rounded, onTap: widget.onBack!),
+                            child: widget.onBack == null ? null : _glass(context, key: const ValueKey('conv-back'), tooltip: 'Atrás', icon: Icons.chevron_left_rounded, onTap: widget.onBack!),
                           ),
                         ),
-                        Expanded(child: Center(child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark))),
+                        Expanded(
+                          child: Center(
+                            child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark),
+                          ),
+                        ),
                         SizedBox(
                           width: side,
                           child: Align(
@@ -162,7 +168,11 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                         onTap: _close,
                                         child: Padding(
                                           padding: context.pad(10, 5, 10, 5),
-                                          child: Text('¿Salir? Sí', maxLines: 1, style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: context.px(10))),
+                                          child: Text(
+                                            '¿Salir? Sí',
+                                            maxLines: 1,
+                                            style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: context.px(10)),
+                                          ),
                                         ),
                                       ),
                                     )
@@ -173,68 +183,75 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                       ],
                     ),
                   ),
-                  // `.q`: el contexto pequeño, la pregunta grande y el detalle.
-                  Padding(
-                    padding: context.pad(20, 12, 20, 4),
-                    child: Column(
-                      children: [
-                        if (widget.eyebrow != null && widget.eyebrow!.trim().isNotEmpty)
-                          Text(
-                            widget.eyebrow!.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.caption.copyWith(
-                              color: Colors.white.withValues(alpha: .82),
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: context.px(.76),
-                              fontSize: context.px(Medidas.preguntaContexto),
-                            ),
-                          ),
-                        SizedBox(height: context.px(6)),
-                        AnimatedSwitcher(
-                          duration: duration,
-                          child: Text(
-                            widget.message,
-                            key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
-                            textAlign: TextAlign.center,
-                            style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(Medidas.pregunta), height: 1.24, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        if (widget.detail != null)
-                          Padding(
-                            padding: EdgeInsets.only(top: context.px(6)),
-                            child: Text(
-                              widget.detail!,
-                              textAlign: TextAlign.center,
-                              style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(Medidas.preguntaDetalle), height: 1.35),
-                            ),
-                          ),
-                        if (widget.howTo != null)
-                          GestureDetector(
-                            key: const ValueKey('how-decide'),
-                            onTap: widget.howTo,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: context.px(5)),
-                              child: Text(
-                                '¿Cómo decido?',
-                                style: AppText.caption.copyWith(
-                                  color: Colors.white.withValues(alpha: .78),
-                                  fontSize: context.px(9.5),
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: Colors.white.withValues(alpha: .6),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // `.body`: las opciones; el resto del alto empuja los botones abajo.
+                  // `.q` y `.body` se desplazan juntos: con letra grande o en
+                  // un teléfono bajo, la pregunta nunca deja sin espacio a las
+                  // opciones. Los botones de abajo quedan fijos.
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: context.pad(Medidas.margenLateral, 10, Medidas.margenLateral, 10),
-                      child: widget.body,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // `.q`: el contexto pequeño, la pregunta grande y el detalle.
+                          Padding(
+                            padding: context.pad(20, 12, 20, 4),
+                            child: Column(
+                              children: [
+                                if (widget.eyebrow != null && widget.eyebrow!.trim().isNotEmpty)
+                                  Text(
+                                    widget.eyebrow!.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.caption.copyWith(
+                                      color: Colors.white.withValues(alpha: .82),
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: context.px(.76),
+                                      fontSize: context.px(Medidas.preguntaContexto),
+                                    ),
+                                  ),
+                                SizedBox(height: context.px(6)),
+                                AnimatedSwitcher(
+                                  duration: duration,
+                                  child: Text(
+                                    widget.message,
+                                    key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
+                                    textAlign: TextAlign.center,
+                                    style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(Medidas.pregunta), height: 1.24, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                if (widget.detail != null)
+                                  Padding(
+                                    padding: EdgeInsets.only(top: context.px(6)),
+                                    child: Text(
+                                      widget.detail!,
+                                      textAlign: TextAlign.center,
+                                      style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(Medidas.preguntaDetalle), height: 1.35),
+                                    ),
+                                  ),
+                                if (widget.howTo != null)
+                                  GestureDetector(
+                                    key: const ValueKey('how-decide'),
+                                    onTap: widget.howTo,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(top: context.px(5)),
+                                      child: Text(
+                                        '¿Cómo decido?',
+                                        style: AppText.caption.copyWith(
+                                          color: Colors.white.withValues(alpha: .78),
+                                          fontSize: context.px(9.5),
+                                          fontWeight: FontWeight.w700,
+                                          decoration: TextDecoration.underline,
+                                          decorationColor: Colors.white.withValues(alpha: .6),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          // `.body`: las opciones; el resto del alto empuja los botones abajo.
+                          Padding(padding: context.pad(Medidas.margenLateral, 10, Medidas.margenLateral, 10), child: widget.body),
+                        ],
+                      ),
                     ),
                   ),
                   if (widget.actions.isNotEmpty)
@@ -283,11 +300,7 @@ class WorkCard extends StatelessWidget {
       key: const ValueKey('session-work'),
       margin: context.pad(11, 6, 11, 0),
       padding: context.pad(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: Superficie.de(context),
-        borderRadius: BorderRadius.circular(context.px(16)),
-        boxShadow: Superficie.sombra(context),
-      ),
+      decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: Superficie.sombra(context)),
       child: Row(
         children: [
           Container(
@@ -301,11 +314,23 @@ class WorkCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(task.title.isEmpty ? 'Nueva actividad' : task.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.5))),
+                Text(
+                  task.title.isEmpty ? 'Nueva actividad' : task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.5)),
+                ),
                 SizedBox(height: context.px(1)),
                 Row(
                   children: [
-                    Flexible(child: Text(_when(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)))),
+                    Flexible(
+                      child: Text(
+                        _when(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)),
+                      ),
+                    ),
                     SizedBox(width: context.px(4)),
                     _MiniIcon(icon: Icons.sell_rounded, color: TaskLabels.categoryColor(task.category), on: task.category != null),
                     _MiniIcon(icon: Icons.flag_rounded, color: AppColors.priority(task.importance ?? 2), on: task.importance != null),
@@ -393,14 +418,7 @@ class _OptionCard<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: context.px(Medidas.separacionOpciones)),
-    child: OpcionMoody(
-      key: ValueKey(option.key),
-      label: option.label,
-      detail: option.detail,
-      icon: option.icon,
-      recommended: option.recommended,
-      onTap: () => Navigator.pop(context, option.value),
-    ),
+    child: OpcionMoody(key: ValueKey(option.key), label: option.label, detail: option.detail, icon: option.icon, recommended: option.recommended, onTap: () => Navigator.pop(context, option.value)),
   );
 }
 
@@ -429,11 +447,16 @@ class OpcionMoody extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: rec ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .40), blurRadius: context.px(22), spreadRadius: -context.px(12), offset: Offset(0, context.px(8)))] : Superficie.sombra(context),
+        boxShadow: rec
+            ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .40), blurRadius: context.px(22), spreadRadius: -context.px(12), offset: Offset(0, context.px(8)))]
+            : Superficie.sombra(context),
       ),
       child: Material(
         color: rec ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: rec ? BorderSide(color: green.withValues(alpha: .7), width: 1.5) : BorderSide.none),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: rec ? BorderSide(color: green.withValues(alpha: .7), width: 1.5) : BorderSide.none,
+        ),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap == null
@@ -451,11 +474,19 @@ class OpcionMoody extends StatelessWidget {
                   children: [
                     if (icon != null) ...[Icon(icon, size: context.px(14), color: rec ? green : moody.textSecondary), SizedBox(width: context.px(8))],
                     if (detail == null)
-                      Expanded(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion))))
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion)),
+                        ),
+                      )
                     else ...[
                       Flexible(
                         flex: 3,
-                        child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion))),
+                        child: Text(
+                          label,
+                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion)),
+                        ),
                       ),
                       SizedBox(width: context.px(8)),
                       Expanded(
@@ -464,7 +495,11 @@ class OpcionMoody extends StatelessWidget {
                           alignment: Alignment.centerRight,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(detail!, maxLines: 1, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(Medidas.opcionDetalle))),
+                            child: Text(
+                              detail!,
+                              maxLines: 1,
+                              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(Medidas.opcionDetalle)),
+                            ),
                           ),
                         ),
                       ),
@@ -478,7 +513,10 @@ class OpcionMoody extends StatelessWidget {
                       children: [
                         Icon(Icons.eco_rounded, size: context.px(10), color: green),
                         SizedBox(width: context.px(3)),
-                        Text('Te recomiendo esta', style: AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10))),
+                        Text(
+                          'Te recomiendo esta',
+                          style: AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+                        ),
                       ],
                     ),
                   ),

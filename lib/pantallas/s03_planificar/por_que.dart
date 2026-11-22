@@ -2,6 +2,9 @@
 //   pilar por pilar y la explicación en palabras.
 // Usado por: pantallas/s03_planificar/conversacion.dart
 // Depende de: algorithm/placement_advisor.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart, services/haptics.dart,
 //   services/time_format.dart
@@ -12,6 +15,9 @@ import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
+import '../s00_lenguaje_visual/componentes.dart';
+import '../s00_lenguaje_visual/superficie.dart';
+import '../s00_lenguaje_visual/escala.dart';
 
 /// Un lugar propuesto: día y jornada, por qué, el hueco y su nota.
 class PlacementCard extends StatelessWidget {
@@ -44,6 +50,9 @@ class PlacementCard extends StatelessWidget {
     return '${names[day.weekday - 1]} ${day.day}';
   }
 
+  /// `.opt` del artifact: el lugar y su etiqueta con la nota, por qué, el
+  /// hueco libre y, en la mejor, «Te recomiendo esta · Ver por qué». Al
+  /// tocarla se marca y aparece «Elegir y poner la hora» (U1b).
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
@@ -53,73 +62,97 @@ class PlacementCard extends StatelessWidget {
         : gap < PlacementAdvisor.recommendGap
         ? 'Posible'
         : 'Menos conveniente';
-    final base = moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final base = Superficie.de(context);
+    final radius = BorderRadius.circular(context.px(15));
     final title = '${dayLabel(placement.day, today)} ${placement.part.phrase.replaceFirst('en la ', 'por la ')}';
     return AnimatedContainer(
       duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: best ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .38), blurRadius: 24, spreadRadius: -6, offset: const Offset(0, 10))] : null,
+        borderRadius: radius,
+        boxShadow: best
+            ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .40), blurRadius: context.px(24), spreadRadius: -context.px(12), offset: Offset(0, context.px(10)))]
+            : Superficie.sombra(context),
       ),
       child: Material(
         color: best ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .13), base) : base,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected ? AppColors.leafDeep : (best ? AppColors.leafDeep.withValues(alpha: .7) : moody.stroke),
-            width: selected ? 2.2 : (best ? 1.5 : 1),
-          ),
+          borderRadius: radius,
+          side: selected ? BorderSide(color: green, width: 2) : (best ? BorderSide(color: green, width: 1.5) : BorderSide.none),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: radius,
           onTap: () {
             Haptics.selection();
             onTap();
           },
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            padding: context.pad(12, 10, 12, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 15))),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: best ? AppColors.leafDeep : moody.surfaceSunken, borderRadius: BorderRadius.circular(99)),
+                    Expanded(
                       child: Text(
-                        '$tag · ${placement.pillars.label}',
-                        key: ValueKey('placement-score-${placement.gap.start.toIso8601String()}'),
-                        style: AppText.caption.copyWith(color: best ? Colors.white : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 11),
+                        title,
+                        style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(12.5)),
+                      ),
+                    ),
+                    SizedBox(width: context.px(6)),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: context.pad(7, 2, 7, 2),
+                          decoration: BoxDecoration(color: best ? green : Superficie.marcada(context), borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            '$tag · ${placement.pillars.label}',
+                            key: ValueKey('placement-score-${placement.gap.start.toIso8601String()}'),
+                            style: AppText.caption.copyWith(color: best ? Colors.white : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(9)),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                SizedBox(height: context.px(2)),
                 Text(
                   _capitalize(placement.position.replaceFirst('con la jornada libre', 'jornada libre')),
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5)),
                 ),
                 Text(
                   'Libre de ${TimeFormat.clock(placement.gap.start)} a ${TimeFormat.clock(placement.gap.end)}',
-                  style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12),
+                  style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10.5)),
                 ),
                 if (best)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: EdgeInsets.only(top: context.px(4)),
                     child: Row(
                       children: [
-                        Expanded(child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.eco_rounded, size: 14, color: AppColors.leafDeep))), const TextSpan(text: 'Te recomiendo esta')]), style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800))),
+                        Icon(Icons.eco_rounded, size: context.px(10), color: green),
+                        SizedBox(width: context.px(3)),
+                        Expanded(
+                          child: Text(
+                            'Te recomiendo esta',
+                            style: AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+                          ),
+                        ),
                         GestureDetector(
                           key: const ValueKey('placement-why-link'),
                           onTap: onWhy,
                           child: Text(
                             'Ver por qué',
-                            style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
+                            style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10), decoration: TextDecoration.underline),
                           ),
                         ),
                       ],
                     ),
+                  ),
+                if (selected && onChoose != null)
+                  Padding(
+                    padding: EdgeInsets.only(top: context.px(6)),
+                    child: MoodyButton(key: const ValueKey('placement-choose'), label: 'Elegir y poner la hora', onPressed: onChoose),
                   ),
               ],
             ),
@@ -197,7 +230,10 @@ class _WhySheetState extends State<_WhySheet> {
                           margin: const EdgeInsets.only(right: 8),
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(color: AppColors.leafDeep, borderRadius: BorderRadius.circular(99)),
-                          child: Text('Recomendada', style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5)),
+                          child: Text(
+                            'Recomendada',
+                            style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5),
+                          ),
                         ),
                       Text(option.pillars.label, style: AppText.headline.copyWith(color: i == _selected ? AppColors.leafDeep : moody.textPrimary, fontSize: 17)),
                     ],
@@ -210,19 +246,14 @@ class _WhySheetState extends State<_WhySheet> {
         if (compare)
           Align(
             alignment: Alignment.centerRight,
-            child: Text('Puntos · frente a la recomendada', style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 11)),
+            child: Text(
+              'Puntos · frente a la recomendada',
+              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: 11),
+            ),
           ),
         _row(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
         for (final p in chosen.pillars.pillars)
-          _row(
-            context,
-            '${p.number}',
-            p.name,
-            p.reason,
-            formatScore(p.points),
-            compare ? delta(p.points - best.pillars.pillar(p.number).points) : null,
-            same(p.number),
-          ),
+          _row(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? delta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
         const Divider(height: 18),
         _row(context, '', 'Total', '', chosen.pillars.label, compare ? delta(chosen.score - best.score) : null, false, bold: true),
         const SizedBox(height: 8),
@@ -243,17 +274,33 @@ class _WhySheetState extends State<_WhySheet> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 18, child: Text(n, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800))),
+          SizedBox(
+            width: 18,
+            child: Text(
+              n,
+              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800),
+            ),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(reason.isEmpty ? name : reason, style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5)),
+                Text(
+                  reason.isEmpty ? name : reason,
+                  style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5),
+                ),
                 if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11)),
               ],
             ),
           ),
-          SizedBox(width: 38, child: Text(points, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: color, fontSize: bold ? 15 : 13.5))),
+          SizedBox(
+            width: 38,
+            child: Text(
+              points,
+              textAlign: TextAlign.right,
+              style: AppText.pill.copyWith(color: color, fontSize: bold ? 15 : 13.5),
+            ),
+          ),
           if (delta != null)
             SizedBox(
               width: 46,
@@ -300,14 +347,13 @@ Future<void> showHowDecide(BuildContext context, {bool reschedule = false}) => s
                   child: Text('${i + 1}', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12)),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(step, style: AppText.body.copyWith(color: moody.textPrimary))),
+                Expanded(
+                  child: Text(step, style: AppText.body.copyWith(color: moody.textPrimary)),
+                ),
               ],
             ),
           ),
-        Text(
-          'Todo lo explico con más detalle en Cuenta › ¿Cómo funciona Moody?',
-          style: AppText.caption.copyWith(color: moody.textMuted),
-        ),
+        Text('Todo lo explico con más detalle en Cuenta › ¿Cómo funciona Moody?', style: AppText.caption.copyWith(color: moody.textMuted)),
       ],
     );
   },
