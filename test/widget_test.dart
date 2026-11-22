@@ -951,7 +951,7 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.title, 'Leer capítulo');
     });
 
-    testWidgets('after saving, the new activity opens to check it and leads Home or to the calendar', (tester) async {
+    testWidgets('after saving, Moody comes back to rest', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
@@ -977,13 +977,27 @@ void main() {
       expect(task.originalScheduledStart, task.scheduledStart, reason: 'recuerda su primer horario');
       expect(_mainFieldWidget(tester).controller!.text, isEmpty);
 
-      expect(find.byKey(const ValueKey('detail-created')), findsOneWidget);
-      expect(find.byType(TaskDetailPanel), findsOneWidget);
-      expect(find.byKey(const ValueKey('detail-go-calendar')), findsNothing, reason: 'basta con la X');
-      expect(find.textContaining('Lo recomendó Moody'), findsOneWidget, reason: 'dice quién eligió el horario');
-      await tester.tapAt(const Offset(195, 60)); // fuera de la hoja
-      await tester.pumpAndSettle();
+      // Después de «Listo» la sesión se cierra sola y vuelve el reposo.
+      expect(find.byType(PlanConversation), findsNothing);
       expect(find.byType(TaskDetailPanel), findsNothing);
+      expect(find.byKey(const ValueKey('home-leaf')), findsOneWidget);
+    });
+
+    testWidgets('L1. saving shows «Listo» in the center with the orb, then goes back', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await _pumpApp(tester, harness);
+      await _type(tester, 'Repasar apuntes mañana a las 9');
+      await _fillRequired(tester);
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      await tester.tap(find.byKey(const ValueKey('plan-save')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('plan-done')), findsOneWidget);
+      expect(find.textContaining('Listo: «Repasar apuntes» quedó para mañana a las 09:00'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plan-done')), findsNothing);
     });
   });
 

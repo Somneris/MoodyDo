@@ -435,12 +435,28 @@ class _PlanConversationState extends State<PlanConversation> {
       if (!mounted) return;
       Haptics.success();
       _saved = true;
-      Navigator.pop(context, outcome);
+      _showDone(outcome);
       return;
     }
     Haptics.success();
     _saved = true;
-    Navigator.pop(context, result);
+    _showDone(result);
+  }
+
+  /// L1–L3: «Listo» en el centro con la esfera grande; a los 2 segundos la
+  /// sesión se cierra y vuelve el reposo.
+  PlanOutcome? _done;
+
+  void _showDone(PlanOutcome outcome) => setState(() => _done = outcome);
+
+  String _doneText(PlanOutcome outcome) {
+    final task = outcome.task;
+    if (task == null) return 'Listo';
+    if (task.isNote || task.scheduledDate == null) return '«${task.title}» quedó en Notas';
+    final day = TaskLabels.day(task.scheduledDate!, today: _now).toLowerCase();
+    final start = task.scheduledStart;
+    if (start == null || task.allDay) return 'Listo: «${task.title}» quedó para $day, sin hora';
+    return 'Listo: «${task.title}» quedó para $day a las ${TimeFormat.clock(start)}';
   }
 
   // ---------------------------------------------------------------------------
@@ -462,8 +478,64 @@ class _PlanConversationState extends State<PlanConversation> {
     _ => StageTone.blue,
   };
 
+  Widget _doneScreen(BuildContext context, PlanOutcome outcome) => Scaffold(
+    key: const ValueKey('plan-done'),
+    backgroundColor: context.moody.background,
+    body: LightStage(
+      tone: StageTone.green,
+      band: 1,
+      child: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MoodyOrb(mood: OrbMood.done, size: 120, onBand: !context.moody.isDark),
+                const SizedBox(height: 18),
+                Text(
+                  _doneText(outcome),
+                  textAlign: TextAlign.center,
+                  style: AppText.headline.copyWith(color: Colors.white, fontSize: 23, height: 1.25, fontWeight: FontWeight.w800),
+                ),
+                if (outcome.task?.isNote == true || outcome.task?.scheduledDate == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Te la recordaré cuando tengas tiempo libre.', textAlign: TextAlign.center, style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .85))),
+                  ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: 120,
+                  height: 3,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 1, end: 0),
+                    duration: const Duration(seconds: 2),
+                    onEnd: () {
+                      if (mounted) Navigator.pop(context, outcome);
+                    },
+                    builder: (context, v, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: Stack(
+                        children: [
+                          Container(color: Colors.white.withValues(alpha: .3)),
+                          FractionallySizedBox(widthFactor: v, child: Container(color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final done = _done;
+    if (done != null) return _doneScreen(context, done);
     final moody = context.moody;
     final thinking = _state.stage == _Stage.thinking;
     return SessionScaffold(

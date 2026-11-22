@@ -79,18 +79,15 @@ class AppFlows {
     final targets = FlyTargets.maybeOf(context);
     final outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
     if (outcome == null || !context.mounted) return false;
-    showResult(context, outcome);
     final start = outcome.task?.scheduledStart;
     if (start != null) controller.say('Listo: ${TaskLabels.day(start, today: controller.now).toLowerCase()} a las ${TimeFormat.clock(start)}');
     unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
     final task = outcome.task;
     final freed = outcome.freed;
     if (freed != null && context.mounted) await _offerFreedSlot(context, freed);
-    // Se muestra la actividad recién guardada para comprobar que quedó bien.
-    // Una actividad nueva se muestra para comprobar que quedó bien. Sin esperar:
-    // la barra se limpia mientras el detalle está abierto.
-    if (task != null && draft.id == null && context.mounted) {
-      unawaited(openTask(context, task, justCreated: true, targets: targets));
+    // Después de «Listo» vuelve el reposo; la actividad vuela a la Agenda.
+    if (task != null && draft.id == null && context.mounted && targets != null) {
+      targets.onNavigate(1);
     }
     return true;
   }
