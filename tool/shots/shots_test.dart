@@ -98,6 +98,10 @@ void main() {
     await shot(tester, '06b-progreso-abajo');
     await tester.tap(find.byKey(const ValueKey('header-account')));
     await shot(tester, '06c-cuenta');
+    await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+    await shot(tester, '06d-apariencia');
+    await tester.tap(find.byKey(const ValueKey('appearance-close')));
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));

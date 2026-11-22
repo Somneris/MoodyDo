@@ -6,8 +6,8 @@
 // Depende de: algorithm/algorithm_topics.dart, algorithm/category_rules.dart,
 //   algorithm/insights.dart, algorithm/profile_indicators.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
-//   screens/algorithm_tour_screen.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/indicator_pages.dart, screens/settings_screen.dart,
+//   screens/category_detail_screen.dart, screens/flows.dart,
+//   screens/indicator_pages.dart, screens/settings_screen.dart,
 //   screens/streak_screen.dart, services/time_format.dart,
 //   state/app_controller.dart, state/session_controller.dart,
 //   sync/sync_service.dart, theme/app_theme.dart, widgets/activity_list_sheet.dart,
@@ -42,7 +42,6 @@ import '../widgets/sync_section.dart';
 import '../widgets/task_fields.dart' show formatDuration;
 import '../widgets/ui_kit.dart';
 import 'category_detail_screen.dart';
-import 'algorithm_tour_screen.dart';
 import 'flows.dart';
 import 'indicator_pages.dart';
 import 'settings_screen.dart';
@@ -105,8 +104,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const _SectionTitle('Tu rendimiento'),
               _Recommendations(indicators: indicators),
               _Details(indicators: indicators),
-              const _SectionTitle('Tus preferencias'),
-              const _Preferences(),
             ],
           ),
         ),
@@ -189,10 +186,14 @@ class _Empty extends StatelessWidget {
 /// La cuenta: avatar con sincronizar, nombre, correo y estado. Va en
 /// «Cuenta y ajustes».
 class AccountHeader extends StatelessWidget {
-  const AccountHeader({super.key, this.showSettings = true});
+  const AccountHeader({super.key, this.showSettings = true, this.compact = false});
 
   /// El engranaje que abre los ajustes (no hace falta dentro de ellos).
   final bool showSettings;
+
+  /// Una tarjeta en fila, como en «Cuenta y ajustes»: cerrar sesión va abajo,
+  /// en «Más».
+  final bool compact;
 
   Future<void> _rename(BuildContext context, AppController controller) async {
     final name = await showDialog<String>(
@@ -213,6 +214,121 @@ class AccountHeader extends StatelessWidget {
     final state = controller.syncState;
     final last = state?.lastSyncedAt;
     final syncing = state?.phase == SyncPhase.syncing;
+    if (compact) {
+      final status = controller.isGuest
+          ? 'Solo en este dispositivo'
+          : '$syncLabel${last == null ? '' : ' · ${TaskLabels.day(last, today: controller.now).toLowerCase()} ${TimeFormat.clock(last)}'}';
+      return Container(
+        key: const ValueKey('profile-header'),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: BoxDecoration(color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4), borderRadius: BorderRadius.circular(20)),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppGradients.leaf,
+                    boxShadow: [BoxShadow(color: AppColors.leaf.withValues(alpha: 0.3), blurRadius: 12)],
+                  ),
+                  alignment: Alignment.center,
+                  child: hasName
+                      ? Text(name.characters.first.toUpperCase(), style: AppText.headline.copyWith(color: Colors.white, fontSize: 22))
+                      : const Icon(Icons.person_rounded, color: Colors.white, size: 26),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        key: const ValueKey('profile-name'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _rename(context, controller),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                hasName ? name : 'Añade tu nombre',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.cardTitle.copyWith(color: hasName ? moody.textPrimary : moody.textMuted, fontSize: 17),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.edit_rounded, size: 13, color: moody.textMuted),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        controller.isGuest ? 'Cuenta invitada' : (session.email ?? 'Cuenta'),
+                        key: const ValueKey('profile-account'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(syncIcon, size: 12, color: syncColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              status,
+                              key: const ValueKey('profile-sync-state'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (!controller.isGuest)
+                  IconButton(
+                    key: const ValueKey('profile-sync'),
+                    tooltip: 'Sincronizar',
+                    onPressed: syncing ? null : controller.sync?.syncNow,
+                    icon: Icon(Icons.sync_rounded, color: syncColor),
+                  ),
+              ],
+            ),
+            if (controller.isGuest)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        key: const ValueKey('guest-register'),
+                        style: FilledButton.styleFrom(shape: const StadiumBorder(), backgroundColor: AppColors.electricBlue),
+                        onPressed: () => SyncSection.openAuth(context, register: true),
+                        child: const Text('Crear cuenta'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const ValueKey('guest-sign-in'),
+                        style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+                        onPressed: () => SyncSection.openAuth(context, register: false),
+                        child: const Text('Iniciar sesión'),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
       key: const ValueKey('profile-header'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -1201,74 +1317,44 @@ class _RecommendationsState extends State<_Recommendations> {
 // Preferencias
 // -----------------------------------------------------------------------------
 
-class _Preferences extends StatelessWidget {
-  const _Preferences();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<AppController>();
-    final profile = controller.profile;
-    final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
-    final sleep = profile.sleepWindow;
-    final active = CategoryRules.active(categories);
-    final tiles = [
-      (
-        'pref-categories',
-        Icons.sell_rounded,
-        'Categorías y porcentajes',
-        active.map((c) => '${c.name} ${c.sharePercent} %').join(' · '),
-        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories))),
-      ),
-      (
-        'pref-sleep',
-        Icons.bedtime_rounded,
-        'Descanso',
-        sleep == null ? 'Sin indicar' : '${TimeFormat.clockMinutes(sleep.bedMinute)} – ${TimeFormat.clockMinutes(sleep.wakeMinute)}',
-        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SleepEditor())),
-      ),
-      (
-        'pref-periods',
-        Icons.bolt_rounded,
-        'Momentos de rendimiento',
-        profile.productivePeriods.isEmpty ? 'Sin elegir' : profile.productivePeriods.map((p) => p.label).join(' · '),
-        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor())),
-      ),
-      (
-        'pref-routines',
-        Icons.repeat_rounded,
-        'Rutinas',
-        profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
-        () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
-      ),
-      ('pref-how', Icons.eco_rounded, '¿Cómo funcionas?', 'Cómo decide el algoritmo, paso a paso', () => showAlgorithmTour(context)),
-    ];
-    final moody = context.moody;
-    return MoodyCard(
-      depth: 2,
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        children: [
-          for (final (key, icon, title, summary, onTap) in tiles)
-            ListTile(
-              key: ValueKey(key),
-              leading: Icon(icon, color: AppColors.electricBlue),
-              title: Text(
-                title,
-                style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: 14.5),
-              ),
-              subtitle: Text(
-                summary,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
-              ),
-              trailing: Icon(Icons.chevron_right_rounded, color: moody.textMuted),
-              onTap: onTap,
-            ),
-        ],
-      ),
-    );
-  }
+/// Las preferencias que usa el algoritmo, como filas de «Cuenta y ajustes»:
+/// (clave, icono, título, resumen, al tocar).
+List<(String, IconData, String, String, VoidCallback)> preferenceEntries(BuildContext context) {
+  final controller = context.watch<AppController>();
+  final profile = controller.profile;
+  final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
+  final sleep = profile.sleepWindow;
+  final active = CategoryRules.active(categories);
+  return [
+    (
+      'pref-categories',
+      Icons.sell_rounded,
+      'Categorías y prioridades',
+      active.map((c) => c.name).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories))),
+    ),
+    (
+      'pref-sleep',
+      Icons.bedtime_rounded,
+      'Sueño',
+      sleep == null ? 'Sin indicar' : '${TimeFormat.clockMinutes(sleep.bedMinute)} – ${TimeFormat.clockMinutes(sleep.wakeMinute)}',
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SleepEditor())),
+    ),
+    (
+      'pref-periods',
+      Icons.wb_sunny_rounded,
+      'Franjas productivas',
+      profile.productivePeriods.isEmpty ? 'Sin elegir' : profile.productivePeriods.map((p) => p.label).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor())),
+    ),
+    (
+      'pref-routines',
+      Icons.repeat_rounded,
+      'Rutinas',
+      profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
+    ),
+  ];
 }
 
 /// Página de edición de una preferencia, con Guardar abajo si hace falta.

@@ -1,8 +1,9 @@
 // Qué hace: Sesión actual: bienvenida, invitado o cuenta; crea un controlador por
 //   ámbito para que los datos nunca se mezclen.
 // Usado por: main.dart, screens/profile_screen.dart, screens/session_gate.dart,
-//   screens/shell_screen.dart, screens/welcome_screen.dart,
-//   widgets/demo_seed_section.dart, widgets/sync_section.dart
+//   screens/settings_screen.dart, screens/shell_screen.dart,
+//   screens/welcome_screen.dart, widgets/demo_seed_section.dart,
+//   widgets/sync_section.dart
 // Depende de: services/app_settings_repository.dart,
 //   services/daily_log_repository.dart, services/notification_service.dart,
 //   services/scoped_storage.dart, services/task_repository.dart,

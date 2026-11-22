@@ -252,9 +252,9 @@ Future<void> _openSettings(WidgetTester tester) async {
 
 /// Abre una preferencia del Perfil (categorías, descanso, rendimiento, rutinas).
 Future<void> _openPreference(WidgetTester tester, String key) async {
-  await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
+  await _openSettings(tester);
+  await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('settings-list')), matching: find.byType(Scrollable)).first);
   await tester.pumpAndSettle();
-  await _scrollProfileTo(tester, find.byKey(ValueKey(key)));
   await tester.tap(find.byKey(ValueKey(key)));
   await tester.pumpAndSettle();
 }
@@ -553,7 +553,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await _openSettings(tester);
+      await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('12 h'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('appearance-close')));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -1481,7 +1485,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await tester.pumpAndSettle();
     await _openSettings(tester);
-    await tester.tap(find.text('Oscuro'));
+    await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('theme-dark')));
     await tester.pumpAndSettle();
     final prefs = DevicePreferences(harness.storage);
     await prefs.load();
@@ -1570,6 +1576,8 @@ void main() {
     expect(saved.name, 'Taller');
     expect(saved.timeRange.weekdays, contains(Weekday.friday));
 
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
@@ -1906,9 +1914,7 @@ void main() {
 
     testWidgets('exact percentages must add up to 100 before saving', (tester) async {
       final harness = await openProfile(tester);
-      await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-categories')));
-      await tester.tap(find.byKey(const ValueKey('pref-categories')));
-      await tester.pumpAndSettle();
+      await _openPreference(tester, 'pref-categories');
       await tester.enterText(find.byKey(const ValueKey('share-field-Estudio')), '40');
       await tester.pumpAndSettle();
       PrimaryButton save() => tester.widget<PrimaryButton>(find.byKey(const ValueKey('pref-save')));
@@ -1927,9 +1933,7 @@ void main() {
 
     testWidgets('archiving keeps the category and respects the minimum of three', (tester) async {
       final harness = await openProfile(tester);
-      await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-categories')));
-      await tester.tap(find.byKey(const ValueKey('pref-categories')));
-      await tester.pumpAndSettle();
+      await _openPreference(tester, 'pref-categories');
       await tester.tap(find.byKey(const ValueKey('archive-Trabajo')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('archive-Estudio')), findsNothing, reason: 'con 3 ya no se puede');
@@ -1941,9 +1945,7 @@ void main() {
 
     testWidgets('a category gets its own color and icon', (tester) async {
       final harness = await openProfile(tester);
-      await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-categories')));
-      await tester.tap(find.byKey(const ValueKey('pref-categories')));
-      await tester.pumpAndSettle();
+      await _openPreference(tester, 'pref-categories');
       await tester.tap(find.byKey(const ValueKey('category-style-Estudio')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('color-4')));
@@ -1966,9 +1968,7 @@ void main() {
       await _pumpApp(tester, harness);
       await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
-      await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-sleep')));
-      await tester.tap(find.byKey(const ValueKey('pref-sleep')));
-      await tester.pumpAndSettle();
+      await _openPreference(tester, 'pref-sleep');
       expect(find.text('Duermes entre 7 y 9 h.'), findsOneWidget, reason: 'con márgenes de media hora');
       await tester.tap(find.byKey(const ValueKey('pref-save')));
       await tester.pumpAndSettle();
@@ -2032,9 +2032,7 @@ void main() {
 
     testWidgets('a category can be renamed from its detail', (tester) async {
       final harness = await openProfile(tester);
-      await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-categories')));
-      await tester.tap(find.byKey(const ValueKey('pref-categories')));
-      await tester.pumpAndSettle();
+      await _openPreference(tester, 'pref-categories');
       await tester.tap(find.text('Estudio'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('category-rename')));
@@ -2476,7 +2474,7 @@ void main() {
     await _pumpApp(tester, harness);
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await tester.pumpAndSettle();
-    await _openPreference(tester, 'pref-how');
+    await _openPreference(tester, 'settings-how');
     expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);
     for (var i = 0; i < AlgorithmTourScreen.pages - 1; i++) {
       if (i == 4) {

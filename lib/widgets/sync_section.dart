@@ -1,6 +1,6 @@
 // Qué hace: Estado de la sincronización y acciones de la cuenta: entrar, crear
 //   cuenta y cerrar sesión.
-// Usado por: screens/profile_screen.dart
+// Usado por: screens/profile_screen.dart, screens/settings_screen.dart
 // Depende de: screens/welcome_screen.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, theme/app_theme.dart,
 //   widgets/sheets.dart, paquete provider

@@ -1,7 +1,7 @@
 // Qué hace: «¿Cómo funcionas?»: presentación animada del algoritmo: qué busca, qué
 //   tipo es y por qué, su árbol de flujo, restricciones, la fórmula con los pesos
 //   reales, qué aprende y cómo probarlo.
-// Usado por: screens/profile_screen.dart, screens/settings_screen.dart
+// Usado por: screens/settings_screen.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   algorithm/pillar_scorer.dart, algorithm/plan_advisor.dart,
 //   algorithm/plan_explainer.dart, motion/motion.dart, theme/app_theme.dart,
