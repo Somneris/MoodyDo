@@ -135,7 +135,12 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       TaskStatus.completed => task.isEvent ? 'Asististe' : 'Completada',
       TaskStatus.notDone => task.isEvent ? 'No asististe' : 'No realizada',
       TaskStatus.cancelled => 'Cancelada',
-      _ => task.isOverdueAt(widget.now ?? DateTime.now()) ? 'Atrasada' : null,
+      // Atrasada es desde el día siguiente; el mismo día, «Sin marcar».
+      _ => task.isPastDueAt(widget.now ?? DateTime.now())
+          ? 'Atrasada'
+          : task.isOverdueAt(widget.now ?? DateTime.now())
+          ? 'Sin marcar'
+          : null,
     };
     final kindLabel = task.isNote ? 'Nota' : (task.isEvent ? 'Evento' : 'Tarea');
     final idle = !_confirmDelete && !edited;
