@@ -4,7 +4,7 @@
 //   screens/onboarding_screen.dart, screens/shell_screen.dart,
 //   screens/tutorial_screen.dart, screens/welcome_screen.dart,
 //   widgets/achievement_celebration.dart, widgets/completion_dialog.dart,
-//   widgets/daily_check_in.dart, widgets/day_timeline.dart,
+//   widgets/daily_check_in.dart, widgets/day_timeline.dart, widgets/input_bar.dart,
 //   widgets/plan_conversation.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/foundation.dart';

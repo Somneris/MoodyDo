@@ -168,5 +168,14 @@ void main() {
     test('otro día no cambia', () {
       expect(at(14).interpret('Llamar a mamá mañana a las 9').scheduledHour, 9);
     });
+
+    test('a bare hour from 1 to 5 is in the afternoon, on any day', () {
+      final event = at(10).interpret('Reunión el viernes de 3 a 4');
+      expect(event.scheduledHour, 15);
+      expect(event.durationMinutes, 60);
+      expect(at(8).interpret('Llamar mañana a las 5').scheduledHour, 17);
+      expect(at(8).interpret('Correr mañana a las 6').scheduledHour, 6, reason: 'las 6 de la mañana es común');
+      expect(at(8).interpret('Dormir mañana a las 3 de la mañana').scheduledHour, 3);
+    });
   });
 }

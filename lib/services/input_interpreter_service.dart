@@ -98,6 +98,9 @@ class InputInterpreterService {
           final morning = DateTime(now.year, now.month, now.day, range.startHour, range.startMinute);
           if (!morning.isAfter(now) && morning.add(const Duration(hours: 12)).isAfter(now)) hour = range.startHour + 12;
         }
+        // «de 3 a 4» sin mañana ni tarde es de la tarde: casi nadie planifica
+        // algo entre la 1 y las 5 de la madrugada.
+        if (hour == range.startHour && range.startHour >= 1 && range.startHour <= 5) hour = range.startHour + 12;
       }
       title = title.replaceFirst(range.text, '');
       mark(TextPartKind.time, range.text);
@@ -116,6 +119,8 @@ class InputInterpreterService {
           final evening = morning.add(const Duration(hours: 12));
           if (!morning.isAfter(now) && evening.isAfter(now)) hour += 12;
         }
+        // «a las 3» sin mañana ni tarde es de la tarde (ver arriba).
+        if (hour >= 1 && hour <= 5) hour += 12;
       }
 
       if (time.text != null) {

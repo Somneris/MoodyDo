@@ -94,8 +94,17 @@ void main() {
     await shot(tester, '06-progreso');
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField)));
+    final field = find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField));
+    await tester.tap(field);
     await shot(tester, '07-escribir');
+    await tester.tap(find.byKey(const ValueKey('pick-task')));
+    await tester.enterText(field, 'Estudiar cálculo mañana a las 9');
+    await shot(tester, '07b-tarea');
+    await tester.tap(find.byKey(const ValueKey('type-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('type-event')));
+    await tester.enterText(field, 'Reunión de grupo el viernes de 3 a 4');
+    await shot(tester, '07c-evento');
   });
 
   testWidgets('primera apertura', (tester) async {

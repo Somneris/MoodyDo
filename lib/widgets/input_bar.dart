@@ -2,9 +2,10 @@
 //   fecha y hora resaltadas, vista previa y envío al algoritmo.
 // Usado por: screens/calendar_screen.dart, screens/home_screen.dart,
 //   screens/shell_screen.dart
-// Depende de: models/task.dart, services/input_interpreter_service.dart,
-//   services/time_format.dart, theme/app_theme.dart, widgets/field_circles.dart,
-//   widgets/task_fields.dart, widgets/ui_kit.dart
+// Depende de: models/task.dart, services/haptics.dart,
+//   services/input_interpreter_service.dart, services/time_format.dart,
+//   theme/app_theme.dart, widgets/field_circles.dart, widgets/task_fields.dart,
+//   widgets/ui_kit.dart
 // Notas: Las expresiones resaltadas y su vista previa están sincronizadas: quitar
 //   una quita la otra.
 import 'dart:async';
@@ -13,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/task.dart';
+import '../services/haptics.dart';
 import '../services/input_interpreter_service.dart';
 import '../services/time_format.dart';
 import '../theme/app_theme.dart';
@@ -28,7 +30,7 @@ const double kFloatingBarClearance = 96;
 enum EntryKind {
   task('Tarea', Icons.check_circle_outline_rounded, AppColors.leafDeep),
   event('Evento', Icons.event_rounded, AppColors.electricBlue),
-  note('Nota', Icons.sticky_note_2_rounded, AppColors.amber);
+  note('Nota', Icons.sticky_note_2_rounded, Color(0xFF8660EE));
 
   const EntryKind(this.label, this.icon, this.color);
 
@@ -89,15 +91,10 @@ class _HighlightController extends TextEditingController {
 /// Barra flotante de creación: se escribe con lenguaje natural, se ajustan las
 /// variables y se envía al algoritmo.
 class InputBar extends StatefulWidget {
-  const InputBar({
-    super.key,
-    required this.onPlan,
-    required this.onSaveNote,
-    required this.categories,
-    this.now,
-    this.onCreatingAt,
-    this.active,
-  });
+  const InputBar({super.key, required this.onPlan, required this.onSaveNote, required this.categories, this.now, this.onCreatingAt, this.active, this.onKind});
+
+  /// El tipo elegido (o `null` mientras no se elige): tiñe la luz de abajo.
+  final ValueChanged<EntryKind?>? onKind;
 
   /// Se enciende mientras se escribe (foco o borrador): la pantalla desenfoca
   /// lo de atrás.
@@ -128,7 +125,10 @@ class InputBarState extends State<InputBar> {
   Timer? _examples;
   int _example = 0;
 
-  EntryKind _kind = EntryKind.task;
+  /// Lo que se está creando. Nada viene elegido: se elige al tocar la barra.
+  EntryKind? _chosen;
+  EntryKind get _kind => _chosen ?? EntryKind.task;
+  EntryKind? _published;
   bool _saving = false;
 
   /// Lo que falta por completar, tras intentar enviar.
@@ -166,17 +166,26 @@ class InputBarState extends State<InputBar> {
   }
 
   bool get _hasText => _controller.text.trim().isNotEmpty;
-  bool get _expanded => _hasText || _overrides.isNotEmpty || _kind != EntryKind.task;
-  bool get _active => _focusNode.hasFocus || _expanded;
+  bool get _expanded => _chosen != null && (_hasText || _overrides.isNotEmpty || _focusNode.hasFocus);
+  bool get _picking => _chosen == null && (_focusNode.hasFocus || _hasText || _overrides.isNotEmpty);
+  bool get _active => _focusNode.hasFocus || _expanded || _picking;
 
   /// Avisa el estado activo después del cuadro (no durante la construcción).
   void _publishActive() {
+    final kind = _active ? _chosen : null;
+    if (kind != _published) {
+      _published = kind;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onKind?.call(kind);
+      });
+    }
     final notifier = widget.active;
     if (notifier == null || notifier.value == _active) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) notifier.value = _active;
     });
   }
+
   TaskType get _type => _kind == EntryKind.event ? TaskType.event : TaskType.task;
 
   /// Si el usuario cierra el teclado (botón atrás), el campo suelta el foco. Si
@@ -199,7 +208,8 @@ class InputBarState extends State<InputBar> {
       scheduledMinute: start.minute,
     );
     setState(() {
-      if (_kind == EntryKind.note) _kind = EntryKind.task;
+      // Crear desde un espacio del día es crear una actividad.
+      if (_chosen == null || _chosen == EntryKind.note) _chosen = EntryKind.task;
       _overrides[TaskField.date] = placed;
       _overrides[TaskField.time] = placed;
       _message = null;
@@ -222,12 +232,10 @@ class InputBarState extends State<InputBar> {
       scheduledMinute: base.scheduledMinute,
       deadline: _type == TaskType.task ? base.deadline : null,
       durationMinutes: base.durationMinutes,
-      // Una tarea empieza con importancia media: un toque la cambia.
-      importance: _type == TaskType.task ? 2 : null,
+      // La importancia no viene elegida: la decide la persona.
+      importance: null,
       // Tareas flexibles y eventos obligatorios por defecto; se puede cambiar.
-      schedulingFlexibility: _type == TaskType.event
-          ? TaskSchedulingFlexibility.fixed
-          : TaskSchedulingFlexibility.reprogrammable,
+      schedulingFlexibility: _type == TaskType.event ? TaskSchedulingFlexibility.fixed : TaskSchedulingFlexibility.reprogrammable,
     );
     for (final entry in _overrides.entries) {
       draft = applyTaskField(draft, entry.value, entry.key);
@@ -249,7 +257,7 @@ class InputBarState extends State<InputBar> {
     _focusNode.unfocus();
     setState(() {
       _overrides.clear();
-      _kind = EntryKind.task;
+      _chosen = null;
       _message = null;
       _showMissing = false;
       _durationUnknown = false;
@@ -274,16 +282,16 @@ class InputBarState extends State<InputBar> {
   ];
 
   static String _pendingMessage(List<String> names) {
-    final list = names.length == 1
-        ? names.single
-        : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
-    return names.first == 'qué quieres hacer' && names.length == 1
-        ? 'Cuéntame qué quieres hacer.'
-        : 'Todavía necesitas indicar $list.';
+    final list = names.length == 1 ? names.single : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+    return names.first == 'qué quieres hacer' && names.length == 1 ? 'Cuéntame qué quieres hacer.' : 'Todavía necesitas indicar $list.';
   }
 
   Future<void> _submit() async {
     if (_saving) return;
+    if (_chosen == null) {
+      setState(() => _message = 'Elige primero si es una tarea, un evento o una nota.');
+      return;
+    }
     final draft = _draftFrom(_interpretation);
     final missing = _missingFields(draft);
     if (missing.isNotEmpty) {
@@ -299,9 +307,7 @@ class InputBarState extends State<InputBar> {
       _message = null;
     });
     try {
-      final saved = _kind == EntryKind.note
-          ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text))
-          : await widget.onPlan(draft);
+      final saved = _kind == EntryKind.note ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text)) : await widget.onPlan(draft);
       if (saved && mounted) _cancel();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -309,7 +315,7 @@ class InputBarState extends State<InputBar> {
   }
 
   void _choose(EntryKind kind) => setState(() {
-    _kind = kind;
+    _chosen = kind;
     // La flexibilidad y los datos de tiempo dependen del tipo.
     _overrides.remove(TaskField.flexibility);
     _overrides.remove(TaskField.allDay);
@@ -320,7 +326,10 @@ class InputBarState extends State<InputBar> {
   /// Quita una expresión del texto; la vista previa la pierde también.
   void _removePart(TextPart part) {
     final text = InputInterpreterService.removePart(_controller.text, part);
-    _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
     setState(() => _message = null);
   }
 
@@ -333,7 +342,10 @@ class InputBarState extends State<InputBar> {
     for (final part in parts) {
       text = InputInterpreterService.removePart(text, part);
     }
-    _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
     setState(() {
       for (final field in const [TaskField.date, TaskField.time, TaskField.allDay]) {
         _overrides.remove(field);
@@ -360,7 +372,10 @@ class InputBarState extends State<InputBar> {
       if (kind == TextPartKind.time && field != TaskField.time && base.scheduledHour != null) _overrides[TaskField.time] = base;
       if (kind == TextPartKind.date && base.scheduledDate != null && field != TaskField.date) _overrides[TaskField.date] = base;
       final text = InputInterpreterService.removePart(_controller.text, part);
-      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      _controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
     }
     setState(() {
       _overrides[field] = updated;
@@ -404,7 +419,16 @@ class InputBarState extends State<InputBar> {
               duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
               curve: Curves.easeOutCubic,
               alignment: Alignment.bottomCenter,
-              child: _expanded
+              child: _picking
+                  ? _TypePick(
+                      key: const ValueKey('type-pick'),
+                      message: _message,
+                      onChoose: (kind) {
+                        _choose(kind);
+                        _focusNode.requestFocus();
+                      },
+                    )
+                  : _expanded
                   ? ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
                       child: Container(
@@ -480,10 +504,7 @@ class InputBarState extends State<InputBar> {
           maxLines: 2,
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
-          style: AppText.headline.copyWith(
-            color: title.trim().isEmpty ? moody.textMuted : moody.textPrimary,
-            fontSize: 18,
-          ),
+          style: AppText.headline.copyWith(color: title.trim().isEmpty ? moody.textMuted : moody.textPrimary, fontSize: 18),
         ),
         if (_kind == EntryKind.note)
           Padding(
@@ -505,12 +526,7 @@ class InputBarState extends State<InputBar> {
               runSpacing: 6,
               children: [
                 for (final part in interpretation.parts.where((p) => p.kind == TextPartKind.deadline))
-                  _PartChip(
-                    kind: part.kind,
-                    written: part.text,
-                    value: _partValue(part, draft),
-                    onRemove: () => _removePart(part),
-                  ),
+                  _PartChip(kind: part.kind, written: part.text, value: _partValue(part, draft), onRemove: () => _removePart(part)),
               ],
             ),
           ),
@@ -526,11 +542,10 @@ class InputBarState extends State<InputBar> {
       duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
       // Activa, la barra brilla en azul y verde.
       decoration: base.copyWith(
-        border: Border.all(color: _active ? AppColors.electricBlue.withValues(alpha: 0.35) : Colors.transparent, width: 1.2),
+        border: Border.all(color: _active ? (_chosen?.color ?? AppColors.electricBlue).withValues(alpha: 0.4) : Colors.transparent, width: 1.2),
         boxShadow: [
           ...?base.boxShadow,
-          BoxShadow(color: AppColors.electricBlue.withValues(alpha: _active ? 0.32 : 0), blurRadius: 26, spreadRadius: 1),
-          BoxShadow(color: AppColors.leaf.withValues(alpha: _active ? 0.18 : 0), blurRadius: 40, offset: const Offset(0, 6)),
+          BoxShadow(color: (_chosen?.color ?? AppColors.electricBlue).withValues(alpha: _active ? 0.32 : 0), blurRadius: 26, spreadRadius: 1),
         ],
       ),
       padding: const EdgeInsets.all(6),
@@ -538,8 +553,14 @@ class InputBarState extends State<InputBar> {
         // Los botones quedan centrados aunque el texto ocupe varias líneas.
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _TypeToggle(kind: _kind, onChoose: _choose),
-          const SizedBox(width: 8),
+          // Un solo hueco fijo a la izquierda: el campo no cambia de posición
+          // al aparecer el botón del tipo (así el teclado no se cierra).
+          AnimatedSize(
+            duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+            child: _chosen != null
+                ? Padding(padding: const EdgeInsets.only(right: 8), child: _TypeToggle(kind: _kind, onChoose: _choose))
+                : const SizedBox(width: 10, height: 42),
+          ),
           Expanded(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.25),
@@ -572,7 +593,7 @@ class InputBarState extends State<InputBar> {
               ),
             ),
           ),
-          if (_expanded)
+          if (_expanded || _picking)
             IconButton(
               key: const ValueKey('input-cancel'),
               tooltip: 'Cancelar',
@@ -595,10 +616,7 @@ class InputBarState extends State<InputBar> {
                   width: 42,
                   height: 42,
                   // Atenuado mientras falten datos; tocarlo explica cuáles.
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ready ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.28),
-                  ),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: ready ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.28)),
                   child: Icon(_kind == EntryKind.note ? Icons.bookmark_add_rounded : Icons.save_rounded, color: Colors.white, size: 21),
                 ),
               ),
@@ -634,13 +652,23 @@ class _PartChip extends StatelessWidget {
           Icon(_partIcon(kind), size: 14, color: color),
           const SizedBox(width: 5),
           Flexible(
-            child: Text(written, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: color, fontSize: 12.5)),
+            child: Text(
+              written,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.pill.copyWith(color: color, fontSize: 12.5),
+            ),
           ),
           // El límite no tiene círculo: su valor se muestra aquí.
           if (value.isNotEmpty && kind == TextPartKind.deadline) ...[
             Icon(Icons.arrow_right_alt_rounded, size: 16, color: moody.textMuted),
             Flexible(
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12.5)),
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 12.5),
+              ),
             ),
           ],
           IconButton(
@@ -736,7 +764,10 @@ class _TypeToggleState extends State<_TypeToggle> {
                                   children: [
                                     Icon(option.icon, color: option.color, size: 22),
                                     const SizedBox(height: 2),
-                                    Text(option.label, style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 11, fontWeight: FontWeight.w700)),
+                                    Text(
+                                      option.label,
+                                      style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: 11, fontWeight: FontWeight.w700),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -765,6 +796,72 @@ class _TypeToggleState extends State<_TypeToggle> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// «¿Qué vas a crear?»: tres botones juntos, pegados a la barra, para elegir
+/// con el pulgar. Nada viene elegido.
+class _TypePick extends StatelessWidget {
+  const _TypePick({super.key, required this.onChoose, this.message});
+
+  final ValueChanged<EntryKind> onChoose;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message ?? '¿Qué vas a crear?',
+            key: const ValueKey('type-pick-message'),
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final kind in EntryKind.values)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Material(
+                      color: moody.surface,
+                      elevation: 3,
+                      shadowColor: Colors.black26,
+                      shape: StadiumBorder(side: BorderSide(color: kind.color.withValues(alpha: .35))),
+                      child: InkWell(
+                        key: ValueKey('pick-${kind.name}'),
+                        customBorder: const StadiumBorder(),
+                        onTap: () {
+                          Haptics.selection();
+                          onChoose(kind);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(kind.icon, size: 18, color: kind.color),
+                              const SizedBox(width: 6),
+                              Text(kind.label, style: AppText.pill.copyWith(color: kind.color, fontSize: 14)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

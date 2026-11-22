@@ -377,6 +377,12 @@ class _ShellScreenState extends State<ShellScreen> {
               now: () => controller.now,
               onCreatingAt: (start) => _creatingAt.value = start,
               active: _barActive,
+              onKind: (kind) => _barKind.value = switch (kind) {
+                EntryKind.task => StageTone.green,
+                EntryKind.event => StageTone.blue,
+                EntryKind.note => StageTone.purple,
+                null => null,
+              },
               onPlan: (draft) => AppFlows.plan(context, draft),
               onSaveNote: (title) => AppFlows.saveNote(context, title),
             ),

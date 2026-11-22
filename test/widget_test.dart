@@ -177,6 +177,11 @@ TextField _mainFieldWidget(WidgetTester tester) => tester.widget<TextField>(_mai
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(_mainField(), text);
   await tester.pumpAndSettle();
+  // Nada viene elegido: si aún no se eligió el tipo, es una tarea.
+  if (find.byKey(const ValueKey('pick-task')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const ValueKey('pick-task')));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
@@ -586,8 +591,18 @@ void main() {
   });
 
   group('captura', () {
-    /// El tipo se elige con el botón de la izquierda: abre una píldora pequeña.
+    /// Al tocar la barra se elige el tipo (nada viene elegido); después, con el
+    /// botón de la izquierda, que abre una píldora pequeña.
     Future<void> chooseKind(WidgetTester tester, String kind) async {
+      if (find.byKey(const ValueKey('type-toggle')).evaluate().isEmpty) {
+        await tester.tap(_mainField());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('type-pick')), findsOneWidget);
+        await tester.tap(find.byKey(ValueKey('pick-$kind')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('type-pick')), findsNothing);
+        return;
+      }
       await tester.tap(find.byKey(const ValueKey('type-toggle')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('type-menu')), findsOneWidget);
@@ -788,13 +803,13 @@ void main() {
       await _type(tester, 'Estudiar programación durante dos horas');
       expect(tester.widget<Text>(find.byKey(const ValueKey('input-preview-title'))).data, 'Estudiar programación');
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la categoría y cómo te sientes con ella.'), findsOneWidget, reason: 'la prioridad empieza en media');
+      expect(find.text('Todavía necesitas indicar la prioridad, la categoría y cómo te sientes con ella.'), findsOneWidget, reason: 'la importancia no viene elegida');
       expect(await harness.tasks.loadTasks(), isEmpty);
 
       await _tapKey(tester, 'field-category');
       await _tapKey(tester, 'category-Estudio');
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar cómo te sientes con ella.'), findsOneWidget);
+      expect(find.text('Todavía necesitas indicar la prioridad y cómo te sientes con ella.'), findsOneWidget);
       // Tocar de nuevo la categoría la quita.
       await _tapKey(tester, 'field-category');
       await _tapKey(tester, 'category-Estudio');
@@ -913,7 +928,7 @@ void main() {
       await _type(tester, 'Leer capítulo');
       final dimmed = color();
       await _pressOrb(tester);
-      expect(find.text('Todavía necesitas indicar la categoría y cómo te sientes con ella.'), findsOneWidget, reason: 'la prioridad empieza en media');
+      expect(find.text('Todavía necesitas indicar la prioridad, la categoría y cómo te sientes con ella.'), findsOneWidget, reason: 'la importancia no viene elegida');
       await _setDuration(tester, 30);
       await _fillRequired(tester);
       expect(color(), isNot(dimmed));
@@ -1069,9 +1084,9 @@ void main() {
       await harness.addScheduled(title: 'Reunión', hour: 19);
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byKey(const ValueKey('type-toggle')));
+      await tester.tap(_mainField());
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('type-event')));
+      await tester.tap(find.byKey(const ValueKey('pick-event')));
       await tester.pumpAndSettle();
       await _type(tester, 'Trabajar hoy de 6 a 11');
       await _fillRequired(tester, category: 'Trabajo');
