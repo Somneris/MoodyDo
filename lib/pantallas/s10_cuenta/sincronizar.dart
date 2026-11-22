@@ -1,18 +1,16 @@
 // Qué hace: 10 · Crear cuenta, iniciar sesión, sincronizar y cerrar sesión.
 // Usado por: pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/cuenta.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s00_lenguaje_visual/ventanas.dart,
 //   pantallas/s10_cuenta/bienvenida.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'bienvenida.dart';
+import 'bienvenida.dart' as entrada;
 import '../../state/app_controller.dart';
 import '../../state/session_controller.dart';
 import '../../sync/sync_service.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import '../s00_lenguaje_visual/ventanas.dart';
 
 /// Vista compacta del estado de sincronización (para el inicio).
 class SyncBadge extends StatelessWidget {
@@ -69,7 +67,7 @@ class SyncSection {
   static Future<void> openAuth(BuildContext context, {required bool register}) async {
     final navigator = Navigator.of(context);
     final session = context.read<SessionController>();
-    await showMoodyDialog<void>(context, builder: (_) => AuthPanel(register: register));
+    await entrada.openAuth(context, register ? entrada.AuthMode.register : entrada.AuthMode.signIn);
     // Al entrar a una cuenta se cambia de ámbito: se vuelve al inicio, donde
     // se ofrece migrar los datos del invitado.
     if (!session.isGuest) {

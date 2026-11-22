@@ -1,7 +1,6 @@
 // Qué hace: 0 · Fondo con luces suaves para la bienvenida, la configuración inicial
 //   y el tutorial.
-// Usado por: pantallas/s10_cuenta/bienvenida.dart,
-//   pantallas/s10_cuenta/configuracion_inicial.dart,
+// Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/tutorial.dart
 // Depende de: pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart

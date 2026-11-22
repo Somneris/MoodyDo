@@ -529,6 +529,18 @@ p.small { font-size: .86rem; color: var(--ink-3) }
 .ivars i.e { background: none; box-shadow: inset 0 0 0 1.3px var(--p-ink3); color: var(--p-ink3); filter: grayscale(1); opacity: .75 }
 .ivars i.e.opt { opacity: .35 }
 .ivars i.miss { box-shadow: inset 0 0 0 1.6px var(--p-amber), 0 0 12px -3px var(--a-orange); color: var(--p-amber); opacity: 1; filter: none }
+.field.err { box-shadow: inset 0 0 0 1.5px var(--p-amber) }
+.field.ok { box-shadow: inset 0 0 0 1.5px var(--p-green) }
+.field .eye { float: right; color: var(--p-ink3); font-size: 10px }
+.ferr { margin: 3px 15px 0; color: var(--p-amber); font-size: 9.5px; font-weight: 800 }
+.ferr u { color: var(--p-ink) }
+.fhint { margin: 3px 15px 0; color: var(--p-ink3); font-size: 9.5px }
+.checks { margin: 6px 15px 0; display: grid; gap: 2px; font-size: 9.5px; color: var(--p-ink3) }
+.checks .on { color: var(--p-green); font-weight: 800 }
+.banner { margin: 8px 13px 0; padding: 9px 11px; border-radius: 13px; font-size: 10.5px; color: var(--p-ink2); background: color-mix(in srgb, var(--p-amber) 12%, var(--p-s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-amber) 45%, transparent) }
+.banner b { color: var(--p-ink); display: block; font-size: 11px }
+.mock:not(.dark) .field { background: #fff; box-shadow: 0 8px 20px -12px rgba(16,20,28,.3) }
+.mock:not(.dark) .field.err { box-shadow: inset 0 0 0 1.5px var(--p-amber), 0 8px 20px -12px rgba(16,20,28,.3) }
 .pdone { margin-top: 6px; font-weight: 800; font-size: 10.5px; color: color-mix(in srgb, var(--tc) 80%, var(--p-ink)) }
 /* Tarjeta de lo que se trabaja: los iconos van en la línea de la hora */
 .work { grid-template-columns: 24px 1fr }
@@ -652,7 +664,7 @@ p.small { font-size: .86rem; color: var(--ink-3) }
 </div>
 
 <nav class="secnav" aria-label="Secciones"><div class="in"><div class="links" id="seclinks">
-  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#parati">Para ti</a>
+  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Para ti</a>
 </div><div class="toggle" role="group" aria-label="Tema de las maquetas"><button type="button" id="t-light">Claro</button><button type="button" id="t-dark">Oscuro</button></div></div></nav>
 <button class="totop" type="button" aria-label="Volver al inicio" onclick="window.scrollTo({top:0})">↑</button>
 
@@ -1536,6 +1548,33 @@ flowchart TD
 </div>
 <div class="wide"><div class="idg" id="g-id"></div></div>
 <div class="wrap">
+  <h2 id="entrada">13. Entrada y primeros pasos <span class="tag new">Nuevo</span></h2>
+  <p>Lo primero que ve una persona nueva. Tiene que explicar en una frase qué hace Moody y dejar entrar en pocos toques, sin ventanas emergentes: cada paso es una pantalla completa con la luz y la esfera, como las sesiones.</p>
+  <h3>Crear cuenta e iniciar sesión</h3>
+  <ul class="plain">
+    <li><b>Pantallas completas, no ventanas.</b> Un campo por línea, con su nombre arriba y el teclado correcto (correo, contraseña).</li>
+    <li><b>Los errores se dicen junto al campo que falla</b>, en ámbar, en palabras y con la salida cuando la hay: «Ese correo ya tiene una cuenta · <u>Iniciar sesión con él</u>».</li>
+    <li><b>La contraseña muestra sus reglas mientras escribes</b> (8 caracteres o más, una letra y un número) y se marcan en verde al cumplirse. Se puede ver con el ojo.</li>
+    <li><b>Los errores que no son de un campo</b> (sin conexión, demasiados intentos) van en un aviso arriba del botón, con qué hacer.</li>
+    <li><b>«Probar sin cuenta»</b> deja usar todo en el teléfono; al crear la cuenta después, los datos pasan a ella.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>Qué falló</th><th>Qué dice</th><th>Dónde</th></tr></thead>
+    <tbody>
+      <tr><td>Correo mal escrito</td><td>Revisa el correo: falta la @ o el dominio.</td><td>Bajo Correo, al salir del campo</td></tr>
+      <tr><td>Correo con cuenta (al crear)</td><td>Ese correo ya tiene una cuenta · Iniciar sesión con él</td><td>Bajo Correo</td></tr>
+      <tr><td>Contraseña corta</td><td>Las reglas sin cumplir quedan en gris</td><td>Bajo Contraseña</td></tr>
+      <tr><td>No coinciden</td><td>Las contraseñas no coinciden.</td><td>Bajo Repite la contraseña</td></tr>
+      <tr><td>Correo o contraseña incorrectos</td><td>Correo o contraseña incorrectos. Revisa las mayúsculas o restablece tu contraseña.</td><td>Aviso arriba del botón</td></tr>
+      <tr><td>Sin conexión</td><td>Sin conexión. Revisa tu internet e inténtalo otra vez; tus datos siguen en el teléfono.</td><td>Aviso</td></tr>
+      <tr><td>Demasiados intentos</td><td>Demasiados intentos. Espera unos minutos o restablece tu contraseña.</td><td>Aviso</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Configuración inicial: Moody pregunta</h3>
+  <p>Cinco preguntas, una por pantalla, con la esfera preguntando y «1 de 5» arriba. Cada respuesta se puede cambiar después en Cuenta y ajustes. Luego viene el tutorial y, el primer día, «¿Qué tal dormiste?» (R1).</p>
+</div>
+<div class="wide"><div class="gallery" id="g-entrada"></div></div>
+<div class="wrap">
   <h3>Sonidos</h3>
   <p>Propongo sonidos sintetizados, entre synthwave y etéreos: notas suaves con eco largo, que se sientan como un logro. Toca cada uno para oírlo. Aquí se generan en el navegador; en la app irán como archivos cortos.</p>
   <div class="sounds">
@@ -2192,6 +2231,39 @@ flowchart TD
   const icoC = (bg, sz) => `<canvas class="orb" data-s="rest" data-p="blue" data-ink="${bg}" data-size="${sz}" style="width:${sz}px;height:${sz}px" aria-hidden="true"></canvas>`;
   const homeScr = (bg) => `<div class="home ${bg}">` + ['Reloj', 'Fotos', 'Mapas', 'MoodyDo', 'Notas', 'Música', 'Correo', 'Clima'].map(n => `<div class="ap">${n === 'MoodyDo' ? `<span class="sq ${bg}">${icoC(bg, 60)}</span>` : '<span class="ph"></span>'}${n}</div>`).join('') + '</div>';
   const idFig = (code, title, cap, html) => `<figure id="${cid(code)}" data-code="${code}">${html}<figcaption><span class="code">${code}</span> <b>${title}.</b> ${cap}</figcaption></figure>`;
+  const fld = (label, value, o = {}) => `<div class="field ${o.cls || ''}"><small>${label}</small><b>${value}</b>${o.eye ? '<span class="eye">👁</span>' : ''}</div>` + (o.err ? `<div class="ferr">${o.err}</div>` : '') + (o.hint ? `<div class="fhint">${o.hint}</div>` : '');
+  const eTop = (t, sub, o = {}) => status + `<div class="zone"><div class="stop"><span class="x">${o.noBack ? '' : '‹'}</span>${orb(o.orb || 'ask', 44)}<span></span></div><div class="q" style="padding-top:4px"><h4>${t}</h4>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+  const pw = (ok) => `<div class="checks"><span class="${ok[0] ? 'on' : ''}">${ok[0] ? '✓' : '○'} 8 caracteres o más</span><span class="${ok[1] ? 'on' : ''}">${ok[1] ? '✓' : '○'} Una letra y un número</span></div>`;
+  fill('g-entrada', [
+    phone('E0', 'Bienvenida', 'Lo que hace Moody en una frase, la esfera grande y tres salidas, de la más común a la menos.',
+      status + `<div class="zone" style="flex:1"><div class="center">${orb('rest', 110)}<div class="headline" style="margin-top:16px">Hola, soy Moody</div><div class="tiny" style="font-size:12px;margin-top:6px">Te digo dónde poner cada cosa de tu día. Tú decides la hora.</div></div></div>` + '<div class="cta"><span class="primary glow">Crear cuenta</span><span class="secondary">Ya tengo cuenta</span><span class="link">Probar sin cuenta</span></div><div style="height:16px"></div>', { amb: 'blue', bh: '100%' }),
+    phone('E1', 'Crear cuenta', 'Pantalla completa. Las reglas de la contraseña se marcan mientras escribes.',
+      eTop('Crea tu cuenta', 'Así tus datos se guardan y sincronizan.') + fld('¿Cómo te llamo?', 'Santiago') + fld('Correo', 'santi@correo.com', { cls: 'ok' }) + fld('Contraseña', '••••••••••', { eye: 1 }) + pw([1, 1]) + fld('Repite la contraseña', '••••••••••') + spacer + '<div class="cta"><span class="primary glow">Crear cuenta</span><span class="link">Ya tengo cuenta</span></div><div style="height:12px"></div>', { amb: 'blue', bh: '30%' }),
+    phone('E1b', 'Crear cuenta: errores', 'Cada error junto a su campo, en palabras y con la salida.',
+      eTop('Crea tu cuenta', 'Así tus datos se guardan y sincronizan.') + fld('¿Cómo te llamo?', 'Santiago') + fld('Correo', 'santi@correo.com', { cls: 'err', err: 'Ese correo ya tiene una cuenta · <u>Iniciar sesión con él</u>' }) + fld('Contraseña', '••••••', { eye: 1 }) + pw([0, 1]) + fld('Repite la contraseña', '•••••••', { cls: 'err', err: 'Las contraseñas no coinciden.' }) + spacer + '<div class="cta"><span class="primary" style="opacity:.4">Crear cuenta</span></div><div style="height:12px"></div>', { amb: 'blue', bh: '30%' }),
+    phone('E2', 'Iniciar sesión', 'Correo y contraseña, con el ojo y «¿Olvidaste tu contraseña?» al lado del campo.',
+      eTop('Hola de nuevo', 'Entra con tu cuenta.') + fld('Correo', 'santi@correo.com') + fld('Contraseña', '••••••••••', { eye: 1 }) + '<div class="fhint" style="text-align:right"><u>¿Olvidaste tu contraseña?</u></div>' + spacer + '<div class="cta"><span class="primary glow">Entrar</span><span class="link">Crear una cuenta</span></div><div style="height:12px"></div>', { amb: 'blue', bh: '30%' }),
+    phone('E2b', 'Iniciar sesión: error', 'El error que no es de un campo va en un aviso arriba del botón, con qué hacer.',
+      eTop('Hola de nuevo', 'Entra con tu cuenta.', { orb: 'alert' }) + fld('Correo', 'santi@correo.com') + fld('Contraseña', '••••••••••', { eye: 1 }) + '<div class="fhint" style="text-align:right"><u>¿Olvidaste tu contraseña?</u></div>' + spacer + '<div class="banner"><b>Correo o contraseña incorrectos</b>Revisa las mayúsculas o restablece tu contraseña.</div><div class="cta"><span class="primary">Entrar</span></div><div style="height:12px"></div>', { amb: 'orange', bh: '30%' }),
+    phone('E3', 'Olvidé mi contraseña', 'Un solo campo. La contraseña nunca pasa por la app: llega un enlace al correo.',
+      eTop('¿Olvidaste tu contraseña?', 'Te envío un enlace para crear una nueva.') + fld('Correo', 'santi@correo.com') + spacer + '<div class="cta"><span class="primary glow">Enviar enlace</span><span class="link">Volver</span></div><div style="height:12px"></div>', { amb: 'blue', bh: '30%' }),
+    phone('E3b', 'Enlace enviado', 'Centrado, con la esfera de «listo».',
+      centerScr('Revisa tu correo', { sub: 'Si santi@correo.com tiene cuenta, te llegó un enlace. Puede tardar unos minutos.' }), { amb: 'green', bh: '100%' }),
+    phone('Q1', '1 de 5 · Tu nombre', 'Moody pregunta, una cosa por pantalla. El nombre es opcional.',
+      sess(q('1 de 5', '¿Cómo quieres que te llame?'), fld('Tu nombre', 'Santiago'), '<span class="primary glow">Empezar</span><span class="link">Prefiero no decirlo</span>', { work: false, noBack: 1 })),
+    phone('Q2', '2 de 5 · Prioridades', 'El mismo orden de C&A2: se arrastra.',
+      sess(q('2 de 5', '¿Qué es lo más importante para ti?', 'Arrastra para ordenar. Compararé ese orden con lo que de verdad haces.'), '<div class="group">' + [['1', '🎓', 'Estudio'], ['2', '💼', 'Trabajo'], ['3', '🏠', 'Deberes personales'], ['4', '🎮', 'Ocio y recreación']].map(c => `<div class="r"><span class="g">${c[0]}</span>${c[1]} ${c[2]}<span></span><em>≡</em></div>`).join('') + '</div>', '<span class="primary">Continuar</span>', { work: false })),
+    phone('Q3', '3 de 5 · Sueño', 'Los márgenes de C&A3, grandes y centrados.',
+      sess(q('3 de 5', '¿Cómo es tu sueño?', 'Planifico solo cuando estás despierto.'), '<div class="bigfield"><small>Me acuesto entre</small><b>22:30 y 23:30</b></div><div class="bigfield"><small>Me levanto entre</small><b>6:00 y 7:00</b></div>', '<span class="primary">Continuar</span>', { work: false })),
+    phone('Q4', '4 de 5 · Franjas', 'Hasta dos. Si una cae en el sueño, Moody lo dice.',
+      sess(q('4 de 5', '¿Cuándo rindes más?', 'Elige hasta dos.'), choices([['Temprano en la mañana', '5–8'], ['Durante la mañana', '8–12', 'pick'], ['Durante la tarde', '12–18'], ['Durante la noche', '18–22', 'pick']]), '<span class="primary">Continuar</span>', { work: false })),
+    phone('Q5', '5 de 5 · Rutinas', 'Lo fijo de la semana. Se puede omitir.',
+      sess(q('5 de 5', '¿Tienes actividades fijas?', 'Como el almuerzo o el transporte. Nunca te propongo nada encima.'), '<div class="group"><div class="r"><span class="g">🍽</span>Almuerzo<span>L–D 12–13</span><em>›</em></div></div><div class="cta" style="margin-top:8px"><span class="secondary">+ Agregar rutina</span></div>', '<span class="primary glow">Terminar</span><span class="link">Omitir</span>', { work: false })),
+    phone('T1', 'Tutorial 1 de 5', 'La esfera explica cada parte. Se puede saltar.',
+      status + `<div class="zone" style="flex:1"><div class="stop"><span></span><span></span><span class="x r">✕</span></div><div class="center">${orb('ask', 90)}<div class="headline" style="margin-top:14px">Escríbeme lo que tienes que hacer</div><div class="tiny">Una tarea, un evento o una nota. Entiendo «mañana a las 9».</div></div></div>` + '<div style="margin-top:10px">' + dots(5, 0) + '</div><div class="cta"><span class="primary">Siguiente</span></div><div style="height:14px"></div>', { amb: 'blue', bh: '100%' }),
+    phone('T3', 'Tutorial 3 de 5', 'Marcar al terminar es lo que más le enseña a Moody.',
+      status + `<div class="zone" style="flex:1"><div class="stop"><span></span><span></span><span class="x r">✕</span></div><div class="center">${orb('done', 90)}<div class="headline" style="margin-top:14px">Márcala al terminar</div><div class="tiny">Con tu carita y el tiempo aprendo cuánto te cuesta cada cosa.</div></div></div>` + '<div style="margin-top:10px">' + dots(5, 2) + '</div><div class="cta"><span class="primary">Siguiente</span></div><div style="height:14px"></div>', { amb: 'green', bh: '100%' }),
+  ]);
   fill('g-id', [
     idFig('ID1', 'Icono, tema claro', 'La esfera azul sobre blanco.', `<div class="appicon"><div class="sq w">${icoC('w', 158)}</div></div>`),
     idFig('ID2', 'Icono, tema oscuro', 'La misma esfera sobre negro. Si tu lanzador no cambia de icono con el tema, recomiendo esta.', `<div class="appicon"><div class="sq b">${icoC('b', 158)}</div></div>`),

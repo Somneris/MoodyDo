@@ -60,15 +60,15 @@ class FirebaseIdentityService implements IdentityService {
   static IdentityException _error(FirebaseAuthException error) {
     final message = switch (error.code) {
       'email-already-in-use' => 'Ese correo ya tiene una cuenta. Inicia sesión.',
-      'weak-password' => 'La contraseña debe tener al menos 6 caracteres.',
-      'invalid-email' => 'El correo no es válido.',
+      'weak-password' => 'Esa contraseña es muy fácil de adivinar. Usa 8 caracteres o más, con letras y números.',
+      'invalid-email' => 'Revisa el correo: falta la @ o el dominio.',
       'wrong-password' || 'invalid-credential' || 'user-not-found' =>
         'Correo o contraseña incorrectos.',
       'user-disabled' => 'Esta cuenta está deshabilitada.',
-      'network-request-failed' => 'Sin conexión. Inténtalo de nuevo más tarde.',
+      'network-request-failed' => 'Sin conexión. Revisa tu internet e inténtalo otra vez.',
       'operation-not-allowed' =>
         'El acceso por correo no está habilitado en el proyecto de Firebase.',
-      'too-many-requests' => 'Demasiados intentos. Espera un momento.',
+      'too-many-requests' => 'Demasiados intentos. Espera unos minutos o restablece tu contraseña.',
       _ => 'No se pudo completar el acceso (${error.code}).',
     };
     return IdentityException(message, code: error.code);

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/pantallas/s00_lenguaje_visual/movimiento.dart';
 
 import 'package:moodydo/algorithm/energy_curve.dart';
 import 'package:moodydo/algorithm/category_rules.dart';
@@ -2109,7 +2110,7 @@ void main() {
   testWidgets('registration asks how to address the person; signing in does not', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light(),
-      home: const Scaffold(body: AuthPanel(register: true)),
+      home: const MotionScope(ambient: false, child: AuthPanel(register: true)),
     ));
     await tester.pumpAndSettle();
     expect(find.text('¿Cómo quieres que te llame?'), findsOneWidget);
