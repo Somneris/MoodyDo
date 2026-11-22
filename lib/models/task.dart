@@ -21,12 +21,13 @@
 //   pantallas/s07_agenda/detalle.dart, pantallas/s07_agenda/dia.dart,
 //   pantallas/s07_agenda/fila_actividad.dart,
 //   pantallas/s07_agenda/tarjeta_detalle.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
-//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/indicadores.dart,
-//   pantallas/s09_progreso/progreso.dart, services/input_interpreter_service.dart,
-//   services/notification_service.dart, services/retention_service.dart,
-//   services/task_repository.dart, state/app_controller.dart,
-//   sync/sync_service.dart
+//   pantallas/s08_listas/notas.dart, pantallas/s08_listas/piezas.dart,
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/progreso.dart,
+//   services/input_interpreter_service.dart, services/notification_service.dart,
+//   services/retention_service.dart, services/task_repository.dart,
+//   state/app_controller.dart, sync/sync_service.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
 //   se siguen leyendo.

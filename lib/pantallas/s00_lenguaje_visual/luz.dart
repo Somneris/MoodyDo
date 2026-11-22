@@ -4,7 +4,8 @@
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
-//   pantallas/s06_marcar/preguntas.dart, pantallas/s08_listas/listas.dart
+//   pantallas/s06_marcar/preguntas.dart, pantallas/s08_listas/listas.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s08_listas/piezas.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 

@@ -2411,7 +2411,7 @@ void main() {
       expect(find.text('Prioridad alta'), findsOneWidget);
       expect(find.text('Muy importante'), findsOneWidget);
       expect(find.textContaining('La prioridad es el factor'), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byKey(const ValueKey('list-back')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('quick-rescheduled')));

@@ -1,5 +1,6 @@
-// Qué hace: 8 · Una categoría (LIS2, LIS2b) con lo que Moody sabe de ella.
-// Usado por: pantallas/s08_listas/listas.dart,
+// Qué hace: 8 · Lo que Moody sabe de una categoría: cuánto le dedicas, cuánto
+//   tardas y cuánto cumples.
+// Usado por: pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,

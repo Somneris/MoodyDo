@@ -2,10 +2,10 @@
 //   asistí (EV5), reprogramar (P1–P3), atrasadas (AT) y poca energía (EN).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/lista_rapida.dart,
-//   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
-//   pantallas/s10_cuenta/preferencias.dart
+//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/available_slot_generator.dart, algorithm/energy_curve.dart,
 //   algorithm/pillar_rules.dart, algorithm/pillar_scorer.dart,
 //   algorithm/plan_advisor.dart, models/task.dart,

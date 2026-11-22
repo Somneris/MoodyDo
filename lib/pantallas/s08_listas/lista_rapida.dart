@@ -5,8 +5,8 @@
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s07_agenda/fila_actividad.dart, services/time_format.dart,
-//   state/app_controller.dart, paquete provider
+//   pantallas/s07_agenda/fila_actividad.dart, pantallas/s08_listas/piezas.dart,
+//   services/time_format.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
@@ -19,6 +19,7 @@ import '../s00_lenguaje_visual/tema.dart';
 import '../s07_agenda/fila_actividad.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../flujos.dart';
+import 'piezas.dart';
 
 /// Página de una lista rápida del Home, con una línea que explica para qué sirve.
 class _ListPage extends StatelessWidget {
@@ -30,43 +31,11 @@ class _ListPage extends StatelessWidget {
   final Key listKey;
 
   @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Scaffold(
-      backgroundColor: moody.background,
-      appBar: AppBar(
-        backgroundColor: moody.background,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            key: listKey,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: AppSurfaces.tonal(AppColors.electricBlue, radius: 14, alpha: 0.07),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.electricBlue),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(why, style: AppText.caption.copyWith(color: moody.textPrimary))),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              ...children,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ListPage(
+    title: title,
+    subtitle: why,
+    children: [Column(key: listKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: children)],
+  );
 }
 
 /// Tareas y eventos abiertos según su prioridad.
@@ -91,7 +60,7 @@ class ImportantScreen extends StatelessWidget {
       why: 'La prioridad es el factor que más pesa al recomendar un horario: lo importante se ubica antes y en tus mejores momentos.',
       children: [
         if (active.isEmpty)
-          const EmptyState(icon: Icons.flag_rounded, title: 'No hay actividades pendientes con prioridad.'),
+          const ListEmpty(title: 'Nada importante pendiente', message: 'Aquí verás lo que tiene importancia alta, media o baja.'),
         for (final (level, tasks) in groups)
           if (tasks.isNotEmpty) ...[
             Padding(
@@ -154,7 +123,7 @@ class RescheduledScreen extends StatelessWidget {
       why: 'Actividades que cambiaron de horario. Si una categoría se mueve mucho, MoodyDo deja más margen y lo tiene en cuenta al proponer.',
       children: [
         if (tasks.isEmpty)
-          const EmptyState(icon: Icons.update_rounded, title: 'Nada se ha reprogramado.'),
+          const ListEmpty(title: 'Nada reprogramado', message: 'Aquí verás lo que cambió de horario y cuántas veces.'),
         for (final task in tasks)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

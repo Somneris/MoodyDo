@@ -1,24 +1,31 @@
-// Qué hace: 8 · Notas (LIS3): cosas sin fecha.
+// Qué hace: 8 · Notas (LIS3): las cosas sin fecha ni hora (notas, y tareas o
+//   eventos sin día), con la sugerencia de planificar una.
 // Usado por: pantallas/s01_reposo/reposo.dart, pantallas/s08_listas/listas.dart
 // Depende de: models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart,
-//   state/app_controller.dart, paquete provider
+//   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
+//   services/time_format.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
-
-import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
-import '../s00_lenguaje_visual/tema.dart';
-import '../s00_lenguaje_visual/componentes.dart';
 import '../flujos.dart';
+import '../s00_lenguaje_visual/componentes.dart';
+import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/luz.dart';
+import '../s00_lenguaje_visual/superficie.dart';
+import '../s00_lenguaje_visual/tema.dart';
+import 'piezas.dart';
 
-/// Lista de notas con su contenido y fecha de creación. Se pueden crear aquí o
-/// desde el selector de tipo de la barra. No son actividades planificadas.
+/// LIS3 · Notas: las cosas sin fecha ni hora (notas, y tareas o eventos sin
+/// día), con su tipo y su categoría. Tocar una abre su detalle, que ofrece
+/// planificarla, completarla o cambiarla. Abajo, si hoy queda tiempo libre,
+/// Moody propone planificar una; y el campo para escribir una nota.
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
 
@@ -48,100 +55,105 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
+  /// «Tarea · Estudio», «Evento · Ocio» o «Nota · Creada hoy · 08:00».
+  String _line(Task note) {
+    if (!note.isNote) return '${note.isEvent ? 'Evento' : 'Tarea'}${note.category == null ? '' : ' · ${note.category}'}';
+    final moment = note.createdAt ?? note.updatedAt;
+    final when = moment == null ? '' : ' · ${note.createdAt == null ? 'Modificada' : 'Creada'} ${TaskLabels.day(moment).toLowerCase()} · ${TimeFormat.clock(moment)}';
+    return 'Nota${note.category == null ? '' : ' · ${note.category}'}$when';
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final moody = context.moody;
     final notes = [...controller.notes]..sort((a, b) => _moment(b).compareTo(_moment(a)));
-    return Scaffold(
-      backgroundColor: moody.background,
-      appBar: AppBar(
-        backgroundColor: moody.background,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        title: Text('Notas', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
+    final free = controller.freeMinutesToday;
+    final suggestion = free >= 60 ? notes.where((n) => !n.isEvent).firstOrNull : null;
+    return ListPage(
+      key: const ValueKey('notes-screen'),
+      title: 'Notas',
+      subtitle: 'Cosas sin fecha ni hora · no se planifican',
+      tone: StageTone.purple,
+      band: .22,
+      bottom: SafeArea(
+        top: false,
+        child: Container(
+          padding: context.pad(12, 6, 12, 8),
+          decoration: BoxDecoration(color: moody.background, border: Border(top: BorderSide(color: moody.stroke))),
+          child: Row(
             children: [
               Expanded(
-                child: notes.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.sticky_note_2_outlined,
-                        title: 'Aún no tienes notas',
-                        message: 'Escríbela aquí o elige «Nota» en la barra de creación.',
-                      )
-                    : ListView.separated(
-                        key: const ValueKey('notes-list'),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: notes.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 6),
-                        itemBuilder: (context, index) {
-                          final note = notes[index];
-                          final moment = note.createdAt ?? note.updatedAt;
-                          return MoodyCard(
-                            key: ValueKey('note-${note.id}'),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                            depth: 2,
-                            onTap: () => AppFlows.openTask(context, note),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(note.title, style: AppText.body.copyWith(color: moody.textPrimary)),
-                                if (moment != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      '${note.createdAt == null ? 'Modificada' : 'Creada'} ${TaskLabels.day(moment)} · ${TimeFormat.clock(moment)}',
-                                      key: ValueKey('note-date-${note.id}'),
-                                      style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              // Abajo, como un chat: queda sobre el teclado al escribir.
-              SafeArea(
-                top: false,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: moody.background,
-                    border: Border(top: BorderSide(color: moody.stroke)),
-                  ),
-                  child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('note-new'),
-                        controller: _field,
-                        textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => _add(),
-                        decoration: const InputDecoration(isDense: true, hintText: 'Escribe una nota'),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton.filled(
-                      key: const ValueKey('note-add'),
-                      tooltip: 'Guardar nota',
-                      onPressed: _add,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
+                child: TextField(
+                  key: const ValueKey('note-new'),
+                  controller: _field,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _add(),
+                  style: AppText.body.copyWith(fontSize: context.px(11.5)),
+                  decoration: const InputDecoration(isDense: true, hintText: 'Escribe una nota'),
                 ),
               ),
-                ),
-              ),
+              SizedBox(width: context.px(6)),
+              IconButton.filled(key: const ValueKey('note-add'), tooltip: 'Guardar nota', onPressed: _add, icon: const Icon(Icons.add_rounded)),
             ],
           ),
         ),
       ),
+      children: [
+        if (notes.isEmpty)
+          const ListEmpty(title: 'Aún no tienes notas', message: 'Escríbela aquí, elige «Nota» en la barra o «Sin fecha» al planificar.')
+        else
+          Container(
+            key: const ValueKey('notes-list'),
+            padding: context.pad(6, 2, 6, 2),
+            decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
+            child: Column(
+              children: [
+                for (final note in notes)
+                  ListRow(
+                    key: ValueKey('note-${note.id}'),
+                    task: note,
+                    line: _line(note),
+                    lineKey: ValueKey('note-date-${note.id}'),
+                    onTap: () => AppFlows.openTask(context, note),
+                  ),
+              ],
+            ),
+          ),
+        // AV5 dentro de Notas: hoy queda tiempo y hay algo para planificar.
+        if (suggestion != null)
+          Padding(
+            padding: EdgeInsets.only(top: context.px(14)),
+            child: Container(
+              key: const ValueKey('notes-suggestion'),
+              padding: context.pad(11, 11, 11, 9),
+              decoration: BoxDecoration(
+                color: Superficie.de(context),
+                borderRadius: BorderRadius.circular(context.px(18)),
+                boxShadow: [BoxShadow(color: AppColors.electricBlue.withValues(alpha: .3), blurRadius: context.px(28), spreadRadius: -context.px(10), offset: Offset(0, context.px(10)))],
+              ),
+              child: Column(
+                children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: 'Hoy te quedan ${free >= 120 ? '${free ~/ 60} h' : '${free ~/ 60} h ${free % 60 == 0 ? '' : '${free % 60} min'}'.trim()} libres. ¿Planificamos '),
+                      TextSpan(text: suggestion.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const TextSpan(text: '?'),
+                    ]),
+                    textAlign: TextAlign.center,
+                    style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11.5)),
+                  ),
+                  SizedBox(height: context.px(7)),
+                  MoodyButton.secondary(
+                    key: const ValueKey('notes-plan'),
+                    label: 'Planificar',
+                    onPressed: () => AppFlows.plan(context, suggestion.copyWith(isNote: false, scheduledDate: DateTime(controller.now.year, controller.now.month, controller.now.day))),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

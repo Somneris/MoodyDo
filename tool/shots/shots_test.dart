@@ -92,6 +92,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('agenda-lists')));
     await shot(tester, '05-listas');
+    await tester.tap(find.byKey(const ValueKey('quick-notes')));
+    await shot(tester, '05b-notas');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lists-category-Estudio')));
+    await shot(tester, '05c-categoria');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lists-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));

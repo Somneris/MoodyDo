@@ -14,6 +14,8 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'pantallas/s08_listas/piezas.dart': ('8 · Piezas de Listas: la página con su luz y título (lTop), los títulos de grupo, la fila (.lr) y la lista vacía (LIS4).', None),
+    'pantallas/s08_listas/categoria_lista.dart': ('8 · Una categoría (LIS2, LIS2b): la luz de su color, filtros y grupos Atrasadas, Próximas y Notas.', 'Abajo lleva a lo que Moody sabe de ella (categoria.dart).'),
     'algorithm/pillar_rules.dart': ('Reglas del artifact con la nota por pilares: el espacio que quedó libre (P3, P3b), poca energía (EN1) y la mejor hora (AV4).', 'Dart puro. Nunca mueve nada: la persona confirma.'),
     'pantallas/s06_marcar/energia.dart': ('6 · Poca energía: EN1 (cada actividad de hoy con «Hazla hoy» o a dónde moverla, y su razón) y EN2 (confirmar).', 'Nada se mueve sin confirmar.'),
     'pantallas/s10_cuenta/preferencias.dart': ('10 · Las preferencias que usa Moody: categorías y prioridades (C&A2), sueño (C&A3), franjas productivas y rutinas (C&A4).', 'Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.'),
@@ -51,14 +53,14 @@ DOCS = {
     'pantallas/s00_lenguaje_visual/destinos.dart': ('0 · Destinos de las animaciones que vuelan (el anillo de energía).', None),
     'pantallas/s00_lenguaje_visual/movimiento.dart': ('0 · Duraciones y curvas de las animaciones; respeta «reducir movimiento».', None),
     'pantallas/s07_agenda/agenda.dart': ('7 · Agenda: mes (AG1), semana (AG2) y el día (AG3–AG5), con «Hoy» y «Listas».', None),
-    'pantallas/s08_listas/categoria.dart': ('8 · Una categoría (LIS2, LIS2b) con lo que Moody sabe de ella.', None),
+    'pantallas/s08_listas/categoria.dart': ('8 · Lo que Moody sabe de una categoría: cuánto le dedicas, cuánto tardas y cuánto cumples.', None),
     'pantallas/flujos.dart': ('Une las secciones: abrir el detalle (AG7), completar (AG6, MK2), no asistí (EV5), reprogramar (P1–P3), atrasadas (AT) y poca energía (EN).', 'Cada flujo decide qué pantalla de cada sección abrir y qué guardar.'),
     'pantallas/s09_progreso/indicadores.dart': ('9 · Páginas de los indicadores (PI1–PI3).', None),
     'pantallas/s01_reposo/reposo.dart': ('1 · Moody en reposo: saludo (R0), «¿Qué tal dormiste?» y la energía de inicio (R1, R2), el texto grande (R3–R9) con «Ver» y los avisos abajo (AV1–AV7).', None),
     'pantallas/s08_listas/listas.dart': ('8 · Listas (LIS1): por resolver, todas, Notas, importantes, reprogramadas y cada categoría.', None),
     'pantallas/s10_cuenta/configuracion_inicial.dart': ('Entrada: la configuración inicial (sueño, franjas, categorías y rutinas).', None),
     'pantallas/s09_progreso/progreso.dart': ('9 · Progreso (PR1–PR7): la calidad arriba, la racha y el cumplimiento, «Lo que encontré» y los logros.', 'Las preferencias se editan desde «Cuenta y ajustes» (sección 10).'),
-    'pantallas/s08_listas/notas.dart': ('8 · Notas (LIS3): cosas sin fecha.', None),
+    'pantallas/s08_listas/notas.dart': ('8 · Notas (LIS3): las cosas sin fecha ni hora (notas, y tareas o eventos sin día), con la sugerencia de planificar una.', None),
     'pantallas/s08_listas/lista_rapida.dart': ('8 · Una lista rápida (importantes, reprogramadas, todas) y la lista vacía (LIS4).', None),
     'pantallas/s10_cuenta/como_funciona.dart': ('10b · ¿Cómo funciona Moody? (C&A8, C&A8b).', None),
     'pantallas/s10_cuenta/cuenta.dart': ('10 · Cuenta y ajustes (C&A1): la cuenta, Preferencias y Más; Apariencia en una ventana (C&A6).', 'La contraseña se cambia con un enlace al correo (C&A7): nunca pasa por la app.'),

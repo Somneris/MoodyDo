@@ -7,9 +7,10 @@
 //   pantallas/s00_lenguaje_visual/marco.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s06_marcar/preguntas.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/lista_rapida.dart,
-//   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
+//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
 //   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/preferencias.dart,
@@ -619,8 +620,27 @@ class AppController extends ChangeNotifier {
     return savePlanningPreferences(_profile.copyWith(fixedRoutines: routines));
   }
 
-  /// Anotaciones: no intervienen en la planificación hasta convertirlas.
-  List<Task> get notes => _sorted(_tasks.where((task) => task.isNote && !task.isClosed));
+  /// LIS3 · Notas: las cosas sin fecha ni hora. Reúne las notas y las tareas o
+  /// eventos sin día («Sin fecha» ya no es una lista aparte).
+  List<Task> get notes => _sorted(_tasks.where((task) => !task.isClosed && (task.isNote || (task.scheduledDate == null && task.isActive))));
+
+  /// Minutos libres que quedan hoy, despierto, fuera de lo ocupado y las
+  /// rutinas (para «Hoy te quedan 3 h libres»).
+  int get freeMinutesToday {
+    final today = DateTime(now.year, now.month, now.day);
+    final busy = [
+      for (final task in _tasks)
+        if (task.isActive && !task.isNote && !task.allDay && task.scheduledStart != null && task.hasKnownDuration && _isSameDay(task.scheduledDate, today)) (task.scheduledStart!, task.scheduledEnd!),
+      for (final routine in routinesOn(today)) (today.add(Duration(minutes: routine.start)), today.add(Duration(minutes: routine.end))),
+    ];
+    var free = 0;
+    for (final window in placementAdvisor.dayParts(today, _profile, now)) {
+      for (var t = window.start; t.isBefore(window.end); t = t.add(const Duration(minutes: 15))) {
+        if (!busy.any((b) => !t.isBefore(b.$1) && t.isBefore(b.$2))) free += 15;
+      }
+    }
+    return free;
+  }
 
   Task? taskById(String? id) {
     for (final task in _tasks) {

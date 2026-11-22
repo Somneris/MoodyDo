@@ -5,7 +5,8 @@
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart,
+//   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
 //   pantallas/s08_listas/notas.dart, services/haptics.dart,
 //   state/app_controller.dart, paquete provider
@@ -20,7 +21,7 @@ import '../s00_lenguaje_visual/tema.dart';
 import 'hoja_lista.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/componentes.dart';
-import 'categoria.dart';
+import 'categoria_lista.dart';
 import '../flujos.dart';
 import 'notas.dart';
 import 'lista_rapida.dart';
@@ -126,7 +127,7 @@ class ListsScreen extends StatelessWidget {
                       dot: TaskLabels.categoryColor(category),
                       label: category,
                       count: controller.tasks.where((task) => task.isActive && task.category == category).length,
-                      onTap: () => _open(context, CategoryDetailScreen(category: category)),
+                      onTap: () => _open(context, CategoryListScreen(category: category)),
                     ),
                 ],
               ),
