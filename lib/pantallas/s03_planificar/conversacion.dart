@@ -5,6 +5,7 @@
 //   algorithm/pillar_scorer.dart, algorithm/placement_advisor.dart,
 //   algorithm/plan_advisor.dart, models/task.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/hoja_moody.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
@@ -29,6 +30,7 @@ import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/hoja_moody.dart';
 import '../s00_lenguaje_visual/luz.dart';
+import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/sesion.dart';
 import 'por_que.dart';
@@ -807,7 +809,7 @@ class _PlanConversationState extends State<PlanConversation> {
     children: [
       for (final (key, label, icon, onTap) in options)
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.only(bottom: context.px(Medidas.separacionOpciones)),
           child: _Choice(key: ValueKey(key), label: label, icon: icon, onTap: _saving ? null : onTap, recommended: key == recommended),
         ),
     ],
@@ -1273,6 +1275,7 @@ String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase(
 class _Choice extends StatelessWidget {
   const _Choice({super.key, required this.label, this.icon, this.onTap, this.recommended = false});
 
+  /// «Nombre · detalle»: lo que va después de « · » se ve pequeño a la derecha.
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
@@ -1280,82 +1283,13 @@ class _Choice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    final base = moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: recommended ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .35), blurRadius: 22, spreadRadius: -6, offset: const Offset(0, 8))] : null,
-      ),
-      child: Material(
-        color: recommended ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: recommended ? AppColors.leafDeep.withValues(alpha: .7) : moody.stroke, width: recommended ? 1.5 : 1),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap == null
-              ? null
-              : () {
-                  Haptics.selection();
-                  onTap!();
-                },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (icon != null) ...[Icon(icon, size: 19, color: recommended ? AppColors.leafDeep : moody.textSecondary), const SizedBox(width: 10)],
-                    if (label.contains(' · ')) ...[
-                      Text(
-                        label.split(' · ').first,
-                        style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              label.substring(label.indexOf(' · ') + 3),
-                              maxLines: 1,
-                              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: 12.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ] else
-                      Expanded(
-                        child: Text(
-                          label,
-                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15),
-                        ),
-                      ),
-                  ],
-                ),
-                if (recommended)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.eco_rounded, size: 14, color: AppColors.leafDeep),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Te recomiendo esta',
-                          style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final split = label.indexOf(' · ');
+    return OpcionMoody(
+      label: split < 0 ? label : label.substring(0, split),
+      detail: split < 0 ? null : label.substring(split + 3),
+      icon: icon,
+      recommended: recommended,
+      onTap: onTap,
     );
   }
 }

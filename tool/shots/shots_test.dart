@@ -54,10 +54,12 @@ Future<AppController> _controller(DateTime Function() clock, {bool checkedIn = t
 void main() {
   Sounds.player = (_) async {};
   final dark = Platform.environment['SHOTS_DARK'] == '1';
-  final suffix = dark ? 'dark' : 'light';
+  final small = Platform.environment['SHOTS_SMALL'] == '1';
+  final suffix = '${dark ? 'dark' : 'light'}${small ? '-small' : ''}';
+  final phone = small ? const Size(360, 640) : const Size(390, 844);
 
   Future<void> pump(WidgetTester tester, AppController controller) async {
-    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.physicalSize = phone * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final device = MemoryKeyValueStorage();

@@ -3,8 +3,10 @@
 // Usado por: pantallas/flujos.dart, pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s06_marcar/preguntas.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   services/haptics.dart, services/time_format.dart
 // Notas: También las preguntas de un toque a pantalla completa
@@ -21,6 +23,8 @@ import 'luz.dart';
 import 'esfera.dart';
 import '../s02_escribir/campos.dart' show formatDuration;
 import 'componentes.dart';
+import 'escala.dart';
+import 'superficie.dart';
 
 class SessionScaffold extends StatefulWidget {
   const SessionScaffold({
@@ -36,6 +40,7 @@ class SessionScaffold extends StatefulWidget {
     this.howTo,
     this.messageKey,
     this.confirmClose = true,
+    this.actions = const [],
   });
 
   /// Lo que se trabaja, en pequeño y mayúsculas sobre la pregunta.
@@ -61,6 +66,9 @@ class SessionScaffold extends StatefulWidget {
 
   /// Pedir «¿Salir? Sí» antes de cerrar.
   final bool confirmClose;
+
+  /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
+  final List<Widget> actions;
 
   @override
   State<SessionScaffold> createState() => _SessionScaffoldState();
@@ -89,42 +97,57 @@ class _SessionScaffoldState extends State<SessionScaffold> {
     });
   }
 
+  /// Un botón redondo de cristal de la barra de arriba (‹ y ✕).
+  Widget _glass(BuildContext context, {required Key key, required String tooltip, required IconData icon, required VoidCallback onTap}) {
+    final size = context.px(28);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        key: key,
+        color: Colors.white.withValues(alpha: context.moody.isDark ? .10 : .22),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: size, height: size, child: Icon(icon, color: Colors.white, size: context.px(16))),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
+    final side = context.px(64);
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
-        band: .38,
+        band: Medidas.franjaSesion,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 620),
               child: Column(
                 children: [
+                  // `.stop`: ‹, la esfera y ✕.
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                    padding: context.pad(14, 6, 14, 0),
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 96,
+                          width: side,
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: widget.onBack == null
                                 ? null
-                                : IconButton(
-                                    key: const ValueKey('conv-back'),
-                                    tooltip: 'Atrás',
-                                    onPressed: widget.onBack,
-                                    icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 30),
-                                  ),
+                                : _glass(context, key: const ValueKey('conv-back'), tooltip: 'Atrás', icon: Icons.chevron_left_rounded, onTap: widget.onBack!),
                           ),
                         ),
-                        Expanded(child: Center(child: MoodyOrb(mood: widget.orb, size: 58, onBand: !moody.isDark))),
+                        Expanded(child: Center(child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark))),
                         SizedBox(
-                          width: 96,
+                          width: side,
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: AnimatedSwitcher(
@@ -138,25 +161,21 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                         customBorder: const StadiumBorder(),
                                         onTap: _close,
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                          child: Text('¿Salir? Sí', style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: 13)),
+                                          padding: context.pad(10, 5, 10, 5),
+                                          child: Text('¿Salir? Sí', maxLines: 1, style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: context.px(10))),
                                         ),
                                       ),
                                     )
-                                  : IconButton(
-                                      key: const ValueKey('session-close'),
-                                      tooltip: 'Cerrar',
-                                      onPressed: _close,
-                                      icon: const Icon(Icons.close_rounded, color: Colors.white),
-                                    ),
+                                  : _glass(context, key: const ValueKey('session-close'), tooltip: 'Cerrar', icon: Icons.close_rounded, onTap: _close),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                  // `.q`: el contexto pequeño, la pregunta grande y el detalle.
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 6),
+                    padding: context.pad(20, 12, 20, 4),
                     child: Column(
                       children: [
                         if (widget.eyebrow != null && widget.eyebrow!.trim().isNotEmpty)
@@ -164,34 +183,43 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                             widget.eyebrow!.toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .8), fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 11),
+                            style: AppText.caption.copyWith(
+                              color: Colors.white.withValues(alpha: .82),
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: context.px(.76),
+                              fontSize: context.px(Medidas.preguntaContexto),
+                            ),
                           ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: context.px(6)),
                         AnimatedSwitcher(
                           duration: duration,
                           child: Text(
                             widget.message,
                             key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
                             textAlign: TextAlign.center,
-                            style: AppText.headline.copyWith(color: Colors.white, fontSize: 21, height: 1.24, fontWeight: FontWeight.w800),
+                            style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(Medidas.pregunta), height: 1.24, fontWeight: FontWeight.w700),
                           ),
                         ),
                         if (widget.detail != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(widget.detail!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: 13)),
+                            padding: EdgeInsets.only(top: context.px(6)),
+                            child: Text(
+                              widget.detail!,
+                              textAlign: TextAlign.center,
+                              style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(Medidas.preguntaDetalle), height: 1.35),
+                            ),
                           ),
                         if (widget.howTo != null)
                           GestureDetector(
                             key: const ValueKey('how-decide'),
                             onTap: widget.howTo,
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 6),
+                              padding: EdgeInsets.only(top: context.px(5)),
                               child: Text(
                                 '¿Cómo decido?',
                                 style: AppText.caption.copyWith(
                                   color: Colors.white.withValues(alpha: .78),
-                                  fontSize: 11.5,
+                                  fontSize: context.px(9.5),
                                   fontWeight: FontWeight.w700,
                                   decoration: TextDecoration.underline,
                                   decorationColor: Colors.white.withValues(alpha: .6),
@@ -202,14 +230,25 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                       ],
                     ),
                   ),
+                  // `.body`: las opciones; el resto del alto empuja los botones abajo.
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      padding: context.pad(Medidas.margenLateral, 10, Medidas.margenLateral, 10),
                       child: widget.body,
                     ),
                   ),
+                  if (widget.actions.isNotEmpty)
+                    Padding(
+                      padding: context.pad(Medidas.margenLateral, 4, Medidas.margenLateral, 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, action) in widget.actions.indexed) ...[if (i > 0) SizedBox(height: context.px(7)), action],
+                        ],
+                      ),
+                    ),
                   if (widget.work != null) WorkCard(task: widget.work!),
-                  const SizedBox(height: 10),
+                  SizedBox(height: context.px(8)),
                 ],
               ),
             ),
@@ -242,32 +281,32 @@ class WorkCard extends StatelessWidget {
     final kindColor = task.isEvent ? AppColors.electricBlue : AppColors.leafDeep;
     return Container(
       key: const ValueKey('session-work'),
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+      margin: context.pad(11, 6, 11, 0),
+      padding: context.pad(10, 8, 10, 8),
       decoration: BoxDecoration(
-        color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: moody.stroke),
+        color: Superficie.de(context),
+        borderRadius: BorderRadius.circular(context.px(16)),
+        boxShadow: Superficie.sombra(context),
       ),
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: context.px(24),
+            height: context.px(24),
             decoration: BoxDecoration(shape: BoxShape.circle, color: kindColor.withValues(alpha: .16)),
-            child: Icon(task.isEvent ? Icons.calendar_today_rounded : Icons.check_rounded, size: 16, color: kindColor),
+            child: Icon(task.isEvent ? Icons.calendar_today_rounded : Icons.check_rounded, size: context.px(12), color: kindColor),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: context.px(8)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(task.title.isEmpty ? 'Nueva actividad' : task.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: 14)),
-                const SizedBox(height: 2),
+                Text(task.title.isEmpty ? 'Nueva actividad' : task.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.5))),
+                SizedBox(height: context.px(1)),
                 Row(
                   children: [
-                    Flexible(child: Text(_when(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 12))),
-                    const SizedBox(width: 6),
+                    Flexible(child: Text(_when(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)))),
+                    SizedBox(width: context.px(4)),
                     _MiniIcon(icon: Icons.sell_rounded, color: TaskLabels.categoryColor(task.category), on: task.category != null),
                     _MiniIcon(icon: Icons.flag_rounded, color: AppColors.priority(task.importance ?? 2), on: task.importance != null),
                     _MiniIcon(icon: Icons.sentiment_satisfied_rounded, color: AppColors.leaf, on: task.satisfaction != null),
@@ -291,11 +330,11 @@ class _MiniIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 18,
-    height: 18,
-    margin: const EdgeInsets.only(left: 3),
+    width: context.px(17),
+    height: context.px(17),
+    margin: EdgeInsets.only(left: context.px(3)),
     decoration: BoxDecoration(shape: BoxShape.circle, color: (on ? color : context.moody.textMuted).withValues(alpha: .16)),
-    child: Icon(icon, size: 11, color: on ? color : context.moody.textMuted),
+    child: Icon(icon, size: context.px(10), color: on ? color : context.moody.textMuted),
   );
 }
 
@@ -352,52 +391,99 @@ class _OptionCard<T> extends StatelessWidget {
   final SessionOption<T> option;
 
   @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: context.px(Medidas.separacionOpciones)),
+    child: OpcionMoody(
+      key: ValueKey(option.key),
+      label: option.label,
+      detail: option.detail,
+      icon: option.icon,
+      recommended: option.recommended,
+      onTap: () => Navigator.pop(context, option.value),
+    ),
+  );
+}
+
+/// Una opción de una pregunta de Moody (`.choices > div` del artifact): el
+/// nombre a la izquierda y el detalle pequeño a la derecha. La recomendada
+/// lleva borde verde, luz y «Te recomiendo esta».
+class OpcionMoody extends StatelessWidget {
+  const OpcionMoody({super.key, required this.label, this.detail, this.icon, this.recommended = false, this.onTap, this.footer});
+
+  final String label;
+  final String? detail;
+  final IconData? icon;
+  final bool recommended;
+  final VoidCallback? onTap;
+
+  /// Algo más bajo la línea (por ejemplo, «Ver por qué»).
+  final Widget? footer;
+
+  @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final base = moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4);
-    final rec = option.recommended;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: rec ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .35), blurRadius: 22, spreadRadius: -6, offset: const Offset(0, 8))] : null,
-        ),
-        child: Material(
-          color: rec ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: rec ? AppColors.leafDeep.withValues(alpha: .7) : moody.stroke, width: rec ? 1.5 : 1),
-          ),
-          child: InkWell(
-            key: ValueKey(option.key),
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              Haptics.selection();
-              Navigator.pop(context, option.value);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (option.icon != null) ...[Icon(option.icon, size: 19, color: rec ? AppColors.leafDeep : moody.textSecondary), const SizedBox(width: 10)],
-                      Expanded(child: Text(option.label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 15))),
-                      if (option.detail != null)
-                        Flexible(
-                          child: Text(option.detail!, textAlign: TextAlign.right, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600)),
+    final radius = BorderRadius.circular(context.px(Medidas.radioOpcion));
+    final base = Superficie.de(context);
+    final rec = recommended;
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: rec ? [BoxShadow(color: AppColors.leaf.withValues(alpha: .40), blurRadius: context.px(22), spreadRadius: -context.px(12), offset: Offset(0, context.px(8)))] : Superficie.sombra(context),
+      ),
+      child: Material(
+        color: rec ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: rec ? BorderSide(color: green.withValues(alpha: .7), width: 1.5) : BorderSide.none),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap == null
+              ? null
+              : () {
+                  Haptics.selection();
+                  onTap!();
+                },
+          child: Padding(
+            padding: context.pad(12, 10, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (icon != null) ...[Icon(icon, size: context.px(14), color: rec ? green : moody.textSecondary), SizedBox(width: context.px(8))],
+                    if (detail == null)
+                      Expanded(child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion))))
+                    else ...[
+                      Flexible(
+                        flex: 3,
+                        child: Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion))),
+                      ),
+                      SizedBox(width: context.px(8)),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(detail!, maxLines: 1, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(Medidas.opcionDetalle))),
+                          ),
                         ),
+                      ),
                     ],
-                  ),
-                  if (rec)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.eco_rounded, size: 14, color: AppColors.leafDeep))), const TextSpan(text: 'Te recomiendo esta')]), style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                if (rec)
+                  Padding(
+                    padding: EdgeInsets.only(top: context.px(3)),
+                    child: Row(
+                      children: [
+                        Icon(Icons.eco_rounded, size: context.px(10), color: green),
+                        SizedBox(width: context.px(3)),
+                        Text('Te recomiendo esta', style: AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10))),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                ?footer,
+              ],
             ),
           ),
         ),

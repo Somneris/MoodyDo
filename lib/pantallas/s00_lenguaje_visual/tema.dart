@@ -12,6 +12,7 @@
 //   pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s02_escribir/barra.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/variables.dart,

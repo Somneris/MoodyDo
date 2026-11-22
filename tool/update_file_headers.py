@@ -14,6 +14,8 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'pantallas/s00_lenguaje_visual/escala.dart': ('0 · Las proporciones del artifact: cada medida en px del teléfono del artifact (256 × 554) se multiplica por la escala de la pantalla real.', 'Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.'),
+    'pantallas/s00_lenguaje_visual/superficie.dart': ('0 · Las superficies: fondo, tarjetas y relleno marcado; en claro las tarjetas son blancas y flotan.', None),
     'main.dart': ('Punto de entrada: inicia Firebase y las notificaciones, y arma la app con su tema y sus preferencias.', None),
     'algorithm/agenda_replanner.dart': ('Propone mover actividades al posponer, interrumpir o chocar; valida que el resultado no cree solapamientos.', 'Dart puro. Nunca aplica cambios: el usuario confirma.'),
     'algorithm/available_slot_generator.dart': ('Calcula los espacios libres donde cabe una tarea: disponibilidad menos rutinas, eventos y tareas agendadas, recortada a ahora y a su fecha límite.', 'Dart puro. Es la restricción dura del algoritmo: lo que no sale de aquí no se recomienda.'),

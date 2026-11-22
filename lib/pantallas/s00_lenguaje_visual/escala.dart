@@ -1,0 +1,69 @@
+// Qué hace: 0 · Las proporciones del artifact: cada medida en px del teléfono del
+//   artifact (256 × 554) se multiplica por la escala de la pantalla real.
+// Usado por: pantallas/s00_lenguaje_visual/sesion.dart,
+//   pantallas/s03_planificar/conversacion.dart
+// Depende de: nada del proyecto (Dart puro o solo Flutter)
+// Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+/// Las proporciones del artifact.
+///
+/// En el artifact, cada teléfono es una pantalla de 256 × 554 px y todas las
+/// medidas (letras, márgenes, alturas) se escriben en esos px. Aquí se
+/// multiplican por la escala de la pantalla real:
+///
+/// - en un teléfono de 390 × 844 la escala es 1,52: todo queda como en el
+///   artifact, solo que más grande;
+/// - en un teléfono pequeño o bajo, manda el alto y todo se achica un poco,
+///   para que no se amontone;
+/// - en una tableta no pasa de 1,8, para que nada se vea gigante.
+///
+/// Uso: `context.px(19)` es el tamaño de letra de una pregunta (`.q h4`).
+extension Escala on BuildContext {
+  /// Ancho y alto de la pantalla del artifact.
+  static const Size artifact = Size(256, 554);
+
+  double get escala {
+    final size = MediaQuery.sizeOf(this);
+    if (size.isEmpty) return 1.5;
+    final byWidth = math.min(size.width, 560) / artifact.width;
+    final byHeight = size.height / artifact.height;
+    return math.min(byWidth, byHeight).clamp(1.1, 1.8);
+  }
+
+  /// Una medida del artifact, en la pantalla real.
+  double px(double artifactPx) => artifactPx * escala;
+
+  /// Márgenes del artifact, en la pantalla real.
+  EdgeInsets pad(double left, double top, double right, double bottom) => EdgeInsets.fromLTRB(px(left), px(top), px(right), px(bottom));
+}
+
+/// Medidas que se repiten en el artifact, en px del artifact.
+abstract final class Medidas {
+  /// La franja de color de cada pantalla, como fracción del alto (`--bh`).
+  static const franjaSesion = .46;
+  static const franjaReposo = .58;
+  static const franjaAgenda = .30;
+  static const franjaListas = .30;
+  static const franjaProgreso = .52;
+  static const franjaCuenta = .22;
+
+  /// Textos.
+  static const pregunta = 19.0; // .q h4
+  static const preguntaContexto = 9.5; // .q small
+  static const preguntaDetalle = 11.0; // .q p
+  static const titularReposo = 21.0; // .headline
+  static const opcion = 12.0; // .choices > div
+  static const opcionDetalle = 10.5; // .choices span
+  static const boton = 11.5; // .primary
+  static const cuerpo = 12.0;
+  static const pequeno = 10.0;
+
+  /// Bordes y espacios.
+  static const radioOpcion = 14.0;
+  static const radioTarjeta = 18.0;
+  static const margenLateral = 13.0; // .body
+  static const separacionOpciones = 6.0;
+}
