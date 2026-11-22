@@ -13,6 +13,8 @@ import '../../algorithm/energy_curve.dart';
 import '../../models/task.dart';
 import '../s00_lenguaje_visual/movimiento.dart';
 import '../../services/haptics.dart';
+import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
 
 /// Lo que respondió al completar.
@@ -221,7 +223,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+        padding: context.pad(14, 8, 14, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -229,7 +231,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
             Center(
               child: Container(width: 38, height: 4, decoration: BoxDecoration(color: moody.stroke, borderRadius: BorderRadius.circular(2))),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: context.px(6)),
             Text(
               task.isEvent ? 'Asististe a «${task.title}»' : '¡Bien hecho! ${task.title} está lista',
               key: const ValueKey('feeling-message'),
@@ -238,22 +240,22 @@ class _CompletionDialogState extends State<_CompletionDialog> {
               overflow: TextOverflow.ellipsis,
               style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 2),
-            Text('¿Cómo te fue?', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: 21)),
-            const SizedBox(height: 14),
+            SizedBox(height: context.px(2)),
+            Text('¿Cómo te fue?', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(16))),
+            SizedBox(height: context.px(10)),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (final (i, option) in kCompletionFaces.indexed)
                   SizedBox(
-                    width: 96,
+                    width: context.px(64),
                     child: FloatingFace(
                       key: ValueKey(option.$1),
                       icon: option.$4,
                       color: option.$5,
                       label: option.$6,
                       phase: i / 3,
-                      size: 36,
+                      size: context.px(36),
                       selected: face?.$1 == option.$1,
                       onTap: () {
                         Haptics.selection();
@@ -263,7 +265,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: context.px(8)),
             if (_untimed)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,10 +299,10 @@ class _CompletionDialogState extends State<_CompletionDialog> {
               child: Text(
                 'Si me dices cuánto tardaste, te aconsejo mejor.',
                 textAlign: TextAlign.center,
-                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: 11.5),
+                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)),
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: context.px(10)),
             Row(
               children: [
                 Expanded(
@@ -308,13 +310,13 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                   child: OutlinedButton(
                     key: const ValueKey('feeling-cancel'),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: EdgeInsets.symmetric(vertical: context.px(10)),
                       shape: const StadiumBorder(),
                       side: BorderSide(color: moody.stroke),
                       backgroundColor: moody.surfaceSunken,
                     ),
                     onPressed: () => Navigator.pop(context, const FeelingResult.cancel()),
-                    child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 14)),
+                    child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(11))),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -324,7 +326,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                     key: const ValueKey('feeling-done'),
                     onPressed: face == null ? null : _finish,
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: EdgeInsets.symmetric(vertical: context.px(10)),
                       shape: const StadiumBorder(),
                       backgroundColor: moody.textPrimary,
                       foregroundColor: moody.background,
@@ -336,7 +338,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                           TextSpan(text: ' · ⚡ −${spend.round()} %', style: const TextStyle(fontWeight: FontWeight.w800)),
                       ]),
                       key: const ValueKey('feeling-spend'),
-                      style: AppText.pill.copyWith(fontSize: 14, color: face == null ? null : moody.background),
+                      style: AppText.pill.copyWith(fontSize: context.px(11), color: face == null ? null : moody.background),
                     ),
                   ),
                 ),
@@ -360,7 +362,7 @@ class _WheelGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Text(title, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12)),
+      Text(title, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10))),
       const SizedBox(height: 4),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -371,7 +373,7 @@ class _WheelGroup extends StatelessWidget {
               child: Column(
                 children: [
                   if (labels && wheel.label != null)
-                    Text(wheel.label!, style: AppText.caption.copyWith(color: context.moody.textMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+                    Text(wheel.label!, style: AppText.caption.copyWith(color: context.moody.textMuted, fontSize: context.px(7.5), fontWeight: FontWeight.w800)),
                   wheel,
                 ],
               ),
@@ -400,15 +402,15 @@ class _Wheel extends StatelessWidget {
       child: IgnorePointer(
         ignoring: !enabled,
         child: Container(
-          width: 66,
-          height: 86,
-          decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(14)),
+          width: context.px(58),
+          height: context.px(62),
+          decoration: BoxDecoration(color: Superficie.de(context), boxShadow: Superficie.sombra(context), borderRadius: BorderRadius.circular(context.px(12))),
           child: CupertinoPicker(
-            itemExtent: 26,
+            itemExtent: context.px(19),
             scrollController: FixedExtentScrollController(initialItem: initial),
             selectionOverlay: Container(
               margin: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(color: moody.stroke.withValues(alpha: .6), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: moody.textPrimary.withValues(alpha: .07), borderRadius: BorderRadius.circular(context.px(8))),
             ),
             onSelectedItemChanged: (index) {
               Haptics.selection();
@@ -416,7 +418,7 @@ class _Wheel extends StatelessWidget {
             },
             children: [
               for (final item in items)
-                Center(child: Text(item, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 15))),
+                Center(child: Text(item, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(12.5), fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily))),
             ],
           ),
         ),

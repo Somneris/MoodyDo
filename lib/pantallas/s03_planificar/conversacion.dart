@@ -710,27 +710,27 @@ class _PlanConversationState extends State<PlanConversation> {
       child: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
+            padding: EdgeInsets.symmetric(horizontal: context.px(22)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                MoodyOrb(mood: OrbMood.done, size: 120, onBand: !context.moody.isDark),
-                const SizedBox(height: 18),
+                MoodyOrb(mood: OrbMood.done, size: context.px(110), onBand: !context.moody.isDark),
+                SizedBox(height: context.px(14)),
                 Text(
                   _doneText(outcome),
                   textAlign: TextAlign.center,
-                  style: AppText.headline.copyWith(color: Colors.white, fontSize: 23, height: 1.25, fontWeight: FontWeight.w800),
+                  style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), height: 1.22, fontWeight: FontWeight.w800),
                 ),
                 if (outcome.task?.isNote == true || outcome.task?.scheduledDate == null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: EdgeInsets.only(top: context.px(4)),
                     child: Text(
                       'Te la recordaré cuando tengas tiempo libre.',
                       textAlign: TextAlign.center,
                       style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .85)),
                     ),
                   ),
-                const SizedBox(height: 22),
+                SizedBox(height: context.px(14)),
                 SizedBox(
                   width: 120,
                   height: 3,

@@ -276,7 +276,7 @@ class TimeWheelState extends State<TimeWheel> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 18);
+    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 18, fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily);
     final use24 = TimeFormat.use24Hours;
     return Column(
       children: [
@@ -390,7 +390,7 @@ class _DurationWheelState extends State<DurationWheel> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 17);
+    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 17, fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

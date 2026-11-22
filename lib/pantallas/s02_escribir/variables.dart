@@ -760,7 +760,7 @@ class _InlineDurationState extends State<_InlineDuration> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 15);
+    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 15, fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily);
     Widget wheel(FixedExtentScrollController controller, int count, String Function(int) label, ValueChanged<int> onSelected, String key) => SizedBox(
       width: 74,
       height: 96,
