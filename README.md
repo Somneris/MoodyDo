@@ -4,7 +4,7 @@ MoodyDo es una aplicación Flutter de planificación personal: la persona escrib
 
 Es el proyecto de Trabajo de Grado *"Algoritmo de recomendación para planificar agendas personales según prioridades, energía, satisfacción y tiempo disponible"* (Universidad del Valle).
 
-Este documento es el **informe de continuidad** del proyecto y describe el estado verificado al **12 de noviembre de 2026**, al cerrar la última ronda de mejoras (fases 1 a 4).
+Este documento es el **informe de continuidad** del proyecto y describe el estado verificado al **22 de noviembre de 2026**, al llevar a la app la propuesta de diseño (versión 8, en [docs/propuesta_rediseno.html](docs/propuesta_rediseno.html)).
 
 **¿Cómo decide el algoritmo?** Está explicado en palabras y con ejemplos, sin código, en [docs/ALGORITMO.md](docs/ALGORITMO.md): qué tipo de algoritmo es, su justificación según el anteproyecto, cada flujo y un caso completo.
 
@@ -12,7 +12,7 @@ Este documento es el **informe de continuidad** del proyecto y describe el estad
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte: el algoritmo como secretaria y la energía con reglas fijas](#reporte-el-algoritmo-como-secretaria-la-energía-con-reglas-fijas-y-los-últimos-ajustes-13-nov-2026), [de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+3. [Reporte del rediseño (22-nov-2026)](#reporte-del-rediseño-propuesta-de-diseño-versión-8-22-nov-2026), [el algoritmo como secretaria y la energía con reglas fijas](#reporte-el-algoritmo-como-secretaria-la-energía-con-reglas-fijas-y-los-últimos-ajustes-13-nov-2026), [de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
    - [Qué es del algoritmo y qué es complemento](#qué-es-del-algoritmo-y-qué-es-complemento)
 4. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
 5. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
@@ -61,6 +61,131 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte del rediseño: propuesta de diseño, versión 8 (22-nov-2026)
+
+**Qué se hizo.** Se llevó a la app la propuesta de diseño aprobada (`docs/propuesta_rediseno.html`). Se hizo por fases, con un commit por fase y la suite completa en verde en cada una (415 pruebas). Las pantallas se revisaron con capturas en tema claro y oscuro (`tool/shots/shots_test.dart`).
+
+### Base visual
+
+- **La luz** (`light_stage.dart`):
+  - una franja de color arriba, que en oscuro es un resplandor;
+  - al escribir, una luz que sube desde abajo en todo el ancho, con el color del tipo (verde tarea, azul evento, morado nota);
+  - los colores cambian en 0,8 s.
+- **La esfera de Moody** (`moody_orb.dart`): partículas que giran en 3D alrededor de una hoja. Tiene 8 estados: reposo, escuchando, pensando, preguntando, alerta, listo, explicando y energía. Se detiene con «reducir movimiento».
+- **Encabezado:**
+  - a la izquierda, la energía (el número dentro del anillo, sin rayo) y la racha (una llama que brilla);
+  - en el centro, solo el título;
+  - a la derecha, la campana y el perfil, que abre «Cuenta y ajustes».
+- **Navegación:** flotante, con Agenda, Moody y Progreso.
+
+### Identidad
+
+- **Nombre:** la app se instala como **MoodyDo**.
+- **Icono:** un recorte de la esfera azul, adaptable, sobre blanco en tema claro y sobre negro en oscuro (`values-night`); también trae una versión monocroma. Lo genera `tool/make_icon.py`.
+- **Sonidos:** son synthwave suaves y los genera `tool/make_sounds.py`. «Completar» lleva un poco del acorde de la racha. «Racha y logros» es nuevo: dura unos 6 s y se abre por capas.
+
+### Moody en reposo (`home_screen.dart`)
+
+- **El saludo** sale cada vez que se abre la app y dura 10 s:
+  - buenos días desde las 3:00;
+  - buenas tardes desde las 12:00;
+  - buenas noches desde las 19:00.
+- **El texto grande** sigue un orden fijo y cambia con una rueda:
+  - ahora tienes;
+  - hoy tienes N cosas;
+  - a las HH tienes;
+  - hoy te queda;
+  - te quedó sin marcar;
+  - completaste todo;
+  - hoy no tienes nada.
+- **«Ver»** abre ese día en la Agenda y resalta la actividad, o en ámbar lo que quedó sin marcar.
+- **Los avisos** van abajo, cerca del pulgar, en un carrusel:
+  - atrasadas;
+  - márcala a tiempo, con los minutos que quedan;
+  - sigue sin marcar;
+  - poca energía;
+  - notas;
+  - mañana.
+- **Primera apertura del día:** «¿Qué tal dormiste?» va dentro del reposo y la barra queda bloqueada hasta responder. Después, «Hoy empiezas con X % de energía» rueda a «¡Dale con toda!».
+
+### Agenda y Listas
+
+- **La Agenda** tiene Mes y Semana, «Hoy», que abre el día, y «Listas». La semana es nueva.
+- **Listas** (`lists_screen.dart`) reúne:
+  - lo que queda por resolver;
+  - todas las actividades;
+  - Notas («cosas sin fecha»);
+  - las importantes;
+  - las reprogramadas;
+  - cada categoría.
+- **Los accesos rápidos** del Home anterior viven ahora en Listas.
+
+### La barra
+
+- **Primero se elige el tipo:** aparecen tres botones pegados a la barra y nada viene elegido. Después, el tipo queda a la izquierda, como antes.
+- **La importancia** ya no viene en «Media».
+- **Horas sueltas de 1 a 5** («de 3 a 4», «a las 5») sin mañana ni tarde se entienden de la tarde.
+- **Error corregido:** al elegir el tipo se cerraba el teclado, porque el campo cambiaba de posición en la fila.
+
+### Algoritmo
+
+- **La nota de 0 a 10 por pilares** (`pillar_scorer.dart`) ordena los lugares que se proponen y compara la hora elegida con el mejor lugar del día. La tabla, los rangos de energía, por qué vale lo que vale cada pilar y por qué la satisfacción entra por la energía están en `docs/ALGORITMO.md` §3.4.
+- **Umbral y empates:** otra opción se recomienda solo si es 1 punto mejor; si dos empatan, gana la más temprana.
+- **Los cruces** (`adviseConflict`): se revisan cinco reglas en orden y la primera que se cumple marca la salida recomendada:
+  - otro momento;
+  - mover lo otro;
+  - las dos a la vez;
+  - guardar igual.
+
+  La sesión dice qué regla fue.
+- **Registros:** se conservan 60 días en lugar de 30, para comparar 30 días con los 30 anteriores.
+
+### Sesiones con Moody (`session_scaffold.dart`, `why_sheet.dart`)
+
+- **Pantalla completa:**
+  - arriba, ‹, la esfera y ✕, que pide «¿Salir? Sí»;
+  - la pregunta sobre la franja;
+  - las opciones apiladas;
+  - al fondo, la tarjeta de la actividad, con su hora y los tres iconos en una línea.
+- **Cada lugar** lleva su nota y su calificación: mejor opción, posible o menos conveniente. La recomendada dice «Te recomiendo esta · Ver por qué».
+- **«Ver por qué»** muestra la suma pilar por pilar. Al tocar otra opción, se ve cuánto le falta frente a la recomendada en cada pilar.
+- **«¿Cómo decido?»** es pequeño y lo explica en palabras.
+
+### Progreso (`profile_screen.dart`, `progress_parts.dart`)
+
+- **Arriba,** la calidad, con su carita y su veredicto.
+- **Abajo,** la racha y el cumplimiento, de la semana o de 30 días: la palabra en grande, la cifra pequeña y el brillo con partículas.
+- **«Lo que encontré»** muestra lo que conviene mejorar, y una tarjeta de logros felicita.
+- **La cuenta** (nombre, sincronizar, cerrar sesión) pasó a «Cuenta y ajustes».
+
+### Explicación y notificaciones
+
+- **«¿Cómo funciona?»** explica la nota de 0 a 10 y suma páginas para los cruces, reprogramar, las atrasadas y la poca energía.
+- **El recordatorio** lleva solo el título y su hora de inicio y fin, y avisa a la hora. Ya no avisa 10 min antes ni pone «Tarea:».
+
+### Lo que falta de la propuesta
+
+Estas partes no se llevaron todavía a la app:
+
+- **Marcar:**
+  - el aviso «Mejor lugar» (AV4) y el de sueño (AV6);
+  - el recordatorio temporal para marcar;
+  - «marcada tarde» con la hora aproximada en ruedas.
+- **Eventos y notas:**
+  - el motivo de «No asistí»;
+  - juntar Notas y «Sin fecha» en el modelo de datos.
+- **Ajustes:**
+  - las prioridades por orden en lugar de porcentajes;
+  - los avisos antes, elegibles en los ajustes;
+  - Apariencia en una ventana.
+- **Progreso:** las páginas de cada módulo y recomendación (PM y RE).
+- **Otros:**
+  - la burbuja única con día, hora y duración en la barra;
+  - el tutorial reescrito.
+
+`algorithm/day_summary.dart` ya no se usa en la interfaz: el reposo calcula su propio texto. Se conserva porque tiene pruebas.
+
 
 ## Reporte: el algoritmo como secretaria, la energía con reglas fijas y los últimos ajustes (13-nov-2026)
 
@@ -500,9 +625,24 @@ La importancia siempre (una tarea empieza en media). La categoría y la satisfac
 
 Toma las horas despierto de cada día (del despertar a la hora de dormir; sin datos de sueño, de 7:00 a 22:00) y les resta rutinas, eventos, eventos de todo el día y tareas con hora y duración conocidas. La disponibilidad marcada a mano ya no se pregunta. Agendar en sueño o en una rutina solo ocurre si la persona lo pide y lo confirma, y se registra. Recorta a ahora, a la fecha límite y a un horizonte de 14 días. Las tareas sin duración no bloquean, porque no se inventa cuánto ocupan.
 
-### 4. Puntuación (`slot_scorer.dart`)
+### 4. Puntuación (`pillar_scorer.dart` y `slot_scorer.dart`)
 
-Cada inicio posible recibe de 0 a 100:
+**La nota que decide** es la de 0 a 10 por pilares (`pillar_scorer.dart`). Cada pilar da puntos fijos:
+
+| Pilar | Puntos |
+| --- | ---: |
+| Energía y franjas | 3 |
+| Importancia | 1,5 |
+| Jornada pedida | 1,5 |
+| Fecha límite | 1 |
+| No juntar lo exigente | 1 |
+| Carga del día | 0,75 |
+| Historial en la jornada | 0,75 |
+| Variedad del día | 0,5 |
+
+La tabla completa y su justificación están en `docs/ALGORITMO.md` §3.4.
+
+**El puntaje anterior, de 0 a 100,** se usa solo para redactar las explicaciones con datos y en el asesor del escenario de un mes. Cada inicio posible recibe de 0 a 100:
 
 | Criterio | Peso | Qué mide |
 | --- | ---: | --- |
