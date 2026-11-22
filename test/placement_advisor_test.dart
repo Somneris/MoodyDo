@@ -138,4 +138,32 @@ void main() {
     final morning = InputInterpreterService(clock: () => DateTime(2026, 11, 9, 5)).interpret('Trabajar hoy de 6 a 11');
     expect(morning.scheduledHour, 6, reason: 'por la mañana se mantiene');
   });
+
+  group('cruces', () {
+    ConflictAdvice advise(Task mine, List<Task> agenda) {
+      final check = advisor.checkTime(task: mine, start: mine.scheduledStart!, agenda: agenda, profile: profile, now: now);
+      return advisor.adviseConflict(task: mine, check: check, agenda: agenda, profile: profile, now: now);
+    }
+
+    test('1. with something fixed and another gap that day, another moment', () {
+      final meeting = task('Reunión', hour: 10, day: 10, type: TaskType.event).copyWith(schedulingFlexibility: TaskSchedulingFlexibility.fixed);
+      final advice = advise(task('Estudiar', hour: 10, day: 10), [meeting]);
+      expect(advice.choice, ConflictChoice.otherMoment);
+      expect(advice.rule, 1);
+    });
+
+    test('2. a flexible task that is not more important and has another place is moved', () {
+      final other = task('Lavar', hour: 10, day: 10, importance: 1).copyWith(schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable);
+      final advice = advise(task('Estudiar', hour: 10, day: 10, importance: 3), [other]);
+      expect(advice.choice, ConflictChoice.moveOther);
+      expect(advice.rule, 2);
+    });
+
+    test('3. two short things can be done at the same time', () {
+      final other = task('Llamar', hour: 10, day: 10, minutes: 15, importance: 3).copyWith(schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable);
+      final advice = advise(task('Lavar', hour: 10, day: 10, minutes: 20, importance: 1), [other]);
+      expect(advice.choice, ConflictChoice.both);
+      expect(advice.rule, 3);
+    });
+  });
 }

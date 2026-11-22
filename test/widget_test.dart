@@ -595,7 +595,8 @@ void main() {
       await _settlePlanning(tester);
       final panel = find.byType(PlanConversation);
       expect(find.descendant(of: panel, matching: find.textContaining('p. m.')), findsWidgets);
-      expect(find.descendant(of: panel, matching: find.textContaining(RegExp(r'\b\d{2}:\d{2}\b'))), findsNothing);
+      // Ninguna hora de 24 h (13:00 a 23:59 o 00:xx); «12:00 p. m.» sí vale.
+      expect(find.descendant(of: panel, matching: find.textContaining(RegExp(r'(1[3-9]|2[0-3]|00):\d{2}'))), findsNothing);
     });
   });
 

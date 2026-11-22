@@ -130,6 +130,18 @@ class TimeCheck {
   bool get free => conflicts.isEmpty && routine == null && !asleep;
 }
 
+/// Las salidas de un cruce.
+enum ConflictChoice { otherMoment, moveOther, both, keepAnyway }
+
+/// La salida recomendada en un cruce, la regla que se cumplió y por qué.
+class ConflictAdvice {
+  const ConflictAdvice(this.choice, this.rule, this.reason);
+
+  final ConflictChoice choice;
+  final int rule;
+  final String reason;
+}
+
 /// El algoritmo como una secretaria: revisa la agenda, dice si un horario
 /// está libre y, cuando hay que elegir, recomienda **dónde** (día, jornada y
 /// antes o después de qué) en lugar de una hora exacta.
@@ -370,6 +382,56 @@ class PlacementAdvisor {
       pillars: pillars,
       best: best,
     );
+  }
+
+  /// Qué recomendar cuando una hora choca con algo. Se revisan cinco reglas
+  /// en orden y gana la primera que se cumpla:
+  /// 1. lo otro es fijo (evento fijo o rutina) y ese día hay otro hueco: otro
+  ///    momento;
+  /// 2. lo otro es una tarea flexible, de igual o menor importancia, con otro
+  ///    buen lugar en 7 días: moverla;
+  /// 3. las dos duran 30 min o menos: las dos a la vez;
+  /// 4. ese día no hay otro hueco y vence ese día: guardarla igual;
+  /// 5. si no: otro momento.
+  ConflictAdvice adviseConflict({
+    required Task task,
+    required TimeCheck check,
+    required Iterable<Task> agenda,
+    required UserProfile profile,
+    required DateTime now,
+    double todayStart = 100,
+    double todaySpent = 0,
+  }) {
+    final day = DateTime(check.start.year, check.start.month, check.start.day);
+    final sameDay = placementsFor(task: task, days: [day], agenda: agenda, profile: profile, now: now, limit: 1, todayStart: todayStart, todaySpent: todaySpent);
+    final hasGap = sameDay.isNotEmpty;
+    final fixed = check.routine != null || check.conflicts.any((other) => other.isFixed);
+    if (fixed && hasGap) {
+      final gap = sameDay.first.gap;
+      final end = TimeFormat.clock(gap.end);
+      return ConflictAdvice(ConflictChoice.otherMoment, 1, 'Lo otro es fijo y ese día tienes libre de ${TimeFormat.clock(gap.start)} a $end${end.endsWith('.') ? '' : '.'}');
+    }
+    if (check.routine == null && check.conflicts.length == 1) {
+      final other = check.conflicts.single;
+      if (!other.isFixed && !other.isEvent && (other.importance ?? 2) <= (task.importance ?? 2)) {
+        final today = DateTime(now.year, now.month, now.day);
+        final days = [for (var i = 0; i < 7; i++) DateTime(today.year, today.month, today.day + i)];
+        final spots = placementsFor(task: other, days: days, agenda: agenda, profile: profile, now: now, limit: 1, todayStart: todayStart, todaySpent: todaySpent);
+        if (spots.isNotEmpty) {
+          return ConflictAdvice(ConflictChoice.moveOther, 2, '«${other.title}» es flexible, no es más importante y tiene otro buen lugar.');
+        }
+      }
+    }
+    bool short(Task t) => t.hasKnownDuration && t.durationMinutes! <= 30;
+    if (check.routine == null && check.conflicts.isNotEmpty && short(task) && check.conflicts.every(short)) {
+      return const ConflictAdvice(ConflictChoice.both, 3, 'Las dos duran 30 min o menos: se pueden hacer a la vez.');
+    }
+    final deadline = task.deadline;
+    final due = deadline != null && _sameDay(deadline, day);
+    if (!hasGap && due) {
+      return const ConflictAdvice(ConflictChoice.keepAnyway, 4, 'Ese día no queda otro hueco y vence ese día.');
+    }
+    return const ConflictAdvice(ConflictChoice.otherMoment, 5, 'Buscar otro momento no cambia nada de lo que ya tienes.');
   }
 
   /// Cómo está un día, en una frase («El martes tienes 3 actividades…»).

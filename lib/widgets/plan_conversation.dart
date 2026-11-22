@@ -711,13 +711,49 @@ class _PlanConversationState extends State<PlanConversation> {
                 ('plan-save', check.better == null ? 'Guardar' : 'Así está bien', Icons.check_rounded, () => _save(task, check: check, fromPlacement: _state.fromPlacement)),
                 if (check.better != null) ('better-other', 'Ver otra jornada', Icons.swap_horiz_rounded, () => _askPart(task.withoutSchedule().copyWith(scheduledDate: day), day)),
               ])
-            else
-              _choices([
-                ('conflict-keep', 'Guardar de todas formas', Icons.check_rounded, () => _save(task, check: check)),
-                if (check.conflicts.any((t) => !t.isFixed || !t.isEvent))
-                  ('conflict-move', 'Mover una de ellas', Icons.open_with_rounded, () => _go(_state.copyWith(stage: _Stage.pickMove, message: '¿Cuál quieres mover?', expression: LeafExpression.question))),
-                ('conflict-other', 'Otro momento', Icons.update_rounded, () => _askDay(task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes))),
-              ]),
+            else ...[
+              () {
+                final advice = check.asleep
+                    ? null
+                    : _advisor.adviseConflict(
+                        task: task,
+                        check: check,
+                        agenda: _controller.tasks,
+                        profile: _controller.profile,
+                        now: _now,
+                        todayStart: _controller.morningEnergy,
+                        todaySpent: _controller.spentToday,
+                      );
+                final canMove = check.conflicts.any((t) => !t.isFixed || !t.isEvent);
+                final recommended = switch (advice?.choice) {
+                  ConflictChoice.otherMoment => 'conflict-other',
+                  ConflictChoice.moveOther => canMove ? 'conflict-move' : null,
+                  ConflictChoice.both || ConflictChoice.keepAnyway => 'conflict-keep',
+                  null => null,
+                };
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _choices([
+                      if (recommended == 'conflict-other')
+                        ('conflict-other', 'Buscar otro momento', Icons.update_rounded, () => _askDay(task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes))),
+                      if (canMove)
+                        ('conflict-move', 'Mover lo otro', Icons.open_with_rounded, () => _go(_state.copyWith(stage: _Stage.pickMove, message: '¿Cuál quieres mover?', expression: LeafExpression.question))),
+                      ('conflict-keep', advice?.choice == ConflictChoice.both ? 'Hacer las dos a la vez' : 'Guardar de todas formas', Icons.check_rounded, () => _save(task, check: check)),
+                      if (recommended != 'conflict-other')
+                        ('conflict-other', 'Buscar otro momento', Icons.update_rounded, () => _askDay(task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes))),
+                    ], recommended: recommended),
+                    if (advice != null)
+                      Text(
+                        'Regla ${advice.rule} de 5: ${advice.reason}',
+                        key: const ValueKey('conflict-rule'),
+                        textAlign: TextAlign.center,
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12.5),
+                      ),
+                  ],
+                );
+              }(),
+            ],
           ],
         );
       case _Stage.pickMove:
