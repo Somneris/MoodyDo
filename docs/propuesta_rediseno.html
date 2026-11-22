@@ -136,6 +136,13 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .slot.imp { box-shadow: 0 0 0 1px color-mix(in srgb, var(--p-amber) 40%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--a-orange) 80%, transparent) }
 .slot.info { box-shadow: 0 10px 28px -14px color-mix(in srgb, var(--a-blue) 75%, transparent) }
 .slot.ok { box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--a-green) 75%, transparent) }
+/* En claro, los avisos son blancos y flotan (no grises). */
+.mock:not(.dark) .slot { background: #fff; border-color: transparent; animation: floaty 3.2s ease-in-out infinite }
+.mock:not(.dark) .slot:not(.imp):not(.info):not(.ok) { box-shadow: 0 12px 30px -14px rgba(16,20,28,.35) }
+.mock:not(.dark) .slot.imp { box-shadow: 0 0 0 1px color-mix(in srgb, var(--p-amber) 40%, transparent), 0 14px 32px -12px color-mix(in srgb, var(--a-orange) 80%, transparent) }
+.mock:not(.dark) .slot.info { box-shadow: 0 14px 32px -14px color-mix(in srgb, var(--a-blue) 75%, transparent), 0 2px 8px -4px rgba(16,20,28,.18) }
+.mock:not(.dark) .slot.ok { box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--a-green) 75%, transparent), 0 2px 8px -4px rgba(16,20,28,.18) }
+@media (prefers-reduced-motion: reduce) { .mock:not(.dark) .slot { animation: none } }
 .slot .msg { color: var(--p-ink2); font-size: 11.5px; max-width: 220px }
 .slot .msg b { color: var(--p-ink) }
 .slot .sm { color: var(--p-ink3); font-size: 9.5px; font-weight: 700 }
@@ -720,24 +727,34 @@ flowchart TD
   O(["Abrir la app"]) --> G{"¿Primera vez hoy?"}
   G -->|Sí| R1["R1 · ¿Qué tal dormiste? · barra bloqueada"] --> R2["R2 · Energía de inicio"] --> R["Reposo · R3–R9 con avisos AV abajo"]
   G -->|No| R0["R0 · Saludo durante 10 s"] --> R
-  R -->|"Ver"| AG["Agenda · AG"]
-  R -->|"Responder un aviso"| AVS["AT · EN · RE · MK · Notas"]
+  R -->|"Ver"| AG["Agenda · AG5 resaltada"]
   R -->|"Tocar la barra"| C0["C0 · Tarea, evento o nota"]
+  R -->|"AV1 · Resolver atrasadas"| AT["AT1–AT4 · Atrasadas"]
+  R -->|"AV2 · Marcar"| MK["MK1–MK2 · ¿La hiciste?"]
+  R -->|"AV3 · Cansado"| EN["EN1–EN2 · Poca energía"]
+  R -->|"AV4 · Ver la recomendación"| H1["H1 · ¿A qué hora?"]
+  R -->|"AV5 · Ver mis notas"| LIS3["LIS3 · Notas"]
+  R -->|"AV6 · Revisar mi sueño"| CA3["C&A3 · Sueño"]
+  R -->|"AV7 · Ver mañana"| AG
   C0 -->|Tarea| CT["C1–C3 · Escribir la tarea"] --> PT["Planificar · S0 → … → L1"]
-  C0 -->|Evento| CE["C5 · Escribir el evento"] --> PE["EV1–EV4 · Revisar el evento"]
-  C0 -->|Nota| CN["C4 · Nota"] --> LN["Se guarda en Notas · C6"]
+  C0 -->|Evento| CE["C5 · Escribir el evento"] --> PE["Revisar el rango · EV1 o V3–V5 · EV4 si es todo el día"]
+  C0 -->|Nota| CN["C4 · Nota"] --> LN["C6 · Se guarda en Notas"]
   PT --> R
   PE --> R
+  H1 --> R
   AG -->|"Tocar una actividad"| DET["AG7 · Detalle"]
-  DET -->|"Completar · Asistí"| MK["AG6 · Carita, hora y tiempo"]
+  DET -->|"Completar · Asistí"| AG6["AG6 · Carita, hora y tiempo"]
   DET -->|"No asistí"| EV5["EV5 · ¿Qué pasó?"]
-  DET -->|Reprogramar| P["P1–P3 · Reprogramar"]
+  DET -->|"Reprogramar una tarea"| P["P1–P3 · Reprogramar"] --> H1
+  DET -->|"Reprogramar un evento"| EV2["EV2 · ¿Para qué día? → EV3 · Inicio y fin"] --> PE
   AG -->|Listas| LIS["LIS1–LIS4"]
   PR(["Progreso · PR1"]) --> PI["PI1–PI3 · Indicadores"]
   PR --> PM["PM · Lo que encontré"] --> RE["RE1–RE6 · Ver qué hacer"]
-  PM --> CA["C&A · Franjas, sueño, prioridades"]
+  RE --> CA["C&A · Franjas, sueño, prioridades"]
   AVA(["Avatar"]) --> CA
-  BELL(["Campana"]) --> N1["N1 · Notificaciones"] --> AVS
+  BELL(["Campana"]) --> N1["N1 · Notificaciones"]
+  N1 -->|"Por hacer"| DET
+  N1 -->|"Ideas de Moody"| RE
   </pre></div>
 </div>
 
@@ -966,22 +983,29 @@ flowchart TD
   S0 -->|"Un día lejano, sin hora"| F1["F1 · ¿Antes o después?"]
   S0 -->|"Antes de / después de / esta semana"| U3["U3 · Opciones en un rango"]
   S0 -->|"Día y hora"| V{"Revisar la hora"}
-  D1 -->|"Hoy · Mañana · Elegir día"| J1
+  D1 -->|"Hoy · Mañana"| J1
+  D1 -->|"Elegir día cercano"| J1
+  D1 -->|"Elegir día lejano"| F1
   D1 -->|"Esta semana"| U3
   D1 -->|"Sin fecha"| L3["L3 · Quedó en Notas"]
-  J1 -->|"Ya no quedan jornadas"| D2["D2 · El día casi termina"]
-  D2 -->|"Otro día"| J1
-  D2 -->|"De todos modos"| D3["D3 · No te lo recomiendo"] --> H1
+  J1 -->|"Hoy no alcanza el tiempo"| D2["D2 · El día casi termina"]
+  D2 -->|"Mañana"| J1
+  D2 -->|"Esta semana"| U3
+  D2 -->|"De todos modos"| D3["D3 · No te lo recomiendo"]
+  D3 -->|"Mejor mañana"| J1
+  D3 -->|"Hacerlo igual"| H1
   J1 --> U1["U1 · Opciones del día"]
   U1 -.->|"Otra jornada es mejor"| U2["U2 · Puedes, aunque te recomiendo"]
   U1 -.->|"No cabe en esa jornada"| U4["U4 · Sin espacio en la tarde"]
-  U4 -->|"Otra jornada u otro día"| U1
+  U4 -->|"Otra jornada u otro día"| H1
   F1 -->|"Solo ese día"| J1
   F1 -->|"Con margen"| U3
   U3 -->|"Elegir un día del rango"| U3b["U3b · Días con espacio"] --> U1
-  S0 -.->|"Ningún día tiene espacio"| U5["U5 · No hay espacio: qué hacer"]
+  J1 -.->|"Ese día no tiene espacio"| U5["U5 · No hay espacio: qué hacer"]
   U5 -->|"Día más cercano"| H1
   U5 -->|"Mover algo de ese día"| M1
+  U5 -->|"Dejarla sin hora"| L2
+  U5 -->|"Elegir otro día"| D1
   U1 --> H1["H1 · ¿A qué hora? · rueda en la hora sugerida"]
   U2 --> H1
   U3 --> H1
@@ -1003,7 +1027,9 @@ flowchart TD
   V --> V4["V4 · Tu rutina"]
   V4 -->|"Buscar otro momento"| U1
   V4 -->|"Guardar de todas formas · V4b"| L1
-  V --> V5["V5 · Horario de sueño"] -->|"Guardar igual, se anota"| L1
+  V --> V5["V5 · Horario de sueño"]
+  V5 -->|"Buscar otro momento"| U1
+  V5 -->|"Guardar igual, se anota"| L1
   </pre></div>
 
   <h3 id="cruces">Cuándo recomienda qué en un cruce (H2, V3, V4) <span class="tag alg">Regla nueva</span></h3>
@@ -1348,7 +1374,9 @@ flowchart TD
       </ul>
       <div class="flowbox"><pre class="mermaid">
 flowchart TD
-  A["Reprogramar"] --> B{"¿Es fija?"}
+  A["Reprogramar"] --> EVQ{"¿Es un evento?"}
+  EVQ -->|Sí| EV["EV2 · ¿Para qué día? → EV3 · Inicio y fin → reviso el rango"]
+  EVQ -->|No| B{"¿Es fija?"}
   B -->|Sí| P["Te pido permiso para moverla"] --> C
   B -->|No| C["Califico los huecos de los próximos 7 días, sin el lugar actual"]
   C --> D["La mejor nota va arriba, recomendada"]
