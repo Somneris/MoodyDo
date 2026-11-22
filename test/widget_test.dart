@@ -1647,16 +1647,9 @@ void main() {
     await tester.tap(find.text('Empezar'));
     await tester.pumpAndSettle();
 
-    // Categorías: porcentajes exactos; la suma se indica y debe ser 100.
-    expect(find.byKey(const ValueKey('share-bar')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 100 %');
-    await tester.tap(find.byKey(const ValueKey('share-plus-Trabajo')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 105 % · sobran 5 %');
-    expect(tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed, isNull, reason: 'no sigue sin sumar 100');
-    await tester.enterText(find.byKey(const ValueKey('share-field-Estudio')), '20');
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const ValueKey('share-total'))).data, 'Suma 100 %');
+    // Categorías: un orden de prioridad que se arma arrastrando (C&A2).
+    expect(find.byKey(const ValueKey('category-order')), findsOneWidget);
+    expect(find.byKey(const ValueKey('share-total')), findsNothing, reason: 'ya no hay porcentajes');
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
@@ -1742,8 +1735,7 @@ void main() {
     expect(lunch.timeRange.weekdays, {Weekday.monday});
     expect(lunch.timeRange.startMinuteOfDay, 9 * 60);
     expect(lunch.timeRange.endMinuteOfDay, 10 * 60);
-    expect(profile.categories.firstWhere((c) => c.name == 'Trabajo').sharePercent, 30);
-    expect(profile.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 20);
+    expect(profile.categories.where((c) => !c.archived), hasLength(greaterThanOrEqualTo(3)), reason: 'el orden por defecto se guarda');
     expect(profile.sleepWindow!.bedMinute, 23 * 60);
     expect(profile.sleepWindow!.wakeMinute, 7 * 60);
     expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
@@ -1919,52 +1911,74 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const ValueKey('periods-summary'))).data, contains('Quizá te convenga cambiarlas'));
     });
 
-    testWidgets('exact percentages must add up to 100 before saving', (tester) async {
+    testWidgets('C&A2: categories are ordered by priority by dragging, without percentages', (tester) async {
       final harness = await openProfile(tester);
       await _openPreference(tester, 'pref-categories');
-      await tester.enterText(find.byKey(const ValueKey('share-field-Estudio')), '40');
+      expect(find.byKey(const ValueKey('share-field-Estudio')), findsNothing, reason: 'ya no hay porcentajes');
+      final before = (await harness.profiles.loadProfile())!.categories.where((c) => !c.archived).map((c) => c.name).toList();
+      final last = before.last;
+      // Arrastrar la última categoría hasta arriba.
+      final handle = find.byKey(ValueKey('category-drag-$last'));
+      final firstRow = tester.getTopLeft(find.byKey(ValueKey('category-row-${before.first}')));
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 50));
+      final x = tester.getCenter(handle).dx;
+      for (var y = tester.getCenter(handle).dy; y > firstRow.dy - 30; y -= 20) {
+        await drag.moveTo(Offset(x, y));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await drag.up();
       await tester.pumpAndSettle();
-      PrimaryButton save() => tester.widget<PrimaryButton>(find.byKey(const ValueKey('pref-save')));
-      expect(save().onPressed, isNull, reason: 'suma 115 %');
-      await tester.enterText(find.byKey(const ValueKey('share-field-Trabajo')), '10');
-      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(ValueKey('category-rank-$last'))).data, '1');
       await tester.tap(find.byKey(const ValueKey('pref-save')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('share-field-Estudio')), findsNothing, reason: 'vuelve al Perfil');
-
       final saved = (await harness.profiles.loadProfile())!;
-      expect(saved.categories.firstWhere((c) => c.name == 'Estudio').sharePercent, 40);
-      expect(saved.categories.fold<int>(0, (sum, c) => sum + c.sharePercent), 100);
+      expect(saved.categories.where((c) => !c.archived).first.name, last, reason: 'el orden es la prioridad');
       expect(saved.history.preferenceChanges, 1);
     });
 
-    testWidgets('archiving keeps the category and respects the minimum of three', (tester) async {
+    testWidgets('C&A2b: a category can be removed while at least three remain', (tester) async {
       final harness = await openProfile(tester);
       await _openPreference(tester, 'pref-categories');
-      await tester.tap(find.byKey(const ValueKey('archive-Trabajo')));
+      await tester.tap(find.byKey(const ValueKey('category-row-Trabajo')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('archive-Estudio')), findsNothing, reason: 'con 3 ya no se puede');
+      await tester.tap(find.byKey(const ValueKey('category-archive')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-row-Estudio')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('category-archive')), findsNothing, reason: 'con 3 ya no se puede');
+      await tester.tap(find.byKey(const ValueKey('style-apply')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pref-save')));
       await tester.pumpAndSettle();
       final trabajo = (await harness.profiles.loadProfile())!.categories.firstWhere((c) => c.name == 'Trabajo');
       expect(trabajo.archived, isTrue);
     });
 
-    testWidgets('a category gets its own color and icon', (tester) async {
+    testWidgets('C&A2b: a category gets its own color and icon, and a new one can be created', (tester) async {
       final harness = await openProfile(tester);
       await _openPreference(tester, 'pref-categories');
-      await tester.tap(find.byKey(const ValueKey('category-style-Estudio')));
+      await tester.tap(find.byKey(const ValueKey('category-row-Estudio')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('color-4')));
       await tester.tap(find.byKey(const ValueKey('icon-reading')));
       await tester.tap(find.byKey(const ValueKey('style-apply')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-new')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('category-name')), 'Deporte');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('style-apply')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pref-save')));
       await tester.pumpAndSettle();
-      final estudio = (await harness.profiles.loadProfile())!.categories.firstWhere((c) => c.name == 'Estudio');
+      final categories = (await harness.profiles.loadProfile())!.categories;
+      final estudio = categories.firstWhere((c) => c.name == 'Estudio');
       expect(estudio.colorValue, CategoryStyle.palette[4].toARGB32());
       expect(estudio.icon, 'reading');
       expect(TaskLabels.categoryColor('Estudio'), CategoryStyle.palette[4], reason: 'se usa en toda la app');
+      expect(categories.any((c) => c.name == 'Deporte' && !c.archived), isTrue);
     });
 
     testWidgets('sleep is edited with exact times and a clash with the chosen periods is asked', (tester) async {
@@ -2040,12 +2054,13 @@ void main() {
     testWidgets('a category can be renamed from its detail', (tester) async {
       final harness = await openProfile(tester);
       await _openPreference(tester, 'pref-categories');
-      await tester.tap(find.text('Estudio'));
+      // C&A2b: nombre, icono y color.
+      await tester.tap(find.byKey(const ValueKey('category-row-Estudio')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('category-rename')));
+      await tester.enterText(find.byKey(const ValueKey('category-name')), 'Universidad');
+      await tester.tap(find.byKey(const ValueKey('style-apply')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('category-rename-field')), 'Universidad');
-      await tester.tap(find.byKey(const ValueKey('category-rename-save')));
+      await tester.tap(find.byKey(const ValueKey('pref-save')));
       await tester.pumpAndSettle();
       final names = (await harness.profiles.loadProfile())!.categories.map((c) => c.name);
       expect(names, contains('Universidad'));

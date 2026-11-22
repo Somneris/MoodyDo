@@ -111,8 +111,8 @@ class CategoryRules {
     final actives = active(categories);
     if (actives.length < minActive) return 'Necesitas al menos $minActive categorías.';
     if (actives.length > maxActive) return 'Puedes tener hasta $maxActive categorías.';
-    final total = actives.fold<int>(0, (sum, category) => sum + category.sharePercent);
-    return total == 100 ? null : 'Los porcentajes deben sumar 100 %.';
+    // La prioridad es el orden de la lista: ya no hay porcentajes que sumar.
+    return null;
   }
 
   /// Busca por nombre sin distinguir mayúsculas.

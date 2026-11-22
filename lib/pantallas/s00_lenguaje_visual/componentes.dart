@@ -13,7 +13,7 @@
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
 //   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/progreso.dart,
-//   pantallas/s09_progreso/racha.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/editores.dart,
 //   pantallas/s10_cuenta/preferencias.dart, pantallas/s10_cuenta/rutinas.dart,

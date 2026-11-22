@@ -4,10 +4,9 @@
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/categoria.dart,
-//   pantallas/s10_cuenta/categorias.dart, pantallas/s10_cuenta/editores.dart,
-//   pantallas/s10_cuenta/rutinas.dart, services/time_format.dart,
-//   state/app_controller.dart, paquete provider
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s10_cuenta/categorias.dart,
+//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
+//   services/time_format.dart, state/app_controller.dart, paquete provider
 // Notas: Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,7 +20,6 @@ import '../s10_cuenta/categorias.dart';
 import '../s10_cuenta/editores.dart';
 import '../s10_cuenta/rutinas.dart';
 import '../s00_lenguaje_visual/componentes.dart';
-import '../s08_listas/categoria.dart';
 import '../flujos.dart';
 
 
@@ -153,13 +151,24 @@ class _CategoriesEditorState extends State<_CategoriesEditor> {
     final profile = context.read<AppController>().profile;
     return _EditorPage(
       title: 'Categorías',
-      why: 'Compararé el tiempo que quieres dedicar a cada una con el que realmente le dedicas.',
+      why: 'Arrastra para ordenar por prioridad: la primera es la más importante para ti. Compararé ese orden con el tiempo que de verdad le dedicas.',
       onSave: CategoryRules.validate(_draft) == null ? () => _save(context, profile.copyWith(categories: _draft)) : null,
-      child: CategoryShareEditor(
+      child: CategoryOrderEditor(
         key: const ValueKey('profile-categories'),
         categories: _draft,
         onChanged: (next) => setState(() => _draft = next),
-        onOpen: (name) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: name))),
+        onRename: (from, to) async {
+          final controller = context.read<AppController>();
+          final result = await controller.renameCategory(from, to);
+          if (!context.mounted) return null;
+          if (!result.ok) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+            return null;
+          }
+          final renamed = [for (final c in _draft) c.name == from ? c.copyWith(name: to.trim()) : c];
+          setState(() => _draft = renamed);
+          return renamed;
+        },
       ),
     );
   }

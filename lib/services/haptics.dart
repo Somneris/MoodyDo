@@ -9,6 +9,7 @@
 //   pantallas/s07_agenda/agenda.dart, pantallas/s07_agenda/dia.dart,
 //   pantallas/s08_listas/listas.dart, pantallas/s09_progreso/logro.dart,
 //   pantallas/s09_progreso/partes.dart, pantallas/s10_cuenta/bienvenida.dart,
+//   pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/tutorial.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)

@@ -1,7 +1,7 @@
 // Qué hace: 8 · Lo que Moody sabe de una categoría: cuánto le dedicas, cuánto
 //   tardas y cuánto cumples.
 // Usado por: pantallas/s08_listas/categoria_lista.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/preferencias.dart
+//   pantallas/s09_progreso/progreso.dart
 // Depende de: algorithm/category_memory.dart, algorithm/insights.dart,
 //   models/category.dart, models/task.dart, models/user_profile.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,

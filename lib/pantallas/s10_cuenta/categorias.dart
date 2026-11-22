@@ -2,297 +2,237 @@
 // Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart
+//   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart,
+//   services/haptics.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../algorithm/category_rules.dart';
 import '../../models/category.dart';
 import '../../services/category_style.dart';
+import '../../services/haptics.dart';
+import '../s00_lenguaje_visual/componentes.dart';
+import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
 
-/// Editor de categorías con porcentajes exactos: se escriben o se ajustan de 5
-/// en 5, y el total indica si falta o sobra para llegar a 100 %. Cada categoría
-/// tiene su color y su icono.
-class CategoryShareEditor extends StatefulWidget {
-  const CategoryShareEditor({
-    super.key,
-    required this.categories,
-    required this.onChanged,
-    this.onOpen,
-  });
+/// C&A2 · Categorías y prioridades: se ordenan arrastrando (la primera es la
+/// más importante para ti). Cada una con su icono y su color. Tocar una o
+/// «Nueva categoría» abre C&A2b.
+///
+/// El orden de la lista es la prioridad: ya no hay porcentajes.
+class CategoryOrderEditor extends StatelessWidget {
+  const CategoryOrderEditor({super.key, required this.categories, required this.onChanged, this.onRename});
 
   final List<CategoryPreference> categories;
   final ValueChanged<List<CategoryPreference>> onChanged;
 
-  /// Abre el detalle de una categoría, si se usa dentro de Perfil.
-  final ValueChanged<String>? onOpen;
+  /// Cambiar el nombre toca también sus actividades: lo hace quien lo usa.
+  /// Devuelve la lista nueva, o `null` si no se pudo.
+  final Future<List<CategoryPreference>?> Function(String from, String to)? onRename;
 
-  @override
-  State<CategoryShareEditor> createState() => _CategoryShareEditorState();
-}
-
-class _CategoryShareEditorState extends State<CategoryShareEditor> {
-  final _newName = TextEditingController();
-  final Map<String, TextEditingController> _fields = {};
-  String? _error;
-
-  @override
-  void dispose() {
-    _newName.dispose();
-    for (final field in _fields.values) {
-      field.dispose();
-    }
-    super.dispose();
+  void _reorder(int from, int to) {
+    final active = [...CategoryRules.active(categories)];
+    final archived = categories.where((c) => c.archived).toList();
+    final moved = active.removeAt(from);
+    active.insert(to, moved);
+    Haptics.selection();
+    onChanged([...active, ...archived]);
   }
 
-  TextEditingController _fieldFor(CategoryPreference category) {
-    final field = _fields.putIfAbsent(category.name, TextEditingController.new);
-    final text = '${category.sharePercent}';
-    // Un campo vacío mientras se escribe equivale a 0: no se rellena solo.
-    if ((int.tryParse(field.text) ?? 0) != category.sharePercent) {
-      field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-    }
-    return field;
-  }
-
-  void _setShare(String name, int value) {
-    final share = value.clamp(0, 100);
-    widget.onChanged([
-      for (final category in widget.categories)
-        category.name == name ? category.copyWith(sharePercent: share) : category,
-    ]);
-  }
-
-  void _add() {
-    final next = CategoryRules.add(widget.categories, _newName.text);
-    if (next == null) {
-      setState(() {
-        _error = CategoryRules.active(widget.categories).length >= CategoryRules.maxActive
-            ? 'Puedes tener hasta ${CategoryRules.maxActive} categorías.'
-            : 'Escribe un nombre que no esté en la lista.';
-      });
+  Future<void> _edit(BuildContext context, CategoryPreference? category) async {
+    final result = await showCategorySheet(context, category: category, canArchive: category != null && CategoryRules.active(categories).length > CategoryRules.minActive);
+    if (result == null) return;
+    if (result.archive && category != null) {
+      final next = CategoryRules.archive(categories, category.name);
+      if (next != null) onChanged(next);
       return;
     }
-    _newName.clear();
-    setState(() => _error = null);
-    widget.onChanged(next);
-  }
-
-  void _archive(String name) {
-    final next = CategoryRules.archive(widget.categories, name);
-    if (next == null) {
-      setState(() => _error = 'Necesitas al menos ${CategoryRules.minActive} categorías.');
-      return;
+    var next = categories;
+    final newName = result.name.trim();
+    if (category != null && newName.isNotEmpty && newName != category.name && onRename != null) {
+      final renamed = await onRename!(category.name, newName);
+      if (renamed == null) return;
+      next = renamed;
     }
-    setState(() => _error = null);
-    widget.onChanged(next);
-  }
-
-  Future<void> _editStyle(CategoryPreference category) async {
-    final chosen = await showDialog<(int, String)>(
-      context: context,
-      builder: (_) => _StyleDialog(category: category),
-    );
-    if (chosen == null) return;
-    widget.onChanged([
-      for (final item in widget.categories)
-        item.name == category.name ? item.copyWith(colorValue: chosen.$1, icon: chosen.$2) : item,
+    if (category == null) {
+      final added = CategoryRules.add(categories, result.name);
+      if (added == null) return;
+      next = added;
+    }
+    final name = category == null || onRename == null ? (category?.name ?? newName) : (newName.isEmpty ? category.name : newName);
+    onChanged([
+      for (final c in next)
+        if (c.name.trim().toLowerCase() == name.toLowerCase()) c.copyWith(colorValue: result.color, icon: result.icon) else c,
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final active = CategoryRules.active(widget.categories);
-    final total = active.fold<int>(0, (sum, category) => sum + category.sharePercent);
-    final ok = total == 100;
-    Color colorOf(CategoryPreference category) =>
-        category.colorValue == null ? CategoryStyle.defaultColor(category.name) : Color(category.colorValue!);
-    IconData iconOf(CategoryPreference category) =>
-        CategoryStyle.icons[category.icon ?? CategoryStyle.defaultIcon(category.name)] ?? Icons.label_rounded;
+    final active = CategoryRules.active(categories);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Distribución: cada categoría con su parte, separadas por un espacio.
-        ClipRRect(
-          key: const ValueKey('share-bar'),
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            height: 14,
-            child: Row(
-              children: [
-                for (final category in active)
-                  if (category.sharePercent > 0)
-                    Expanded(
-                      flex: category.sharePercent,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 1),
-                        color: colorOf(category),
+        Container(
+          decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
+          clipBehavior: Clip.antiAlias,
+          child: ReorderableListView(
+            key: const ValueKey('category-order'),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            // El índice nuevo ya viene ajustado por el elemento que se quita.
+            onReorderItem: _reorder,
+            children: [
+              for (final (i, category) in active.indexed)
+                Material(
+                  key: ValueKey('category-row-${category.name}'),
+                  color: Superficie.de(context),
+                  child: InkWell(
+                    onTap: () => _edit(context, category),
+                    child: Container(
+                      padding: context.pad(11, 9, 6, 9),
+                      decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: moody.textPrimary.withValues(alpha: .08)))),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: context.px(22),
+                            height: context.px(22),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: Superficie.marcada(context), borderRadius: BorderRadius.circular(context.px(7))),
+                            child: Text('${i + 1}', key: ValueKey('category-rank-${category.name}'), style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5))),
+                          ),
+                          SizedBox(width: context.px(9)),
+                          Icon(CategoryStyle.iconOf(category.name), size: context.px(14), color: CategoryStyle.colorOf(category.name)),
+                          SizedBox(width: context.px(6)),
+                          Expanded(child: Text(category.name, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)))),
+                          Container(width: context.px(10), height: context.px(10), decoration: BoxDecoration(shape: BoxShape.circle, color: CategoryStyle.colorOf(category.name))),
+                          ReorderableDragStartListener(
+                            index: i,
+                            child: Padding(
+                              padding: context.pad(10, 4, 8, 4),
+                              child: Icon(Icons.drag_handle_rounded, key: ValueKey('category-drag-${category.name}'), size: context.px(16), color: moody.textMuted),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                if (total < 100) Expanded(flex: 100 - total, child: Container(color: moody.surfaceSunken)),
-              ],
-            ),
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 16, color: ok ? AppColors.leafDeep : AppColors.flame),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                ok
-                    ? 'Suma 100 %'
-                    : total < 100
-                    ? 'Suma $total % · faltan ${100 - total} %'
-                    : 'Suma $total % · sobran ${total - 100} %',
-                key: const ValueKey('share-total'),
-                textAlign: TextAlign.center,
-                style: AppText.pill.copyWith(color: ok ? AppColors.leafDeep : AppColors.flame, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final category in active)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                Tooltip(
-                  message: 'Color e icono',
-                  child: InkWell(
-                    key: ValueKey('category-style-${category.name}'),
-                    customBorder: const CircleBorder(),
-                    onTap: () => _editStyle(category),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: colorOf(category).withValues(alpha: 0.16)),
-                      child: Icon(iconOf(category), size: 18, color: colorOf(category)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InkWell(
-                    onTap: widget.onOpen == null ? null : () => widget.onOpen!(category.name),
-                    child: Text(
-                      category.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.body.copyWith(color: moody.textPrimary, fontSize: 14, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: ValueKey('share-minus-${category.name}'),
-                  tooltip: 'Menos 5 %',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-                  onPressed: category.sharePercent <= 0 ? null : () => _setShare(category.name, category.sharePercent - 5),
-                  icon: const Icon(Icons.remove_rounded, size: 18),
-                ),
-                SizedBox(
-                  width: 52,
-                  child: TextField(
-                    key: ValueKey('share-field-${category.name}'),
-                    controller: _fieldFor(category),
-                    textAlign: TextAlign.center,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
-                    style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: 15),
-                    decoration: const InputDecoration(isDense: true, suffixText: '%', contentPadding: EdgeInsets.symmetric(vertical: 8)),
-                    onChanged: (text) => _setShare(category.name, int.tryParse(text) ?? 0),
-                  ),
-                ),
-                IconButton(
-                  key: ValueKey('share-plus-${category.name}'),
-                  tooltip: 'Más 5 %',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-                  onPressed: category.sharePercent >= 100 ? null : () => _setShare(category.name, category.sharePercent + 5),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                ),
-                if (active.length > CategoryRules.minActive)
-                  IconButton(
-                    key: ValueKey('archive-${category.name}'),
-                    tooltip: 'Quitar ${category.name}',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-                    onPressed: () => _archive(category.name),
-                    icon: Icon(Icons.close_rounded, size: 18, color: moody.textMuted),
-                  )
-                else
-                  const SizedBox(width: 32),
-              ],
-            ),
-          ),
+        SizedBox(height: context.px(10)),
         if (active.length < CategoryRules.maxActive)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('category-add-field'),
-                    controller: _newName,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(isDense: true, hintText: 'Nueva categoría'),
-                    onSubmitted: (_) => _add(),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                IconButton.filledTonal(
-                  key: const ValueKey('category-add'),
-                  tooltip: 'Añadir categoría',
-                  onPressed: _add,
-                  icon: const Icon(Icons.add_rounded),
-                ),
-              ],
-            ),
-          ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(_error!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-          ),
+          MoodyButton.secondary(key: const ValueKey('category-new'), label: '+ Nueva categoría', onPressed: () => _edit(context, null)),
       ],
     );
   }
 }
 
-/// Elegir el color y el icono de una categoría.
-class _StyleDialog extends StatefulWidget {
-  const _StyleDialog({required this.category});
+/// Lo que se eligió en C&A2b.
+class CategoryEdit {
+  const CategoryEdit({required this.name, required this.color, required this.icon, this.archive = false});
 
-  final CategoryPreference category;
-
-  @override
-  State<_StyleDialog> createState() => _StyleDialogState();
+  final String name;
+  final int color;
+  final String icon;
+  final bool archive;
 }
 
-class _StyleDialogState extends State<_StyleDialog> {
-  late int _color = widget.category.colorValue ?? CategoryStyle.defaultColor(widget.category.name).toARGB32();
-  late String _icon = widget.category.icon ?? CategoryStyle.defaultIcon(widget.category.name);
+/// C&A2b · Crear o editar una categoría: nombre (al crearla), icono y color.
+/// El color se usa en la luz de su lista, en sus iconos y en el calendario.
+Future<CategoryEdit?> showCategorySheet(BuildContext context, {CategoryPreference? category, bool canArchive = false}) => showModalBottomSheet<CategoryEdit>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Superficie.fondo(context),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(context.px(24)))),
+  builder: (_) => _CategorySheet(category: category, canArchive: canArchive),
+);
+
+class _CategorySheet extends StatefulWidget {
+  const _CategorySheet({this.category, this.canArchive = false});
+
+  final CategoryPreference? category;
+  final bool canArchive;
+
+  @override
+  State<_CategorySheet> createState() => _CategorySheetState();
+}
+
+class _CategorySheetState extends State<_CategorySheet> {
+  late final _name = TextEditingController(text: widget.category?.name ?? '');
+  late int _color = widget.category?.colorValue ?? CategoryStyle.defaultColor(widget.category?.name).toARGB32();
+  late String _icon = widget.category?.icon ?? CategoryStyle.defaultIcon(widget.category?.name);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final color = Color(_color);
-    return AlertDialog(
-      title: Text(widget.category.name, textAlign: TextAlign.center),
-      content: SingleChildScrollView(
+    final creating = widget.category == null;
+    final ready = !creating || _name.text.trim().isNotEmpty;
+    Widget label(String text) => Padding(
+      padding: EdgeInsets.only(top: context.px(12), bottom: context.px(6)),
+      child: Text(text, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: context.pad(14, 10, 14, 16),
         child: Column(
+          key: const ValueKey('category-sheet'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            Text(creating ? 'Nueva categoría' : widget.category!.name, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(16))),
+            ...[
+              label('Nombre'),
+              TextField(
+                key: const ValueKey('category-name'),
+                controller: _name,
+                autofocus: creating,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(hintText: 'Por ejemplo, Deporte'),
+              ),
+            ],
+            label('Icono'),
             Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+              spacing: context.px(6),
+              runSpacing: context.px(6),
+              children: [
+                for (final entry in CategoryStyle.icons.entries)
+                  InkWell(
+                    key: ValueKey('icon-${entry.key}'),
+                    borderRadius: BorderRadius.circular(context.px(10)),
+                    onTap: () => setState(() => _icon = entry.key),
+                    child: Container(
+                      width: context.px(30),
+                      height: context.px(30),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(context.px(10)),
+                        color: entry.key == _icon ? color.withValues(alpha: .18) : Superficie.de(context),
+                        border: Border.all(color: entry.key == _icon ? color : moody.stroke, width: entry.key == _icon ? 1.6 : 1),
+                      ),
+                      child: Icon(entry.value, color: entry.key == _icon ? color : moody.textSecondary, size: context.px(15)),
+                    ),
+                  ),
+              ],
+            ),
+            label('Color'),
+            Wrap(
+              spacing: context.px(8),
+              runSpacing: context.px(8),
               children: [
                 for (var i = 0; i < CategoryStyle.palette.length; i++)
                   InkWell(
@@ -300,54 +240,32 @@ class _StyleDialogState extends State<_StyleDialog> {
                     customBorder: const CircleBorder(),
                     onTap: () => setState(() => _color = CategoryStyle.palette[i].toARGB32()),
                     child: Container(
-                      width: 32,
-                      height: 32,
+                      width: context.px(24),
+                      height: context.px(24),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: CategoryStyle.palette[i],
-                        border: Border.all(
-                          color: CategoryStyle.palette[i].toARGB32() == _color ? moody.textPrimary : Colors.transparent,
-                          width: 2.5,
-                        ),
+                        border: Border.all(color: CategoryStyle.palette[i].toARGB32() == _color ? moody.textPrimary : Colors.transparent, width: 2.5),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final entry in CategoryStyle.icons.entries)
-                  InkWell(
-                    key: ValueKey('icon-${entry.key}'),
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => setState(() => _icon = entry.key),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: entry.key == _icon ? color.withValues(alpha: 0.18) : moody.surfaceSunken,
-                      ),
-                      child: Icon(entry.value, color: entry.key == _icon ? color : moody.textSecondary, size: 20),
-                    ),
-                  ),
-              ],
+            SizedBox(height: context.px(16)),
+            MoodyButton(
+              key: const ValueKey('style-apply'),
+              label: creating ? 'Crear' : 'Guardar',
+              onPressed: ready ? () => Navigator.pop(context, CategoryEdit(name: _name.text, color: _color, icon: _icon)) : null,
             ),
+            if (widget.canArchive)
+              MoodyButton.link(
+                key: const ValueKey('category-archive'),
+                label: 'Quitar esta categoría',
+                onPressed: () => Navigator.pop(context, CategoryEdit(name: widget.category!.name, color: _color, icon: _icon, archive: true)),
+              ),
           ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(
-          key: const ValueKey('style-apply'),
-          onPressed: () => Navigator.pop(context, (_color, _icon)),
-          child: const Text('Aceptar'),
-        ),
-      ],
     );
   }
 }

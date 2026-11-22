@@ -342,11 +342,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       1 => _Question(
-        title: '¿Cómo quieres repartir tu tiempo?',
-        why: 'Compararé lo que quieres con lo que realmente haces.',
+        title: '¿Qué es lo más importante para ti?',
+        why: 'Arrastra para ordenar tus categorías por prioridad. Compararé ese orden con lo que realmente haces.',
         onPrimary: CategoryRules.validate(a.categories) == null ? () => _go(2) : null,
         children: [
-          CategoryShareEditor(
+          CategoryOrderEditor(
             categories: a.categories,
             onChanged: (next) => update(() => a.categories = next),
           ),
