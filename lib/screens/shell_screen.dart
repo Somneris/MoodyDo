@@ -3,14 +3,14 @@
 // Usado por: screens/session_gate.dart
 // Depende de: motion/fly_to_target.dart, screens/calendar_screen.dart,
 //   screens/flows.dart, screens/home_screen.dart, screens/profile_screen.dart,
-//   screens/streak_screen.dart, services/haptics.dart,
-//   services/keyboard_guard.dart, services/notification_service.dart,
-//   state/app_controller.dart, state/session_controller.dart,
-//   sync/guest_migration.dart, theme/app_theme.dart,
-//   widgets/achievement_celebration.dart, widgets/ambient_background.dart,
-//   widgets/app_header.dart, widgets/bottom_nav.dart, widgets/daily_check_in.dart,
-//   widgets/input_bar.dart, widgets/notifications_panel.dart, widgets/sheets.dart,
-//   paquete provider
+//   screens/settings_screen.dart, screens/streak_screen.dart,
+//   services/haptics.dart, services/keyboard_guard.dart,
+//   services/notification_service.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/guest_migration.dart, theme/app_theme.dart,
+//   widgets/achievement_celebration.dart, widgets/app_header.dart,
+//   widgets/bottom_nav.dart, widgets/daily_check_in.dart, widgets/input_bar.dart,
+//   widgets/light_stage.dart, widgets/notifications_panel.dart,
+//   widgets/sheets.dart, paquete provider
 // Notas: La sección activa tiene una sola fuente de verdad para que el encabezado
 //   no rebote al saltar de página.
 import 'dart:async';
@@ -31,7 +31,7 @@ import '../widgets/achievement_celebration.dart';
 import '../widgets/notifications_panel.dart';
 import '../widgets/sheets.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ambient_background.dart';
+import '../widgets/light_stage.dart';
 import '../widgets/app_header.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/input_bar.dart';
@@ -39,6 +39,7 @@ import 'calendar_screen.dart';
 import 'flows.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
+import 'settings_screen.dart';
 import 'streak_screen.dart';
 
 /// Contenedor principal: fondo ambiental, header, secciones y navegación.
@@ -52,11 +53,15 @@ class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
   static const destinations = [
-    NavDestination(label: 'Calendario', icon: Icons.calendar_today_rounded),
-    NavDestination(label: 'MoodyDo', icon: Icons.eco_rounded, isBrand: true),
-    NavDestination(label: 'Perfil', icon: Icons.person_rounded),
+    NavDestination(label: 'Agenda', icon: Icons.calendar_today_rounded),
+    NavDestination(label: 'Moody', icon: Icons.eco_rounded, isBrand: true),
+    NavDestination(label: 'Progreso', icon: Icons.insights_rounded),
   ];
-  static const sectionTitles = ['Calendario', 'Inicio', 'Perfil'];
+  static const sectionTitles = ['Agenda', 'MoodyDo', 'Progreso'];
+
+  /// Alto de la franja de luz de cada sección.
+  static const bands = [.30, .58, .52];
+  static const tones = [StageTone.blue, StageTone.blue, StageTone.purple];
   static const homeIndex = 1;
 
   @override
@@ -70,6 +75,12 @@ class _ShellScreenState extends State<ShellScreen> {
   /// Hora en la que se está creando una actividad desde un espacio del día.
   final _creatingAt = ValueNotifier<DateTime?>(null);
   final _barActive = ValueNotifier<bool>(false);
+
+  /// Tono del día en Moody (lo fija la pantalla de reposo).
+  final _homeTone = ValueNotifier<StageTone>(StageTone.blue);
+
+  /// Tipo elegido en la barra (su color tiñe la luz de abajo).
+  final _barKind = ValueNotifier<StageTone?>(null);
   final _energyRingKey = GlobalKey(debugLabel: 'energy-ring');
   int _programmaticJumps = 0;
   final _calendarNavKey = GlobalKey(debugLabel: 'calendar-nav');
@@ -242,6 +253,8 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void dispose() {
     _barActive.dispose();
+    _homeTone.dispose();
+    _barKind.dispose();
     _taps?.cancel();
     _pageController.dispose();
     _selected.dispose();
@@ -330,6 +343,8 @@ class _ShellScreenState extends State<ShellScreen> {
           onEnergy: () => AppFlows.openEnergy(context),
           spend: controller.lastSpend,
           energyKey: _energyRingKey,
+          onAccount: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+          initial: (controller.displayName ?? '').trim().isEmpty ? null : controller.displayName!.trim()[0].toUpperCase(),
         ),
       ),
     );
@@ -383,7 +398,18 @@ class _ShellScreenState extends State<ShellScreen> {
             backgroundColor: context.moody.background,
             resizeToAvoidBottomInset: false,
             endDrawer: NotificationsDrawer(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements),
-            body: AmbientBackground(
+            body: ListenableBuilder(
+              listenable: Listenable.merge([_barActive, _homeTone, _barKind]),
+              builder: (context, child) {
+                final active = _barActive.value && index != 2;
+                return LightStage(
+                  tone: index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index],
+                  band: active ? 0 : ShellScreen.bands[index],
+                  rise: index == 2 ? null : active ? _riseColor(context) : StageTone.white.colorFor(context.moody.isDark),
+                  riseSoft: !active,
+                  child: child!,
+                );
+              },
               child: Padding(
                 padding: EdgeInsets.only(bottom: keyboard),
                 child: Column(
@@ -449,6 +475,9 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
   }
+
+  /// Color de la luz de abajo mientras se escribe: el del tipo elegido.
+  Color _riseColor(BuildContext context) => (_barKind.value ?? StageTone.white).colorFor(context.moody.isDark);
 }
 
 /// Desenfoque del contenido mientras la barra está activa.

@@ -1,12 +1,12 @@
-// Qué hace: Navegación inferior: Calendario, MoodyDo (Inicio) y Perfil.
+// Qué hace: Navegación inferior flotante: Agenda, Moody y Progreso.
 // Usado por: screens/shell_screen.dart
-// Depende de: theme/app_theme.dart, widgets/leaf_logo.dart
+// Depende de: theme/app_theme.dart
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import 'leaf_logo.dart';
 
 /// Destino de navegación principal.
 class NavDestination {
@@ -38,13 +38,20 @@ class MoodyBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Container(
-      decoration: BoxDecoration(
-        color: moody.surface,
-        border: Border(top: BorderSide(color: moody.stroke)),
-      ),
-      padding: EdgeInsets.fromLTRB(12, 6, 12, math.max(bottom, 6)),
-      child: Center(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10, 4, 10, math.max(bottom, 8)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: (moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4)).withValues(alpha: .82),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withValues(alpha: moody.isDark ? .06 : .5)),
+            ),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
@@ -60,6 +67,9 @@ class MoodyBottomNav extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
           ),
         ),
       ),
@@ -83,7 +93,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = selected ? AppColors.electricBlue : moody.textMuted;
+    final color = selected ? moody.textPrimary : moody.textMuted;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 200));
     return Semantics(
       selected: selected,
@@ -103,14 +113,10 @@ class _NavItem extends StatelessWidget {
                 duration: duration,
                 curve: Curves.easeOutBack,
                 key: iconKey,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.electricBlue.withValues(alpha: 0.12) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
                 child: destination.isBrand
-                    ? const LeafLogo(size: 26)
-                    : Icon(destination.icon, color: color, size: 26),
+                    ? _OrbDot(selected: selected)
+                    : Icon(destination.icon, color: color, size: 24),
               ),
               const SizedBox(height: 2),
               Text(
@@ -130,4 +136,26 @@ class _NavItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El icono de Moody: una pequeña esfera de luz; brilla cuando está activa.
+class _OrbDot extends StatelessWidget {
+  const _OrbDot({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: selected ? 1 : .55,
+    duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+    child: Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(center: Alignment(-.3, -.3), colors: [Colors.white, Color(0xFF2D7CFF), Color(0x002D7CFF)], stops: [0, .55, .75]),
+        boxShadow: selected ? [BoxShadow(color: const Color(0xFF2D7CFF).withValues(alpha: .7), blurRadius: 12)] : null,
+      ),
+    ),
+  );
 }

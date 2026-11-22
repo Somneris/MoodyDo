@@ -1,16 +1,16 @@
-// Qué hace: Encabezado fijo: racha y anillo de energía a la izquierda, nombre al
-//   centro (se reduce sin cortarse) y notificaciones con su contador a la derecha.
+// Qué hace: Encabezado fijo: energía y racha juntas a la izquierda, el título de la
+//   sección centrado y la campana y el perfil a la derecha.
 // Usado por: screens/shell_screen.dart
-// Depende de: state/app_controller.dart, theme/app_theme.dart,
-//   widgets/energy_ring.dart, widgets/leaf_logo.dart
+// Depende de: motion/motion.dart, state/app_controller.dart, theme/app_theme.dart,
+//   widgets/energy_ring.dart
+// Notas: Va sobre la franja de color, así que su texto es blanco en los dos temas.
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
-
+import '../motion/motion.dart';
 import '../state/app_controller.dart' show EnergySpend;
 import '../theme/app_theme.dart';
 import 'energy_ring.dart';
-import 'leaf_logo.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({
@@ -26,9 +26,11 @@ class AppHeader extends StatelessWidget {
     this.onEnergy,
     this.spend,
     this.energyKey,
+    this.onAccount,
+    this.initial,
   });
 
-  /// Energía de ahora (anillo junto a la racha) y si está en modo Focus.
+  /// Energía de ahora y si está en modo Focus.
   final double? energy;
   final bool focus;
   final VoidCallback? onEnergy;
@@ -42,17 +44,23 @@ class AppHeader extends StatelessWidget {
   final VoidCallback onStreak;
   final VoidCallback onNotifications;
 
+  /// Abre «Cuenta y ajustes».
+  final VoidCallback? onAccount;
+
+  /// Inicial del nombre para el botón del perfil.
+  final String? initial;
+
   /// Notificaciones sin leer (se muestra como punto).
   final int notificationBadge;
 
   static const double height = 52;
 
-  /// Mismo ancho a ambos lados para que el nombre quede centrado.
-  static const double _slot = 118;
+  /// Mismo ancho a ambos lados para que el título quede centrado de verdad.
+  static const double _slot = 112;
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
+    const ink = Colors.white;
     return SizedBox(
       height: height,
       child: Row(
@@ -61,25 +69,17 @@ class AppHeader extends StatelessWidget {
             width: _slot,
             child: Align(
               alignment: Alignment.centerLeft,
-              // Se reduce si no cabe (textos grandes) en vez de desbordarse.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _Indicator(
-                      key: const ValueKey('header-streak'),
-                      tooltip: 'Racha de constancia: $streakDays ${streakDays == 1 ? 'día' : 'días'}',
-                      icon: Icons.local_fire_department_rounded,
-                      color: AppColors.flame,
-                      value: '$streakDays',
-                      onTap: onStreak,
-                    ),
                     if (onEnergy != null) ...[
-                      const SizedBox(width: 4),
-                      EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey),
+                      EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey, onBand: true),
+                      const SizedBox(width: 6),
                     ],
+                    StreakPill(days: streakDays, onTap: onStreak),
                   ],
                 ),
               ),
@@ -88,53 +88,69 @@ class AppHeader extends StatelessWidget {
           Expanded(
             child: Center(
               key: ValueKey('active-section-$sectionTitle'),
-              // Se reduce en pantallas estrechas en vez de cortarse.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const LeafLogo(key: ValueKey('header-leaf'), size: 28),
-                    const SizedBox(width: 6),
-                    Text('MoodyDo', maxLines: 1, style: AppText.brand.copyWith(color: moody.textPrimary)),
-                  ],
+                child: Text(
+                  isHome ? 'MoodyDo' : sectionTitle,
+                  key: const ValueKey('header-title'),
+                  maxLines: 1,
+                  style: AppText.brand.copyWith(color: ink, fontSize: 19),
                 ),
               ),
             ),
           ),
           SizedBox(
             width: _slot,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Tooltip(
-                    message: 'Notificaciones',
-                    child: InkResponse(
-                      radius: 24,
-                      onTap: onNotifications,
-                      child: SizedBox.square(dimension: 42, child: Icon(Icons.notifications_none_rounded, color: moody.textPrimary, size: 25)),
-                    ),
-                  ),
-                  if (notificationBadge > 0)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Container(
-                        key: const ValueKey('notifications-badge'),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(8)),
-                        child: Text(
-                          notificationBadge > 9 ? '9+' : '$notificationBadge',
-                          textAlign: TextAlign.center,
-                          style: AppText.caption.copyWith(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                        ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Tooltip(
+                      message: 'Notificaciones',
+                      child: InkResponse(
+                        radius: 22,
+                        onTap: onNotifications,
+                        child: const SizedBox.square(dimension: 38, child: Icon(Icons.notifications_none_rounded, color: ink, size: 23)),
                       ),
                     ),
-                ],
-              ),
+                    if (notificationBadge > 0)
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: Container(
+                          key: const ValueKey('notifications-badge'),
+                          constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(8)),
+                          child: Text(
+                            notificationBadge > 9 ? '9+' : '$notificationBadge',
+                            textAlign: TextAlign.center,
+                            style: AppText.caption.copyWith(color: const Color(0xFF10141C), fontSize: 10, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (onAccount != null)
+                  Tooltip(
+                    message: 'Cuenta y ajustes',
+                    child: InkResponse(
+                      key: const ValueKey('header-account'),
+                      radius: 22,
+                      onTap: onAccount,
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        margin: const EdgeInsets.only(left: 2),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .2), border: Border.all(color: Colors.white.withValues(alpha: .3))),
+                        child: Text((initial ?? '').isEmpty ? '·' : initial!, style: AppText.pill.copyWith(color: ink, fontSize: 13)),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -143,31 +159,79 @@ class AppHeader extends StatelessWidget {
   }
 }
 
-class _Indicator extends StatelessWidget {
-  const _Indicator({super.key, required this.tooltip, required this.icon, required this.color, required this.value, required this.onTap});
+/// La racha: la llama, que brilla y se mueve, con el número al lado.
+/// En 0 queda gris y quieta.
+class StreakPill extends StatefulWidget {
+  const StreakPill({super.key, required this.days, required this.onTap});
 
-  final String tooltip;
-  final IconData icon;
-  final Color color;
-  final String value;
+  final int days;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: color),
-            Text(value, maxLines: 1, style: AppText.pill.copyWith(color: context.moody.textPrimary)),
-          ],
+  State<StreakPill> createState() => _StreakPillState();
+}
+
+class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateMixin {
+  late final AnimationController _flick = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animate = widget.days > 0 && MotionScope.ambientOf(context);
+    if (animate && !_flick.isAnimating) {
+      _flick.repeat(reverse: true);
+    } else if (!animate) {
+      _flick.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _flick.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.days > 0;
+    return Tooltip(
+      message: 'Racha de constancia: ${widget.days} ${widget.days == 1 ? 'día' : 'días'}',
+      child: InkWell(
+        key: const ValueKey('header-streak'),
+        borderRadius: BorderRadius.circular(99),
+        onTap: widget.onTap,
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.fromLTRB(6, 0, 9, 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(99),
+            color: Colors.white.withValues(alpha: .16),
+            border: Border.all(color: Colors.white.withValues(alpha: .28)),
+            boxShadow: on ? [BoxShadow(color: AppColors.flame.withValues(alpha: .45), blurRadius: 14, spreadRadius: -4)] : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _flick,
+                builder: (context, child) => Transform.rotate(
+                  angle: -.07 * _flick.value,
+                  alignment: Alignment.bottomCenter,
+                  child: Transform.scale(scale: 1 + .1 * _flick.value, alignment: Alignment.bottomCenter, child: child),
+                ),
+                child: Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 17,
+                  color: on ? const Color(0xFFFFA040) : Colors.white.withValues(alpha: .45),
+                  shadows: on ? const [Shadow(color: Color(0xFFFF8A28), blurRadius: 8)] : null,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Text('${widget.days}', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: 13)),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

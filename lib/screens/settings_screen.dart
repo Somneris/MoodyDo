@@ -1,6 +1,6 @@
 // Qué hace: Ajustes del dispositivo y ayuda: tema, formato de hora, sonidos,
 //   vibración, tutorial y configuración inicial.
-// Usado por: screens/profile_screen.dart
+// Usado por: screens/profile_screen.dart, screens/shell_screen.dart
 // Depende de: screens/algorithm_tour_screen.dart, screens/onboarding_screen.dart,
 //   screens/tutorial_screen.dart, state/app_controller.dart,
 //   state/device_preferences.dart, theme/app_theme.dart,

@@ -28,7 +28,11 @@ class EnergyRing extends StatefulWidget {
     this.focus = false,
     this.spend,
     this.ringKey,
+    this.onBand = false,
   });
+
+  /// Sobre la franja de color: pista y número en blanco.
+  final bool onBand;
 
   final double? energy;
   final bool focus;
@@ -99,7 +103,7 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
         final scale = 1 + 0.22 * (animating ? grow : 0);
         final glow = animating ? grow : 0.0;
         final color = energyColor(shown);
-        final value = shown == null ? '–' : '${shown.round()}%';
+        final value = shown == null ? '–' : '${shown.round()}';
         return Semantics(
           button: true,
           label: shown == null
@@ -115,34 +119,30 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
                 child: Transform.scale(
                   scale: scale,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox.square(
-                        key: widget.ringKey,
-                        dimension: 26,
-                        child: CustomPaint(
-                          painter: _RingPainter(
-                            value: (shown ?? 0) / 100,
-                            color: color,
-                            track: moody.surfaceSunken,
-                            focus: widget.focus,
-                            glow: glow,
+                  child: SizedBox.square(
+                    key: widget.ringKey,
+                    dimension: 30,
+                    child: CustomPaint(
+                      painter: _RingPainter(
+                        value: (shown ?? 0) / 100,
+                        color: color,
+                        track: widget.onBand ? Colors.white.withValues(alpha: .28) : moody.surfaceSunken,
+                        focus: widget.focus,
+                        glow: glow,
+                      ),
+                      child: Center(
+                        child: Text(
+                          value,
+                          key: const ValueKey('header-energy-value'),
+                          maxLines: 1,
+                          style: AppText.pill.copyWith(
+                            fontSize: 11,
+                            color: widget.onBand ? Colors.white : moody.textPrimary,
+                            shadows: glow > 0 ? [Shadow(color: color.withValues(alpha: 0.8 * glow), blurRadius: 10)] : null,
                           ),
-                          child: Center(child: Icon(Icons.bolt_rounded, size: 15, color: color)),
                         ),
                       ),
-                      const SizedBox(width: 3),
-                      Text(
-                        value,
-                        key: const ValueKey('header-energy-value'),
-                        maxLines: 1,
-                        style: AppText.pill.copyWith(
-                          color: moody.textPrimary,
-                          shadows: glow > 0 ? [Shadow(color: color.withValues(alpha: 0.8 * glow), blurRadius: 10)] : null,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

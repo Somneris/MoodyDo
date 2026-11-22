@@ -232,7 +232,7 @@ Future<void> _openProfileDetails(WidgetTester tester) async {
 
 /// Abre el Calendario y, desde el mes, el día indicado.
 Future<void> _openCalendarDay(WidgetTester tester, DateTime day) async {
-  await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+  await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
   await tester.pumpAndSettle();
   final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
   final cell = find.byKey(ValueKey('month-day-$key'));
@@ -249,7 +249,7 @@ Future<void> _openSettings(WidgetTester tester) async {
 
 /// Abre una preferencia del Perfil (categorías, descanso, rendimiento, rutinas).
 Future<void> _openPreference(WidgetTester tester, String key) async {
-  await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+  await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
   await tester.pumpAndSettle();
   await _scrollProfileTo(tester, find.byKey(ValueKey(key)));
   await tester.tap(find.byKey(ValueKey(key)));
@@ -257,7 +257,7 @@ Future<void> _openPreference(WidgetTester tester, String key) async {
 }
 
 Future<void> _openNotes(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+  await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('quick-notes')));
   await tester.pumpAndSettle();
@@ -315,28 +315,28 @@ void main() {
     await ready.ready();
     await _pumpApp(tester, ready);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('active-section-Calendario')), findsOneWidget);
+    expect(find.byKey(const ValueKey('active-section-Agenda')), findsOneWidget);
 
     // Salto Calendario -> Perfil: el PageView pasa por Inicio. En ningún
     // fotograma el header ni la barra deben mostrar Inicio.
-    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       final header = tester.widget<AppHeader>(find.byType(AppHeader));
       expect(header.isHome, isFalse, reason: 'fotograma $i');
-      expect(header.sectionTitle, 'Perfil');
+      expect(header.sectionTitle, 'Progreso');
       expect(tester.widget<MoodyBottomNav>(find.byType(MoodyBottomNav)).selectedIndex, 2);
     }
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('active-section-Perfil')), findsOneWidget);
+    expect(find.byKey(const ValueKey('active-section-Progreso')), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-streak')), findsOneWidget);
 
     // Deslizar manualmente sí actualiza la sección.
     await tester.drag(find.byType(PageView), const Offset(300, 0));
     await tester.pumpAndSettle();
-    expect(tester.widget<AppHeader>(find.byType(AppHeader)).sectionTitle, 'Inicio');
+    expect(tester.widget<AppHeader>(find.byType(AppHeader)).sectionTitle, 'MoodyDo');
     expect(tester.takeException(), isNull);
   });
 
@@ -349,7 +349,7 @@ void main() {
     expect(find.byKey(const ValueKey('energy-input')), findsOneWidget);
     expect(find.byTooltip('Notificaciones'), findsOneWidget);
     expect(find.byType(MoodyBottomNav), findsOneWidget, reason: 'también en pantalla ancha');
-    expect(find.byKey(const ValueKey('navigation-Perfil')), findsOneWidget);
+    expect(find.byKey(const ValueKey('navigation-Progreso')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -433,7 +433,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('calendar-back')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       expect(visible(tester), isFalse);
     });
@@ -497,14 +497,14 @@ void main() {
 
   group('formato de hora', () {
     Future<void> use12Hours(WidgetTester tester) async {
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await _openSettings(tester);
       await tester.tap(find.text('12 h'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
       await tester.pumpAndSettle();
     }
 
@@ -1179,7 +1179,7 @@ void main() {
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await _openSettings(tester);
       final sounds = find.byKey(const ValueKey('sounds-switch'));
@@ -1190,7 +1190,7 @@ void main() {
       expect(Sounds.enabled, isFalse);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Completar tarea'));
       await tester.pumpAndSettle();
@@ -1343,7 +1343,7 @@ void main() {
     BuildContext context() => tester.element(find.byType(AppHeader));
 
     expect(Theme.of(context()).brightness, Brightness.light);
-    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await tester.pumpAndSettle();
     await _openSettings(tester);
     await tester.tap(find.text('Oscuro'));
@@ -1438,7 +1438,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('navigation-MoodyDo')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
     await tester.pumpAndSettle();
     // El aviso de «rutina guardada» se va solo; no debe tapar la barra.
     await tester.pump(const Duration(seconds: 5));
@@ -1475,7 +1475,7 @@ void main() {
 
     expect(find.text('Escribir informe'), findsOneWidget);
     await _type(tester, 'Una tarea con un título bastante largo para probar');
-    await tester.tap(find.byKey(const ValueKey('navigation-Calendario')), warnIfMissed: false);
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -1629,7 +1629,7 @@ void main() {
       await harness.ready();
       if (profile != null) await harness.profiles.saveProfile(profile);
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       return harness;
     }
@@ -1732,7 +1732,7 @@ void main() {
       ));
       await harness.tasks.addTask(Task(id: null, title: 'Hoy pendiente', category: 'Estudio', durationMinutes: 30, scheduledDate: DateTime(2026, 10, 19), scheduledHour: 18));
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
 
       expect(indicatorValue(tester, 'indicator-quality'), contains('Mejorable'), reason: '4 de 7 (57 %) se dice en palabras');
@@ -1831,7 +1831,7 @@ void main() {
       final base = (await harness.profiles.loadProfile())!;
       await harness.profiles.saveProfile(base.copyWith(productivePeriods: {ProductivePeriod.lateNight}));
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await _scrollProfileTo(tester, find.byKey(const ValueKey('pref-sleep')));
       await tester.tap(find.byKey(const ValueKey('pref-sleep')));
@@ -1877,7 +1877,7 @@ void main() {
         statsRecorded: true,
       ));
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
 
       final insight = find.text('Tus tareas de estudio suelen necesitar más tiempo del que estimas.');
@@ -1921,7 +1921,7 @@ void main() {
         await harness.tasks.addTask(Task(id: null, title: 'Del mejor día $i', category: 'Estudio', isCompleted: true, completedAt: DateTime(2026, 10, 18, 9 + i)));
       }
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('profile-streak')));
       await tester.pumpAndSettle();
@@ -1986,7 +1986,7 @@ void main() {
       ));
       await harness.addScheduled(title: 'Estudiar', hour: 15);
       await _pumpApp(tester, harness);
-      await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+      await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('month-agenda')), findsOneWidget);
@@ -2288,11 +2288,17 @@ void main() {
     });
   });
 
-  testWidgets('the header shows the leaf next to the name', (tester) async {
+  testWidgets('the header shows energy and streak together on the left and only the title in the middle', (tester) async {
     final harness = _Harness();
     await harness.ready();
     await _pumpApp(tester, harness);
-    expect(find.byKey(const ValueKey('header-leaf')), findsOneWidget);
+    final title = tester.getCenter(find.byKey(const ValueKey('header-title')));
+    final streak = tester.getCenter(find.byKey(const ValueKey('header-streak')));
+    final energy = tester.getCenter(find.byKey(const ValueKey('energy-input')));
+    expect(energy.dx, lessThan(streak.dx));
+    expect(streak.dx, lessThan(title.dx));
+    final width = tester.getSize(find.byType(MaterialApp)).width;
+    expect((title.dx - width / 2).abs(), lessThan(2));
   });
 
   testWidgets('the note field sits at the bottom of the notes screen', (tester) async {
@@ -2312,7 +2318,7 @@ void main() {
     await harness.ready();
     await harness.addScheduled(title: 'Laboratorio');
     await _pumpApp(tester, harness);
-    await tester.tap(find.byKey(const ValueKey('navigation-Calendario')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
     await tester.pumpAndSettle();
     final card = find.byKey(ValueKey('agenda-item-${(await harness.tasks.loadTasks()).single.id}'));
     expect(card, findsOneWidget);
@@ -2325,7 +2331,7 @@ void main() {
     final harness = _Harness();
     await harness.ready();
     await _pumpApp(tester, harness);
-    await tester.tap(find.byKey(const ValueKey('navigation-Perfil')));
+    await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await tester.pumpAndSettle();
     await _openPreference(tester, 'pref-how');
     expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);

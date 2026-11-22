@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final stopwatch = Stopwatch()..start();
-    for (final section in ['Calendario', 'Perfil', 'MoodyDo']) {
+    for (final section in ['Agenda', 'Progreso', 'Moody']) {
       await tester.tap(find.byKey(ValueKey('navigation-$section')));
       await tester.pumpAndSettle();
       await tester.fling(find.byType(Scrollable).last, const Offset(0, -600), 1500);
