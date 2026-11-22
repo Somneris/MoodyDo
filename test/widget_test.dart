@@ -126,8 +126,11 @@ Future<void> _pumpApp(WidgetTester tester, _Harness harness, {Size size = const 
 /// y toca «Terminada».
 Future<void> _finishCompletion(WidgetTester tester, String face, {int? minutes}) async {
   if (minutes != null) {
-    final picker = tester.widget<CupertinoPicker>(find.byKey(const ValueKey('actual-duration')));
-    picker.scrollController!.jumpToItem(kActualMinutes.indexOf(minutes));
+    // Dos ruedas: horas (la primera es «No sé») y minutos de 5 en 5.
+    CupertinoPicker wheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
+    wheel('actual-duration').scrollController!.jumpToItem(minutes ~/ 60 + 1);
+    await tester.pumpAndSettle();
+    wheel('actual-minutes').scrollController!.jumpToItem(minutes % 60 ~/ 5);
     await tester.pumpAndSettle();
   }
   await tester.tap(find.byKey(ValueKey(face)));
@@ -1158,23 +1161,20 @@ void main() {
       expect(stats.completed, 0);
     });
 
-    testWidgets('«Terminada» shows the spend in words, without a percentage', (tester) async {
+    testWidgets('«Terminada» shows the energy it spends and changes with the face', (tester) async {
       final harness = _Harness();
       await harness.ready();
       await harness.addScheduled();
       await _pumpApp(tester, harness);
 
       await _completeToday(tester, 'Escribir informe');
+      expect(find.byType(BottomSheet), findsOneWidget, reason: 'es una hoja que sube desde abajo');
       await tester.tap(find.byKey(const ValueKey('feeling-good')));
       await tester.pump();
-      expect(find.text('⚡ Gasto leve'), findsOneWidget);
+      expect(find.textContaining('Terminada · ⚡ −3 %', findRichText: true), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('feeling-tired')));
       await tester.pump();
-      expect(find.text('⚡ Gasto moderado'), findsOneWidget, reason: 'aburrida gasta un 50 % más');
-      expect(find.textContaining('%', findRichText: true).evaluate().where((e) {
-        final widget = e.widget;
-        return widget is Text && (widget.data ?? '').startsWith('⚡');
-      }), isEmpty);
+      expect(find.textContaining('⚡ −5 %', findRichText: true), findsOneWidget, reason: 'más o menos gasta un 50 % más');
       await tester.tap(find.byKey(const ValueKey('feeling-done')));
       await tester.pumpAndSettle();
       final task = (await harness.tasks.loadTasks()).single;

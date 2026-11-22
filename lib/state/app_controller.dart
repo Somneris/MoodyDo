@@ -1010,8 +1010,10 @@ class AppController extends ChangeNotifier {
     int? actualDurationMinutes,
     int? actualSatisfaction,
     TaskAttemptOutcome outcome = TaskAttemptOutcome.completed,
+    DateTime? doneAt,
   }) async {
-    final at = now;
+    // Una tarea sin hora dice a qué hora se hizo, más o menos.
+    final at = doneAt != null && !doneAt.isAfter(now) ? doneAt : now;
     final completed = outcome == TaskAttemptOutcome.completed;
     // El gasto solo se sabe al terminar: tipo, duración y carita.
     final energyBeforeValue = displayedEnergy ?? EnergyCurve.morningGreat;

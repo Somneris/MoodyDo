@@ -217,7 +217,7 @@ class AppFlows {
     Haptics.success();
     unawaited(Sounds.play(AppSound.complete));
     final current = controller.taskById(task.id) ?? task;
-    final feeling = await showFeelingDialog(context, current);
+    final feeling = await showFeelingDialog(context, current, now: controller.now);
     if (!context.mounted) return;
     if (feeling == null || feeling.cancelled) {
       await reopen(context, controller.taskById(task.id) ?? current);
@@ -229,6 +229,7 @@ class AppFlows {
       feedback: feedback,
       actualDurationMinutes: feeling.actualMinutes,
       actualSatisfaction: feeling.actualSatisfaction,
+      doneAt: feeling.doneAt,
     );
     if (!context.mounted) return;
     if (!result.ok) showResult(context, result);
