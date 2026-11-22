@@ -1,17 +1,21 @@
 // Qué hace: Formatea horas en 12 o 24 horas según la preferencia del usuario.
 // Usado por: algorithm/agenda_replanner.dart, algorithm/placement_advisor.dart,
 //   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart, main.dart,
-//   screens/flows.dart, screens/home_screen.dart, screens/notes_screen.dart,
-//   screens/onboarding_screen.dart, screens/profile_screen.dart,
-//   screens/quick_lists_screen.dart, screens/streak_screen.dart,
-//   services/notification_service.dart, state/device_preferences.dart,
-//   widgets/activity_list_sheet.dart, widgets/day_timeline.dart,
-//   widgets/field_circles.dart, widgets/input_bar.dart, widgets/month_agenda.dart,
-//   widgets/notifications_panel.dart, widgets/plan_cards.dart,
-//   widgets/plan_conversation.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart, widgets/session_scaffold.dart,
-//   widgets/task_fields.dart, widgets/task_sheets.dart, widgets/ui_kit.dart,
-//   widgets/why_sheet.dart
+//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s02_escribir/barra.dart, pantallas/s02_escribir/campos.dart,
+//   pantallas/s02_escribir/variables.dart,
+//   pantallas/s03_planificar/conversacion.dart,
+//   pantallas/s03_planificar/por_que.dart, pantallas/s07_agenda/detalle.dart,
+//   pantallas/s07_agenda/dia.dart, pantallas/s07_agenda/mes.dart,
+//   pantallas/s07_agenda/tarjeta_detalle.dart,
+//   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
+//   pantallas/s11_notificaciones/panel.dart, services/notification_service.dart,
+//   state/device_preferences.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Dart puro. Toda hora visible pasa por aquí.
 class TimeFormat {

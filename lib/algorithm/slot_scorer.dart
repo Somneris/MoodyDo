@@ -3,7 +3,7 @@
 //   categorías.
 // Usado por: algorithm/placement_advisor.dart, algorithm/plan_advisor.dart,
 //   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
-//   screens/tutorial_screen.dart, widgets/plan_cards.dart
+//   pantallas/s10_cuenta/tutorial.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/energy_calculator.dart, algorithm/energy_curve.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart

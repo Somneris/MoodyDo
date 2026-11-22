@@ -3,9 +3,9 @@
 //   de lo completado y suma los descansos.
 // Usado por: algorithm/algorithm_topics.dart, algorithm/pillar_scorer.dart,
 //   algorithm/placement_advisor.dart, algorithm/slot_scorer.dart,
-//   screens/flows.dart, state/app_controller.dart, widgets/completion_dialog.dart,
-//   widgets/daily_check_in.dart, widgets/energy_ring.dart,
-//   widgets/moody_dialogs.dart
+//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/anillo_energia.dart,
+//   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/completar.dart,
+//   pantallas/s06_marcar/preguntas.dart, state/app_controller.dart
 // Depende de: algorithm/category_memory.dart, models/task.dart,
 //   models/user_profile.dart
 // Notas: Dart puro. Da el gasto esperado por categoría y las palabras de cada nivel

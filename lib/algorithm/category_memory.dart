@@ -3,7 +3,7 @@
 // Usado por: algorithm/algorithm_topics.dart, algorithm/energy_curve.dart,
 //   algorithm/insights.dart, algorithm/placement_advisor.dart,
 //   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
-//   screens/algorithm_tour_screen.dart, screens/category_detail_screen.dart,
+//   pantallas/s08_listas/categoria.dart, pantallas/s10_cuenta/como_funciona.dart,
 //   state/app_controller.dart
 // Depende de: models/category.dart, models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Cada categoría aprende por separado y las conclusiones exigen

@@ -8,12 +8,13 @@
 //   algorithm/plan_explainer.dart, algorithm/profile_indicators.dart,
 //   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/slot_scorer.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
-//   demo/week_scenario.dart, screens/calendar_screen.dart,
-//   screens/category_detail_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, services/user_profile_repository.dart,
-//   state/app_controller.dart, sync/guest_migration.dart, sync/sync_service.dart,
-//   widgets/activity_list_sheet.dart, widgets/preference_editors.dart,
-//   widgets/routine_editor.dart
+//   demo/week_scenario.dart, pantallas/s07_agenda/agenda.dart,
+//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
+//   pantallas/s09_progreso/progreso.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
+//   services/user_profile_repository.dart, state/app_controller.dart,
+//   sync/guest_migration.dart, sync/sync_service.dart
 // Depende de: models/category.dart
 import 'category.dart';
 

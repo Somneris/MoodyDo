@@ -1,8 +1,9 @@
 // Qué hace: Textos de cada parte del algoritmo (planificación, porqué, energía,
 //   calidad, recomendaciones, memoria, origen y vencidas): qué hace, su regla y
 //   cómo comprobarlo.
-// Usado por: screens/profile_screen.dart, widgets/moody_badge.dart,
-//   widgets/moody_dialogs.dart, widgets/task_sheets.dart
+// Usado por: pantallas/s00_lenguaje_visual/insignia.dart,
+//   pantallas/s06_marcar/preguntas.dart, pantallas/s07_agenda/detalle.dart,
+//   pantallas/s09_progreso/progreso.dart
 // Depende de: algorithm/category_memory.dart, algorithm/energy_curve.dart,
 //   algorithm/insights.dart, algorithm/plan_advisor.dart,
 //   algorithm/plan_explainer.dart

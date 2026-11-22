@@ -1,6 +1,6 @@
 // Qué hace: Contrato de la nube y de la identidad, para poder probar la
 //   sincronización sin Firebase.
-// Usado por: demo/demo_seeder.dart, screens/welcome_screen.dart,
+// Usado por: demo/demo_seeder.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   state/session_controller.dart, sync/firebase_bootstrap.dart,
 //   sync/firebase_identity_service.dart, sync/firestore_remote_store.dart,
 //   sync/sync_service.dart

@@ -1,7 +1,7 @@
 // Qué hace: Cierra el teclado y evita que el foco vuelva a un campo al cerrar
 //   paneles o cambiar de pantalla.
-// Usado por: main.dart, screens/calendar_screen.dart, screens/shell_screen.dart,
-//   widgets/sheets.dart
+// Usado por: main.dart, pantallas/s00_lenguaje_visual/marco.dart,
+//   pantallas/s00_lenguaje_visual/ventanas.dart, pantallas/s07_agenda/agenda.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: El teclado solo aparece con intención de escribir.
 import 'package:flutter/widgets.dart';

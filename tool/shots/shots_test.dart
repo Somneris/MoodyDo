@@ -13,7 +13,7 @@ import 'package:moodydo/models/daily_log.dart';
 import 'package:moodydo/services/app_settings_repository.dart';
 import 'package:moodydo/services/daily_log_repository.dart';
 import 'package:moodydo/services/memory_storage.dart';
-import 'package:moodydo/services/sound_service.dart';
+import 'package:moodydo/pantallas/s12_identidad/sonidos.dart';
 import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/app_controller.dart';

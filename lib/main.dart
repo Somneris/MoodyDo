@@ -1,33 +1,34 @@
 // Qué hace: Punto de entrada: inicia Firebase y las notificaciones, y arma la app
 //   con su tema y sus preferencias.
 // Usado por: punto de entrada
-// Depende de: demo/demo_mode.dart, motion/motion.dart, screens/session_gate.dart,
-//   services/haptics.dart, services/keyboard_guard.dart,
-//   services/memory_storage.dart, services/notification_service.dart,
-//   services/sound_service.dart, services/task_repository.dart,
+// Depende de: demo/demo_mode.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/movimiento.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s10_cuenta/entrada.dart,
+//   pantallas/s12_identidad/sonidos.dart, services/haptics.dart,
+//   services/keyboard_guard.dart, services/memory_storage.dart,
+//   services/notification_service.dart, services/task_repository.dart,
 //   services/time_format.dart, state/app_controller.dart,
 //   state/device_preferences.dart, state/session_controller.dart,
-//   sync/firebase_bootstrap.dart, theme/app_theme.dart, widgets/ui_kit.dart,
-//   paquete provider
+//   sync/firebase_bootstrap.dart, paquete provider
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'demo/demo_mode.dart';
-import 'motion/motion.dart';
-import 'screens/session_gate.dart';
+import 'pantallas/s00_lenguaje_visual/movimiento.dart';
+import 'pantallas/s10_cuenta/entrada.dart';
 import 'services/haptics.dart';
 import 'services/keyboard_guard.dart';
 import 'services/memory_storage.dart';
 import 'services/notification_service.dart';
-import 'services/sound_service.dart';
+import 'pantallas/s12_identidad/sonidos.dart';
 import 'services/task_repository.dart';
 import 'services/time_format.dart';
 import 'state/app_controller.dart';
 import 'state/device_preferences.dart';
 import 'state/session_controller.dart';
 import 'sync/firebase_bootstrap.dart';
-import 'theme/app_theme.dart';
-import 'widgets/ui_kit.dart';
+import 'pantallas/s00_lenguaje_visual/tema.dart';
+import 'pantallas/s00_lenguaje_visual/componentes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

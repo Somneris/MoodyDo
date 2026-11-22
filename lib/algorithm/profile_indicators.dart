@@ -1,7 +1,7 @@
 // Qué hace: Indicadores del Perfil con las actividades que los justifican: calidad
 //   de planificación, semana, mejor día, reparto, días y franjas.
-// Usado por: algorithm/insights.dart, screens/profile_screen.dart,
-//   screens/streak_screen.dart
+// Usado por: algorithm/insights.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart
 // Depende de: models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Mira los últimos 30 días (se conservan 60 para comparar con los
 //   anteriores) los registros individuales.

@@ -1,7 +1,8 @@
 // Qué hace: Notificaciones locales: avisos exactos 10 minutos antes, aviso de lo
 //   atrasado a la mañana siguiente e historial con leídas y logros.
-// Usado por: main.dart, screens/shell_screen.dart, state/app_controller.dart,
-//   state/session_controller.dart, widgets/notifications_panel.dart
+// Usado por: main.dart, pantallas/s00_lenguaje_visual/marco.dart,
+//   pantallas/s11_notificaciones/panel.dart, state/app_controller.dart,
+//   state/session_controller.dart
 // Depende de: models/task.dart, services/task_repository.dart,
 //   services/time_format.dart, paquete flutter_local_notifications, paquete
 //   timezone

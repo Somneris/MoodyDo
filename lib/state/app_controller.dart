@@ -1,17 +1,19 @@
 // Qué hace: Estado de la app y casos de uso: tareas, planificación, memoria,
 //   energía, vencidas y retención.
 // Usado por: demo/demo_mode.dart, demo/demo_seeder.dart, demo/month_scenario.dart,
-//   main.dart, screens/calendar_screen.dart, screens/category_detail_screen.dart,
-//   screens/flows.dart, screens/home_screen.dart, screens/lists_screen.dart,
-//   screens/notes_screen.dart, screens/onboarding_screen.dart,
-//   screens/profile_screen.dart, screens/quick_lists_screen.dart,
-//   screens/session_gate.dart, screens/settings_screen.dart,
-//   screens/shell_screen.dart, screens/streak_screen.dart,
-//   state/session_controller.dart, widgets/app_header.dart,
-//   widgets/daily_check_in.dart, widgets/demo_seed_section.dart,
-//   widgets/energy_ring.dart, widgets/moody_dialogs.dart,
-//   widgets/notifications_panel.dart, widgets/plan_conversation.dart,
-//   widgets/sync_section.dart
+//   main.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/anillo_energia.dart,
+//   pantallas/s00_lenguaje_visual/encabezado.dart,
+//   pantallas/s00_lenguaje_visual/marco.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s03_planificar/conversacion.dart,
+//   pantallas/s06_marcar/preguntas.dart, pantallas/s07_agenda/agenda.dart,
+//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/lista_rapida.dart,
+//   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
+//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
+//   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
+//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/sincronizar.dart,
+//   pantallas/s11_notificaciones/panel.dart, state/session_controller.dart
 // Depende de: algorithm/agenda_replanner.dart,
 //   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
 //   algorithm/category_rules.dart, algorithm/energy_calculator.dart,
@@ -20,11 +22,11 @@
 //   algorithm/profile_learning.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart,
-//   services/app_settings_repository.dart, services/category_style.dart,
-//   services/daily_log_repository.dart, services/notification_service.dart,
-//   services/retention_service.dart, services/scoped_storage.dart,
-//   services/task_repository.dart, services/user_profile_repository.dart,
-//   sync/sync_service.dart, widgets/day_timeline.dart
+//   pantallas/s07_agenda/dia.dart, services/app_settings_repository.dart,
+//   services/category_style.dart, services/daily_log_repository.dart,
+//   services/notification_service.dart, services/retention_service.dart,
+//   services/scoped_storage.dart, services/task_repository.dart,
+//   services/user_profile_repository.dart, sync/sync_service.dart
 // Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
 import 'dart:async';
 
@@ -56,7 +58,7 @@ import '../services/scoped_storage.dart';
 import '../services/task_repository.dart';
 import '../services/user_profile_repository.dart';
 import '../sync/sync_service.dart';
-import '../widgets/day_timeline.dart' show RoutineBlock;
+import '../pantallas/s07_agenda/dia.dart' show RoutineBlock;
 
 /// Resultado de una operación que la interfaz comunica al usuario.
 class ActionResult {

@@ -3,8 +3,7 @@
 //   carga del día y del siguiente, el límite y el equilibrio; y en qué pierde una
 //   opción frente a la mejor.
 // Usado por: algorithm/algorithm_topics.dart, algorithm/placement_advisor.dart,
-//   algorithm/plan_advisor.dart, screens/algorithm_tour_screen.dart,
-//   widgets/plan_cards.dart
+//   algorithm/plan_advisor.dart, pantallas/s10_cuenta/como_funciona.dart
 // Depende de: algorithm/available_slot_generator.dart,
 //   algorithm/category_memory.dart, algorithm/slot_scorer.dart, models/task.dart,
 //   models/user_profile.dart, services/time_format.dart
