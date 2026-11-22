@@ -188,9 +188,14 @@ class _SleepEditorState extends State<_SleepEditor> {
   Widget build(BuildContext context) {
     final profile = context.read<AppController>().profile;
     final hours = _sleep.midHours;
+    final controller = context.read<AppController>();
+    final plans = controller.sleepPlansRecent;
     return _EditorPage(
-      title: 'Descanso',
-      why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
+      title: 'Sueño',
+      // Desde AV6 o PM6b, arriba dice lo que Moody notó.
+      why: plans >= 3
+          ? 'Planificaste $plans veces en tu horario de sueño estas semanas. Si ahora te acuestas más tarde, ajústalo aquí.'
+          : 'Estimo tu energía con él y planifico solo cuando estás despierto.',
       onSave: hours < 3 || hours > 14
           ? null
           : () async {
