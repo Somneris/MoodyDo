@@ -62,6 +62,134 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: el código ordenado como el artifact y las proporciones del artifact (22-nov-2026)
+
+**Qué se hizo.** El código de la interfaz se reorganizó por las secciones del artifact (`docs/propuesta_rediseno.html`) y cada pantalla se rehízo con sus proporciones, en el orden del artifact. La suite completa queda en verde (412 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño (`SHOTS_SMALL=1`).
+
+### Dónde está cada cosa
+
+- **La interfaz** vive en `lib/pantallas/`, una carpeta por sección del artifact:
+  - `s00_lenguaje_visual`;
+  - `s01_reposo`;
+  - `s02_escribir`;
+  - `s03_planificar`;
+  - `s06_marcar`;
+  - `s07_agenda`;
+  - `s08_listas`;
+  - `s09_progreso`;
+  - `s10_cuenta`;
+  - `s11_notificaciones`;
+  - `s12_identidad`.
+
+  Los eventos (4) y reprogramar (5) usan la conversación de `s03_planificar` y `flujos.dart`.
+- **Buscar una pantalla:** `lib/pantallas/MAPA.md` dice en qué archivo está cada código (OR3, H1, AV2, C&A5…). Cada archivo nombra también sus códigos en el encabezado.
+- **La lógica** sigue aparte: `algorithm/`, `models/`, `services/`, `state/` y `sync/`.
+
+### Proporciones del artifact (`s00_lenguaje_visual/escala.dart`)
+
+- **Cómo se calcula:**
+  - En el artifact, cada teléfono es una pantalla de 256 × 554 px.
+  - Cada medida del artifact se multiplica por la escala de la pantalla real (`context.px(n)`).
+  - En un teléfono de 390 × 844 la escala es 1,52.
+  - En un teléfono bajo manda el alto, así que todo se achica un poco y nada se amontona.
+  - El límite es 1,8, para tabletas.
+- **Resultado:**
+  - la esfera, las preguntas y el titular del reposo son grandes, como en el artifact (la pregunta, en dos líneas);
+  - la franja de color baja hasta donde la pone el artifact: 46 % en las sesiones y 58 % en el reposo;
+  - los botones van abajo, junto al pulgar;
+  - si la letra del teléfono es grande, la pregunta se desplaza junto con las opciones y los botones no se mueven.
+- **Superficies** (`superficie.dart`): en oscuro, como en el artifact. En claro, las tarjetas y los avisos son blancos y flotan; el gris del artifact se cambió por blanco. El artifact también se actualizó con este cambio.
+
+### Lo que cambió por sección
+
+- **0 · Lenguaje visual:**
+  - el encabezado, el anillo de energía, la navegación y la sesión (‹, la esfera y ✕) con las medidas del artifact;
+  - botones nuevos del artifact (`MoodyButton`): principal, secundario, recomendado y enlace.
+- **1 · Reposo:**
+  - esfera de 72, titular de 21 y «Ver» de cristal;
+  - las referencias («Reunión de proyecto») van en una sola línea;
+  - los avisos son blancos y flotan en claro.
+- **2 · La barra (C0–C5):**
+  - una sola burbuja con el día ✕, la hora ✕ y la duración;
+  - debajo, solo los iconos, centrados;
+  - el selector aparece donde estaban los iconos y se cierra con «Listo»;
+  - el botón del tipo es de su color y la flecha ↑ envía.
+- **3 · Planificar:**
+  - los botones van abajo;
+  - U1 ya no tiene minicalendario: «Elegir y poner la hora» está dentro de la tarjeta elegida (U1b);
+  - V3–V5 muestran sus salidas como botones, primero la recomendada con su regla;
+  - H1 tiene las ruedas del artifact;
+  - «Ver por qué» (CD1, CD2) es una sesión morada.
+- **6 · Marcar:** la hoja de completar (AG6) y «Listo» (L1) con las medidas del artifact.
+- **7 a 11:** las letras se adaptan a la pantalla y los títulos tienen el tamaño del artifact.
+- **10 · Cuenta y ajustes (C&A1):**
+  - la cuenta va en una tarjeta;
+  - después, Preferencias (categorías, sueño, franjas, rutinas, apariencia, sonidos) y Más;
+  - Apariencia se abre en una ventana;
+  - la contraseña se cambia con un enlace al correo, así que nunca pasa por la app.
+
+### El mapa del artifact, corregido
+
+- **El mapa completo:**
+  - cada aviso lleva a su sitio (AV1 → AT, AV2 → MK, AV3 → EN, AV4 → H1, AV5 → Notas, AV6 → Sueño, AV7 → Agenda);
+  - reprogramar un evento pasa por EV2 y EV3;
+  - las notificaciones llevan al detalle o a «Ver qué hacer».
+- **Planificar:**
+  - «Elegir día» lejano va a F1;
+  - D2 y D3 tienen sus salidas;
+  - U4 lleva a H1;
+  - U5 aparece cuando un día no tiene espacio;
+  - V5 permite «Buscar otro momento».
+
+### Notificaciones con la app cerrada
+
+- **La causa:** desde que el icono de la app es adaptable, el aviso usaba ese icono. Android no lo acepta como icono pequeño de una notificación.
+- **El arreglo:** las notificaciones tienen su propio icono, la esfera de MoodyDo en blanco sobre transparente. El icono grande es la esfera a color.
+- **En la versión release:** los iconos no se borran al reducir recursos (`res/raw/keep.xml`). R8 tampoco toca el receptor de alarmas (`android/app/proguard-rules.pro`).
+- **Por confirmar:** que lleguen con la app cerrada se confirma en el teléfono.
+
+### Icono de la app
+
+El fondo era grisáceo porque el halo azul difuminado de la esfera cubría todo el icono. Ahora, en claro, el icono va sobre blanco puro, sin halo. Lo genera `tool/make_icon.py`.
+
+### Dónde suena cada sonido (`s12_identidad/sonidos.dart`)
+
+| Sonido | Cuándo |
+| --- | --- |
+| `complete` | Al tocar Completar o Asistí, y al responder «Sí, la hice» a una atrasada |
+| `confirm` | Al guardar una actividad con tu propia hora |
+| `accept` | Al guardar el lugar que recomendó Moody |
+| `notice` | Cuando Moody pregunta por poca energía (EN1) |
+| `streak` | Al ganar un logro o subir la racha |
+
+Se apagan en Cuenta y ajustes › Sonidos.
+
+### Código retirado
+
+- `algorithm/day_summary.dart` y su prueba.
+- Las tarjetas del plan antiguo y las filas de la línea del día.
+- «¿Cómo amaneciste?» en ventana: R1 va en el reposo.
+- El minicalendario de la conversación.
+- Otras piezas que ya no se usaban.
+
+### Lo que falta del artifact
+
+- **Agenda y listas:**
+  - la semana y el mes al detalle;
+  - la luz de cada categoría (LIS2);
+  - Notas y «Sin fecha» como una sola lista (LIS3).
+- **Cuenta y ajustes:**
+  - categorías por prioridad arrastrando (C&A2, C&A2b);
+  - Sueño con los campos grandes (C&A3);
+  - Notificaciones con el recordatorio temporal y los avisos antes (C&A5);
+  - «¿Cómo funciona Moody?» por secciones (C&A8);
+  - el tutorial reescrito (C&A9).
+- **Progreso:**
+  - las páginas de cada módulo y «Ver qué hacer» (PM, RE);
+  - las páginas PI con su nuevo diseño.
+- **Notificaciones:** el panel con «Por hacer» e «Ideas de Moody» (N1) y el aviso agrupado (N3).
+- **Algoritmo:** el espacio liberado (P3) y la replanificación todavía usan el algoritmo anterior (`PlanAdvisor`). Pasarlos a la nota por pilares es un cambio del algoritmo y va aparte.
+
 ## Reporte del rediseño: propuesta de diseño, versión 8 (22-nov-2026)
 
 **Qué se hizo.** Se llevó a la app la propuesta de diseño aprobada (`docs/propuesta_rediseno.html`). Se hizo por fases, con un commit por fase y la suite completa en verde en cada una (415 pruebas). Las pantallas se revisaron con capturas en tema claro y oscuro (`tool/shots/shots_test.dart`).
