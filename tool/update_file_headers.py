@@ -82,6 +82,7 @@ DOCS = {
     'services/category_style.dart': ('Color e icono de cada categoría, los mismos en el formulario, el perfil y el calendario.', 'Estático; AppController lo configura con las categorías del perfil.'),
     'services/keyboard_guard.dart': ('Cierra el teclado y evita que el foco vuelva a un campo al cerrar paneles o cambiar de pantalla.', 'El teclado solo aparece con intención de escribir.'),
     'services/time_format.dart': ('Formatea horas en 12 o 24 horas según la preferencia del usuario.', 'Dart puro. Toda hora visible pasa por aquí.'),
+    'pantallas/s06_marcar/atrasadas.dart': ('6 · La lista de atrasadas (AT1, AT4): se resuelven una por una y vuelve a ella.', None),
     'services/notification_service.dart': ('Notificaciones locales: avisos exactos 10 minutos antes, aviso de lo atrasado a la mañana siguiente e historial con leídas y logros.', 'Funciona sin conexión y con la app cerrada (alarmas exactas). Solo se entregan en Android.'),
     'services/retention_service.dart': ('Decide qué registros individuales ya cumplieron los 60 días de conservación y qué debe recordar la racha de ellos.', 'Dart puro. Lo pendiente, lo no realizado y lo que aún no está en la memoria nunca se selecciona.'),
     'services/scoped_storage.dart': ('Separa los datos por ámbito (invitado o cuenta) con un prefijo en el almacenamiento.', None),

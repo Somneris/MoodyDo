@@ -70,7 +70,7 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 - Se repasó el artifact sección por sección contra la app, comparando capturas, y se corrigió lo que no coincidía.
 - Se agregó «Eliminar cuenta».
 
-La suite queda en verde (436 pruebas).
+La suite queda en verde (438 pruebas).
 
 ### Agenda (`s07_agenda/`)
 
@@ -120,13 +120,23 @@ La suite queda en verde (436 pruebas).
 
 Se capturó cada galería del artifact y se comparó con las capturas de la app:
 
-- Es un repaso parcial. Se miraron Reposo, Escribir, Planificar, Marcar y atrasadas, Progreso, Listas, Cuenta y la Agenda, con una o dos pantallas de la app por sección. Faltan por comparar Avisos, Eventos, Reprogramar, las tarjetas PM y RE, Notificaciones y Entrada.
-- Diferencias conocidas: «Cambiar contraseña» (C&A7) envía un enlace al correo en lugar del formulario, y Listas no muestra la navegación de abajo.
+- Se miraron todas las secciones; las que tienen muchos estados (avisos, tarjetas PM y RE) se compararon también por sus textos y acciones en el código.
 - Se corrigió lo que no coincidía:
   - **Horas:** en toda la app ahora van sin cero inicial («9:00», no «09:00»), como en el artifact.
   - **Opciones de las sesiones:** el dato de cada una («sábado 21», «hasta el domingo») va a la derecha.
   - **Prioridades (PM3):** ahora tiene barras: el puesto, el nombre y el tiempo dedicado.
   - **Cuenta y ajustes (C&A1):** el encabezado «‹ Tu cuenta», grupos blancos y flotantes en modo claro (ya no grises) y etiquetas en versalitas.
+
+Segunda parte del repaso:
+
+- **Menú:** está siempre, también en las listas y en las sesiones con Moody. En una sesión que pide confirmar, el primer toque enciende «¿Salir? Sí».
+- **Atrasadas (AT1, AT4):** con varias, una lista que se resuelve una por una (`s06_marcar/atrasadas.dart`).
+- **Reprogramar:** P1 con botones abajo, P2 empieza con una recomendación y P3 dice la razón de cada opción.
+- **Evento libre (EV1):** el mini día en dos filas.
+- **Avisos:** AV4 abre la recomendación para aceptarla o mantener la hora; AV5 dice el tiempo libre.
+- **«Ver qué hacer» (RE1–RE6):** sus textos con cifras y todas sus salidas (mover a tu franja, separar los cruces, apagar el recordatorio, recordar la duración).
+- **Notificaciones (N1):** una página, con aro en lo importante.
+- **Artifact:** C&A7 dice lo que hace la app (un enlace al correo).
 
 ### Corregido de paso
 

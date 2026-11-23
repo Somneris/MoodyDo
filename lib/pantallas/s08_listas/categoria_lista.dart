@@ -73,6 +73,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
       ],
     );
     return ListPage(
+      nav: true,
       key: const ValueKey('category-list'),
       title: name,
       subtitle: '${pending.length} ${pending.length == 1 ? 'pendiente' : 'pendientes'} · $doneWeek ${doneWeek == 1 ? 'completada' : 'completadas'} esta semana',

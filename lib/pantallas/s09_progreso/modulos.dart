@@ -3,7 +3,8 @@
 // Usado por: pantallas/s09_progreso/progreso.dart,
 //   pantallas/s11_notificaciones/panel.dart
 // Depende de: algorithm/progress_modules.dart, models/task.dart,
-//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   models/user_profile.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
@@ -14,6 +15,7 @@
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s10_cuenta/preferencias.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+import '../../models/user_profile.dart';
 import 'package:provider/provider.dart';
 
 import '../../algorithm/progress_modules.dart';
@@ -286,7 +288,7 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
         final moody = context.moody;
         return SessionScaffold(
           key: ValueKey('advice-${advice.code}'),
-          eyebrow: advice.code,
+          eyebrow: advice.topic,
           message: advice.title,
           detail: advice.text,
           orb: OrbMood.learn,
@@ -306,14 +308,42 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
       },
     ),
   );
-  if (picked == null || picked == 'ok' || !context.mounted) return;
+  if (picked == null || picked == 'ok' || picked == 'ok-main' || picked == 'keep' || !context.mounted) return;
   final controller = context.read<AppController>();
   if (picked.startsWith('plan-category:')) {
+    // Planifica lo primero pendiente de esa categoría; si no hay, abre su lista.
     final name = picked.substring('plan-category:'.length);
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen(category: name)));
+    final pending = controller.tasks.where((t) => t.isActive && !t.isNote && t.category == name && t.scheduledStart == null).toList();
+    if (pending.isNotEmpty) {
+      await AppFlows.plan(context, pending.first, startWithOptions: true);
+    } else {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen(category: name)));
+    }
+    return;
+  }
+  if (picked.startsWith('move-category:')) {
+    // Las de los próximos 7 días que no están en una franja productiva.
+    final name = picked.substring('move-category:'.length);
+    final limit = controller.now.add(const Duration(days: 7));
+    final periods = controller.profile.productivePeriods;
+    final move = controller.tasks.where((t) => t.isActive && !t.isFixed && (t.category ?? 'Sin categoría') == name && (t.scheduledStart?.isAfter(controller.now) ?? false) && t.scheduledStart!.isBefore(limit) && !periods.contains(ProductivePeriod.ofHour(t.scheduledStart!.hour))).toList();
+    await _rescheduleEach(context, move, 'Esta semana no hay nada de $name por mover.');
+    return;
+  }
+  if (picked.startsWith('remind-duration:')) {
+    final parts = picked.split(':');
+    await controller.remindDuration(parts[1], int.parse(parts[2]));
+    if (context.mounted) AppFlows.showResult(context, const ActionResult('Listo: te lo recuerdo al poner la duración.'));
     return;
   }
   switch (picked) {
+    case 'separate':
+      await _rescheduleEach(context, ProgressModules.crossings(controller.tasks, controller.now), 'Ya no hay cruces próximos.');
+    case 'change-periods':
+      await openPeriodsEditor(context);
+    case 'reminder-off':
+      await controller.turnOffMarkReminder();
+      if (context.mounted) AppFlows.showResult(context, const ActionResult('Recordatorio apagado.'));
     case 'change-priorities':
       await openCategoriesEditor(context);
     case 'see-missed':
@@ -326,7 +356,20 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
       );
     case 'plan-pending':
       final pending = controller.tasks.where((t) => t.isActive && (t.scheduledDate == null || controller.isPastDue(t))).toList();
-      if (pending.isNotEmpty) await AppFlows.plan(context, pending.first.withoutSchedule().copyWith(durationMinutes: pending.first.durationMinutes));
+      if (pending.isEmpty) {
+        AppFlows.showResult(context, const ActionResult('No tienes nada pendiente por planificar.'));
+      } else {
+        await AppFlows.plan(context, pending.first.withoutSchedule().copyWith(durationMinutes: pending.first.durationMinutes));
+      }
+  }
+}
+
+/// Reprograma una por una; si se cierra una sin elegir, no sigue con las demás.
+Future<void> _rescheduleEach(BuildContext context, List<Task> tasks, String none) async {
+  if (tasks.isEmpty) return AppFlows.showResult(context, ActionResult(none));
+  for (final task in tasks) {
+    if (!context.mounted) return;
+    if (!await AppFlows.plan(context, task, startWithOptions: true)) return;
   }
 }
 

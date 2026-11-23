@@ -5,12 +5,15 @@
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart,
+//   pantallas/s00_lenguaje_visual/navegacion.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s06_marcar/atrasadas.dart,
 //   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
 //   pantallas/s08_listas/notas.dart, services/haptics.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
+import '../s06_marcar/atrasadas.dart';
+import '../s00_lenguaje_visual/navegacion.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
@@ -42,9 +45,9 @@ class ListsScreen extends StatelessWidget {
       body: LightStage(
         tone: StageTone.blue,
         band: .22,
-        child: SafeArea(
+        child: Stack(children: [SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MoodyBottomNav.spaceOf(context)),
             children: [
               Row(
                 children: [
@@ -61,15 +64,7 @@ class ListsScreen extends StatelessWidget {
               if (pastDue.isNotEmpty)
                 _WarnRow(
                   count: pastDue.length,
-                  onTap: () => showActivityList(
-                    context,
-                    title: 'Por resolver',
-                    onOpen: (task) => AppFlows.complete(context, task),
-                    empty: 'No tienes nada atrasado.',
-                    sections: [
-                      ('Atrasadas', [for (final task in pastDue) ActivityEntry.task(task, detail: TaskLabels.when(task))]),
-                    ],
-                  ),
+                  onTap: () => resolveOverdueList(context),
                 ),
               _Group(
                 children: [
@@ -134,6 +129,8 @@ class ListsScreen extends StatelessWidget {
             ],
           ),
         ),
+        const Positioned(left: 0, right: 0, bottom: 0, child: PageNav(selected: 0)),
+        ]),
       ),
     );
   }

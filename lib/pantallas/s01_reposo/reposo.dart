@@ -2,14 +2,17 @@
 //   inicio (R1, R2), el texto grande (R3–R9) con «Ver» y los avisos abajo
 //   (AV1–AV7).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
-// Depende de: algorithm/energy_curve.dart, models/daily_log.dart, models/task.dart,
-//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: algorithm/energy_curve.dart, algorithm/plan_advisor.dart,
+//   models/daily_log.dart, models/task.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
+//   pantallas/s02_escribir/campos.dart, pantallas/s06_marcar/atrasadas.dart,
 //   pantallas/s08_listas/notas.dart, pantallas/s10_cuenta/preferencias.dart,
 //   services/haptics.dart, services/time_format.dart, state/app_controller.dart,
 //   state/device_preferences.dart, paquete provider
@@ -17,6 +20,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../s02_escribir/campos.dart' show formatDuration;
+import '../s00_lenguaje_visual/sesion.dart';
+import '../../algorithm/plan_advisor.dart';
+import '../s06_marcar/atrasadas.dart';
 
 import '../s10_cuenta/preferencias.dart' show openSleepEditor;
 import 'package:provider/provider.dart';
@@ -180,6 +187,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
   }
 
+  /// AV4: la recomendación, para aceptarla o mantener la hora.
+  Future<void> _showBetter(Task task, PlanOption better, String when) async {
+    final current = TimeFormat.clock(task.scheduledStart!);
+    final accepted = await showSessionQuestion<bool>(
+      context,
+      eyebrow: task.title,
+      message: 'Te recomiendo $when',
+      detail: better.reason,
+      work: task,
+      options: [
+        SessionOption('better-accept', 'Pasarla a $when', true, icon: Icons.auto_awesome_rounded, recommended: true),
+        SessionOption('better-keep', 'Mantener las $current', false, icon: Icons.schedule_rounded),
+      ],
+    );
+    if (accepted == null || !mounted) return;
+    if (!accepted) return _confirm('Mantuviste las $current.', 'AV4-${task.id}');
+    final result = await context.read<AppController>().applyPlanOption(task, better);
+    if (!mounted) return;
+    if (!result.ok) return AppFlows.showResult(context, result);
+    _confirm('Listo: ${task.title} quedó para $when.', 'AV4-${task.id}');
+  }
+
   void _confirm(String text, String hide) {
     setState(() {
       _hidden.add(hide);
@@ -328,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               TextSpan(text: days > 1 ? '. La más antigua lleva $days días.' : '.'),
             ],
-            actions: [_Action('Resolver atrasadas', _ActionStyle.warn, () => AppFlows.complete(context, pastDue.first), key: 'notice-overdue')],
+            actions: [_Action('Resolver atrasadas', _ActionStyle.warn, () => resolveOverdueList(context), key: 'notice-overdue')],
           ),
         );
       }
@@ -427,7 +456,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               TextSpan(text: '. Te recomiendo $day a las ${TimeFormat.clock(slot.start)}${better!.reason.isEmpty ? '' : ': ${better.reason[0].toLowerCase()}${better.reason.substring(1)}'}'),
             ],
             actions: [
-              _Action('Ver la recomendación', _ActionStyle.good, () => AppFlows.openTask(context, task), key: 'notice-better'),
+              _Action('Ver la recomendación', _ActionStyle.good, () => _showBetter(task, better, '$day a las ${TimeFormat.clock(slot.start)}'), key: 'notice-better'),
               _Action('Mantener', _ActionStyle.text, () => _confirm('Mantuviste las ${TimeFormat.clock(task.scheduledStart!)}.', 'AV4-${task.id}')),
             ],
           ),
@@ -435,6 +464,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         break;
       }
       final notes = controller.notes;
+      final free = controller.freeMinutesToday;
       if (notes.isNotEmpty && now.hour < 21 && !_hidden.contains('AV5-$todayKey')) {
         notices.add(
           _Notice(
@@ -445,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 text: '${notes.length} ${notes.length == 1 ? 'nota' : 'notas'}',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-              const TextSpan(text: ' sin fecha. ¿Planificamos una hoy?'),
+              TextSpan(text: free >= 30 ? ' y hoy te quedan ${formatDuration(free)} libres. ¿Planificamos una?' : ' sin fecha. ¿Planificamos una?'),
             ],
             actions: [
               _Action('Ver mis notas', _ActionStyle.plain, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())), key: 'notice-notes'),
@@ -466,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
             actions: [
               _Action('Revisar mi sueño', _ActionStyle.plain, () => openSleepEditor(context), key: 'notice-sleep'),
-              _Action('Ahora no', _ActionStyle.text, controller.dismissSleepNotice, key: 'notice-sleep-dismiss'),
+              _Action('Así está bien', _ActionStyle.text, controller.dismissSleepNotice, key: 'notice-sleep-dismiss'),
             ],
           ),
         );

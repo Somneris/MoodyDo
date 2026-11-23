@@ -1,8 +1,9 @@
 // Qué hace: Une las secciones: abrir el detalle (AG7), completar (AG6, MK2), no
 //   asistí (EV5), reprogramar (P1–P3), atrasadas (AT) y poca energía (EN).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
-//   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/atrasadas.dart,
+//   pantallas/s07_agenda/agenda.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
 //   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/modulos.dart,
 //   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
@@ -53,7 +54,7 @@ import 's00_lenguaje_visual/esfera.dart';
 import 's00_lenguaje_visual/escala.dart';
 import 's00_lenguaje_visual/sesion.dart';
 import 's07_agenda/detalle.dart';
-import 's00_lenguaje_visual/componentes.dart' show TaskLabels;
+import 's00_lenguaje_visual/componentes.dart' show MoodyButtonKind, TaskLabels;
 
 /// Flujos de interacción reutilizados por varias pantallas. Coordinan hojas,
 /// confirmaciones y mensajes; las reglas viven en [AppController].
@@ -136,10 +137,11 @@ class AppFlows {
             [option],
             detail: '${formatScore(option.score.total)} · ${formatDuration(option.minutes)}',
             icon: Icons.check_circle_outline_rounded,
+            note: _freedReason(option, slot, now),
             recommended: i == 0 && !freed.anyOf,
           ),
         if (freed.both case (final a, final b)) SessionOption('freed-both', 'Las dos', [a, b], detail: 'caben juntas: ${formatDuration(a.minutes + b.minutes)}', icon: Icons.done_all_rounded),
-        const SessionOption('freed-later', 'Ahora no', null, icon: Icons.schedule_rounded),
+        const SessionOption('freed-later', 'Ahora no', null, button: MoodyButtonKind.link),
       ],
     );
     if (chosen == null || chosen.isEmpty || !context.mounted) return;
@@ -162,6 +164,16 @@ class AppFlows {
     if (context.mounted && result != null) showResult(context, result);
   }
 
+  /// «Alta y vence el miércoles · ocupa la hora completa».
+  static String _freedReason(FreedOption option, AvailableSlot slot, DateTime now) {
+    final task = option.task;
+    final importance = switch (task.importance) { 3 => 'Alta', 2 => 'Media', 1 => 'Baja', _ => 'Sin importancia' };
+    final due = task.deadline == null ? 'sin límite' : 'vence ${TaskLabels.day(task.deadline!, today: now).toLowerCase()}';
+    final full = option.minutes >= slot.end.difference(slot.start).inMinutes;
+    final from = task.scheduledStart == null ? '' : ' · ahora está ${TaskLabels.day(task.scheduledStart!, today: now).toLowerCase()} ${TimeFormat.clock(task.scheduledStart!)}';
+    return '$importance, $due$from${full ? ' · ocupa todo el espacio' : ''}';
+  }
+
   /// Un compromiso fijo solo se mueve si el usuario le quita antes esa condición.
   static Future<bool> _confirmUnfix(BuildContext context, Task task) async {
     // P1: si es fija, primero pide permiso para moverla.
@@ -174,8 +186,8 @@ class AppFlows {
       tone: StageTone.orange,
       work: task,
       options: const [
-        SessionOption('unfix-accept', 'Permitir moverla', true, icon: Icons.lock_open_rounded),
-        SessionOption('unfix-keep', 'Dejarla como está', false, icon: Icons.lock_rounded),
+        SessionOption('unfix-accept', 'Permitir moverla', true, button: MoodyButtonKind.primary),
+        SessionOption('unfix-keep', 'Dejarla como está', false, button: MoodyButtonKind.secondary),
       ],
     );
     return accepted == true;

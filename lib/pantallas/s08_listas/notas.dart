@@ -71,6 +71,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final free = controller.freeMinutesToday;
     final suggestion = free >= 60 ? notes.where((n) => !n.isEvent).firstOrNull : null;
     return ListPage(
+      nav: true,
       key: const ValueKey('notes-screen'),
       title: 'Notas',
       subtitle: 'Cosas sin fecha ni hora · no se planifican',

@@ -67,6 +67,7 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | --- | --- |
 | AG6, AG6b, MK2 | `completar.dart` |
 | MK1, AT2 | `preguntas.dart` |
+| AT1, AT4 | `atrasadas.dart` |
 | EN1, EN2 | `energia.dart` (regla: `algorithm/pillar_rules.dart`) |
 
 ## 7 · Agenda — `s07_agenda/`

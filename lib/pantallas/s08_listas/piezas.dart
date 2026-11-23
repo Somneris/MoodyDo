@@ -6,21 +6,27 @@
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/eliminar_cuenta.dart,
 //   pantallas/s10_cuenta/notificaciones.dart,
-//   pantallas/s10_cuenta/preferencias.dart
+//   pantallas/s10_cuenta/preferencias.dart, pantallas/s11_notificaciones/panel.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/luz.dart, pantallas/s00_lenguaje_visual/tema.dart
+//   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/navegacion.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 
 import '../../models/task.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/luz.dart';
+import '../s00_lenguaje_visual/navegacion.dart';
 import '../s00_lenguaje_visual/tema.dart';
 
 /// Una página de Listas (`lTop` del artifact): la luz de arriba (del color de
 /// la categoría, si es una), ‹ y el título grande, una línea pequeña y el
 /// contenido.
 class ListPage extends StatelessWidget {
-  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band = .22, this.bottom, this.backKey, this.listKey});
+  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band = .22, this.bottom, this.backKey, this.listKey, this.nav = false});
+
+  /// El menú de abajo, en las listas de la Agenda.
+  final bool nav;
 
   /// Clave de la lista (para desplazarla en las pruebas).
   final Key? listKey;
@@ -41,13 +47,15 @@ class ListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
+    final showNav = nav && MediaQuery.viewInsetsOf(context).bottom == 0;
+    final space = showNav ? MoodyBottomNav.spaceOf(context) : 0.0;
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: tone,
         color: color,
         band: band,
-        child: SafeArea(
+        child: Stack(children: [SafeArea(
           child: Column(
             children: [
               // `lTop`: ‹ y el título quedan fijos arriba.
@@ -86,12 +94,14 @@ class ListPage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(key: listKey, padding: context.pad(10, 8, 10, 24), children: [...children]),
+                child: ListView(key: listKey, padding: context.pad(10, 8, 10, 24) + EdgeInsets.only(bottom: bottom == null ? space : 0), children: [...children]),
               ),
-              ?bottom,
+              if (bottom != null) Padding(padding: EdgeInsets.only(bottom: space), child: bottom),
             ],
           ),
         ),
+        if (showNav) const Positioned(left: 0, right: 0, bottom: 0, child: PageNav(selected: 0)),
+        ]),
       ),
     );
   }

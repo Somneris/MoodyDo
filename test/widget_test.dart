@@ -491,7 +491,7 @@ void main() {
       expect(visible(tester), isFalse);
       await tester.tap(find.byTooltip('Notificaciones'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.tap(find.byKey(const ValueKey('list-back')));
       await tester.pumpAndSettle();
       await _openCalendarDay(tester, DateTime(2026, 10, 20));
       await tester.tap(find.byTooltip('Día siguiente'));
@@ -528,7 +528,7 @@ void main() {
       expect(visible(tester), isTrue);
       await tester.tap(find.byTooltip('Notificaciones'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.tap(find.byKey(const ValueKey('list-back')));
       await tester.pumpAndSettle();
       expect(_mainFieldWidget(tester).focusNode!.hasFocus, isFalse);
     });
@@ -1089,7 +1089,8 @@ void main() {
       await _openTodayTask(tester, 'Lectura');
       await _tapKey(tester, 'detail-reschedule');
       await _settlePlanning(tester);
-      expect(find.text('¿Para cuándo?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('move-best')), findsOneWidget, reason: 'P2: empieza con una recomendación');
+      expect(find.textContaining('Te recomiendo'), findsWidgets);
       expect(tester.widget<MoodyOrb>(find.byType(MoodyOrb).first).mood, OrbMood.ask, reason: 'la esfera pregunta');
       await _tapKey(tester, 'day-tomorrow');
       expect(find.byKey(const ValueKey('part-morning')), findsOneWidget, reason: 'mañana ofrece las tres jornadas');
@@ -1388,6 +1389,41 @@ void main() {
       expect(find.text('Vencida'), findsNothing);
     });
 
+    testWidgets('AT1 and AT4: several overdue ones are a list that comes back until it is finished', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      for (final title in ['Uno', 'Dos']) {
+        await harness.tasks.addTask(Task(id: null, title: title, category: 'Estudio', importance: 2, satisfaction: 3, scheduledDate: DateTime(2026, 10, 17)));
+      }
+      await _pumpApp(tester, harness);
+      await _tapKey(tester, 'notice-overdue');
+      expect(find.text('2 actividades atrasadas'), findsOneWidget);
+      final id = (await harness.tasks.loadTasks()).first.id;
+      await _tapKey(tester, 'overdue-$id');
+      await _tapKey(tester, 'overdue-cancel');
+      expect(find.text('Te falta 1'), findsOneWidget, reason: 'vuelve a la lista');
+    });
+
+    testWidgets('the menu is also in the lists and in the sessions', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      await _openLists(tester);
+      await _tapKey(tester, 'quick-notes');
+      expect(find.byKey(const ValueKey('navigation-Progreso')), findsOneWidget);
+      await _tapKey(tester, 'navigation-Progreso');
+      expect(find.byKey(const ValueKey('profile-scroll')), findsOneWidget, reason: 'cierra las listas y va a la sección');
+      await _tapKey(tester, 'navigation-Moody');
+      await _type(tester, 'Repasar apuntes');
+      await _fillRequired(tester);
+      await _pressOrb(tester);
+      await _settlePlanning(tester);
+      await _tapKey(tester, 'navigation-Agenda');
+      expect(find.byKey(const ValueKey('session-exit')), findsOneWidget, reason: 'una sesión pide confirmar');
+      await _tapKey(tester, 'navigation-Agenda');
+      expect(find.byKey(const ValueKey('month-agenda')), findsOneWidget);
+    });
+
     testWidgets('choosing to reschedule an overdue task changes nothing until a new time is chosen', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();
@@ -1563,7 +1599,7 @@ void main() {
     await _pumpApp(tester, harness);
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('notifications-drawer')), findsOneWidget, reason: 'panel lateral, no una ventana');
+    expect(find.byKey(const ValueKey('notifications-page')), findsOneWidget, reason: 'N1: una página');
     expect(find.text('Notificaciones'), findsWidgets);
   });
 

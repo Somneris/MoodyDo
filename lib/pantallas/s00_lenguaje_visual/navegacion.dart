@@ -1,5 +1,7 @@
 // Qué hace: 0 · La navegación flotante: Agenda, Moody y Progreso.
-// Usado por: pantallas/s00_lenguaje_visual/marco.dart
+// Usado por: pantallas/s00_lenguaje_visual/marco.dart,
+//   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s08_listas/listas.dart,
+//   pantallas/s08_listas/piezas.dart
 // Depende de: pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
@@ -23,6 +25,37 @@ class NavDestination {
 
   /// El destino central: la esfera con la hoja, como el icono de la app.
   final bool isBrand;
+}
+
+/// Las tres secciones.
+const navDestinations = [
+  NavDestination(label: 'Agenda', icon: Icons.calendar_today_rounded),
+  NavDestination(label: 'Moody', icon: Icons.eco_rounded, isBrand: true),
+  NavDestination(label: 'Progreso', icon: Icons.insights_rounded),
+];
+
+/// Pide al marco una sección desde una página abierta encima.
+final sectionRequest = ValueNotifier<int?>(null);
+
+/// El menú en las listas y las sesiones, que se abren sobre el marco. Al tocar
+/// un destino se cierran y se va a esa sección. [mayLeave] puede impedirlo (una
+/// sesión pide confirmación antes).
+class PageNav extends StatelessWidget {
+  const PageNav({super.key, required this.selected, this.mayLeave});
+
+  final int selected;
+  final bool Function()? mayLeave;
+
+  @override
+  Widget build(BuildContext context) => MoodyBottomNav(
+    destinations: navDestinations,
+    selectedIndex: selected,
+    onSelect: (index) {
+      if (!(mayLeave?.call() ?? true)) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      sectionRequest.value = index;
+    },
+  );
 }
 
 /// La píldora recta que flota abajo: el contenido pasa por detrás, desenfocado.

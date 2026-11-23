@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/services/notification_service.dart';
+import 'package:moodydo/pantallas/flujos.dart';
+import 'package:moodydo/pantallas/s09_progreso/modulos.dart';
+import 'package:moodydo/pantallas/s10_cuenta/configuracion_inicial.dart';
 import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
 import 'package:moodydo/pantallas/s10_cuenta/tutorial.dart';
 import 'package:moodydo/pantallas/s00_lenguaje_visual/movimiento.dart';
@@ -108,6 +111,10 @@ void main() {
     await shot(tester, '01-reposo');
     await tester.tap(find.byTooltip('Notificaciones'));
     await shot(tester, '01b-notificaciones');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notice-overdue')));
+    await shot(tester, '01c-atrasadas');
     await tester.tap(find.byTooltip('Cerrar').last);
     await tester.pumpAndSettle();
 
@@ -312,6 +319,47 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('detail-complete')));
     await tester.pump(const Duration(milliseconds: 600));
     await shot(tester, '14-completar');
+  });
+
+  testWidgets('repaso reprogramar', (tester) async {
+    await tester.runAsync(_fonts);
+    final now = DateTime(2026, 11, 11, 10, 20);
+    late AppController controller;
+    await tester.runAsync(() async => controller = await _controller(() => now));
+    await pump(tester, controller);
+    final context = tester.element(find.byKey(const ValueKey('navigation-Moody')));
+    final gym = controller.tasks.firstWhere((t) => t.title == 'Gimnasio' && t.scheduledStart!.isAfter(now) && t.scheduledStart!.day == 11);
+    AppFlows.reschedule(context, gym);
+    await tester.pump(const Duration(milliseconds: 900));
+    await shot(tester, '40-reprogramar-evento');
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    final task = controller.tasks.firstWhere((t) => !t.isEvent && !t.isFixed && t.isActive && !t.isNote && t.scheduledDate != null);
+    AppFlows.reschedule(context, task);
+    await tester.pump(const Duration(milliseconds: 900));
+    await shot(tester, '41-reprogramar-tarea');
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    AppFlows.reschedule(context, controller.tasks.firstWhere((t) => t.isFixed && t.isActive));
+    await shot(tester, '42-fija');
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    var n = 0;
+    for (final module in controller.ideas) {
+      if (module.advice == null) continue;
+      showModuleAdvice(context, module.advice!);
+      await shot(tester, '43-consejo-${n++}');
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      await tester.pumpAndSettle();
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true)));
+    for (var i = 0; i < 5; i++) {
+      await shot(tester, '44-inicial-$i');
+      final next = find.byKey(const ValueKey('onboarding-primary'));
+      if (next.evaluate().isEmpty) break;
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('primera apertura', (tester) async {

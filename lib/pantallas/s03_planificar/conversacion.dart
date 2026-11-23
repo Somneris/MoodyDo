@@ -241,7 +241,8 @@ class _PlanConversationState extends State<PlanConversation> {
           task,
           _daysBetween(_today, last),
           record: record,
-          intro: 'Antes de ${TaskLabels.day(last, today: _now).toLowerCase()},',
+          // Si el límite es hoy (o ya pasó), no tiene sentido decir «antes de».
+          intro: last.isAfter(_today) ? 'Antes de ${TaskLabels.day(last, today: _now).toLowerCase()},' : null,
         );
       }
       return _askDay(task, record: record);
@@ -265,6 +266,8 @@ class _PlanConversationState extends State<PlanConversation> {
   void _askDay(Task task, {bool record = true}) {
     final moving = _state.moving;
     final waiting = _state.movingFor;
+    // P2 y AT3: reprogramar empieza con una recomendación, nunca el lugar actual.
+    final again = moving == null && widget.reschedule && !task.isEvent;
     var suggestion = const <Placement>[];
     if (moving != null && waiting != null) {
       // M2: el mejor lugar en los próximos 7 días, sin contar donde ya está
@@ -281,17 +284,33 @@ class _PlanConversationState extends State<PlanConversation> {
         todaySpent: _controller.spentToday,
       );
     }
+    if (again) {
+      suggestion = _withoutCurrent(
+        _advisor.placementsFor(
+          task: task,
+          days: [for (var i = 0; i < 7; i++) _today.add(Duration(days: i))],
+          agenda: _controller.tasks,
+          profile: _controller.profile,
+          now: _now,
+          energyState: _controller.energyState,
+          todayStart: _controller.morningEnergy,
+          todaySpent: _controller.spentToday,
+        ),
+      ).take(1).toList();
+    }
     final best = suggestion.isEmpty ? null : suggestion.first;
     _go(
       _state.copyWith(
         stage: _Stage.askDay,
         task: task,
         placements: suggestion,
-        message: best != null
+        message: best != null && again
+            ? 'Te recomiendo ${PlacementCard.dayLabel(best.day, _today).toLowerCase()} ${_partWords(best.part)}'
+            : best != null
             ? 'Te recomiendo ${PlacementCard.dayLabel(best.day, _today).toLowerCase()} a las ${TimeFormat.clock(best.gap.start)}'
             : moving != null
             ? '¿Qué día te gustaría mover «${task.title}»?'
-            : (task.isEvent ? '¿Qué día es?' : '¿Para cuándo?'),
+            : (task.isEvent ? (widget.reschedule ? '¿Para qué día?' : '¿Qué día es?') : '¿Para cuándo?'),
         expression: LeafExpression.question,
       ),
       record: record,
@@ -998,6 +1017,12 @@ class _PlanConversationState extends State<PlanConversation> {
     }
   }
 
+  String _partWords(DayPart part) => switch (part) {
+    DayPart.morning => 'por la mañana',
+    DayPart.afternoon => 'por la tarde',
+    _ => 'por la noche',
+  };
+
   Widget _choices(List<(String, String, IconData?, VoidCallback)> options, {String? recommended}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -1051,12 +1076,14 @@ class _PlanConversationState extends State<PlanConversation> {
             ),
           ]);
         }
-        final moveBest = _state.moving != null && _state.placements.isNotEmpty ? _state.placements.first : null;
+        final moveBest = (_state.moving != null || (widget.reschedule && !task.isEvent)) && _state.placements.isNotEmpty ? _state.placements.first : null;
         return _choices(recommended: moveBest == null ? null : 'move-best', [
           if (moveBest != null)
             (
               'move-best',
-              '${PlacementCard.dayLabel(moveBest.day, _today)} ${TimeFormat.clock(moveBest.gap.start)} · ${moveBest.position}',
+              _state.moving == null
+                  ? '${PlacementCard.dayLabel(moveBest.day, _today)} ${_partWords(moveBest.part)} · te sugiero las ${TimeFormat.clock(moveBest.gap.start)}'
+                  : '${PlacementCard.dayLabel(moveBest.day, _today)} ${TimeFormat.clock(moveBest.gap.start)} · ${moveBest.position}',
               Icons.auto_awesome_rounded,
               () => _go(
                 _state.copyWith(
@@ -1070,19 +1097,19 @@ class _PlanConversationState extends State<PlanConversation> {
                 ),
               ),
             ),
-          ('day-today', 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
+          ('day-today', widget.reschedule && DateUtils.isSameDay(widget.task.scheduledDate, _today) ? 'Hoy más tarde' : 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
           ('day-tomorrow', 'Mañana · ${_weekday(tomorrow)}', Icons.wb_twilight_rounded, () => _route(task.copyWith(scheduledDate: tomorrow))),
           if (!task.isEvent) ('day-week', 'Esta semana · hasta el domingo', Icons.date_range_rounded, () => _placements(task, _daysBetween(_today, sunday.isAfter(_today) ? sunday : tomorrow))),
           (
             'day-pick',
-            task.isEvent ? 'Elegir día' : 'Elegir día · un día, antes o después de',
+            task.isEvent ? 'Elegir día' : 'Elegir día · o antes o después de',
             Icons.calendar_month_rounded,
             () async {
               final picked = await showDateDialog(context, initial: _today, first: _today);
               if (picked?.date != null && mounted) _route(task.copyWith(scheduledDate: picked!.date));
             },
           ),
-          if (!task.isEvent && _state.moving == null) ('day-none', 'Sin fecha · se guarda como nota', Icons.inbox_rounded, () => _save(task.withoutSchedule(), dateOnly: true)),
+          if (!task.isEvent && _state.moving == null) ('day-none', widget.reschedule ? 'Sin fecha · pasa a Notas' : 'Sin fecha · se guarda como nota', Icons.inbox_rounded, () => _save(task.withoutSchedule(), dateOnly: true)),
         ]);
       case _Stage.askEventTimes:
         return _EventTimes(key: const ValueKey('event-times'), task: task, onChanged: (hour, minute, duration) => _eventTimes.value = (hour, minute, duration));
@@ -1184,6 +1211,7 @@ class _PlanConversationState extends State<PlanConversation> {
           ],
           mine: (check.start, check.end, TimeFormat.clock(check.start)),
           warn: !check.free,
+          twoRows: true,
         );
         final scoreLine = pillars == null || task.isEvent || !check.free
             ? null
@@ -1391,8 +1419,10 @@ class _TimeStepState extends State<_TimeStep> {
 /// El día como una franja: de despertar a dormir, con lo ocupado en gris, el
 /// hueco libre teñido y la actividad que se ubica.
 class _DayLane extends StatelessWidget {
-  const _DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn});
+  const _DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn, this.twoRows = false});
 
+  /// Lo que había arriba y lo propio abajo (al revisar una hora).
+  final bool twoRows;
   final DateTime day;
   final int wake;
   final int bed;
@@ -1416,14 +1446,14 @@ class _DayLane extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: context.px(warn ? 48 : 24),
+            height: context.px(warn || twoRows ? 48 : 24),
             child: LayoutBuilder(
               builder: (context, box) {
                 final width = box.maxWidth;
                 // Si se cruza, lo propio va en una segunda fila para no taparse.
                 Widget block(DateTime a, DateTime b, {required Widget child, required BoxDecoration decoration, Key? key}) {
                   final w = ((at(b) - at(a)) * width).clamp(key == null ? 6.0 : 40.0, width);
-                  final second = warn && key != null;
+                  final second = (warn || twoRows) && key != null;
                   return AnimatedPositioned(
                     key: key,
                     duration: AppMotion.duration(context, const Duration(milliseconds: 160)),

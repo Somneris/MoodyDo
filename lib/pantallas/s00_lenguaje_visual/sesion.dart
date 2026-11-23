@@ -1,12 +1,15 @@
 // Qué hace: 0 · Sesión con Moody (VS2, VS3): pantalla completa con ‹, la esfera y ✕
 //   («¿Salir? Sí»), la pregunta grande, las opciones y la actividad al fondo.
-// Usado por: pantallas/flujos.dart, pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
-//   pantallas/s06_marcar/preguntas.dart, pantallas/s09_progreso/modulos.dart
+// Usado por: pantallas/flujos.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s03_planificar/conversacion.dart,
+//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/atrasadas.dart,
+//   pantallas/s06_marcar/energia.dart, pantallas/s06_marcar/preguntas.dart,
+//   pantallas/s09_progreso/modulos.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   services/haptics.dart, services/time_format.dart
@@ -15,6 +18,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'navegacion.dart';
 
 import '../../models/task.dart';
 import '../../services/haptics.dart';
@@ -129,12 +133,14 @@ class _SessionScaffoldState extends State<SessionScaffold> {
     final moody = context.moody;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
     final side = context.px(64);
+    final showNav = MediaQuery.viewInsetsOf(context).bottom == 0;
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
         band: widget.band,
         child: SafeArea(
+          bottom: !showNav,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
@@ -271,6 +277,17 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                     ),
                   if (widget.work != null) WorkCard(task: widget.work!),
                   SizedBox(height: context.px(8)),
+                  // El menú también aquí: si la sesión pide confirmar, el primer
+                  // toque enciende «¿Salir? Sí» y el segundo sale.
+                  if (showNav)
+                    PageNav(
+                      selected: 1,
+                      mayLeave: () {
+                        if (!widget.confirmClose || _confirming) return true;
+                        _close();
+                        return false;
+                      },
+                    ),
                 ],
               ),
             ),
@@ -337,9 +354,7 @@ class WorkCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: context.px(4)),
-                    _MiniIcon(icon: Icons.sell_rounded, color: TaskLabels.categoryColor(task.category), on: task.category != null),
-                    _MiniIcon(icon: Icons.flag_rounded, color: AppColors.priority(task.importance ?? 2), on: task.importance != null),
-                    _MiniIcon(icon: Icons.sentiment_satisfied_rounded, color: AppColors.leaf, on: task.satisfaction != null),
+                    TaskMiniIcons(task: task),
                   ],
                 ),
               ],
@@ -349,6 +364,23 @@ class WorkCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Los tres iconos pequeños: categoría, importancia y satisfacción.
+class TaskMiniIcons extends StatelessWidget {
+  const TaskMiniIcons({super.key, required this.task});
+
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _MiniIcon(icon: Icons.sell_rounded, color: TaskLabels.categoryColor(task.category), on: task.category != null),
+      _MiniIcon(icon: Icons.flag_rounded, color: AppColors.priority(task.importance ?? 2), on: task.importance != null),
+      _MiniIcon(icon: Icons.sentiment_satisfied_rounded, color: AppColors.leaf, on: task.satisfaction != null),
+    ],
+  );
 }
 
 class _MiniIcon extends StatelessWidget {
@@ -370,7 +402,13 @@ class _MiniIcon extends StatelessWidget {
 
 /// Una opción de una pregunta de Moody.
 class SessionOption<T> {
-  const SessionOption(this.key, this.label, this.value, {this.detail, this.icon, this.recommended = false});
+  const SessionOption(this.key, this.label, this.value, {this.detail, this.icon, this.recommended = false, this.button, this.note});
+
+  /// Como botón de abajo (P1, «Ahora no») en lugar de opción.
+  final MoodyButtonKind? button;
+
+  /// Una línea pequeña con la razón.
+  final String? note;
 
   final String key;
   final String label;
@@ -404,10 +442,15 @@ Future<T?> showSessionQuestion<T>(
       tone: tone,
       confirmClose: false,
       work: work,
+      actions: [
+        for (final option in options)
+          if (option.button case final kind?) MoodyButton(key: ValueKey(option.key), label: option.label, kind: kind, onPressed: () => Navigator.pop(context, option.value)),
+      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final option in options) _OptionCard<T>(option: option),
+          for (final option in options)
+            if (option.button == null) _OptionCard<T>(option: option),
           ?footer,
         ],
       ),
@@ -423,7 +466,7 @@ class _OptionCard<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: context.px(Medidas.separacionOpciones)),
-    child: OpcionMoody(key: ValueKey(option.key), label: option.label, detail: option.detail, icon: option.icon, recommended: option.recommended, onTap: () => Navigator.pop(context, option.value)),
+    child: OpcionMoody(key: ValueKey(option.key), label: option.label, detail: option.detail, icon: option.icon, recommended: option.recommended, note: option.note, onTap: () => Navigator.pop(context, option.value)),
   );
 }
 
@@ -431,7 +474,10 @@ class _OptionCard<T> extends StatelessWidget {
 /// nombre a la izquierda y el detalle pequeño a la derecha. La recomendada
 /// lleva borde verde, luz y «Te recomiendo esta».
 class OpcionMoody extends StatelessWidget {
-  const OpcionMoody({super.key, required this.label, this.detail, this.icon, this.recommended = false, this.onTap, this.footer});
+  const OpcionMoody({super.key, required this.label, this.detail, this.icon, this.recommended = false, this.onTap, this.footer, this.note});
+
+  /// La razón, en pequeño bajo el nombre.
+  final String? note;
 
   final String label;
   final String? detail;
@@ -507,6 +553,11 @@ class OpcionMoody extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (note != null)
+                  Padding(
+                    padding: EdgeInsets.only(top: context.px(3)),
+                    child: Text(note!, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5))),
+                  ),
                 if (rec)
                   Padding(
                     padding: EdgeInsets.only(top: context.px(3)),

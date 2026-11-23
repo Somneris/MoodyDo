@@ -32,6 +32,7 @@ class _ListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListPage(
+      nav: true,
     title: title,
     subtitle: why,
     children: [Column(key: listKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: children)],

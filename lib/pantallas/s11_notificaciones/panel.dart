@@ -4,11 +4,14 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: algorithm/progress_modules.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s06_marcar/atrasadas.dart,
+//   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/piezas.dart,
 //   pantallas/s09_progreso/modulos.dart, services/notification_service.dart,
 //   services/time_format.dart, state/app_controller.dart, paquete provider
 // Notas: «Por hacer» se limpia sola al resolver; las ideas no se borran.
 import 'package:flutter/material.dart';
+import '../s08_listas/piezas.dart' show ListPage;
+import '../s06_marcar/atrasadas.dart';
 
 import '../s08_listas/hoja_lista.dart' show shortMoment;
 
@@ -24,19 +27,19 @@ import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/tema.dart';
 
-/// Panel lateral de notificaciones: lo que ya llegó (avisos, atrasos y logros)
+/// N1 · La página de notificaciones: lo que ya llegó (avisos, atrasos y logros)
 /// y lo que viene. Tocar un aviso abre su actividad.
-class NotificationsDrawer extends StatefulWidget {
-  const NotificationsDrawer({super.key, required this.onOpenTask, required this.onOpenAchievements});
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key, required this.onOpenTask, required this.onOpenAchievements});
 
   final ValueChanged<String> onOpenTask;
   final VoidCallback onOpenAchievements;
 
   @override
-  State<NotificationsDrawer> createState() => _NotificationsDrawerState();
+  State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsDrawerState extends State<NotificationsDrawer> {
+class _NotificationsPageState extends State<NotificationsPage> {
   /// Avisos que se mostraron mientras el panel estuvo abierto: al cerrarlo
   /// quedan como leídos.
   final _seen = <String>{};
@@ -66,32 +69,12 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
     final onOpenTask = widget.onOpenTask;
     final onOpenAchievements = widget.onOpenAchievements;
     final moody = context.moody;
-    return Drawer(
-      key: const ValueKey('notifications-drawer'),
-      backgroundColor: moody.background,
-      width: 340,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 8, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('Notificaciones', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(Icons.close_rounded, color: moody.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: service == null
+    return ListPage(
+      key: const ValueKey('notifications-page'),
+      title: 'Notificaciones',
+      children: [
+        SizedBox(height: context.px(34)),
+        service == null
                   ? Padding(
                       padding: const EdgeInsets.all(20),
                       child: Text('Las notificaciones no están activas en esta sesión.', style: AppText.body.copyWith(color: moody.textSecondary)),
@@ -144,7 +127,7 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                             ],
                           ),
                         );
-                        Widget row(IconData icon, Color color, String title, String line, {bool unread = false, VoidCallback? onTap, Key? key}) => InkWell(
+                        Widget row(IconData icon, Color color, String title, String line, {bool unread = false, bool ring = false, VoidCallback? onTap, Key? key}) => InkWell(
                           key: key,
                           onTap: onTap,
                           child: Container(
@@ -157,7 +140,8 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                                 Container(
                                   width: context.px(26),
                                   height: context.px(26),
-                                  decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .14)),
+                                  // Lo importante lleva un aro.
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .14), border: ring ? Border.all(color: AppColors.amber, width: 1.6) : null),
                                   child: Icon(icon, size: context.px(13), color: color),
                                 ),
                                 SizedBox(width: context.px(9)),
@@ -195,8 +179,9 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                               AppColors.amber,
                               overdue.length == 1 ? 'Tienes 1 actividad atrasada' : 'Tienes ${overdue.length} actividades atrasadas',
                               'Resolver ›',
+                              ring: true,
                               key: const ValueKey('todo-overdue'),
-                              onTap: () => onOpenTask(overdue.first.id!),
+                              onTap: () => resolveOverdueList(context),
                             ),
                           for (final t in unmarked)
                             row(
@@ -204,6 +189,7 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                               AppColors.leaf,
                               '${t.title} sigue sin marcar',
                               'Hoy ${TimeFormat.clock(t.scheduledStart!)} · ¿La hiciste? ›',
+                              ring: true,
                               key: ValueKey('todo-unmarked-${t.id}'),
                               onTap: () => onOpenTask(t.id!),
                             ),
@@ -260,8 +246,8 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                               },
                             ),
                         ];
-                        return ListView(
-                          padding: EdgeInsets.fromLTRB(context.px(12), 0, context.px(12), context.px(16)),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (!service.supported) const _Hint(text: 'En este dispositivo no se entregan avisos del sistema; el historial sí se guarda.'),
                             head('Por hacer', key: const ValueKey('notifications-read'), onRead: arrived.any((r) => !r.read) ? () => service.markRead([for (final r in arrived) r.key]) : null),
@@ -275,10 +261,7 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
                         );
                       },
                     ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 

@@ -55,11 +55,7 @@ import '../s09_progreso/racha.dart';
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
-  static const destinations = [
-    NavDestination(label: 'Agenda', icon: Icons.calendar_today_rounded),
-    NavDestination(label: 'Moody', icon: Icons.eco_rounded, isBrand: true),
-    NavDestination(label: 'Progreso', icon: Icons.insights_rounded),
-  ];
+  static const destinations = navDestinations;
   static const sectionTitles = ['Agenda', 'MoodyDo', 'Progreso'];
 
   /// Alto de la franja de luz de cada sección.
@@ -106,6 +102,7 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     _taps = NotificationTaps.stream.listen(_openTaskById);
+    sectionRequest.addListener(_onSectionRequest);
     _barActive.addListener(() {
       if (!_barActive.value) _agendaWriting.value = false;
     });
@@ -116,7 +113,6 @@ class _ShellScreenState extends State<ShellScreen> {
   void _openTaskById(String id) {
     if (!mounted) return;
     final controller = context.read<AppController>();
-    if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) _scaffoldKey.currentState!.closeEndDrawer();
     final task = controller.taskById(id);
     if (task == null) {
       AppFlows.showResult(context, const ActionResult.error('Esa actividad ya no existe.'));
@@ -126,7 +122,6 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   void _openAchievements() {
-    if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) _scaffoldKey.currentState!.closeEndDrawer();
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Racha y logros')), body: const StreakScreen())),
     );
@@ -135,7 +130,7 @@ class _ShellScreenState extends State<ShellScreen> {
   void _openNotifications(AppController controller) {
     dismissKeyboard();
     controller.notifications?.refreshReached();
-    _scaffoldKey.currentState?.openEndDrawer();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationsPage(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements)));
   }
 
   /// Al entrar: ofrecer migrar los datos del invitado (si acaba de iniciar
@@ -264,6 +259,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   void dispose() {
+    sectionRequest.removeListener(_onSectionRequest);
     _barActive.dispose();
     _agendaWriting.dispose();
     _homeTone.dispose();
@@ -274,6 +270,13 @@ class _ShellScreenState extends State<ShellScreen> {
     _selected.dispose();
     _creatingAt.dispose();
     super.dispose();
+  }
+
+  void _onSectionRequest() {
+    final index = sectionRequest.value;
+    if (index == null || !mounted) return;
+    sectionRequest.value = null;
+    _goTo(index);
   }
 
   void _goTo(int index) {
@@ -450,7 +453,6 @@ class _ShellScreenState extends State<ShellScreen> {
             key: _scaffoldKey,
             backgroundColor: context.moody.background,
             resizeToAvoidBottomInset: false,
-            endDrawer: NotificationsDrawer(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements),
             body: ListenableBuilder(
               listenable: Listenable.merge([_barActive, _homeTone, _barKind]),
               builder: (context, child) {
@@ -463,7 +465,7 @@ class _ShellScreenState extends State<ShellScreen> {
                       : index == 0 && !context.moody.isDark
                       ? (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height
                       : ShellScreen.bands[index],
-                  hold: index == 0 ? .24 : .35,
+                  hold: index == 0 ? .24 : .45,
                   // En oscuro, la luz de la Agenda se carga hacia el título.
                   glowX: index == 0 ? .28 : .5,
                   glowWide: index == 0 ? 2 : 1,

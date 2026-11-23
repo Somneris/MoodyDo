@@ -5,9 +5,11 @@
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/todo el día, services/haptics.dart,
-//   services/time_format.dart
+//   services/time_format.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../state/app_controller.dart';
+import 'package:provider/provider.dart';
 
 import '../../services/haptics.dart';
 
@@ -412,6 +414,17 @@ class _FieldCirclesState extends State<FieldCircles> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _options(context, _open!),
+                        // RE6: solo si la persona lo pidió en Progreso.
+                        if (_open == _Circle.duration && context.read<AppController?>()?.durationReminderFor(category) != null)
+                          Padding(
+                            padding: EdgeInsets.only(top: context.px(4)),
+                            child: Text(
+                              '$category suele tomarte un ${context.read<AppController?>()!.durationReminderFor(category)} % más.',
+                              key: const ValueKey('duration-reminder'),
+                              textAlign: TextAlign.center,
+                              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5)),
+                            ),
+                          ),
                         Center(
                           child: TextButton(
                             key: const ValueKey('options-done'),

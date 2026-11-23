@@ -5,9 +5,11 @@
 //   pantallas/s00_lenguaje_visual/anillo_energia.dart,
 //   pantallas/s00_lenguaje_visual/encabezado.dart,
 //   pantallas/s00_lenguaje_visual/marco.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s02_escribir/variables.dart,
 //   pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s06_marcar/preguntas.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s06_marcar/atrasadas.dart, pantallas/s06_marcar/preguntas.dart,
+//   pantallas/s07_agenda/agenda.dart, pantallas/s08_listas/categoria.dart,
+//   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
 //   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/modulos.dart,
 //   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
@@ -266,6 +268,9 @@ class AppController extends ChangeNotifier {
     final on = _settings.markReminderOn;
     bool next = on;
     if (!on) {
+      // Si la persona lo apagó, descansa 14 días.
+      final off = DateTime.tryParse(_settings.markReminderOffOn ?? '');
+      if (off != null && now.difference(off).inDays < 14) return;
       final (_, forgotten, total) = markStats(14);
       next = total >= 10 && forgotten / total >= .30;
     } else {
@@ -278,6 +283,22 @@ class AppController extends ChangeNotifier {
   }
 
   bool get markReminderOn => _settings.markReminderOn;
+
+  /// RE5: la persona apaga el recordatorio para marcar.
+  Future<void> turnOffMarkReminder() async {
+    _settings = _settings.copyWith(markReminderOn: false, markReminderOffOn: now.toIso8601String());
+    await _saveSettingsQuietly();
+    notifyListeners();
+  }
+
+  /// RE6: recordar, al poner la duración, que esa categoría suele tardar más.
+  Future<void> remindDuration(String category, int percent) async {
+    _settings = _settings.copyWith(durationReminders: {..._settings.durationReminders, category: percent});
+    await _saveSettingsQuietly();
+    notifyListeners();
+  }
+
+  int? durationReminderFor(String? category) => category == null ? null : _settings.durationReminders[category];
 
   /// Lo primero que conviene mejorar según «Lo que encontré», para la idea de
   /// la semana; `null` si todo va bien o aún no hay datos.

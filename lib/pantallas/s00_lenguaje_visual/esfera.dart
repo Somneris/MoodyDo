@@ -3,9 +3,9 @@
 // Usado por: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
-//   pantallas/s06_marcar/preguntas.dart, pantallas/s09_progreso/modulos.dart,
-//   pantallas/s10_cuenta/bienvenida.dart,
+//   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/atrasadas.dart,
+//   pantallas/s06_marcar/energia.dart, pantallas/s06_marcar/preguntas.dart,
+//   pantallas/s09_progreso/modulos.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/tutorial.dart
 // Depende de: pantallas/s00_lenguaje_visual/movimiento.dart

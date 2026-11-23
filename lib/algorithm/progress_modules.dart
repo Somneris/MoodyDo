@@ -27,9 +27,12 @@ class ModulePair {
 
 /// Una página «Ver qué hacer» (RE1–RE6): el título, el dato y las salidas.
 class ModuleAdvice {
-  const ModuleAdvice({required this.code, required this.title, required this.text, required this.actions});
+  const ModuleAdvice({required this.code, required this.topic, required this.title, required this.text, required this.actions});
 
   final String code;
+
+  /// De qué trata, en pequeño sobre el título.
+  final String topic;
   final String title;
   final String text;
 
@@ -103,6 +106,23 @@ class ProgressModules {
     return (resolved >= minResolved && days >= minDays, resolved, days);
   }
 
+  /// Los cruces de los próximos 7 días: de cada par, la que se puede mover.
+  static List<Task> crossings(List<Task> tasks, DateTime now) {
+    final next = [
+      for (final t in tasks)
+        if (t.isActive && !t.isNote && !t.allDay && t.hasKnownDuration && (t.scheduledStart?.isAfter(now) ?? false) && t.scheduledStart!.isBefore(now.add(const Duration(days: 7)))) t,
+    ]..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
+    final movable = <Task>[];
+    for (var i = 0; i < next.length; i++) {
+      for (var j = i + 1; j < next.length; j++) {
+        if (!next[j].scheduledStart!.isBefore(next[i].scheduledEnd!)) break;
+        final move = next[j].isFixed ? next[i] : next[j];
+        if (!move.isFixed && !movable.contains(move)) movable.add(move);
+      }
+    }
+    return movable;
+  }
+
   List<ProgressModule> compute({
     required List<Task> tasks,
     required UserProfile profile,
@@ -126,11 +146,12 @@ class ProgressModules {
       final mineOk = mineDone / mine.length >= goodRate;
       final moodyOk = moodyDone / moody.length >= goodRate;
       final pair = ModulePair('Los que eliges tú', _of(mineDone, mine.length), 'Los que te recomiendo', _of(moodyDone, moody.length), leftGood: mineOk, rightGood: moodyOk);
-      const advice = ModuleAdvice(
+      final advice = ModuleAdvice(
         code: 'RE1',
+        topic: 'Elección de horarios',
         title: 'Prueba mis horarios esta semana',
-        text: 'Comparo lo que cumples en los horarios que eliges tú con los que te recomiendo.',
-        actions: [('plan-pending', 'Planificar lo pendiente con Moody'), ('see-missed', 'Ver dónde fallaron'), ('ok', 'Entendido')],
+        text: 'Lo que te recomiendo se cumple ${_of(moodyDone, moody.length)} veces; lo que eliges tú, ${_of(mineDone, mine.length)}.',
+        actions: const [('plan-pending', 'Planificar lo pendiente con Moody'), ('see-missed', 'Ver dónde fallaron'), ('ok', 'Entendido')],
       );
       modules.add(switch ((mineOk, moodyOk)) {
         (true, true) => ProgressModule(code: 'PM1a', good: true, kicker: 'Va bien', title: 'Elección de horarios', tip: 'Cumples igual de bien tus horarios y los míos. ¡Sigue así!', pair: pair),
@@ -202,6 +223,7 @@ class ProgressModules {
             actionLabel: 'Ver qué hacer',
             advice: ModuleAdvice(
               code: 'RE2',
+        topic: 'Tus prioridades',
               title: 'Te falta tiempo para $first',
               text: 'Es tu prioridad n.º 1 y fue la ${place < 0 ? 'última' : '${place + 1}.ª'}.',
               actions: [('plan-category:$first', 'Planificar algo de $first'), ('change-priorities', 'Cambiar mis prioridades'), ('ok', 'Entendido')],
@@ -236,9 +258,10 @@ class ProgressModules {
           actionLabel: 'Ver qué hacer',
           advice: ModuleAdvice(
             code: 'RE3',
+        topic: 'Lo que más se mueve',
             title: '${top.key} se mueve mucho',
             text: 'Reprogramaste ${_of(top.value, total)}${late > 0 ? '; $late estaban después de las 20:00' : ''}.',
-            actions: const [('plan-pending', 'Mover las de esta semana a tu franja'), ('ok', 'Entendido')],
+            actions: [('move-category:${top.key}', 'Mover las de esta semana a tu franja'), if (late > 0) const ('change-periods', 'Planificar menos en la noche'), const ('ok', 'Entendido')],
           ),
         ));
       }
@@ -258,6 +281,7 @@ class ProgressModules {
       final tDone = together.where((t) => t.isCompleted).length;
       final aDone = apart.where((t) => t.isCompleted).length;
       final costs = tDone / together.length < aDone / apart.length - .2;
+      final crossed = crossings(tasks, now);
       final pair = ModulePair('Cuando las juntaste', _of(tDone, together.length), 'Cuando no', _of(aDone, apart.length), leftGood: !costs);
       modules.add(costs
           ? ProgressModule(
@@ -270,7 +294,13 @@ class ProgressModules {
               isNew: true,
               action: ModuleAction.seeWhatToDo,
               actionLabel: 'Ver qué hacer',
-              advice: const ModuleAdvice(code: 'RE4', title: 'Mejor sepáralas', text: 'Cuando juntas actividades, cumples menos.', actions: [('plan-pending', 'Separar los cruces'), ('ok', 'Dejarlos así')]),
+              advice: ModuleAdvice(
+                code: 'RE4',
+                topic: 'Varias cosas a la vez',
+                title: 'Mejor sepáralas',
+                text: crossed.isEmpty ? 'Cuando juntas actividades, cumples menos. Ahora no tienes cruces próximos.' : 'Tienes ${crossed.length} ${crossed.length == 1 ? 'cruce' : 'cruces'} en los próximos 7 días.',
+                actions: crossed.isEmpty ? const [('ok', 'Entendido')] : const [('separate', 'Separar los cruces'), ('keep', 'Dejarlos así'), ('ok', 'Entendido')],
+              ),
             )
           : ProgressModule(code: 'PM5b', good: true, kicker: 'Va bien', title: 'Varias cosas a la vez', tip: 'Juntar cosas no te afecta.', pair: pair));
     }
@@ -296,12 +326,21 @@ class ProgressModules {
               tip: markReminderOn ? 'Te activé un recordatorio para marcar, por un tiempo.' : 'Márcalas al terminar para que aprenda bien.',
               action: ModuleAction.seeWhatToDo,
               actionLabel: 'Ver qué hacer',
-              advice: const ModuleAdvice(
-                code: 'RE5',
-                title: 'Te activé un recordatorio para marcar',
-                text: 'Te aviso 10 min después de que termine cada actividad que no hayas marcado. Se apaga solo cuando vuelves a marcar a tiempo.',
-                actions: [('ok', 'Entendido')],
-              ),
+              advice: markReminderOn
+                  ? const ModuleAdvice(
+                      code: 'RE5',
+                      topic: 'Marcar a tiempo',
+                      title: 'Te activé un recordatorio para marcar',
+                      text: 'Te aviso 10 min después de que termine cada actividad que no hayas marcado. Se apaga solo cuando vuelves a marcar a tiempo.',
+                      actions: [('ok-main', 'Entendido'), ('reminder-off', 'Apagarlo')],
+                    )
+                  : const ModuleAdvice(
+                      code: 'RE5',
+                      topic: 'Marcar a tiempo',
+                      title: 'Márcalas al terminar',
+                      text: 'Así tus caritas y tiempos son reales y te aconsejo mejor. Si sigues olvidando, te activo un recordatorio por un tiempo.',
+                      actions: [('ok-main', 'Entendido')],
+                    ),
             ));
     }
 
@@ -330,9 +369,10 @@ class ProgressModules {
         actionLabel: 'Ver qué hacer',
         advice: ModuleAdvice(
           code: 'RE6',
+        topic: 'Tus duraciones',
           title: '${entry.key} te toma un $pct % ${ratio > 0 ? 'más' : 'menos'} de lo que planeas',
           text: 'Pasó en ${entry.value.length} tareas con tiempo real. Es normal: casi todos subestimamos el tiempo.',
-          actions: const [('ok', 'Entendido')],
+          actions: [if (ratio > 0) ('remind-duration:${entry.key}:$pct', 'Recordármelo al poner la duración'), const ('ok', 'Entendido')],
         ),
       ));
       break;
