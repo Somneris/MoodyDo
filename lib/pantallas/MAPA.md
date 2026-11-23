@@ -58,7 +58,7 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 
 | Código | Archivo |
 | --- | --- |
-| P1, P3 | `flujos.dart` |
+| P1, P3 | `flujos.dart` (regla de P3: `algorithm/pillar_rules.dart`) |
 | P2 | `s03_planificar/conversacion.dart` |
 
 ## 6 · Marcar, sin marcar y atrasadas — `s06_marcar/`
@@ -66,7 +66,8 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | Código | Archivo |
 | --- | --- |
 | AG6, AG6b, MK2 | `completar.dart` |
-| MK1, AT2, EN1, EN2 | `preguntas.dart` |
+| MK1, AT2 | `preguntas.dart` |
+| EN1, EN2 | `energia.dart` (regla: `algorithm/pillar_rules.dart`) |
 
 ## 7 · Agenda — `s07_agenda/`
 
@@ -82,7 +83,8 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | Código | Archivo |
 | --- | --- |
 | LIS1 | `listas.dart` |
-| LIS2, LIS2b | `categoria.dart` |
+| LIS2, LIS2b | `categoria_lista.dart` (lo que Moody sabe: `categoria.dart`) |
+| Piezas de las listas | `piezas.dart` |
 | LIS3 | `notas.dart` |
 | LIS4 | `lista_rapida.dart` |
 
@@ -91,6 +93,7 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | Código | Archivo |
 | --- | --- |
 | PR1–PR7 | `progreso.dart` y `partes.dart` |
+| PM1–PM9, RE1–RE6, PR3 | `modulos.dart` (cálculo: `algorithm/progress_modules.dart`) |
 | PI1–PI3 | `indicadores.dart` y `racha.dart` |
 
 ## 10 · Cuenta y ajustes — `s10_cuenta/`
@@ -98,12 +101,16 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | Código | Archivo |
 | --- | --- |
 | C&A1, C&A6, C&A7 | `cuenta.dart` |
+| C&A2–C&A4 (preferencias) | `preferencias.dart` |
+| C&A5 | `notificaciones.dart` |
 | C&A2, C&A2b | `categorias.dart` |
 | C&A3 y franjas | `editores.dart` |
 | C&A4 | `rutinas.dart` |
-| C&A8, C&A8b | `como_funciona.dart` |
+| C&A8, C&A8b | `como_funciona_moody.dart` (el recorrido animado: `como_funciona.dart`) |
 | C&A9 | `tutorial.dart` |
-| Entrada: bienvenida, configuración inicial y decidir qué mostrar | `bienvenida.dart`, `configuracion_inicial.dart`, `entrada.dart` |
+| 13 · E0–E3b (bienvenida y cuenta) | `bienvenida.dart` |
+| 13 · Q1–Q5 (configuración inicial) | `configuracion_inicial.dart` |
+| Decidir qué mostrar al abrir | `entrada.dart` |
 
 ## 11 · Notificaciones — `s11_notificaciones/`
 

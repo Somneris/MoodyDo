@@ -368,39 +368,47 @@ La pendiente se calcula para que, con el modo Focus incluido, llegue justo a 5 %
 
 **Colores sin alarmas.** Azul con la energía llena, verde hacia el 65 %, café anaranjado hacia el 35 % y rojo solo cerca del 15 %.
 
-### 3.8 Actividades atrasadas
+### 3.8 Marcar, sin marcar y atrasadas
 
-**Cambio de esta ronda.** Una actividad pasa a estar atrasada **desde el día siguiente** al que estaba programada.
+La idea es que la persona marque al terminar, para que la carita y el tiempo sean reales. Por eso una actividad pasa por tres momentos:
 
-- **Antes** había un «tiempo de espera» configurable (1 o 2 horas) y un «margen entre actividades». Se quitaron porque obligaban a configurar algo difícil de entender.
-- **Ahora** la regla se explica en una frase: lo de hoy se puede completar hasta medianoche.
+| Momento | Con hora y eventos | Sin hora | Qué pide al marcar |
+| --- | --- | --- | --- |
+| A tiempo | Hasta 1 h después de que termina | Todo su día | La carita y el tiempo (y, sin hora, a qué hora la hizo) |
+| Sin marcar | Desde 1 h después del fin hasta la medianoche | — | «¿La hiciste?». Si sí: la carita, el tiempo y la hora aproximada |
+| Atrasada | Desde las 00:00 del día siguiente | Desde las 00:00 del día siguiente | «¿La hiciste?»: sí, no (reagendarla) o ya no la necesito |
 
-**Qué ocurre:**
+- **Marcada tarde:** cuenta como cumplida y resta energía, pero se lleva aparte para el módulo «Marcar a tiempo».
+- **Primero pregunta:** solo si se elige reagendar, Moody recomienda cuándo, desde hoy hasta 7 días.
+- **Recordatorio temporal para marcar:**
+  - Se activa solo si en 14 días se olvidó marcar el 30 % o más de las actividades con hora (con al menos 10).
+  - Avisa 10 minutos después de que termine cada actividad sin marcar.
+  - Se apaga solo cuando se marca a tiempo el 85 % o más durante 7 días.
+  - Se ve en Notificaciones con la etiqueta «Temporal».
+- **«No asistí» a un evento:**
+  - «Se canceló» no cuenta en nada.
+  - «No pude ir» y «Lo olvidé» cuentan como no realizados.
+  - Si se olvidan 2 eventos en 14 días y no hay avisos antes, Moody ofrece uno 30 minutos antes.
 
-- A las 9:00 del día siguiente llega una notificación con las pendientes. Se programa por adelantado, así que llega aunque la app esté cerrada.
-- Al abrir una atrasada, MoodyDo pregunta «¿Llegaste a realizarla?»:
+### 3.9 Lo que encontré: los módulos de Progreso
 
-| Respuesta | Resultado |
-| --- | --- |
-| Sí, olvidé marcarla | Completada |
-| No, quiero reagendarla | Se abre la planificación. **Nada cambia hasta elegir un horario nuevo**: entonces queda como no realizada y reagendada. Si se cierra sin elegir, vuelve la pregunta y la tarea queda igual |
-| Ya no la necesito | Cancelada; no cuenta como incumplida |
+**Cuándo habla.** Solo con datos suficientes: 7 días de uso y 10 actividades resueltas. Antes dice cuánto falta.
 
-**Reprogramar** es cambiarla antes de que se atrase. **Reagendar** es cambiarla después. Se cuentan por separado. La pantalla «Reprogramadas» muestra el horario original frente al nuevo.
+**Cómo es cada módulo.** Tiene una versión «va bien», que felicita, y una «se puede mejorar», que lleva a «Ver qué hacer». Siempre muestra sus cifras.
 
-### 3.9 Recomendaciones del Perfil
+| Módulo | Qué compara | Cuándo pide mejorar |
+| --- | --- | --- |
+| Elección de horarios | Lo que se cumple en las horas que elige la persona frente a las que recomienda Moody | Si uno de los dos baja del 70 % |
+| Franjas productivas | Dónde completa de verdad frente a las franjas declaradas | Si la franja donde más completa no es una de las suyas |
+| Prioridades | El orden de las categorías (la persona lo arma arrastrando) frente al tiempo real que le dedicó a cada una | Si su prioridad n.º 1 no fue la primera en tiempo |
+| Lo que se mueve | Cuántas actividades se reprogramaron | Si son el 20 % o más |
+| Varias a la vez | Lo que cumple cuando junta actividades frente a cuando no | Si al juntarlas cumple 20 puntos menos |
+| Sueño | Cuántas veces planificó en sus horas de sueño | 3 o más en 14 días (también aparece un aviso en el reposo) |
+| Marcar a tiempo | A tiempo frente a olvidadas o marcadas tarde | Si no llega al 85 % |
+| Duraciones | Lo que tarda frente a lo que planea, por categoría | Con 5 o más tiempos reales y 20 % o más de diferencia |
+| Tu registro | Como se planificó, reprogramadas, no realizadas y canceladas | Nunca: es un resumen |
 
-**Qué hace.** Compara lo que la persona declaró con lo que realmente hizo. Solo habla cuando hay datos suficientes y siempre muestra de dónde salen.
-
-| Si observa | Recomienda |
-| --- | --- |
-| Una categoría recibe 10 puntos más o menos de lo deseado esta semana | «Esta semana dedicaste un 10 % más a estudio de lo previsto». |
-| Una categoría ocupa el 60 % o más del tiempo | Revisar el equilibrio. |
-| Termina sus actividades fuera de las franjas que declaró | Revisar sus franjas productivas. |
-| Agenda 3 o más veces en sueño o en rutinas | Revisar el horario de sueño o la rutina. |
-| Sus estimaciones fallan de forma constante | Ajustar la duración que suele poner. |
-
-Describe sin juzgar ni afirmar causas, y **nunca cambia el perfil sola**.
+**Prioridades por orden.** Las prioridades ya no son porcentajes, sino un orden (1.º, 2.º, 3.º…). La nota de 0 a 10 no las usaba, así que el algoritmo de ubicación no cambia.
 
 ### 3.10 Limpieza de datos antiguos (retención)
 
@@ -434,6 +442,24 @@ Los días activos se archivan para que la racha no se pierda.
 Cada logro guarda **el día en que se desbloqueó**. Se celebra en el Home y queda en el historial de notificaciones.
 
 ---
+
+### 3.12 Reglas que usan la misma nota por pilares
+
+Todas las decisiones comparan lugares con la nota de 0 a 10. Solo cambia qué se compara:
+
+- **Mejor hora (aviso AV4).** Para una tarea que la persona ubicó a mano, se busca un lugar ese mismo día que sea al menos 1 punto mejor. Nunca para eventos ni para lo fijo.
+- **El espacio que queda libre al reprogramar (P3).**
+  - Se califican, en ese espacio, las tareas que caben: las que no tienen hora y las que están más tarde en los próximos 7 días.
+  - Solo se proponen las que ganan, o quedan igual, al adelantarse.
+  - Si una es al menos 1 punto mejor, se recomienda. Si quedan a menos de 1 punto, dice «cualquiera de estas» y, si caben dos juntas, ofrece las dos.
+- **Poca energía (EN1).** Para cada actividad de hoy:
+  - Se hace hoy si vence hoy o mañana, o si es alta y no hay un lugar mejor antes de su límite.
+  - Se propone moverla si hay un lugar al menos 1 punto mejor en los próximos 3 días.
+  - La razón dice la regla y las notas, nunca el título. Nada se mueve sin confirmar.
+- **Notificaciones.**
+  - Cada actividad avisa a su hora. Si la persona quiere, avisa también hasta 2 veces antes; por defecto, «Ninguno».
+  - Las tareas del día sin hora avisan a la hora de despertar. Si son más de 3, llegan en una sola notificación.
+  - Los domingos a las 19:00 llega una idea de la semana, sacada de lo que conviene mejorar.
 
 ## 4. Un caso completo: «Estudiar mañana a las 9»
 

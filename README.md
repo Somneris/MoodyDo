@@ -62,6 +62,98 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: todo el artifact en la app (22-nov-2026)
+
+**Qué se hizo.** Se pasó a la app todo lo que faltaba del artifact, en el orden pedido:
+
+1. el algoritmo;
+2. Agenda y Listas;
+3. Cuenta y ajustes;
+4. Progreso;
+5. Notificaciones.
+
+Además, se diseñó la entrada (bienvenida, cuenta, configuración inicial y tutorial), primero en el artifact (sección 13) y luego en el código. La suite completa queda en verde (430 pruebas).
+
+### 1 · Algoritmo
+
+- **Todo usa la nota por pilares** (`algorithm/pillar_rules.dart`):
+  - el espacio que queda libre al reprogramar (P3, P3b);
+  - poca energía (EN1, EN2);
+  - la mejor hora (AV4).
+
+  El algoritmo anterior ya no decide nada de esto.
+- **Marcar a tiempo:**
+  - **marcada tarde:** cuando se marca más de 1 h después del fin, o al día siguiente si no tenía hora;
+  - **recordatorio temporal:** se activa con 30 % o más de olvidos en 14 días y se apaga con 85 % a tiempo en 7.
+- **Avisos antes:** hasta 2, en «Ninguno» por defecto. Si se olvidan 2 eventos en 14 días, Moody ofrece uno 30 min antes.
+- **Sueño (AV6):** con 3 o más planificaciones en horas de sueño en 14 días, el reposo pregunta si cambiaron las horas de dormir.
+- **Prioridades:** son un orden que se arrastra, no porcentajes.
+- El detalle está en `docs/ALGORITMO.md` §3.8, §3.9 y §3.12.
+
+### 2 · Agenda y Listas (`s08_listas/`)
+
+- **Notas (LIS3)** reúne todo lo que no tiene fecha (notas, y tareas o eventos sin día), con su tipo y su categoría. Si hoy queda tiempo libre, propone planificar una.
+- **Cada categoría (LIS2)** es una lista con la luz de su color, filtros (Pendientes, Completadas, Todas) y grupos (Atrasadas, Próximas, Notas). Abajo enlaza a lo que Moody sabe de ella.
+- **Listas rápidas y vacías (LIS4):** usan la página del artifact. ‹ y el título quedan fijos arriba.
+
+### 3 · Cuenta y ajustes (`s10_cuenta/`)
+
+- **Categorías y prioridades (C&A2, C&A2b):** se ordenan arrastrando. Una hoja permite crear o editar el nombre, el icono y el color, o quitar una categoría (mínimo 3).
+- **Sueño (C&A3):** los márgenes grandes y centrados. Si viene del aviso, dice lo que Moody notó.
+- **Notificaciones (C&A5):**
+  - el recordatorio para marcar, con «Temporal»;
+  - el 1.º y el 2.º aviso antes;
+  - los avisos importantes y las ideas de Moody.
+- **¿Cómo funciona Moody? (C&A8, C&A8b):** una sección por cada parte de la app, con su regla resaltada. «¿Cómo decido?» lleva a la sección de su paso, y el recorrido animado sigue en «Verlo paso a paso».
+
+### Entrada y primeros pasos (sección 13 del artifact)
+
+- **Bienvenida (E0):** la esfera, «Hola, soy Moody» y tres salidas: crear cuenta, ya tengo cuenta y probar sin cuenta.
+- **Crear cuenta, iniciar sesión y restablecer la contraseña (E1–E3b):** son pantallas completas, ya no ventanas.
+  - Cada error se dice junto a su campo, en palabras y con su salida. Por ejemplo: «Ese correo ya tiene una cuenta · Iniciar sesión con él».
+  - Las reglas de la contraseña (8 caracteres o más, una letra y un número) se marcan mientras se escribe, y se puede ver la contraseña.
+  - Los errores que no son de un campo (sin conexión, demasiados intentos, credenciales incorrectas) van en un aviso arriba del botón, con qué hacer.
+  - La contraseña nunca se guarda: va directo a Firebase.
+- **Configuración inicial (Q1–Q5):** Moody pregunta una cosa por pantalla, con «1 de 5»:
+  - el nombre;
+  - las prioridades por orden;
+  - el sueño;
+  - las franjas;
+  - las rutinas.
+- **Tutorial (C&A9):** cinco pasos con la esfera explicando cada parte. Se puede saltar.
+
+### 4 · Progreso (`s09_progreso/`, `algorithm/progress_modules.dart`)
+
+- **«Lo que encontré»** muestra los módulos PM1–PM9, calculados con datos reales:
+  - horarios tuyos frente a los de Moody;
+  - franjas;
+  - prioridades;
+  - lo que se mueve;
+  - varias a la vez;
+  - sueño;
+  - marcar a tiempo;
+  - duraciones;
+  - el registro.
+
+  Cada uno felicita o lleva a «Ver qué hacer» (RE1–RE6), que son sesiones moradas con la acción sugerida.
+- **Sin datos (PR3):** con menos de 7 días o 10 actividades resueltas, dice cuánto falta, con barras.
+- **Indicadores (PI1–PI3):** cada página tiene la luz de su color. La de calidad dice cómo se calcula («11 de 14 = 79 %») y los niveles.
+- **Franjas (PR4):** al cambiarlas, se resalta la que sugieren los datos.
+
+### 5 · Notificaciones
+
+- **Panel (N1):** dos secciones, cada una con «Marcar como leídas».
+  - **Por hacer:** lo atrasado, lo que sigue sin marcar, lo próximo y los avisos que llegaron. Se limpia sola.
+  - **Ideas de Moody:** los hallazgos y los logros.
+- **Tareas sin hora (N2, N3):** avisan a la hora de despertar. Si en un día hay más de 3, llegan en una sola notificación: «Tienes N tareas para hoy».
+- **Idea de la semana:** los domingos a las 19:00. Se apaga con «Ideas de Moody».
+
+### Por confirmar en el teléfono
+
+- Las notificaciones con la app cerrada (el arreglo del icono es del reporte anterior).
+- La hora de despertar de las tareas sin hora.
+- Arrastrar para ordenar las categorías.
+
 ## Reporte: el código ordenado como el artifact y las proporciones del artifact (22-nov-2026)
 
 **Qué se hizo.** El código de la interfaz se reorganizó por las secciones del artifact (`docs/propuesta_rediseno.html`) y cada pantalla se rehízo con sus proporciones, en el orden del artifact. La suite completa queda en verde (412 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño (`SHOTS_SMALL=1`).
@@ -172,7 +264,7 @@ Se apagan en Cuenta y ajustes › Sonidos.
 - El minicalendario de la conversación.
 - Otras piezas que ya no se usaban.
 
-### Lo que falta del artifact
+### Lo que faltaba del artifact (hecho en el reporte siguiente)
 
 - **Agenda y listas:**
   - la semana y el mes al detalle;
