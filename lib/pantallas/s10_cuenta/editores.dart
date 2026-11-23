@@ -193,9 +193,12 @@ class SleepTimesEditor extends StatelessWidget {
 
 /// Franjas de mayor rendimiento con su horario; hasta [UserProfile.maxProductivePeriods].
 class PeriodPicker extends StatelessWidget {
-  const PeriodPicker({super.key, required this.selected, required this.onChanged});
+  const PeriodPicker({super.key, required this.selected, required this.onChanged, this.suggested});
 
   final Set<ProductivePeriod> selected;
+
+  /// PR4: la franja donde de verdad completas, resaltada.
+  final ProductivePeriod? suggested;
   final ValueChanged<Set<ProductivePeriod>> onChanged;
 
   @override
@@ -236,7 +239,19 @@ class PeriodPicker extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(period.label, style: AppText.body.copyWith(color: moody.textPrimary)),
+                            Row(
+                              children: [
+                                Flexible(child: Text(period.label, style: AppText.body.copyWith(color: moody.textPrimary))),
+                                if (period == suggested)
+                                  Container(
+                                    key: const ValueKey('period-suggested'),
+                                    margin: const EdgeInsets.only(left: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    decoration: BoxDecoration(color: AppColors.leaf, borderRadius: BorderRadius.circular(99)),
+                                    child: Text('Sugerida', style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5)),
+                                  ),
+                              ],
+                            ),
                             Text(periodHours(period), style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
                           ],
                         ),

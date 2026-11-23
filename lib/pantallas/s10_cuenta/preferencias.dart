@@ -222,10 +222,20 @@ class _PeriodsEditorState extends State<_PeriodsEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = context.read<AppController>().profile;
+    final controller = context.read<AppController>();
+    final profile = controller.profile;
+    // PR4: dónde completas de verdad (con al menos 5 completadas).
+    final counts = <ProductivePeriod, int>{};
+    for (final t in controller.tasks.where((t) => t.isCompleted && t.completedAt != null)) {
+      counts.update(ProductivePeriod.ofHour(t.completedAt!.hour), (v) => v + 1, ifAbsent: () => 1);
+    }
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    final top = total < 5 ? null : counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
     return _EditorPage(
-      title: 'Momentos de rendimiento',
-      why: 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.',
+      title: 'Franjas productivas',
+      why: top == null || profile.productivePeriods.contains(top.key)
+          ? 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.'
+          : 'Completas ${top.value} de $total ${top.key.label.toLowerCase()}. Te sugiero esa franja; tú eliges y guardas.',
       onSave: () async {
         final sleep = profile.sleepWindow;
         if (sleep != null) {
@@ -234,7 +244,7 @@ class _PeriodsEditorState extends State<_PeriodsEditor> {
         }
         await _save(context, profile.copyWith(productivePeriods: _draft));
       },
-      child: PeriodPicker(selected: _draft, onChanged: (next) => setState(() => _draft = next)),
+      child: PeriodPicker(selected: _draft, suggested: top?.key, onChanged: (next) => setState(() => _draft = next)),
     );
   }
 }
