@@ -62,6 +62,84 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+### Probarla en un iPhone (Netlify, gratis)
+
+1. Compila la web: `flutter build web --release`. Queda en `build/web`.
+2. Entra a <https://app.netlify.com/drop> con tu cuenta de Netlify (es gratis) y arrastra la carpeta `build/web` completa.
+3. Netlify te da un enlace `https://….netlify.app`. Ábrelo en Safari del iPhone y toca Compartir › «Agregar a inicio»: queda con el icono de MoodyDo y se abre a pantalla completa.
+4. Para actualizarla, vuelve a compilar y arrastra la carpeta otra vez en «Deploys» del mismo sitio (así se conserva el enlace).
+
+En la web todo funciona igual (cuenta, sincronización, Agenda, Progreso), salvo los avisos del sistema: en la web la app no los programa (solo en Android). El historial de Notificaciones sí se guarda, pero el teléfono no avisa. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
+
+## Reporte: rutinas, semana y mes, el repaso del artifact y eliminar la cuenta (23-nov-2026)
+
+**Qué se hizo.**
+
+- Se rediseñó lo que había quedado pendiente: las rutinas y la Agenda en semana y mes.
+- Se repasó el artifact sección por sección contra la app, comparando capturas, y se corrigió lo que no coincidía.
+- Se agregó «Eliminar cuenta».
+- Se preparó la versión web para probarla en un iPhone con Netlify.
+
+La suite queda en verde (435 pruebas).
+
+### Agenda (`s07_agenda/`)
+
+- **Mes (AG1):**
+  - celdas de 104 px del artifact, escaladas; cada semana crece si un día tiene más actividades;
+  - cada actividad lleva la hora corta arriba («8:00») y el título en hasta 4 líneas;
+  - azul los eventos, verde las tareas y ámbar lo atrasado; lo hecho queda tenue y tachado;
+  - hoy en verde y sin rutinas.
+- **Semana (AG2):** cada actividad en una línea con la raya de su color. Hoy va en una tarjeta blanca y flotante; los días pasados, tenues; los días vacíos dicen «Libre».
+- **El «+» (AG2–AG5):** en la Agenda la barra ya no se ve. El «+» de la semana y del día la abre, y tocar un espacio del día la abre con esa hora. Al terminar, se esconde. En el mes se toca un día.
+
+### Rutinas (C&A4) y preferencias
+
+- Un grupo blanco con una fila por rutina: el icono según el nombre (🍽 Almuerzo, 🚌 Transporte…), el nombre, «L–V 12–13» y ›. Abajo, «Agregar rutina».
+- Categorías, Sueño, Franjas y Rutinas usan el encabezado del artifact: ‹ y el título grande sobre la luz azul.
+
+### Eliminar la cuenta (C&A10, `s10_cuenta/eliminar_cuenta.dart`)
+
+- Está al final de Cuenta y ajustes, aparte y en rojo.
+- Antes de borrar, dice con tus cifras todo lo que se pierde:
+  - las actividades;
+  - el progreso, la racha y los logros;
+  - las preferencias;
+  - lo que Moody aprendió de ti;
+  - la cuenta misma.
+- Ofrece «Cerrar sesión» en su lugar, por si solo quieres un descanso.
+- Solo borra con la contraseña y la casilla «Entiendo que se borra todo y que no se puede recuperar». El botón rojo es el único de la app.
+- **Qué borra y en qué orden:**
+  1. confirma la contraseña con Firebase;
+  2. pausa la sincronización;
+  3. borra en Firestore las tareas, los registros diarios y el perfil;
+  4. borra el usuario de Firebase Authentication;
+  5. borra todo lo de esa cuenta en el teléfono y cancela sus avisos.
+
+  Si algo falla antes del paso 4 (sin conexión, contraseña incorrecta), no se borra nada, la cuenta sigue activa y la sincronización vuelve.
+- **Sin cuenta:** dice «Borrar mis datos» y borra solo lo de este teléfono. Otras cuentas del mismo teléfono no se tocan.
+- Las reglas de Firestore ya permitían que cada persona borrara lo suyo; no se cambiaron ni se volvieron a desplegar.
+
+### El repaso del artifact
+
+Se capturó cada galería del artifact y se comparó con las capturas de la app:
+
+- Reposo, Escribir, Planificar, Marcar, Atrasadas, Listas, Notificaciones y Entrada coinciden.
+- Se corrigió lo que no coincidía:
+  - **Horas:** en toda la app ahora van sin cero inicial («9:00», no «09:00»), como en el artifact.
+  - **Opciones de las sesiones:** el dato de cada una («sábado 21», «hasta el domingo») va a la derecha.
+  - **Prioridades (PM3):** ahora tiene barras: el puesto, el nombre y el tiempo dedicado.
+  - **Cuenta y ajustes (C&A1):** el encabezado «‹ Tu cuenta», grupos blancos y flotantes en modo claro (ya no grises) y etiquetas en versalitas.
+
+### Corregido de paso
+
+Al cerrar sesión o eliminar la cuenta, las páginas que se cerraban animadas perdían su controlador y fallaban. Ahora el controlador anterior se conserva hasta que empieza la sesión siguiente, y cada sesión nueva crea uno propio, así los datos nunca se mezclan.
+
+### Web e iPhone
+
+- La web compila y abre sin errores.
+- Tiene el nombre MoodyDo, el icono de la esfera (también para «Agregar a inicio» del iPhone) y los colores de la app.
+- Los pasos para subirla están en «Probarla en un iPhone».
+
 ## Reporte: todo el artifact en la app (22-nov-2026)
 
 **Qué se hizo.** Se pasó a la app todo lo que faltaba del artifact, en el orden pedido:

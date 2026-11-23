@@ -73,7 +73,7 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 
 | Código | Archivo |
 | --- | --- |
-| AG1–AG5 | `agenda.dart` |
+| AG1–AG5 y el «+» | `agenda.dart` |
 | AG1, el mes | `mes.dart` |
 | AG3–AG5, el día | `dia.dart` |
 | AG7, AG7b | `detalle.dart` |
@@ -108,6 +108,7 @@ La lógica que no se ve va aparte, fuera de `pantallas/`:
 | C&A4 | `rutinas.dart` |
 | C&A8, C&A8b | `como_funciona_moody.dart` (el recorrido animado: `como_funciona.dart`) |
 | C&A9 | `tutorial.dart` |
+| C&A10 (eliminar la cuenta) | `eliminar_cuenta.dart` (borrar: `state/session_controller.dart`) |
 | 13 · E0–E3b (bienvenida y cuenta) | `bienvenida.dart` |
 | 13 · Q1–Q5 (configuración inicial) | `configuracion_inicial.dart` |
 | Decidir qué mostrar al abrir | `entrada.dart` |

@@ -151,4 +151,13 @@ if __name__ == '__main__':
     render(192, False, scale=1.15).save(os.path.join(RES, 'drawable-xxxhdpi', 'ic_notification_large.png'))
     render(512, False, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_claro.png'))
     render(512, True, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_oscuro.png'))
+    # Web (Netlify): iconos del manifiesto, el de iPhone («Agregar a inicio»,
+    # sin transparencia) y el favicon.
+    web = os.path.join(os.path.dirname(__file__), '..', 'web')
+    for px in (192, 512):
+        render(px, False, scale=1.15).save(os.path.join(web, 'icons', f'Icon-{px}.png'))
+        # Enmascarable: la esfera dentro de la zona segura (80 %).
+        render(px, False, scale=.9).save(os.path.join(web, 'icons', f'Icon-maskable-{px}.png'))
+    render(180, False, scale=1.15).convert('RGB').save(os.path.join(web, 'icons', 'apple-touch-icon.png'))
+    render(64, False, scale=1.15).save(os.path.join(web, 'favicon.png'))
     print('ok')
