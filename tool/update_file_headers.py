@@ -137,8 +137,7 @@ DOCS = {
 }
 
 # También los condicionales: import 'a.dart' if (…) 'b.dart'.
-IMPORT = re.compile(r"(?:^import\s+|^import\s+'[^'
-]+'\s+if\s+\([^)]*\)\s+)'([^']+)'", re.M)
+IMPORT = re.compile(r"(?:^import\s+|\bif \([\w.]+\) )'([^']+)'", re.M)
 
 
 def files():

@@ -1,5 +1,5 @@
 // Qué hace: Avisos web en el navegador: conecta con netlify/web/moody_avisos.js.
-// Usado por: punto de entrada
+// Usado por: services/web_notices.dart
 // Depende de: services/notification_service.dart, services/web_notices.dart
 import 'dart:js_interop';
 

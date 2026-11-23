@@ -4,7 +4,8 @@
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
-//   services/haptics.dart, services/time_format.dart
+//   pantallas/s02_escribir/todo el día, services/haptics.dart,
+//   services/time_format.dart
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 

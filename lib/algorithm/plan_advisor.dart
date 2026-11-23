@@ -4,11 +4,12 @@
 // Usado por: algorithm/algorithm_topics.dart, pantallas/flujos.dart,
 //   pantallas/s03_planificar/conversacion.dart, pantallas/s07_agenda/detalle.dart,
 //   pantallas/s10_cuenta/como_funciona.dart, state/app_controller.dart
-// Depende de: algorithm/agenda_replanner.dart,
-//   algorithm/available_slot_generator.dart, algorithm/category_memory.dart,
-//   algorithm/plan_explainer.dart, algorithm/schedule_recommendation_engine.dart,
-//   algorithm/slot_scorer.dart, models/energy_state.dart, models/task.dart,
-//   models/user_profile.dart, services/time_format.dart
+// Depende de: algorithm/Ese día ya está bastante cargado.,
+//   algorithm/agenda_replanner.dart, algorithm/available_slot_generator.dart,
+//   algorithm/category_memory.dart, algorithm/plan_explainer.dart,
+//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
+//   models/energy_state.dart, models/task.dart, models/user_profile.dart,
+//   services/time_format.dart
 // Notas: Dart puro y determinista. Nunca aplica cambios ni propone mover un
 //   compromiso fijo.
 import 'agenda_replanner.dart';

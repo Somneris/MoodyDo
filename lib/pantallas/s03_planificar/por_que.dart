@@ -9,7 +9,8 @@
 //   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s00_lenguaje_visual/ventanas.dart,
+//   pantallas/s00_lenguaje_visual/ventanas.dart, pantallas/s03_planificar/Busco en
+//   los próximos 7 días, y nunca te propongo el lugar donde ya está.,
 //   pantallas/s10_cuenta/como_funciona_moody.dart, services/haptics.dart,
 //   services/time_format.dart
 import 'package:flutter/material.dart';

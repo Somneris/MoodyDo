@@ -2,7 +2,10 @@
 //   de planificación, semana, mejor día, reparto, días y franjas.
 // Usado por: algorithm/insights.dart, pantallas/s09_progreso/progreso.dart,
 //   pantallas/s09_progreso/racha.dart
-// Depende de: models/task.dart, models/user_profile.dart
+// Depende de: algorithm/${deleted.length} ${deleted.length == 1 ? ,
+//   algorithm/${notDone.length} no ${notDone.length == 1 ? ,
+//   algorithm/${rescheduled.length} ${rescheduled.length == 1 ? , models/task.dart,
+//   models/user_profile.dart
 // Notas: Dart puro. Mira los últimos 30 días (se conservan 60 para comparar con los
 //   anteriores) los registros individuales.
 import '../models/task.dart';

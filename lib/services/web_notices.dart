@@ -2,7 +2,8 @@
 // Usado por: pantallas/s10_cuenta/notificaciones.dart,
 //   services/notification_service.dart, services/web_notices_stub.dart,
 //   services/web_notices_web.dart
-// Depende de: services/notification_service.dart, services/web_notices_stub.dart
+// Depende de: services/notification_service.dart, services/web_notices_stub.dart,
+//   services/web_notices_web.dart
 // Notas: El servidor está en netlify/; se publica con tool/publicar_web.ps1.
 import 'notification_service.dart';
 import 'web_notices_stub.dart' if (dart.library.js_interop) 'web_notices_web.dart' as platform;
