@@ -507,8 +507,8 @@ class _Card extends StatelessWidget {
 }
 
 /// El naranja de lo atrasado, el mismo en claro y en oscuro. Va de fondo con
-/// letra oscura, así se lee sobre cualquier color.
-const lateFill = Color(0xFFFFB45C);
+/// letra blanca; es el naranja de la app, un poco más hondo para que se lea.
+const lateFill = Color(0xFFEE8516);
 
 /// Fondo y letra de las rutinas: siempre los mismos, discretos pero legibles.
 (Color, Color) routineColors(BuildContext context) => context.moody.isDark ? (const Color(0xFF2B3443), const Color(0xFFD3DAE6)) : (const Color(0xFFDFE5EE), const Color(0xFF3E4A5C));
@@ -531,12 +531,12 @@ class LateTag extends StatelessWidget {
     child: Container(
       key: const ValueKey('agenda-late'),
       padding: EdgeInsets.symmetric(horizontal: style.fontSize! * .35, vertical: style.fontSize! * .06),
-      decoration: BoxDecoration(color: lateFill, borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(color: lateFill, borderRadius: BorderRadius.circular(style.fontSize! * .32)),
       child: Text(
         text.isEmpty ? '!' : (mark ? '! $text' : text),
         maxLines: 1,
         softWrap: false,
-        style: style.copyWith(color: const Color(0xFF3A1E00), fontWeight: FontWeight.w900, decoration: TextDecoration.none),
+        style: style.copyWith(color: Colors.white, fontWeight: FontWeight.w900, decoration: TextDecoration.none),
       ),
     ),
   );

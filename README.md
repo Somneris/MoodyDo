@@ -107,7 +107,7 @@ La suite queda en verde (435 pruebas).
 
 ### Menú inferior y colores
 
-- **Menú (`navegacion.dart`):** una píldora de vidrio que flota, con una loma en el centro que envuelve el botón de Moody; el contenido pasa por detrás. El botón es un círculo de color con la esfera quieta: su luz respira cuando está elegido y suelta un destello al tocarlo. El indicador se desliza y la página que llega crece y aparece. La luz de abajo toma el color de la sección.
+- **Menú (`navegacion.dart`):** una píldora recta de vidrio que flota; el contenido pasa por detrás. Moody es la esfera con la hoja, quieta y sin fondo. Al presionar un destino se enciende un brillo; el indicador se desliza y la página que llega crece y aparece. La luz de abajo toma el color de la sección.
 - **Colores de categoría (`category_style.dart`):** turquesa, azul, lavanda, verde, malva, lima, índigo y pizarra, para acompañar al azul y al verde de la app. El naranja y el rojo quedan para los avisos. Quien tenía un color anterior ve su reemplazo, sin tocar lo guardado.
 
 ### Rutinas (C&A4) y preferencias

@@ -168,18 +168,16 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .input mark { background: color-mix(in srgb, var(--tc) 26%, transparent); color: var(--p-ink); border-radius: 4px; padding: 0 2px }
 .input .send { width: 29px; height: 29px; border-radius: 50%; background: var(--p-btn); color: var(--p-btn-ink); display: grid; place-items: center; font-weight: 800; flex: none }
 .input .send.off { opacity: .35 }
-.nav { position: relative; display: flex; justify-content: space-around; align-items: flex-end; height: 45px; padding: 0 10px 7px; margin: 7px 14px 8px; border-radius: 999px; background: linear-gradient(color-mix(in srgb, var(--p-bg) 92%, transparent), color-mix(in srgb, var(--p-bg) 74%, transparent)); box-shadow: 0 10px 28px -6px rgba(16,20,28,.18), 0 4px 30px -6px color-mix(in srgb, var(--a-blue) 45%, transparent), inset 0 0 0 1px rgba(255,255,255,.35); backdrop-filter: blur(22px) }
-.mock.dark .nav { background: linear-gradient(rgba(35,43,58,.82), rgba(16,21,31,.82)); box-shadow: 0 10px 28px rgba(0,0,0,.5), 0 4px 30px -6px color-mix(in srgb, var(--a-blue) 55%, transparent), inset 0 0 0 1px rgba(255,255,255,.1) }
-.nav div { display: grid; justify-items: center; gap: 3px; font-size: 8.6px; color: var(--p-ink2); font-weight: 700; padding: 4px 14px 0; border-radius: 999px }
-.nav .on { color: var(--p-blue); background: color-mix(in srgb, var(--a-blue) 10%, transparent) } .nav .on:has(.mo) { background: none; color: var(--p-ink) }
+.nav { position: relative; display: flex; justify-content: space-around; align-items: center; height: 47px; padding: 0 8px; margin: 7px 14px 8px; border-radius: 999px; background: linear-gradient(135deg, rgba(243,248,255,.95), rgba(255,255,255,.9), rgba(240,251,247,.95)); box-shadow: 0 10px 28px -6px rgba(16,20,28,.18), 0 4px 30px -6px color-mix(in srgb, var(--a-blue) 45%, transparent), inset 0 0 0 1px #fff; backdrop-filter: blur(22px) }
+.mock.dark .nav { background: linear-gradient(135deg, rgba(38,50,76,.86), rgba(16,21,31,.86), rgba(16,34,43,.86)); box-shadow: 0 10px 28px rgba(0,0,0,.5), 0 4px 30px -6px color-mix(in srgb, var(--a-blue) 55%, transparent), inset 0 0 0 1px rgba(255,255,255,.13) }
+.nav div { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 8.6px; color: var(--p-ink2); font-weight: 700; padding: 0 14px; height: 38px; border-radius: 999px }
+.nav .on { color: var(--p-blue); background: linear-gradient(color-mix(in srgb, var(--a-blue) 16%, transparent), color-mix(in srgb, var(--a-blue) 6%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a-blue) 16%, transparent) }
 .nav .sq { width: 16px; height: 16px; border-radius: 5px; border: 2px solid currentColor }
 .nav .ci { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor }
-.nav::before { content: ""; position: absolute; left: 50%; top: -13px; width: 76px; height: 30px; transform: translateX(-50%); background: inherit; clip-path: path("M0 14 C14 14 16 0 38 0 C60 0 62 14 76 14 Z") }
-.nav .mo { position: relative; width: 38px; height: 38px; margin-top: -18px; border-radius: 50%; border: 1.4px solid rgba(255,255,255,.8); background: linear-gradient(135deg, #6FA8FF, #2D7CFF 55%, #12A5A0); display: grid; place-items: center; opacity: 1; box-shadow: 0 0 10px color-mix(in srgb, var(--a-blue) 35%, transparent) }
-.nav .mo::after { content: ""; width: 12px; height: 17px; border-radius: 90% 10% 90% 10%; background: linear-gradient(135deg, #D8FFE9, #38D594 45%, #0A7A50); transform: rotate(-12deg) }
-.nav .on .mo { animation: navBreath 2.6s ease-in-out infinite alternate }
-@keyframes navBreath { from { box-shadow: 0 0 10px 1px color-mix(in srgb, var(--a-blue) 45%, transparent) } to { box-shadow: 0 0 18px 3px color-mix(in srgb, var(--a-blue) 75%, transparent) } }
-@media (prefers-reduced-motion: reduce) { .nav .on .mo { animation: none } }
+.nav .mo { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dotted var(--a-blue); display: grid; place-items: center }
+.mock.dark .nav .mo { border-color: rgba(255,255,255,.85) }
+.nav .mo::after { content: ""; width: 8px; height: 11px; border-radius: 90% 10% 90% 10%; background: linear-gradient(135deg, #D8FFE9, #38D594 45%, #0A7A50); transform: rotate(-12deg) }
+.nav div:active .mo, .nav div:active .sq, .nav div:active .ci { box-shadow: 0 0 18px 7px color-mix(in srgb, var(--a-blue) 55%, transparent) }
 .dimmed { filter: blur(3px); opacity: .45 }
 /* Componer */
 .composer { margin: 0 11px; padding: 11px 11px 10px; border-radius: 22px; background: color-mix(in srgb, var(--p-bg) 86%, transparent); border: 1px solid var(--glass-b); text-align: center; backdrop-filter: blur(10px) }
@@ -334,7 +332,7 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .mi.k::after, .mi.late::after { content: "○"; float: right; color: var(--cat) } .mi.k.done::after { content: "✓" }
 .it.e::before, .it.oc::before { content: "▣ "; color: var(--cat) } .it.k::before { content: "✓ "; color: var(--cat) }
 .it.k::after, .it.late::after { content: "○"; float: right; color: var(--cat); font-size: 11px } .it.k.done::after { content: "✓" }
-.mi.late::before, .it.late::before { content: "!"; display: inline-block; background: #FFB45C; color: #3A1E00; font-weight: 900; border-radius: 99px; padding: 0 5px; margin-right: 3px } .mi.late::before { display: table; margin-bottom: 1px }
+.mi.late::before, .it.late::before { content: "!"; display: inline-block; background: #EE8516; color: #fff; font-weight: 900; border-radius: 3px; padding: 0 5px; margin-right: 3px } .mi.late::before { display: table; margin-bottom: 1px }
 .wd.past { opacity: 1 } .wd.past .d, .wd.past .it:not(.late), .wd.past .free { opacity: .55 }
 .mi.rt { background: var(--p-s2) !important }
 .mi.rt { box-shadow: none !important }
@@ -359,7 +357,7 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .unsch small { color: var(--p-ink3); font-weight: 800; font-size: 9px; letter-spacing: .08em; text-transform: uppercase }
 .unsch div { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; margin-top: 3px }
 .unsch i { width: 12px; height: 12px; border-radius: 50%; border: 1.8px solid var(--p-ink3) }
-.plus { position: absolute; right: 16px; bottom: 76px; width: 36px; height: 36px; border-radius: 50%; background: var(--p-btn); color: var(--p-btn-ink); display: grid; place-items: center; font-size: 19px }
+.plus { position: absolute; right: 16px; bottom: 76px; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #5C9BFF, #2D7CFF); color: #fff; box-shadow: 0 5px 16px rgba(45,124,255,.4); display: grid; place-items: center; font-size: 19px }
 .scrim { position: absolute; inset: 0; background: var(--p-scrim); z-index: 2 }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--p-bg); border-radius: 24px 24px 32px 32px; padding: 10px 14px 16px; box-shadow: 0 -10px 30px -10px rgba(0,0,0,.35) }
 .sheet .grab { width: 34px; height: 4px; border-radius: 2px; background: var(--p-s2); margin: 0 auto 8px }

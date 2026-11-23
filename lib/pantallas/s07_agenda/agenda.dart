@@ -574,8 +574,6 @@ class _PlusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final fill = moody.isDark ? const Color(0xFFF4F6FA) : const Color(0xFF10141C);
-    final ink = moody.isDark ? const Color(0xFF05070B) : Colors.white;
     final size = context.px(36);
     return Semantics(
       button: true,
@@ -583,8 +581,9 @@ class _PlusButton extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: fill,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: moody.isDark ? .4 : .18), blurRadius: 14, offset: const Offset(0, 5))],
+          // El azul del degradado de arriba.
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5C9BFF), Color(0xFF2D7CFF)]),
+          boxShadow: [BoxShadow(color: const Color(0xFF2D7CFF).withValues(alpha: moody.isDark ? .5 : .38), blurRadius: 16, offset: const Offset(0, 5))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -595,7 +594,7 @@ class _PlusButton extends StatelessWidget {
             Haptics.selection();
             onTap();
           },
-          child: SizedBox(width: size, height: size, child: Icon(Icons.add_rounded, color: ink, size: context.px(20))),
+          child: SizedBox(width: size, height: size, child: Icon(Icons.add_rounded, color: Colors.white, size: context.px(20))),
           ),
         ),
       ),
