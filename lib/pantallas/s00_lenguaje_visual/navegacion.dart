@@ -43,8 +43,8 @@ class MoodyBottomNav extends StatelessWidget {
 
   static double _pill(BuildContext context) => context.px(45);
 
-  /// Lo que la esfera sobresale de la píldora.
-  static double _rise(BuildContext context) => context.px(9);
+  /// Lo que la píldora se levanta en el centro para envolver el botón.
+  static double _rise(BuildContext context) => context.px(14);
 
   static double _margin(BuildContext context) => math.max(MediaQuery.viewPaddingOf(context).bottom * .7, context.px(8));
 
@@ -58,7 +58,6 @@ class MoodyBottomNav extends StatelessWidget {
     final dark = moody.isDark;
     final pill = _pill(context);
     final rise = _rise(context);
-    final radius = BorderRadius.circular(pill / 2);
     return Padding(
       padding: EdgeInsets.fromLTRB(context.px(14), 0, context.px(14), _margin(context)),
       child: Center(
@@ -69,34 +68,25 @@ class MoodyBottomNav extends StatelessWidget {
             height: pill + rise,
             child: Stack(
               children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: pill,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withValues(alpha: dark ? .5 : .10), blurRadius: 28, offset: const Offset(0, 10)),
-                        BoxShadow(color: AppColors.electricBlue.withValues(alpha: dark ? .16 : .10), blurRadius: 34, offset: const Offset(0, 4)),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: radius,
+                // Una sola forma: la píldora con su loma en el centro.
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _NavShadow(rise: rise, dark: dark),
+                    foregroundPainter: _NavEdge(rise: rise, color: Colors.white.withValues(alpha: dark ? .12 : .95)),
+                    child: ClipPath(
+                      clipper: _NavClip(rise),
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                        child: DecoratedBox(
+                        child: Container(
+                          padding: EdgeInsets.only(top: rise),
                           decoration: BoxDecoration(
-                            borderRadius: radius,
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: dark
-                                  ? [const Color(0xFF232B3A).withValues(alpha: .78), const Color(0xFF10151F).withValues(alpha: .78)]
-                                  : [Colors.white.withValues(alpha: .92), Colors.white.withValues(alpha: .74)],
+                                  ? [const Color(0xFF28324A).withValues(alpha: .88), const Color(0xFF10151F).withValues(alpha: .88)]
+                                  : [Colors.white.withValues(alpha: .96), Colors.white.withValues(alpha: .84)],
                             ),
-                            border: Border.all(color: Colors.white.withValues(alpha: dark ? .10 : .9)),
                           ),
                           child: LayoutBuilder(
                             builder: (context, box) {
@@ -219,8 +209,8 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-/// El botón de Moody: la esfera con la hoja (el icono de la app, sin fondo).
-/// Sobresale de la píldora, respira con su luz cuando está elegido y suelta un
+/// El botón de Moody: la esfera con la hoja sobre un círculo de color, dentro de
+/// la loma del menú. Respira con su luz cuando está elegido y suelta un
 /// destello al tocarlo.
 class _BrandButton extends StatefulWidget {
   const _BrandButton({super.key, required this.selected});
@@ -267,12 +257,13 @@ class _BrandButtonState extends State<_BrandButton> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final dark = context.moody.isDark;
-    final size = context.px(38);
-    return Center(
+    final size = context.px(40);
+    return Align(
+      alignment: Alignment.bottomCenter,
       child: AnimatedScale(
         duration: AppMotion.duration(context, const Duration(milliseconds: 480)),
         curve: Curves.easeOutBack,
-        scale: widget.selected ? 1.08 : .9,
+        scale: widget.selected ? 1 : .9,
         child: SizedBox.square(
           dimension: size,
           child: AnimatedBuilder(
@@ -280,24 +271,108 @@ class _BrandButtonState extends State<_BrandButton> with TickerProviderStateMixi
             builder: (context, child) {
               final breath = Curves.easeInOut.transform(_breath.value);
               final flash = 1 - Curves.easeOut.transform(_flash.value);
-              // Sin fondo: solo su luz.
-              final glow = widget.selected ? (dark ? .34 : .2) + .2 * breath + .35 * flash : 0.0;
+              final glow = widget.selected ? .42 + .25 * breath + .3 * flash : .18;
               return DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(color: const Color(0xFF2D7CFF).withValues(alpha: glow), blurRadius: size * (.34 + .16 * breath + .5 * flash), spreadRadius: size * (.02 + .03 * breath + .12 * flash)),
-                  ],
+                  // El azul de la app con un toque de su verde.
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: widget.selected ? const [Color(0xFF6FA8FF), Color(0xFF2D7CFF), Color(0xFF12A5A0)] : const [Color(0xFF7FB0FF), Color(0xFF4A8BFA), Color(0xFF3BA9B5)],
+                    stops: const [0, .55, 1],
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: dark ? .35 : .8), width: 1.4),
+                  boxShadow: [BoxShadow(color: const Color(0xFF2D7CFF).withValues(alpha: glow), blurRadius: size * (.26 + .12 * breath + .3 * flash), spreadRadius: size * .03 * breath)],
                 ),
-                child: Transform.scale(scale: 1 + .05 * breath + .1 * flash, child: child),
+                child: Transform.scale(scale: 1 + .04 * breath + .08 * flash, child: child),
               );
             },
-            child: MoodyOrb(size: size, onBand: dark, ink: !dark),
+            // La misma esfera, quieta: no gasta en animarse.
+            child: Padding(
+              padding: EdgeInsets.all(context.px(3)),
+              child: MotionScope(ambient: false, child: MoodyOrb(size: size - context.px(6), onBand: true)),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// La silueta del menú: píldora con una loma suave en el centro.
+Path _navPath(Size size, double rise) {
+  final r = (size.height - rise) / 2;
+  final c = size.width / 2;
+  final w = rise * 2.75;
+  return Path()
+    ..moveTo(r, rise)
+    ..lineTo(c - w, rise)
+    ..cubicTo(c - w * .62, rise, c - w * .58, 0, c, 0)
+    ..cubicTo(c + w * .58, 0, c + w * .62, rise, c + w, rise)
+    ..lineTo(size.width - r, rise)
+    ..arcToPoint(Offset(size.width - r, size.height), radius: Radius.circular(r))
+    ..lineTo(r, size.height)
+    ..arcToPoint(Offset(r, rise), radius: Radius.circular(r))
+    ..close();
+}
+
+class _NavClip extends CustomClipper<Path> {
+  const _NavClip(this.rise);
+
+  final double rise;
+
+  @override
+  Path getClip(Size size) => _navPath(size, rise);
+
+  @override
+  bool shouldReclip(_NavClip old) => old.rise != rise;
+}
+
+class _NavShadow extends CustomPainter {
+  const _NavShadow({required this.rise, required this.dark});
+
+  final double rise;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _navPath(size, rise);
+    // Solo por fuera: por dentro se vería a través del vidrio.
+    canvas.save();
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & size).inflate(60)), path));
+    void shadow(Color color, double blur, double dy) => canvas.drawPath(
+      path.shift(Offset(0, dy)),
+      Paint()
+        ..color = color
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+    );
+    shadow(Colors.black.withValues(alpha: dark ? .5 : .12), 14, 8);
+    shadow(AppColors.electricBlue.withValues(alpha: dark ? .2 : .12), 16, 2);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NavShadow old) => old.rise != rise || old.dark != dark;
+}
+
+class _NavEdge extends CustomPainter {
+  const _NavEdge({required this.rise, required this.color});
+
+  final double rise;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    _navPath(size, rise),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_NavEdge old) => old.rise != rise || old.color != color;
 }
 
 /// Al cambiar de sección, la página que llega crece y aparece; la que se va se

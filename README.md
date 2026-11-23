@@ -64,12 +64,23 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 
 ### Probarla en un iPhone (Netlify, gratis)
 
-1. Compila la web: `flutter build web --release`. Queda en `build/web`.
-2. Entra a <https://app.netlify.com/drop> con tu cuenta de Netlify (es gratis) y arrastra la carpeta `build/web` completa.
-3. Netlify te da un enlace `https://….netlify.app`. Ábrelo en Safari del iPhone y toca Compartir › «Agregar a inicio»: queda con el icono de MoodyDo y se abre a pantalla completa.
-4. Para actualizarla, vuelve a compilar y arrastra la carpeta otra vez en «Deploys» del mismo sitio (así se conserva el enlace).
+1. En la raíz del proyecto: `powershell -ExecutionPolicy Bypass -File tool\publicar_web.ps1`. La primera vez abre el navegador para entrar a Netlify y deja elegir el sitio (elige el que ya tienes, para conservar el enlace).
+2. Abre el enlace en Safari y toca Compartir › «Agregar a inicio».
+3. Abre MoodyDo **desde ese icono** y activa Cuenta › Notificaciones › «Avisos en este dispositivo». En el iPhone los avisos web piden iOS 16.4 o más y solo funcionan así.
+4. Para actualizarla, repite el paso 1.
 
-De la web solo se probó que abre y muestra la bienvenida; la cuenta y la sincronización están por probar. Los avisos del sistema no funcionan: en la web la app no los programa (solo en Android). El historial de Notificaciones sí se guarda, pero el teléfono no avisa. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
+Arrastrar `build/web` a Netlify Drop también publica la app, pero sin avisos: Drop no sube las funciones.
+
+**Cómo funcionan los avisos web (`netlify/`).** El navegador no puede programar avisos con la app cerrada, así que:
+
+- la app envía a una función de Netlify sus próximos 64 avisos (título, texto y hora) y la dirección de avisos de ese navegador;
+- otra función, cada 5 minutos, envía los que ya tocan; por eso uno puede llegar hasta 5 minutos tarde;
+- al enviarlos todos, cerrar sesión, eliminar la cuenta o apagarlos, se borra lo guardado;
+- no usa credenciales de Firebase ni cambia sus reglas. Las claves de los avisos se crean al publicar y quedan solo en Netlify.
+
+Pruebas: `npm test` en `netlify/`. Falta confirmar la entrega real con el sitio publicado.
+
+La cuenta y la sincronización en la web están por probar. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
 
 ## Reporte: rutinas, semana y mes, el repaso del artifact y eliminar la cuenta (23-nov-2026)
 
@@ -86,8 +97,8 @@ La suite queda en verde (435 pruebas).
 
 - **Mes (AG1):**
   - cada actividad muestra la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe todo, primero se ocultan las rutinas y luego dice «+N»;
-  - el color es el de la categoría y las tareas llevan su bolita a la derecha; lo atrasado (desde el día siguiente) lleva «!» y su hora va en naranja;
-  - en la semana: «!», la hora, el icono de su tipo (calendario o ✓) y el título; la bolita marca la tarea;
+  - el color es el de la categoría y las tareas llevan su bolita a la derecha; lo atrasado (desde el día siguiente) lleva la hora sobre naranja, igual en claro y en oscuro;
+  - en la semana: la hora (con «!» si está atrasada), el icono de su tipo (calendario o ✓) y el título; la bolita marca la tarea;
   - en oscuro, la luz de la Agenda se carga hacia el título y se extiende a los lados;
   - en modo claro, la luz es plena en el título y se desvanece poco a poco detrás de los controles, que son blancos.
 - **Degradados (VS4):** ahora son continuos. En claro cambiaban de pendiente de golpe a media pantalla y en oscuro el resplandor se recortaba contra su borde.
@@ -96,7 +107,7 @@ La suite queda en verde (435 pruebas).
 
 ### Menú inferior y colores
 
-- **Menú (`navegacion.dart`):** una píldora de vidrio que flota; el contenido pasa por detrás. Moody es la esfera con la hoja (el icono de la app, sin fondo): sobresale, respira cuando está elegida y suelta un destello al tocarla. El indicador se desliza y la página que llega crece y aparece. La luz de abajo toma el color de la sección.
+- **Menú (`navegacion.dart`):** una píldora de vidrio que flota, con una loma en el centro que envuelve el botón de Moody; el contenido pasa por detrás. El botón es un círculo de color con la esfera quieta: su luz respira cuando está elegido y suelta un destello al tocarlo. El indicador se desliza y la página que llega crece y aparece. La luz de abajo toma el color de la sección.
 - **Colores de categoría (`category_style.dart`):** turquesa, azul, lavanda, verde, malva, lima, índigo y pizarra, para acompañar al azul y al verde de la app. El naranja y el rojo quedan para los avisos. Quien tenía un color anterior ve su reemplazo, sin tocar lo guardado.
 
 ### Rutinas (C&A4) y preferencias

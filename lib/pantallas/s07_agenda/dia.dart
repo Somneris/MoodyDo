@@ -3,8 +3,8 @@
 // Usado por: pantallas/s07_agenda/agenda.dart, state/app_controller.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart,
-//   services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s07_agenda/mes.dart,
+//   services/haptics.dart, services/time_format.dart
 import 'package:flutter/material.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
@@ -13,6 +13,7 @@ import '../../models/task.dart';
 import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
+import 'mes.dart' show routineColors;
 import '../s00_lenguaje_visual/componentes.dart';
 
 /// Bloque de una rutina fija de ese día, en minutos desde medianoche.
@@ -132,18 +133,18 @@ class DayGrid extends StatelessWidget {
                         onTap: () => onOpenRoutine?.call(routine),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: AppSurfaces.sunken(context, radius: 10),
+                          decoration: BoxDecoration(color: routineColors(context).$1, borderRadius: BorderRadius.circular(10)),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.repeat_rounded, size: 13, color: moody.textMuted),
+                              Icon(Icons.repeat_rounded, size: 13, color: routineColors(context).$2),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  'Rutina · ${routine.name}',
+                                  '${TimeFormat.clockMinutes(routine.start)}–${TimeFormat.clockMinutes(routine.end)}  Rutina · ${routine.name}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppText.caption.copyWith(color: moody.textMuted),
+                                  style: AppText.caption.copyWith(color: routineColors(context).$2, fontWeight: FontWeight.w700),
                                 ),
                               ),
                             ],
@@ -315,7 +316,7 @@ class _GridBlock extends StatelessWidget {
                     children: [
                       if (task.scheduledStart != null)
                         TextSpan(
-                          text: '${TimeFormat.clock(task.scheduledStart!)}  ',
+                          text: '${TimeFormat.clock(task.scheduledStart!)}${task.hasKnownDuration && task.scheduledEnd != null ? '–${TimeFormat.clock(task.scheduledEnd!)}' : ''}  ',
                           style: TextStyle(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(7.2)),
                         ),
                       TextSpan(text: task.title),

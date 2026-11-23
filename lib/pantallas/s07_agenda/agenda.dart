@@ -799,7 +799,7 @@ class _WeekView extends StatelessWidget {
   }
 }
 
-/// `.it`: la raya de su categoría, «!» si está atrasada, la hora, el icono de su
+/// `.it`: la raya de su categoría, la hora (sobre naranja si está atrasada), el icono de su
 /// tipo (calendario o ✓), el título y, en las tareas, la bolita para marcarla.
 class _WeekItem extends StatelessWidget {
   const _WeekItem({required this.item, required this.onToggle});
@@ -826,9 +826,11 @@ class _WeekItem extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(context.px(8), context.px(3), context.px(event ? 7 : 0), context.px(3)),
       child: Row(
         children: [
-          if (item.late) ...[LateMark(size: context.px(11)), SizedBox(width: context.px(3))],
-          if (item.start != null) ...[
-            Text(shortClock(item.start!), style: style.copyWith(color: item.late ? lateInk(context) : moody.textSecondary, fontWeight: FontWeight.w800)),
+          if (item.late) ...[
+            LateTag(text: item.start == null ? '' : shortClock(item.start!), style: style, mark: true),
+            SizedBox(width: context.px(5)),
+          ] else if (item.start != null) ...[
+            Text(shortClock(item.start!), style: style.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
             SizedBox(width: context.px(5)),
           ],
           Icon(

@@ -1,11 +1,12 @@
 // Qué hace: Notificaciones locales: avisos exactos 10 minutos antes, aviso de lo
 //   atrasado a la mañana siguiente e historial con leídas y logros.
 // Usado por: main.dart, pantallas/s00_lenguaje_visual/marco.dart,
-//   pantallas/s11_notificaciones/panel.dart, state/app_controller.dart,
-//   state/session_controller.dart
+//   pantallas/s11_notificaciones/panel.dart, services/web_notices.dart,
+//   services/web_notices_stub.dart, services/web_notices_web.dart,
+//   state/app_controller.dart, state/session_controller.dart
 // Depende de: models/task.dart, services/task_repository.dart,
-//   services/time_format.dart, paquete flutter_local_notifications, paquete
-//   timezone
+//   services/time_format.dart, services/web_notices.dart, paquete
+//   flutter_local_notifications, paquete timezone
 // Notas: Funciona sin conexión y con la app cerrada (alarmas exactas). Solo se
 //   entregan en Android.
 import 'dart:async';
@@ -20,10 +21,11 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/task.dart';
 import 'task_repository.dart';
 import 'time_format.dart';
+import 'web_notices.dart';
 
 /// Acceso al sistema de notificaciones del dispositivo.
 abstract interface class NotificationScheduler {
-  /// `true` si la plataforma puede programar notificaciones (Android).
+  /// `true` si la plataforma puede programar notificaciones (Android y web).
   bool get supportsScheduling;
 
   Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload});
@@ -88,7 +90,9 @@ class LocalNotificationScheduler implements NotificationScheduler {
   /// Inicializa el plugin y pide permiso (Android 13+). En otras
   /// plataformas devuelve un programador inactivo: la app sigue funcionando.
   static Future<NotificationScheduler> create() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    // En la web los entrega el servidor de avisos (netlify/).
+    if (kIsWeb) return await WebNotices.scheduler() ?? const _UnsupportedScheduler();
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return const _UnsupportedScheduler();
     }
     final plugin = FlutterLocalNotificationsPlugin();

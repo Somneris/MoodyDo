@@ -1,5 +1,5 @@
 // Qué hace: 7 · La cuadrícula del mes (AG1).
-// Usado por: pantallas/s07_agenda/agenda.dart
+// Usado por: pantallas/s07_agenda/agenda.dart, pantallas/s07_agenda/dia.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
@@ -27,7 +27,7 @@ class AgendaItem {
   final DateTime? start;
   final bool done;
 
-  /// Atrasada (desde el día siguiente): lleva «!» y su hora va en naranja.
+  /// Atrasada (desde el día siguiente): su hora va sobre naranja.
   final bool late;
 
   /// Da el color de la raya.
@@ -443,7 +443,7 @@ class _Card extends StatelessWidget {
       )..layout(maxWidth: math.max(8.0, inner));
       var height = painter.height + padding.vertical;
       painter.dispose();
-      if (card._top != null) height += math.max(scaler.scale(_hour(context).fontSize! * 1.1), _markSize(context)) + 1;
+      if (card._top != null) height += math.max(scaler.scale(_hour(context).fontSize! * 1.1) + _hour(context).fontSize! * .12, _markSize(context)) + 1;
       return height;
     });
   }
@@ -455,12 +455,11 @@ class _Card extends StatelessWidget {
     final done = item.done ? TextDecoration.lineThrough : null;
     final top = _top;
     final mark = item.kind == AgendaKind.task ? AgendaMark(item: item, size: _markSize(context)) : null;
-    final late = item.late ? LateMark(size: _markSize(context)) : null;
     final title = Text(
       item.title,
       maxLines: _lines,
       overflow: TextOverflow.ellipsis,
-      style: _title(context).copyWith(color: routine ? moody.textMuted : moody.textPrimary, decoration: done),
+      style: _title(context).copyWith(color: routine ? routineColors(context).$2 : moody.textPrimary, decoration: done),
     );
     return AgendaCard(
       item: item,
@@ -482,17 +481,18 @@ class _Card extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    ?late,
                     Expanded(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          top,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: _hour(context).copyWith(color: item.late ? lateInk(context) : moody.textSecondary, decoration: done),
-                        ),
+                        child: item.late
+                            ? LateTag(text: top, style: _hour(context))
+                            : Text(
+                                top,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: _hour(context).copyWith(color: moody.textSecondary, decoration: done),
+                              ),
                       ),
                     ),
                     ?mark,
@@ -506,23 +506,39 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// El naranja de lo atrasado. Ninguna categoría usa naranja, así que siempre
-/// se nota, en claro y en oscuro.
-Color lateInk(BuildContext context) => context.moody.isDark ? const Color(0xFFFFB45C) : const Color(0xFFD9480F);
+/// El naranja de lo atrasado, el mismo en claro y en oscuro. Va de fondo con
+/// letra oscura, así se lee sobre cualquier color.
+const lateFill = Color(0xFFFFB45C);
+
+/// Fondo y letra de las rutinas: siempre los mismos, discretos pero legibles.
+(Color, Color) routineColors(BuildContext context) => context.moody.isDark ? (const Color(0xFF2B3443), const Color(0xFFD3DAE6)) : (const Color(0xFFDFE5EE), const Color(0xFF3E4A5C));
 
 /// El color de una actividad: el de su categoría, como en el día y las listas.
 Color agendaColor(BuildContext context, AgendaItem item) => item.kind == AgendaKind.routine || item.category == null ? context.moody.textMuted : TaskLabels.categoryColor(item.category);
 
-/// El «!» de lo atrasado, antes de la hora.
-class LateMark extends StatelessWidget {
-  const LateMark({super.key, required this.size});
+/// La etiqueta de lo atrasado: la hora sobre naranja (sin hora, un «!»). Con
+/// [mark], lleva además el «!» antes de la hora.
+class LateTag extends StatelessWidget {
+  const LateTag({super.key, required this.text, required this.style, this.mark = false});
 
-  final double size;
+  final String text;
+  final TextStyle style;
+  final bool mark;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 1),
-    child: Icon(Icons.error_rounded, key: const ValueKey('agenda-late'), size: size, color: lateInk(context), semanticLabel: 'Atrasada'),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Atrasada',
+    child: Container(
+      key: const ValueKey('agenda-late'),
+      padding: EdgeInsets.symmetric(horizontal: style.fontSize! * .35, vertical: style.fontSize! * .06),
+      decoration: BoxDecoration(color: lateFill, borderRadius: BorderRadius.circular(99)),
+      child: Text(
+        text.isEmpty ? '!' : (mark ? '! $text' : text),
+        maxLines: 1,
+        softWrap: false,
+        style: style.copyWith(color: const Color(0xFF3A1E00), fontWeight: FontWeight.w900, decoration: TextDecoration.none),
+      ),
+    ),
   );
 }
 
@@ -542,7 +558,7 @@ class AgendaCard extends StatelessWidget {
     final moody = context.moody;
     final dark = moody.isDark;
     final routine = item.kind == AgendaKind.routine;
-    final fill = routine ? moody.surfaceSunken : agendaColor(context, item).withValues(alpha: dark ? .28 : .15);
+    final fill = routine ? routineColors(context).$1 : agendaColor(context, item).withValues(alpha: dark ? .28 : .15);
     return Opacity(
       opacity: item.done ? .5 : 1,
       child: Container(

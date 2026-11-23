@@ -174,11 +174,11 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .nav .on { color: var(--p-blue); background: color-mix(in srgb, var(--a-blue) 10%, transparent) } .nav .on:has(.mo) { background: none; color: var(--p-ink) }
 .nav .sq { width: 16px; height: 16px; border-radius: 5px; border: 2px solid currentColor }
 .nav .ci { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor }
-.nav .mo { width: 34px; height: 34px; margin-top: -13px; border-radius: 50%; border: 1.5px dotted var(--a-blue); display: grid; place-items: center; opacity: 1; padding: 0 }
-.mock.dark .nav .mo { border-color: rgba(255,255,255,.85) }
-.nav .mo::after { content: ""; width: 11px; height: 15px; border-radius: 90% 10% 90% 10%; background: linear-gradient(135deg, #D8FFE9, #38D594 45%, #0A7A50); transform: rotate(-12deg) }
+.nav::before { content: ""; position: absolute; left: 50%; top: -13px; width: 76px; height: 30px; transform: translateX(-50%); background: inherit; clip-path: path("M0 14 C14 14 16 0 38 0 C60 0 62 14 76 14 Z") }
+.nav .mo { position: relative; width: 38px; height: 38px; margin-top: -18px; border-radius: 50%; border: 1.4px solid rgba(255,255,255,.8); background: linear-gradient(135deg, #6FA8FF, #2D7CFF 55%, #12A5A0); display: grid; place-items: center; opacity: 1; box-shadow: 0 0 10px color-mix(in srgb, var(--a-blue) 35%, transparent) }
+.nav .mo::after { content: ""; width: 12px; height: 17px; border-radius: 90% 10% 90% 10%; background: linear-gradient(135deg, #D8FFE9, #38D594 45%, #0A7A50); transform: rotate(-12deg) }
 .nav .on .mo { animation: navBreath 2.6s ease-in-out infinite alternate }
-@keyframes navBreath { from { box-shadow: 0 0 10px 1px color-mix(in srgb, var(--a-blue) 35%, transparent) } to { box-shadow: 0 0 20px 3px color-mix(in srgb, var(--a-blue) 65%, transparent); transform: scale(1.05) } }
+@keyframes navBreath { from { box-shadow: 0 0 10px 1px color-mix(in srgb, var(--a-blue) 45%, transparent) } to { box-shadow: 0 0 18px 3px color-mix(in srgb, var(--a-blue) 75%, transparent) } }
 @media (prefers-reduced-motion: reduce) { .nav .on .mo { animation: none } }
 .dimmed { filter: blur(3px); opacity: .45 }
 /* Componer */
@@ -334,7 +334,7 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .mi.k::after, .mi.late::after { content: "○"; float: right; color: var(--cat) } .mi.k.done::after { content: "✓" }
 .it.e::before, .it.oc::before { content: "▣ "; color: var(--cat) } .it.k::before { content: "✓ "; color: var(--cat) }
 .it.k::after, .it.late::after { content: "○"; float: right; color: var(--cat); font-size: 11px } .it.k.done::after { content: "✓" }
-.mi.late::before { content: "! "; color: #C2410C; font-weight: 900 } .it.late::before { content: "❗ ✓ "; color: #C2410C; font-size: 8.5px }
+.mi.late::before, .it.late::before { content: "!"; display: inline-block; background: #FFB45C; color: #3A1E00; font-weight: 900; border-radius: 99px; padding: 0 5px; margin-right: 3px } .mi.late::before { display: table; margin-bottom: 1px }
 .wd.past { opacity: 1 } .wd.past .d, .wd.past .it:not(.late), .wd.past .free { opacity: .55 }
 .mi.rt { background: var(--p-s2) !important }
 .mi.rt { box-shadow: none !important }
@@ -2123,9 +2123,9 @@ flowchart TD
   const agTop = (title, sub, seg, back) => status + `<div class="zone">${hdr('Agenda')}<div class="ahead">${back ? '<span class="back">‹</span>' : ''}<div><h4>${title}</h4><span>${sub}</span></div>${back ? '<span class="hoy" style="margin-left:auto;padding:5px 12px">Hoy</span>' : ''}</div>${seg ? `<div class="seg"><div class="s"><div class="${seg === 'm' ? 'on' : ''}">Mes</div><div class="${seg === 's' ? 'on' : ''}">Semana</div></div><span class="hoy">Hoy</span><span class="lists">Listas</span></div>` : '<div style="height:8px"></div>'}</div>`;
   const agO = { amb: 'blue', bh: '30%' };
   fill('g-agenda', [
-    phone('AG1', 'Mes (por defecto)', 'Equilibrio entre ver varias y leerlas: la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe, primero se ocultan las rutinas. El color es el de la categoría y las tareas llevan su bolita a la derecha. Lo atrasado, desde el día siguiente, lleva «!» y su hora va en naranja. La luz es plena en el título y se desvanece poco a poco. El botón «Listas» lleva su nombre.',
+    phone('AG1', 'Mes (por defecto)', 'Equilibrio entre ver varias y leerlas: la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe, primero se ocultan las rutinas. El color es el de la categoría y las tareas llevan su bolita a la derecha. Lo atrasado, desde el día siguiente, lleva la hora sobre naranja (sin hora, un «!»), igual en claro y en oscuro. La luz es plena en el título y se desvanece poco a poco. El botón «Listas» lleva su nombre.',
       agTop('Noviembre', '2026', 'm') + monthView + nav('a'), agO),
-    phone('AG2', 'Semana', 'Filas por día; hoy resaltado. Como el mes: «!» si está atrasada, la hora, el icono de su tipo (calendario o ✓) y el título; la bolita de la derecha marca la tarea. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
+    phone('AG2', 'Semana', 'Filas por día; hoy resaltado. Como el mes: la hora (sobre naranja y con «!» si está atrasada), el icono de su tipo (calendario o ✓) y el título; la bolita de la derecha marca la tarea. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
       agTop('Semana del 16 al 22', 'Noviembre 2026', 's') + weekView + '<div class="plus">+</div>' + spacer + nav('a'), agO),
     phone('AG3', 'Hoy', 'Desde «Hoy»: abre en la hora actual. La flecha vuelve a donde estabas.',
       agTop('Hoy, sábado 21', '1 de 3 hechas', '', true) + dayView(false) + '<div class="plus">+</div>' + nav('a'), agO),

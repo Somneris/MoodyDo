@@ -1,0 +1,6 @@
+# Se publica con tool/publicar_web.ps1.
+# Los trabajadores de servicio no se guardan en caché.
+[[headers]]
+  for = "/moody_avisos_sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
