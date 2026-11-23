@@ -24,10 +24,8 @@ import 'package:moodydo/services/user_profile_repository.dart';
 import 'package:moodydo/state/device_preferences.dart';
 import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/pantallas/s09_progreso/indicadores.dart';
-import 'package:moodydo/services/web_notices.dart';
-import 'package:moodydo/pantallas/s10_cuenta/notificaciones.dart';
-import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
 import 'package:moodydo/pantallas/s00_lenguaje_visual/tema.dart';
+import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
 import 'package:moodydo/pantallas/s02_escribir/barra.dart';
 import 'package:moodydo/pantallas/s10_cuenta/tutorial.dart';
 import 'package:moodydo/pantallas/s00_lenguaje_visual/componentes.dart';
@@ -2568,21 +2566,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('feeling-done')), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('web notices: each state says what to do and only offers the switch when it can work', (tester) async {
-    Future<void> show(WebNoticeState state) => tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: WebNoticesTile(key: ValueKey(state), initial: state))));
-    final control = find.byKey(const ValueKey('web-notices-switch'));
-    await show(WebNoticeState.install);
-    expect(find.textContaining('Agregar a inicio'), findsOneWidget);
-    expect(control, findsNothing);
-    await show(WebNoticeState.blocked);
-    expect(control, findsNothing);
-    await show(WebNoticeState.off);
-    expect(find.textContaining('servidor de avisos'), findsOneWidget, reason: 'dice qué datos se envían antes de activar');
-    expect(tester.widget<Switch>(control).value, isFalse);
-    await show(WebNoticeState.on);
-    expect(tester.widget<Switch>(control).value, isTrue);
   });
 
   testWidgets('month cards show part of the title, not only the time', (tester) async {

@@ -62,26 +62,6 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
-### Probarla en un iPhone (Netlify, gratis)
-
-1. En la raíz del proyecto: `powershell -ExecutionPolicy Bypass -File tool\publicar_web.ps1`. La primera vez abre el navegador para entrar a Netlify y deja elegir el sitio (elige el que ya tienes, para conservar el enlace).
-2. Abre el enlace en Safari y toca Compartir › «Agregar a inicio».
-3. Abre MoodyDo **desde ese icono** y activa Cuenta › Notificaciones › «Avisos en este dispositivo». En el iPhone los avisos web piden iOS 16.4 o más y solo funcionan así.
-4. Para actualizarla, repite el paso 1.
-
-Arrastrar `build/web` a Netlify Drop también publica la app, pero sin avisos: Drop no sube las funciones.
-
-**Cómo funcionan los avisos web (`netlify/`).** El navegador no puede programar avisos con la app cerrada, así que:
-
-- la app envía a una función de Netlify sus próximos 64 avisos (título, texto y hora) y la dirección de avisos de ese navegador;
-- otra función, cada 5 minutos, envía los que ya tocan; por eso uno puede llegar hasta 5 minutos tarde;
-- al enviarlos todos, cerrar sesión, eliminar la cuenta o apagarlos, se borra lo guardado;
-- no usa credenciales de Firebase ni cambia sus reglas. Las claves de los avisos se crean al publicar y quedan solo en Netlify.
-
-Pruebas: `npm test` en `netlify/`. Falta confirmar la entrega real con el sitio publicado.
-
-La cuenta y la sincronización en la web están por probar. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
-
 ## Reporte: rutinas, semana y mes, el repaso del artifact y eliminar la cuenta (23-nov-2026)
 
 **Qué se hizo.**
@@ -89,9 +69,8 @@ La cuenta y la sincronización en la web están por probar. La carpeta `web/` no
 - Se rediseñó lo que había quedado pendiente: las rutinas y la Agenda en semana.
 - Se repasó el artifact sección por sección contra la app, comparando capturas, y se corrigió lo que no coincidía.
 - Se agregó «Eliminar cuenta».
-- Se preparó la versión web para probarla en un iPhone con Netlify.
 
-La suite queda en verde (435 pruebas).
+La suite queda en verde (436 pruebas).
 
 ### Agenda (`s07_agenda/`)
 
@@ -152,12 +131,6 @@ Se capturó cada galería del artifact y se comparó con las capturas de la app:
 ### Corregido de paso
 
 Al cerrar sesión o eliminar la cuenta, las páginas que se cerraban animadas perdían su controlador y fallaban. Ahora el controlador anterior se conserva hasta que empieza la sesión siguiente, y cada sesión nueva crea uno propio, así los datos nunca se mezclan.
-
-### Web e iPhone
-
-- La web compila y abre sin errores.
-- Tiene el nombre MoodyDo, el icono de la esfera (también para «Agregar a inicio» del iPhone) y los colores de la app.
-- Los pasos para subirla están en «Probarla en un iPhone».
 
 ## Reporte: todo el artifact en la app (22-nov-2026)
 

@@ -4,13 +4,11 @@
 // Depende de: pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
-//   services/web_notices.dart, state/app_controller.dart, paquete provider
+//   state/app_controller.dart, paquete provider
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../services/web_notices.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/superficie.dart';
@@ -71,7 +69,6 @@ class NotificationSettingsScreen extends StatelessWidget {
       title: 'Notificaciones',
       subtitle: 'A la hora de cada actividad siempre te aviso.',
       children: [
-        if (kIsWeb) ...[group([const WebNoticesTile()]), SizedBox(height: context.px(10))],
         group([
           row(
             Icons.check_rounded,
@@ -120,86 +117,6 @@ class NotificationSettingsScreen extends StatelessWidget {
           ),
         ]),
       ],
-    );
-  }
-}
-
-/// Solo en la web: activar los avisos en este navegador y, si no se puede, qué
-/// hacer.
-class WebNoticesTile extends StatefulWidget {
-  const WebNoticesTile({super.key, this.initial});
-
-  /// Para las pruebas.
-  final WebNoticeState? initial;
-
-  @override
-  State<WebNoticesTile> createState() => _WebNoticesTileState();
-}
-
-class _WebNoticesTileState extends State<WebNoticesTile> {
-  WebNoticeState? _state;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _state = widget.initial;
-    if (_state == null) _apply(WebNotices.state());
-  }
-
-  Future<void> _apply(Future<WebNoticeState> change) async {
-    final next = await change;
-    if (mounted) {
-      setState(() {
-        _state = next;
-        _busy = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final state = _state;
-    final line = switch (state) {
-      null => 'Revisando…',
-      WebNoticeState.on => 'Te llegan aunque la app esté cerrada.',
-      WebNoticeState.off => 'Actívalos para que te lleguen aunque la app esté cerrada. Para entregarlos, el título y la hora de tus próximas actividades pasan por el servidor de avisos.',
-      WebNoticeState.install => 'En el iPhone, primero toca Compartir › «Agregar a inicio» y abre MoodyDo desde ahí.',
-      WebNoticeState.blocked => 'Están bloqueados. Permítelos en los ajustes del navegador para MoodyDo.',
-      WebNoticeState.noServer => 'Esta versión se publicó sin el servidor de avisos.',
-      WebNoticeState.unavailable => 'Este navegador no tiene avisos.',
-    };
-    final can = state == WebNoticeState.on || state == WebNoticeState.off || state == WebNoticeState.noServer;
-    return Padding(
-      key: const ValueKey('web-notices'),
-      padding: context.pad(11, 9, 6, 9),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Avisos en este dispositivo', style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5))),
-                Text(line, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5))),
-              ],
-            ),
-          ),
-          if (can)
-            Switch(
-              key: const ValueKey('web-notices-switch'),
-              value: state == WebNoticeState.on,
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      // El permiso se pide aquí mismo, dentro del toque.
-                      final change = value ? WebNotices.activate() : WebNotices.deactivate();
-                      setState(() => _busy = true);
-                      _apply(change);
-                    },
-            ),
-        ],
-      ),
     );
   }
 }
