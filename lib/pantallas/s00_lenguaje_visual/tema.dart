@@ -34,9 +34,8 @@
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
 //   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/eliminar_cuenta.dart,
 //   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/notificaciones.dart,
-//   pantallas/s10_cuenta/preferencias.dart, pantallas/s10_cuenta/rutinas.dart,
-//   pantallas/s10_cuenta/sincronizar.dart, pantallas/s10_cuenta/tutorial.dart,
-//   pantallas/s11_notificaciones/panel.dart
+//   pantallas/s10_cuenta/rutinas.dart, pantallas/s10_cuenta/sincronizar.dart,
+//   pantallas/s10_cuenta/tutorial.dart, pantallas/s11_notificaciones/panel.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/material.dart';
 

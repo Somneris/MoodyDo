@@ -70,6 +70,8 @@ extension Escala on BuildContext {
 /// Medidas que se repiten en el artifact, en px del artifact.
 abstract final class Medidas {
   /// La franja de color de cada pantalla, como fracción del alto (`--bh`).
+  /// Alto de la luz de la Agenda en px del artifact: el título grande y ya.
+  static const altoLuzAgenda = 106.0;
   static const franjaSesion = .46;
   static const franjaReposo = .58;
   static const franjaAgenda = .30;

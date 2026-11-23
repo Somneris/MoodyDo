@@ -69,13 +69,13 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 3. Netlify te da un enlace `https://….netlify.app`. Ábrelo en Safari del iPhone y toca Compartir › «Agregar a inicio»: queda con el icono de MoodyDo y se abre a pantalla completa.
 4. Para actualizarla, vuelve a compilar y arrastra la carpeta otra vez en «Deploys» del mismo sitio (así se conserva el enlace).
 
-En la web todo funciona igual (cuenta, sincronización, Agenda, Progreso), salvo los avisos del sistema: en la web la app no los programa (solo en Android). El historial de Notificaciones sí se guarda, pero el teléfono no avisa. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
+De la web solo se probó que abre y muestra la bienvenida; la cuenta y la sincronización están por probar. Los avisos del sistema no funcionan: en la web la app no los programa (solo en Android). El historial de Notificaciones sí se guarda, pero el teléfono no avisa. La carpeta `web/` no se sube al repositorio; el nombre, los colores y los iconos (que genera `tool/make_icon.py`) están ahí.
 
 ## Reporte: rutinas, semana y mes, el repaso del artifact y eliminar la cuenta (23-nov-2026)
 
 **Qué se hizo.**
 
-- Se rediseñó lo que había quedado pendiente: las rutinas y la Agenda en semana y mes.
+- Se rediseñó lo que había quedado pendiente: las rutinas y la Agenda en semana.
 - Se repasó el artifact sección por sección contra la app, comparando capturas, y se corrigió lo que no coincidía.
 - Se agregó «Eliminar cuenta».
 - Se preparó la versión web para probarla en un iPhone con Netlify.
@@ -85,10 +85,9 @@ La suite queda en verde (435 pruebas).
 ### Agenda (`s07_agenda/`)
 
 - **Mes (AG1):**
-  - celdas de 104 px del artifact, escaladas; cada semana crece si un día tiene más actividades;
-  - cada actividad lleva la hora corta arriba («8:00») y el título en hasta 4 líneas;
-  - azul los eventos, verde las tareas y ámbar lo atrasado; lo hecho queda tenue y tachado;
-  - hoy en verde y sin rutinas.
+  - se probó con celdas altas y títulos en varias líneas, pero cabían una o dos actividades por día; volvió la versión de tarjetas pequeñas, con rutinas y hoy en azul;
+  - en modo claro, la luz de arriba llega solo al título y los controles son blancos, para que se lea todo.
+- **Degradados (VS4):** ahora son continuos. En claro cambiaban de pendiente de golpe a media pantalla y en oscuro el resplandor se recortaba contra su borde.
 - **Semana (AG2):** cada actividad en una línea con la raya de su color. Hoy va en una tarjeta blanca y flotante; los días pasados, tenues; los días vacíos dicen «Libre».
 - **El «+» (AG2–AG5):** en la Agenda la barra ya no se ve. El «+» de la semana y del día la abre, y tocar un espacio del día la abre con esa hora. Al terminar, se esconde. En el mes se toca un día.
 
@@ -115,7 +114,7 @@ La suite queda en verde (435 pruebas).
   4. borra el usuario de Firebase Authentication;
   5. borra todo lo de esa cuenta en el teléfono y cancela sus avisos.
 
-  Si algo falla antes del paso 4 (sin conexión, contraseña incorrecta), no se borra nada, la cuenta sigue activa y la sincronización vuelve.
+  Si la contraseña es incorrecta o no hay conexión al empezar, no se borra nada. Si falla a mitad del paso 3 o en el 4, la cuenta sigue activa, pero parte de la nube puede haberse borrado ya; la app lo dice y se puede reintentar.
 - **Sin cuenta:** dice «Borrar mis datos» y borra solo lo de este teléfono. Otras cuentas del mismo teléfono no se tocan.
 - Las reglas de Firestore ya permitían que cada persona borrara lo suyo; no se cambiaron ni se volvieron a desplegar.
 
@@ -123,7 +122,8 @@ La suite queda en verde (435 pruebas).
 
 Se capturó cada galería del artifact y se comparó con las capturas de la app:
 
-- Reposo, Escribir, Planificar, Marcar, Atrasadas, Listas, Notificaciones y Entrada coinciden.
+- Es un repaso parcial. Se miraron Reposo, Escribir, Planificar, Marcar y atrasadas, Progreso, Listas, Cuenta y la Agenda, con una o dos pantallas de la app por sección. Faltan por comparar Avisos, Eventos, Reprogramar, las tarjetas PM y RE, Notificaciones y Entrada.
+- Diferencias conocidas: «Cambiar contraseña» (C&A7) envía un enlace al correo en lugar del formulario, y Listas no muestra la navegación de abajo.
 - Se corrigió lo que no coincidía:
   - **Horas:** en toda la app ahora van sin cero inicial («9:00», no «09:00»), como en el artifact.
   - **Opciones de las sesiones:** el dato de cada una («sábado 21», «hasta el domingo») va a la derecha.

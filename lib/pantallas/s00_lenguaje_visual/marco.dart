@@ -446,7 +446,13 @@ class _ShellScreenState extends State<ShellScreen> {
                 final active = _barActive.value && index != 2;
                 return LightStage(
                   tone: index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index],
-                  band: active ? 0 : ShellScreen.bands[index],
+                  // En la Agenda, en claro, la luz llega solo hasta el título.
+                  band: active
+                      ? 0
+                      : index == 0 && !context.moody.isDark
+                      ? (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height
+                      : ShellScreen.bands[index],
+                  hold: index == 0 ? .64 : .35,
                   rise: index == 2 ? null : active ? _riseColor(context) : StageTone.white.colorFor(context.moody.isDark),
                   riseSoft: !active,
                   child: child!,

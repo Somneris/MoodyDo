@@ -164,6 +164,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
             late: controller.isPastDue(task),
           ),
         ),
+      for (final routine in controller.routinesOn(day))
+        (
+          routine.start,
+          AgendaItem(
+            title: routine.name,
+            kind: AgendaKind.routine,
+            start: DateTime(day.year, day.month, day.day).add(Duration(minutes: routine.start)),
+          ),
+        ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     return [for (final (_, item) in items) item];
   }
@@ -337,6 +346,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         ),
         if (!_untimedOpen || hiddenUntimed <= 0) ...[
+          if (untimed.isNotEmpty) SizedBox(height: context.px(10)),
           for (final task in untimed.take(_untimedVisible))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -361,7 +371,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ),
         ],
-        const SizedBox(height: 2),
+        // La rejilla empieza debajo de la luz, para que se lea la primera hora.
+        SizedBox(height: context.px(untimed.isEmpty ? 22 : 4)),
         Expanded(
           child: AnimatedSwitcher(
             duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
@@ -602,13 +613,18 @@ class _Segmented extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-        decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .92) : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: on ? const Color(0xFF10141C) : Colors.white.withValues(alpha: .85))),
+        decoration: BoxDecoration(color: !on ? Colors.transparent : (context.moody.isDark ? Colors.white.withValues(alpha: .92) : const Color(0xFF10141C)), borderRadius: BorderRadius.circular(99)),
+        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: context.moody.isDark ? (on ? const Color(0xFF10141C) : Colors.white.withValues(alpha: .85)) : (on ? Colors.white : context.moody.textSecondary))),
       ),
     );
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+      // La luz solo llega al título: en claro los controles son blancos.
+      decoration: BoxDecoration(
+        color: context.moody.isDark ? Colors.white.withValues(alpha: .18) : Superficie.de(context),
+        borderRadius: BorderRadius.circular(99),
+        boxShadow: Superficie.sombra(context),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -629,7 +645,9 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: solid ? Colors.white : Colors.white.withValues(alpha: .18),
+    color: solid || !context.moody.isDark ? Colors.white : Colors.white.withValues(alpha: .18),
+    elevation: context.moody.isDark ? 0 : 3,
+    shadowColor: Colors.black.withValues(alpha: .25),
     shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: solid ? 1 : .35))),
     child: InkWell(
       customBorder: const StadiumBorder(),
@@ -639,7 +657,7 @@ class _Pill extends StatelessWidget {
       },
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: solid ? 18 : 13, vertical: 7),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid ? const Color(0xFF10141C) : Colors.white)),
+        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid || !context.moody.isDark ? const Color(0xFF10141C) : Colors.white)),
       ),
     ),
   );
@@ -708,7 +726,8 @@ class _WeekView extends StatelessWidget {
   /// `.wd`: el día a la izquierda y sus actividades; hoy resaltado y lo
   /// pasado tenue.
   Widget _dayRow(BuildContext context, MoodyColors moody, DateTime day) {
-    final items = itemsFor(day);
+    // Las rutinas van en el mes y en el día; en la semana, no (AG2).
+    final items = itemsFor(day).where((item) => item.kind != AgendaKind.routine).toList();
     final isToday = day == today;
     final past = day.isBefore(today);
     return Padding(

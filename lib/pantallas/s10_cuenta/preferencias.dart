@@ -5,8 +5,7 @@
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
-//   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart, pantallas/s08_listas/piezas.dart,
 //   pantallas/s10_cuenta/categorias.dart, pantallas/s10_cuenta/editores.dart,
 //   pantallas/s10_cuenta/rutinas.dart, services/time_format.dart,
 //   state/app_controller.dart, paquete provider
@@ -19,7 +18,6 @@ import '../../models/user_profile.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/escala.dart';
-import '../s00_lenguaje_visual/tema.dart';
 import '../s08_listas/piezas.dart' show ListPage;
 import '../s10_cuenta/categorias.dart';
 import '../s10_cuenta/editores.dart';
@@ -84,10 +82,10 @@ class _EditorPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
     // `caTop`: ‹ y el título grande sobre la luz azul, como en el artifact.
     return ListPage(
       title: title,
+      subtitle: why,
       backKey: const ValueKey('pref-back'),
       bottom: savesItself
           ? null
@@ -99,10 +97,6 @@ class _EditorPage extends StatelessWidget {
               ),
             ),
       children: [
-        Padding(
-          padding: context.pad(10, 0, 10, 12),
-          child: Text(why, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5))),
-        ),
         child,
       ],
     );

@@ -160,8 +160,9 @@ class SessionController extends ChangeNotifier {
   /// en la nube y en este dispositivo y, al final, el usuario de Firebase.
   /// Sin cuenta (invitado), borra los datos de este dispositivo.
   ///
-  /// Lanza [IdentityException] con un mensaje para la persona; si falla antes
-  /// de borrar el usuario, la cuenta sigue activa y la sincronización vuelve.
+  /// Lanza [IdentityException] con un mensaje para la persona; si falla la
+  /// contraseña no se toca nada; si falla después, la cuenta sigue activa, pero
+  /// parte de la nube puede haberse borrado ya.
   ///
   /// [beforeLeaving] se llama justo antes de volver a la bienvenida (para
   /// cerrar las páginas abiertas que dependen de la sesión).
@@ -176,15 +177,21 @@ class SessionController extends ChangeNotifier {
       await sync?.pause();
       try {
         await remote.deleteAllUserData(uid);
-        await identity.deleteUser();
-      } on IdentityException {
-        sync?.resume();
-        rethrow;
       } catch (error) {
         sync?.resume();
-        debugPrint('No se pudo eliminar la cuenta: $error');
+        debugPrint('No se pudieron borrar los datos: $error');
         throw const IdentityException(
-          'No pude borrar todo. Revisa tu conexión e inténtalo otra vez; tu cuenta sigue activa.',
+          'No pude borrar todo: una parte de la nube puede haberse borrado ya. Revisa tu conexión e inténtalo otra vez; tu cuenta sigue activa.',
+          code: 'delete-failed',
+        );
+      }
+      try {
+        await identity.deleteUser();
+      } catch (error) {
+        sync?.resume();
+        debugPrint('No se pudo eliminar el usuario: $error');
+        throw const IdentityException(
+          'Tus datos de la nube ya se borraron, pero falta cerrar la cuenta. Inténtalo otra vez.',
           code: 'delete-failed',
         );
       }

@@ -2135,7 +2135,7 @@ void main() {
   });
 
   group('calendario', () {
-    testWidgets('opens on the current month with letters and small cards by type, without routines', (tester) async {
+    testWidgets('opens on the current month with letters, small cards by type and routines', (tester) async {
       final harness = _Harness();
       await harness.ready();
       final base = (await harness.profiles.loadProfile())!;
@@ -2167,7 +2167,7 @@ void main() {
       expect(day, findsOneWidget, reason: 'la semana actual queda a la vista al abrir');
       expect(find.descendant(of: day, matching: find.textContaining('Reunión')), findsOneWidget);
       expect(find.descendant(of: day, matching: find.text('9:00')), findsOneWidget, reason: 'título recortado y hora de inicio');
-      expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsNothing, reason: 'AG1: las rutinas no van en el mes');
+      expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsOneWidget, reason: 'las rutinas también');
       expect(find.descendant(of: day, matching: find.textContaining('10:00')), findsNothing, reason: 'sin hora de fin');
     });
 

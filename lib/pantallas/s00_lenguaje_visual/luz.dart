@@ -40,6 +40,7 @@ class LightStage extends StatelessWidget {
     this.tone,
     this.color,
     this.band = .46,
+    this.hold = .35,
     this.rise,
     this.riseSoft = false,
   });
@@ -50,6 +51,9 @@ class LightStage extends StatelessWidget {
   /// Un color propio (por ejemplo, el de una categoría) en lugar de [tone].
   final Color? color;
   final double band;
+
+  /// Parte de la franja que conserva el color pleno antes de desvanecerse.
+  final double hold;
   final Color? rise;
   final bool riseSoft;
 
@@ -60,7 +64,7 @@ class LightStage extends StatelessWidget {
     final top = color ?? (tone ?? StageTone.blue).colorFor(dark);
     final duration = AppMotion.duration(context, const Duration(milliseconds: 800));
     return TweenAnimationBuilder<_StageValues>(
-      tween: _StageTween(end: _StageValues(top, band, rise ?? Colors.transparent, rise == null ? 0 : riseSoft ? .5 : 1)),
+      tween: _StageTween(end: _StageValues(top, band, hold, rise ?? Colors.transparent, rise == null ? 0 : riseSoft ? .5 : 1)),
       duration: duration,
       curve: Curves.easeInOut,
       builder: (context, v, child) => Stack(
@@ -77,10 +81,11 @@ class LightStage extends StatelessWidget {
 }
 
 class _StageValues {
-  const _StageValues(this.top, this.band, this.rise, this.riseAmount);
+  const _StageValues(this.top, this.band, this.hold, this.rise, this.riseAmount);
 
   final Color top;
   final double band;
+  final double hold;
   final Color rise;
   final double riseAmount;
 }
@@ -94,6 +99,7 @@ class _StageTween extends Tween<_StageValues> {
     return _StageValues(
       Color.lerp(a.top, b.top, t)!,
       a.band + (b.band - a.band) * t,
+      a.hold + (b.hold - a.hold) * t,
       Color.lerp(a.riseAmount == 0 ? b.rise : a.rise, b.riseAmount == 0 ? a.rise : b.rise, t)!,
       a.riseAmount + (b.riseAmount - a.riseAmount) * t,
     );
@@ -110,6 +116,16 @@ class _StagePainter extends CustomPainter {
 
   Color _mix(Color a, Color b, double amountOfA) => Color.lerp(b, a, amountOfA)!;
 
+  /// Puntos del degradado. Con muchos y una curva suave no hay cambios bruscos
+  /// de pendiente, que el ojo ve como un corte.
+  static const _steps = 24;
+  static final _stops = [for (var i = 0; i <= _steps; i++) i / _steps];
+
+  static double _ease(double x) {
+    final t = x.clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (v.band > 0) {
@@ -117,14 +133,16 @@ class _StagePainter extends CustomPainter {
       if (dark) {
         // Resplandor del mismo color sobre negro.
         final rect = Rect.fromLTWH(-size.width * .2, -h * .06, size.width * 1.4, h * 1.1);
+        // Se pinta en toda la pantalla: limitado a [rect], el resplandor se
+        // cortaba en su borde de abajo.
         canvas.drawRect(
-          rect,
+          Offset.zero & size,
           Paint()
             ..shader = RadialGradient(
               center: const Alignment(0, -.32),
               radius: .78,
-              colors: [v.top.withValues(alpha: .62), v.top.withValues(alpha: .22), v.top.withValues(alpha: 0)],
-              stops: const [0, .45, 1],
+              colors: [for (final s in _stops) v.top.withValues(alpha: .62 * (1 - _ease(s)) * (1 - .55 * s))],
+              stops: _stops,
             ).createShader(rect),
         );
       } else {
@@ -136,8 +154,8 @@ class _StagePainter extends CustomPainter {
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [v.top, _mix(v.top, Colors.white, .88), _mix(v.top, background, .32), background],
-              stops: const [0, .48, .8, 1],
+              colors: [for (final s in _stops) _mix(v.top, background, 1 - _ease((s - v.hold) / (1 - v.hold)))],
+              stops: _stops,
             ).createShader(rect),
         );
       }
@@ -166,5 +184,5 @@ class _StagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StagePainter old) =>
-      old.v.top != v.top || old.v.band != v.band || old.v.rise != v.rise || old.v.riseAmount != v.riseAmount || old.dark != dark || old.background != background;
+      old.v.top != v.top || old.v.band != v.band || old.v.hold != v.hold || old.v.rise != v.rise || old.v.riseAmount != v.riseAmount || old.dark != dark || old.background != background;
 }

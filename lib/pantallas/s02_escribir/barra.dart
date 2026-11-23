@@ -1,8 +1,7 @@
 // Qué hace: 2 · La barra (C0–C6): elegir tarea, evento o nota, escribir, ver lo que
 //   se entendió y enviar a planificar.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
-//   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart,
-//   pantallas/s07_agenda/mes.dart
+//   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
