@@ -17,17 +17,27 @@ import '../models/category.dart';
 class CategoryStyle {
   CategoryStyle._();
 
-  /// Colores que se pueden elegir, en orden fijo.
+  /// Colores que se pueden elegir, en orden fijo. Acompañan al azul y al verde
+  /// de la app; el naranja y el rojo se reservan para los avisos.
   static const palette = <Color>[
-    Color(0xFFFFA000), // ámbar
-    Color(0xFF1E6BFF), // azul
-    Color(0xFFB65CFF), // violeta
-    Color(0xFF0A9E64), // verde
-    Color(0xFFFF5A5F), // coral
-    Color(0xFF00A7C4), // turquesa
-    Color(0xFFFF7A1A), // naranja
-    Color(0xFF6B7A99), // gris azulado
+    Color(0xFF17A2B8), // turquesa
+    Color(0xFF2D7CFF), // azul
+    Color(0xFF8B6CF0), // lavanda
+    Color(0xFF12A872), // verde
+    Color(0xFFC46BC0), // malva
+    Color(0xFF7FAE3A), // lima
+    Color(0xFF4B50CF), // índigo
+    Color(0xFF64748B), // pizarra
   ];
+
+  /// La paleta anterior, en el mismo orden: quien ya había elegido un color ve
+  /// el que lo reemplaza, sin tocar lo guardado.
+  static const _previous = <int>[0xFFFFA000, 0xFF1E6BFF, 0xFFB65CFF, 0xFF0A9E64, 0xFFFF5A5F, 0xFF00A7C4, 0xFFFF7A1A, 0xFF6B7A99];
+
+  static Color _current(int value) {
+    final index = _previous.indexOf(value);
+    return index == -1 ? Color(value) : palette[index];
+  }
 
   /// Iconos que se pueden elegir.
   static const icons = <String, IconData>{
@@ -95,7 +105,7 @@ class CategoryStyle {
 
   static Color colorOf(String? name) {
     final chosen = name == null ? null : _chosen[_key(name)]?.colorValue;
-    return chosen == null ? defaultColor(name) : Color(chosen);
+    return chosen == null ? defaultColor(name) : _current(chosen);
   }
 
   static IconData iconOf(String? name) {

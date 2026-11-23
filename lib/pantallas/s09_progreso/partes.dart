@@ -189,6 +189,8 @@ class SideIndicator extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
               child: Column(
                 children: [
+                  // Ocupa todo el ancho: si no, el contenido se corre a la izquierda.
+                  const SizedBox(width: double.infinity),
                   Container(
                     width: 40,
                     height: 40,

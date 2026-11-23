@@ -103,7 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
             key: const ValueKey('profile-scroll'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               PeriodChips(month: _month, onChanged: (month) => setState(() => _month = month)),
               _Indicators(indicators: indicators, month: _month),

@@ -578,7 +578,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : _Carousel(key: const ValueKey('notices'), notices: notices, page: _page, onPage: (page) => setState(() => _page = page)),
               ),
             ),
-            const SizedBox(height: kFloatingBarClearance - 18),
+            SizedBox(height: kFloatingBarClearance - 18 + MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),

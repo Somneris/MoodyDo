@@ -183,9 +183,9 @@ class _StagePainter extends CustomPainter {
       final h = size.height * (soft ? .3 : (dark ? .56 : .62));
       final rect = Rect.fromLTWH(0, size.height - h, size.width, h);
       final colors = dark
-          ? [_mix(v.rise, Colors.white, .9), v.rise.withValues(alpha: .72), v.rise.withValues(alpha: .22), v.rise.withValues(alpha: 0)]
+          ? [soft ? v.rise : _mix(v.rise, Colors.white, .9), v.rise.withValues(alpha: .72), v.rise.withValues(alpha: .22), v.rise.withValues(alpha: 0)]
           : [v.rise, _mix(v.rise, background, .8), _mix(v.rise, background, .32), background.withValues(alpha: 0)];
-      canvas.saveLayer(rect, Paint()..color = Colors.white.withValues(alpha: (soft ? (dark ? .45 : .5) : 1) * v.riseAmount));
+      canvas.saveLayer(rect, Paint()..color = Colors.white.withValues(alpha: (soft ? (dark ? .55 : .34) : 1) * v.riseAmount));
       canvas.drawRect(
         rect,
         Paint()

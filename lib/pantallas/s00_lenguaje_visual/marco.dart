@@ -333,20 +333,27 @@ class _ShellScreenState extends State<ShellScreen> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final controller = context.watch<AppController>();
 
-    final pages = PageView(
+    // La navegación flota: las páginas reciben como margen de abajo lo que ella
+    // ocupa y dejan ese espacio al final.
+    final navSpace = keyboard > 0 ? 0.0 : MoodyBottomNav.spaceOf(context);
+    Widget section(int index, Widget page) => _KeepAlive(child: SectionTransition(controller: _pageController, index: index, child: page));
+
+    final pageView = PageView(
       controller: _pageController,
       onPageChanged: _onPageChanged,
       children: [
-        _KeepAlive(
-          child: CalendarScreen(
+        section(
+          0,
+          CalendarScreen(
             openDay: _dayRequest,
             creatingAt: _creatingAt,
             onCreateAt: _writeInAgenda,
             onAdd: () => _writeInAgenda(null),
           ),
         ),
-        _KeepAlive(
-          child: HomeScreen(
+        section(
+          1,
+          HomeScreen(
             onOpenDay: (day, {focusId, unmarked = false}) {
               _dayRequest.value = DayRequest(day, focusId: focusId, unmarked: unmarked);
               _goTo(0);
@@ -358,8 +365,12 @@ class _ShellScreenState extends State<ShellScreen> {
             onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
           ),
         ),
-        const _KeepAlive(child: ProfileScreen()),
+        section(2, const ProfileScreen()),
       ],
+    );
+    final pages = MediaQuery(
+      data: MediaQuery.of(context).copyWith(padding: MediaQuery.paddingOf(context).copyWith(bottom: navSpace)),
+      child: pageView,
     );
 
     final notificationService = controller.notifications;
@@ -452,11 +463,11 @@ class _ShellScreenState extends State<ShellScreen> {
                       : index == 0 && !context.moody.isDark
                       ? (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height
                       : ShellScreen.bands[index],
-                  hold: index == 0 ? .64 : .35,
+                  hold: index == 0 ? .24 : .35,
                   // En oscuro, la luz de la Agenda se carga hacia el título.
                   glowX: index == 0 ? .28 : .5,
                   glowWide: index == 0 ? 2 : 1,
-                  rise: index == 2 ? null : active ? _riseColor(context) : StageTone.white.colorFor(context.moody.isDark),
+                  rise: active ? _riseColor(context) : (index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index]).colorFor(context.moody.isDark),
                   riseSoft: !active,
                   child: child!,
                 );
@@ -504,7 +515,7 @@ class _ShellScreenState extends State<ShellScreen> {
                           Positioned(
                             left: 0,
                             right: 0,
-                            bottom: 0,
+                            bottom: navSpace,
                             child: ValueListenableBuilder<bool>(
                               valueListenable: _agendaWriting,
                               builder: (context, writing, _) => Offstage(
@@ -514,16 +525,21 @@ class _ShellScreenState extends State<ShellScreen> {
                               ),
                             ),
                           ),
+                          if (keyboard == 0)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: MoodyBottomNav(
+                                destinations: ShellScreen.destinations,
+                                selectedIndex: index,
+                                onSelect: _goTo,
+                                itemKeys: [_calendarNavKey, _homeNavKey],
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                    if (keyboard == 0)
-                      MoodyBottomNav(
-                        destinations: ShellScreen.destinations,
-                        selectedIndex: index,
-                        onSelect: _goTo,
-                        itemKeys: [_calendarNavKey, _homeNavKey],
-                      ),
                   ],
                 ),
               ),

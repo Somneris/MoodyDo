@@ -166,7 +166,7 @@ class _CategorySheet extends StatefulWidget {
 
 class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
-  late int _color = widget.category?.colorValue ?? CategoryStyle.defaultColor(widget.category?.name).toARGB32();
+  late int _color = CategoryStyle.colorOf(widget.category?.name).toARGB32();
   late String _icon = widget.category?.icon ?? CategoryStyle.defaultIcon(widget.category?.name);
 
   @override

@@ -2,8 +2,7 @@
 // Usado por: pantallas/s07_agenda/agenda.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
-//   services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -13,7 +12,6 @@ import '../s00_lenguaje_visual/escala.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/componentes.dart';
-import '../s02_escribir/barra.dart' show kFloatingBarClearance;
 
 /// Qué se muestra en una tarjeta del mes.
 enum AgendaKind { event, task, routine }
@@ -29,7 +27,7 @@ class AgendaItem {
   final DateTime? start;
   final bool done;
 
-  /// Atrasada (desde el día siguiente): alumbra y su hora va en naranja.
+  /// Atrasada (desde el día siguiente): lleva «!» y su hora va en naranja.
   final bool late;
 
   /// Da el color de la raya.
@@ -38,9 +36,8 @@ class AgendaItem {
 }
 
 /// El mes (AG1) en semanas continuas que se desplazan en vertical. Cada
-/// actividad: la hora y hasta dos líneas del título; azul los eventos, verde
-/// las tareas, y la raya con el color de su categoría. Tocar un día abre su
-/// línea de tiempo.
+/// actividad: la hora y hasta dos líneas del título, con el color de su
+/// categoría; las tareas llevan su bolita. Tocar un día abre su línea de tiempo.
 class MonthAgenda extends StatefulWidget {
   const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus, this.controls});
 
@@ -189,7 +186,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                         '${name[0].toUpperCase()}${name.substring(1)}',
                         style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
                       ),
-                      Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
+                      Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white)),
                     ],
                   ),
                 ),
@@ -229,7 +226,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                 key: const ValueKey('month-agenda'),
                 controller: _scroll,
                 itemExtentBuilder: (index, _) => index < extents.length ? extents[index] : null,
-                padding: EdgeInsets.fromLTRB(context.px(6), 0, context.px(6), kFloatingBarClearance),
+                padding: EdgeInsets.fromLTRB(context.px(6), 0, context.px(6), MediaQuery.paddingOf(context).bottom),
                 itemCount: _count,
                 itemBuilder: (context, index) => _WeekRow(start: _weekStart(index), today: _day(widget.today), itemsFor: widget.itemsFor, onOpenDay: widget.onOpenDay),
               );
@@ -398,8 +395,8 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// Una actividad del mes (`.mi`): azul el evento, verde la tarea (con su
-/// bolita de marcar a la derecha) y la rutina en gris, en una línea.
+/// Una actividad del mes (`.mi`) con el color de su categoría. La tarea lleva
+/// su bolita a la derecha y la rutina va en gris, en una línea.
 class _Card extends StatelessWidget {
   const _Card({required this.item});
 
@@ -407,8 +404,11 @@ class _Card extends StatelessWidget {
 
   int get _lines => item.kind == AgendaKind.routine ? 1 : _DayCell.maxLines;
 
-  /// La línea de arriba: la hora o, si no tiene y está atrasada, «Atrasada».
-  String? get _top => item.kind == AgendaKind.routine ? null : (item.start != null ? shortClock(item.start!) : (item.late ? 'Atrasada' : null));
+  /// La línea de arriba: la hora o, si está atrasada y no tiene, solo el «!».
+  String? get _top => item.kind == AgendaKind.routine ? null : (item.start != null ? shortClock(item.start!) : (item.late ? '' : null));
+
+  /// Sin línea de arriba, la bolita comparte la fila con el título.
+  int get _inline => _top != null ? 0 : (item.kind == AgendaKind.task ? 1 : 0);
 
   static TextStyle _title(BuildContext context) =>
       DefaultTextStyle.of(context).style.merge(AppText.caption).copyWith(fontSize: context.px(6.2), fontWeight: FontWeight.w700, height: 1.16, letterSpacing: -.1);
@@ -422,19 +422,18 @@ class _Card extends StatelessWidget {
   static EdgeInsets _padding(BuildContext context) => EdgeInsets.fromLTRB(_bar(context) + context.px(1.6), context.px(1.5), context.px(1), context.px(1.5));
 
   /// Medir texto cuesta; el mismo título en el mismo ancho mide siempre igual.
-  static final Map<(String, AgendaKind, String?, double, double, double), double> _measured = {};
+  static final Map<(String, AgendaKind, String?, int, double, double, double), double> _measured = {};
 
   /// Alto real de la tarjeta en ese ancho, para saber cuántas caben.
   static double heightFor(BuildContext context, AgendaItem item, double width, TextScaler scaler) {
     final title = _title(context);
     final card = _Card(item: item);
-    final key = (item.title, item.kind, card._top, width, title.fontSize!, scaler.scale(100));
+    final key = (item.title, item.kind, card._top, card._inline, width, title.fontSize!, scaler.scale(100));
     if (_measured.length > 4000) _measured.clear();
     return _measured.putIfAbsent(key, () {
       final padding = _padding(context);
       var inner = width - padding.horizontal;
-      // Sin línea de arriba, la bolita comparte la fila con el título.
-      if (card._top == null && item.kind == AgendaKind.task) inner -= _markSize(context) + 1;
+      inner -= card._inline * (_markSize(context) + 1);
       final painter = TextPainter(
         text: TextSpan(text: item.title, style: title),
         textDirection: TextDirection.ltr,
@@ -456,6 +455,7 @@ class _Card extends StatelessWidget {
     final done = item.done ? TextDecoration.lineThrough : null;
     final top = _top;
     final mark = item.kind == AgendaKind.task ? AgendaMark(item: item, size: _markSize(context)) : null;
+    final late = item.late ? LateMark(size: _markSize(context)) : null;
     final title = Text(
       item.title,
       maxLines: _lines,
@@ -482,6 +482,7 @@ class _Card extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    ?late,
                     Expanded(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -505,19 +506,28 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// El naranja de la hora de lo atrasado: contrasta con el azul y el verde de
-/// las tarjetas en los dos modos.
-Color lateInk(BuildContext context) => context.moody.isDark ? const Color(0xFFFFB45C) : const Color(0xFFC2410C);
+/// El naranja de lo atrasado. Ninguna categoría usa naranja, así que siempre
+/// se nota, en claro y en oscuro.
+Color lateInk(BuildContext context) => context.moody.isDark ? const Color(0xFFFFB45C) : const Color(0xFFD9480F);
 
-/// El color del tipo: azul los eventos, verde las tareas.
-Color agendaColor(BuildContext context, AgendaItem item) => switch (item.kind) {
-  AgendaKind.event => context.moody.isDark ? const Color(0xFF5B92FF) : AppColors.electricBlue,
-  AgendaKind.task => context.moody.isDark ? const Color(0xFF33D69A) : AppColors.leafDeep,
-  AgendaKind.routine => context.moody.textMuted,
-};
+/// El color de una actividad: el de su categoría, como en el día y las listas.
+Color agendaColor(BuildContext context, AgendaItem item) => item.kind == AgendaKind.routine || item.category == null ? context.moody.textMuted : TaskLabels.categoryColor(item.category);
 
-/// La tarjeta del mes y de la semana: el fondo dice el tipo y la raya de la
-/// izquierda, la categoría. Lo atrasado alumbra, sin símbolos.
+/// El «!» de lo atrasado, antes de la hora.
+class LateMark extends StatelessWidget {
+  const LateMark({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 1),
+    child: Icon(Icons.error_rounded, key: const ValueKey('agenda-late'), size: size, color: lateInk(context), semanticLabel: 'Atrasada'),
+  );
+}
+
+/// La tarjeta del mes y de la semana: el fondo y la raya con el color de la
+/// categoría.
 class AgendaCard extends StatelessWidget {
   const AgendaCard({super.key, required this.item, required this.radius, required this.bar, required this.padding, required this.child});
 
@@ -532,25 +542,11 @@ class AgendaCard extends StatelessWidget {
     final moody = context.moody;
     final dark = moody.isDark;
     final routine = item.kind == AgendaKind.routine;
-    const glow = Color(0xFFFF8A1F);
-    // Opaco: si no, la luz de lo atrasado se vería a través del fondo.
-    final fill = routine ? moody.surfaceSunken : Color.alphaBlend(agendaColor(context, item).withValues(alpha: item.late ? (dark ? .4 : .24) : (dark ? .24 : .15)), moody.background);
+    final fill = routine ? moody.surfaceSunken : agendaColor(context, item).withValues(alpha: dark ? .28 : .15);
     return Opacity(
       opacity: item.done ? .5 : 1,
       child: Container(
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(radius),
-          boxShadow: item.late
-              ? [
-                  BoxShadow(
-                    color: glow.withValues(alpha: dark ? .42 : .4),
-                    blurRadius: radius * 2,
-                    spreadRadius: .4,
-                  ),
-                ]
-              : null,
-        ),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(radius)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: Stack(
@@ -561,7 +557,7 @@ class AgendaCard extends StatelessWidget {
                   top: 0,
                   bottom: 0,
                   width: bar,
-                  child: ColoredBox(key: item.id == null ? null : ValueKey('agenda-bar-${item.id}'), color: item.category == null ? moody.textMuted : TaskLabels.categoryColor(item.category)),
+                  child: ColoredBox(key: item.id == null ? null : ValueKey('agenda-bar-${item.id}'), color: agendaColor(context, item)),
                 ),
               Padding(padding: padding, child: child),
             ],

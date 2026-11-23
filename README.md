@@ -86,14 +86,18 @@ La suite queda en verde (435 pruebas).
 
 - **Mes (AG1):**
   - cada actividad muestra la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe todo, primero se ocultan las rutinas y luego dice «+N»;
-  - azul los eventos y verde las tareas, que llevan su bolita a la derecha; la raya de la izquierda es la categoría;
-  - lo atrasado (desde el día siguiente) alumbra y su hora va en naranja, sin símbolos; si no tiene hora dice «Atrasada»;
-  - la semana usa los mismos colores, con un icono de tipo (calendario azul, lista verde), y su bolita marca la tarea;
+  - el color es el de la categoría y las tareas llevan su bolita a la derecha; lo atrasado (desde el día siguiente) lleva «!» y su hora va en naranja;
+  - en la semana: «!», la hora, el icono de su tipo (calendario o ✓) y el título; la bolita marca la tarea;
   - en oscuro, la luz de la Agenda se carga hacia el título y se extiende a los lados;
-  - en modo claro, la luz de arriba llega solo al título y los controles son blancos, para que se lea todo.
+  - en modo claro, la luz es plena en el título y se desvanece poco a poco detrás de los controles, que son blancos.
 - **Degradados (VS4):** ahora son continuos. En claro cambiaban de pendiente de golpe a media pantalla y en oscuro el resplandor se recortaba contra su borde.
 - **Semana (AG2):** cada actividad en una línea con la raya de su color. Hoy va en una tarjeta blanca y flotante; los días pasados, tenues; los días vacíos dicen «Libre».
 - **El «+» (AG2–AG5):** en la Agenda la barra ya no se ve. El «+» de la semana y del día la abre, y tocar un espacio del día la abre con esa hora. Al terminar, se esconde. En el mes se toca un día.
+
+### Menú inferior y colores
+
+- **Menú (`navegacion.dart`):** una píldora de vidrio que flota; el contenido pasa por detrás. Moody es la esfera con la hoja (el icono de la app, sin fondo): sobresale, respira cuando está elegida y suelta un destello al tocarla. El indicador se desliza y la página que llega crece y aparece. La luz de abajo toma el color de la sección.
+- **Colores de categoría (`category_style.dart`):** turquesa, azul, lavanda, verde, malva, lima, índigo y pizarra, para acompañar al azul y al verde de la app. El naranja y el rojo quedan para los avisos. Quien tenía un color anterior ve su reemplazo, sin tocar lo guardado.
 
 ### Rutinas (C&A4) y preferencias
 

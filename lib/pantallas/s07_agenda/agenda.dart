@@ -206,7 +206,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if (add != null && (day != null || _week))
           Positioned(
             right: context.px(16),
-            bottom: context.px(14),
+            bottom: context.px(6) + MediaQuery.paddingOf(context).bottom,
             child: _PlusButton(onTap: add),
           ),
       ],
@@ -330,7 +330,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
                     ),
-                    Text(_daySubtitle(controller, day, month), style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
+                    Text(_daySubtitle(controller, day, month), style: AppText.caption.copyWith(color: Colors.white)),
                   ],
                 ),
               ),
@@ -384,7 +384,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: _untimedOpen && hiddenUntimed > 0
                 ? ListView(
                     key: const ValueKey('untimed-list'),
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingBarClearance),
+                    padding: EdgeInsets.fromLTRB(16, 6, 16, kFloatingBarClearance + MediaQuery.paddingOf(context).bottom),
                     children: [
                       Row(
                         children: [
@@ -466,7 +466,7 @@ class _DayGridViewState extends State<_DayGridView> {
     return ListView(
       key: const ValueKey('page-title-Calendario'),
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(12, 6, 16, kFloatingBarClearance),
+      padding: EdgeInsets.fromLTRB(12, 6, 16, kFloatingBarClearance + MediaQuery.paddingOf(context).bottom),
       children: [
         ValueListenableBuilder<DateTime?>(
           valueListenable: widget.creatingAt ?? const _NoSlot(),
@@ -649,11 +649,16 @@ class _Pill extends StatelessWidget {
   final bool solid;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: solid || !context.moody.isDark ? Colors.white : Colors.white.withValues(alpha: .18),
-    elevation: context.moody.isDark ? 0 : 3,
-    shadowColor: Colors.black.withValues(alpha: .25),
-    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: solid ? 1 : .35))),
+  Widget build(BuildContext context) => DecoratedBox(
+    // En claro, blanca con sombra suave; en oscuro, de vidrio.
+    decoration: BoxDecoration(
+      color: solid || !context.moody.isDark ? Colors.white : Colors.white.withValues(alpha: .18),
+      borderRadius: BorderRadius.circular(99),
+      border: context.moody.isDark ? Border.all(color: Colors.white.withValues(alpha: solid ? 1 : .35)) : null,
+      boxShadow: Superficie.sombra(context),
+    ),
+    child: Material(
+    type: MaterialType.transparency,
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: () {
@@ -665,7 +670,7 @@ class _Pill extends StatelessWidget {
         child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid || !context.moody.isDark ? const Color(0xFF10141C) : Colors.white)),
       ),
     ),
-  );
+  ));
 }
 
 /// La semana: una fila por día con sus actividades; hoy resaltado.
@@ -710,7 +715,7 @@ class _WeekView extends StatelessWidget {
                       key: const ValueKey('week-title'),
                       style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
                     ),
-                    Text('${month[0].toUpperCase()}${month.substring(1)} ${end.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
+                    Text('${month[0].toUpperCase()}${month.substring(1)} ${end.year}', style: AppText.caption.copyWith(color: Colors.white)),
                   ],
                 ),
               ),
@@ -722,7 +727,7 @@ class _WeekView extends StatelessWidget {
         controls,
         Expanded(
           child: ListView(
-            padding: EdgeInsets.fromLTRB(context.px(11), context.px(2), context.px(11), kFloatingBarClearance),
+            padding: EdgeInsets.fromLTRB(context.px(11), context.px(2), context.px(11), context.px(44) + MediaQuery.paddingOf(context).bottom),
             children: [
               for (var i = 0; i < 7; i++) _dayRow(context, moody, DateTime(start.year, start.month, start.day + i)),
             ],
@@ -794,8 +799,8 @@ class _WeekView extends StatelessWidget {
   }
 }
 
-/// `.it`: la raya de su categoría, el icono de su tipo (calendario azul o lista
-/// verde), la hora, el título y, en las tareas, la bolita para marcarla.
+/// `.it`: la raya de su categoría, «!» si está atrasada, la hora, el icono de su
+/// tipo (calendario o ✓), el título y, en las tareas, la bolita para marcarla.
 class _WeekItem extends StatelessWidget {
   const _WeekItem({required this.item, required this.onToggle});
 
@@ -805,7 +810,6 @@ class _WeekItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = agendaColor(context, item);
     final event = item.kind == AgendaKind.event;
     final id = item.id;
     final style = AppText.caption.copyWith(
@@ -814,30 +818,27 @@ class _WeekItem extends StatelessWidget {
       fontSize: context.px(10),
       decoration: item.done ? TextDecoration.lineThrough : null,
     );
-    final top = item.start != null ? shortClock(item.start!) : (item.late ? 'Atrasada' : null);
     return AgendaCard(
       key: id == null ? null : ValueKey('week-item-$id'),
       item: item,
       radius: context.px(6),
-      bar: context.px(3),
+      bar: context.px(2.5),
       padding: EdgeInsets.fromLTRB(context.px(8), context.px(3), context.px(event ? 7 : 0), context.px(3)),
       child: Row(
         children: [
-          Icon(event ? Icons.calendar_today_rounded : Icons.checklist_rounded, size: context.px(10), color: color, semanticLabel: event ? 'Evento' : 'Tarea'),
-          SizedBox(width: context.px(5)),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (top != null) TextSpan(text: '$top ', style: style.copyWith(color: item.late ? lateInk(context) : null, fontWeight: FontWeight.w800)),
-                  TextSpan(text: item.title),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
+          if (item.late) ...[LateMark(size: context.px(11)), SizedBox(width: context.px(3))],
+          if (item.start != null) ...[
+            Text(shortClock(item.start!), style: style.copyWith(color: item.late ? lateInk(context) : moody.textSecondary, fontWeight: FontWeight.w800)),
+            SizedBox(width: context.px(5)),
+          ],
+          Icon(
+            event ? Icons.calendar_today_rounded : Icons.check_rounded,
+            size: context.px(event ? 9.5 : 11),
+            color: agendaColor(context, item),
+            semanticLabel: event ? 'Evento' : 'Tarea',
           ),
+          SizedBox(width: context.px(4)),
+          Expanded(child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
           if (!event)
             InkResponse(
               key: id == null ? null : ValueKey('week-check-$id'),
