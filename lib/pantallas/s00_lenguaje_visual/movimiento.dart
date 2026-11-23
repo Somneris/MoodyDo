@@ -1,14 +1,16 @@
 // Qué hace: 0 · Duraciones y curvas de las animaciones; respeta «reducir
 //   movimiento».
-// Usado por: main.dart, pantallas/s00_lenguaje_visual/encabezado.dart,
+// Usado por: main.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/encabezado.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/fondo.dart,
 //   pantallas/s00_lenguaje_visual/hoja_moody.dart,
-//   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/completar.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/partes.dart,
 //   pantallas/s10_cuenta/como_funciona.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -29,6 +31,24 @@ class MotionScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MotionScope oldWidget) => ambient != oldWidget.ambient;
+}
+
+/// Espera a que pase [duration] contando cuadros (así se detiene con la app).
+Future<void> waitFrames(BuildContext context, Duration duration) {
+  if (MediaQuery.disableAnimationsOf(context)) return Future.value();
+  final done = Completer<void>();
+  Duration? start;
+  void tick(Duration now) {
+    start ??= now;
+    if (now - start! >= duration) {
+      done.complete();
+    } else {
+      SchedulerBinding.instance.scheduleFrameCallback(tick);
+    }
+  }
+
+  SchedulerBinding.instance.scheduleFrameCallback(tick);
+  return done.future;
 }
 
 /// Reloj continuo para animaciones ambientales.

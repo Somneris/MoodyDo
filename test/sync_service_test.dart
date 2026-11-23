@@ -47,6 +47,17 @@ class Device {
   }
 }
 
+/// Como las reglas de Firestore: rechaza un documento.
+class _RejectingRemote extends FakeRemote {
+  bool accept = false;
+
+  @override
+  Future<bool> upsertTaskIfNewer(String uid, Map<String, Object?> task, int updatedAtMs) {
+    if (!accept && task['title'] == 'Rechazada') throw StateError('permission-denied');
+    return super.upsertTaskIfNewer(uid, task, updatedAtMs);
+  }
+}
+
 Task _draft(String title) => Task(id: null, title: title, durationMinutes: 30);
 
 void main() {
@@ -86,6 +97,23 @@ void main() {
     expect(restarted.sync.state.pending, 0);
     expect(remote.tasks['u1']!.length, 2);
     restarted.sync.dispose();
+  });
+
+  test('a rejected document does not stop the rest and is retried', () async {
+    final remote = _RejectingRemote();
+    final device = Device(remote);
+    await device.sync.start();
+    await device.tasks.addTask(_draft('Rechazada'));
+    await device.tasks.addTask(_draft('Buena'));
+    await device.settle();
+    expect(remote.tasks['u1']!.values.map((t) => t['title']), ['Buena'], reason: 'lo demás sí sube');
+    expect(device.sync.state.phase, SyncPhase.error);
+    expect(device.sync.state.pending, 1, reason: 'la rechazada sigue en la cola');
+    remote.accept = true;
+    await device.settle();
+    expect(device.sync.state.phase, SyncPhase.synced);
+    expect(remote.tasks['u1']!.length, 2);
+    device.sync.dispose();
   });
 
   test('repeated edits of the same task produce a single remote document', () async {

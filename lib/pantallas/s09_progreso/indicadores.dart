@@ -1,5 +1,6 @@
 // Qué hace: 9 · Páginas de los indicadores (PI1–PI3).
-// Usado por: pantallas/s09_progreso/progreso.dart
+// Usado por: pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s09_progreso/racha_del_dia.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,

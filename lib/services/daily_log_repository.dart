@@ -70,7 +70,8 @@ class DailyLogRepository {
     for (final log in remote) {
       final local = next[log.dateKey];
       if (local == null || log.updatedAt.isAfter(local.updatedAt)) {
-        next[log.dateKey] = log;
+        // Los descansos no viajan a la nube: se conservan los de aquí.
+        next[log.dateKey] = log.restMinutes == 0 && local != null ? log.copyWith(restMinutes: local.restMinutes) : log;
         changed = true;
       }
     }

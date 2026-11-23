@@ -4,6 +4,7 @@
 // Depende de: algorithm/pillar_rules.dart, models/task.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
@@ -17,6 +18,7 @@ import '../../models/task.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/escenario.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/sesion.dart';
@@ -46,12 +48,7 @@ class ChooseMyself extends EnergyPlanChoice {
 /// hoy» o a dónde moverla, y la razón (la regla y las notas, nunca el título).
 /// Nada se mueve sin confirmar en EN2.
 Future<EnergyPlanChoice?> showLowEnergyPlan(BuildContext context, {required List<EnergyDecision> decisions, required double energy, int? minutesToBed}) =>
-    Navigator.of(context).push<EnergyPlanChoice>(
-      MaterialPageRoute<EnergyPlanChoice>(
-        fullscreenDialog: true,
-        builder: (_) => _LowEnergyPlan(decisions: decisions, energy: energy, minutesToBed: minutesToBed),
-      ),
-    );
+    openMoodySession<EnergyPlanChoice>(context, (_) => _LowEnergyPlan(decisions: decisions, energy: energy, minutesToBed: minutesToBed));
 
 class _LowEnergyPlan extends StatefulWidget {
   const _LowEnergyPlan({required this.decisions, required this.energy, this.minutesToBed});

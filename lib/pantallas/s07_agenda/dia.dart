@@ -1,10 +1,13 @@
 // Qué hace: 7 · El día en una rejilla de 24 horas (AG3–AG5), con la actividad
 //   resaltada o lo sin marcar.
-// Usado por: pantallas/s07_agenda/agenda.dart, state/app_controller.dart
+// Usado por: pantallas/s07_agenda/agenda.dart, pantallas/s07_agenda/mes.dart,
+//   state/app_controller.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s07_agenda/mes.dart,
 //   services/haptics.dart, services/time_format.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
@@ -134,20 +137,13 @@ class DayGrid extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(color: routineColors(context).$1, borderRadius: BorderRadius.circular(10)),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.repeat_rounded, size: 13, color: routineColors(context).$2),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  '${TimeFormat.clockMinutes(routine.start)}–${TimeFormat.clockMinutes(routine.end)}  Rutina · ${routine.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.caption.copyWith(color: routineColors(context).$2, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ],
+                          child: _BlockRow(
+                            start: TimeFormat.clockMinutes(routine.start),
+                            end: TimeFormat.clockMinutes(routine.end),
+                            timeColor: routineColors(context).$2,
+                            title: routine.name,
+                            style: AppText.caption.copyWith(color: routineColors(context).$2, fontWeight: FontWeight.w800, fontSize: context.px(8.2)),
+                            trailing: Icon(Icons.repeat_rounded, size: 12, color: routineColors(context).$2),
                           ),
                         ),
                       ),
@@ -299,7 +295,6 @@ class _GridBlock extends StatelessWidget {
       color: color.withValues(alpha: done ? 0.07 : 0.15),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: emphasis == null ? BorderSide.none : BorderSide(color: emphasis!, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -307,46 +302,93 @@ class _GridBlock extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 3))),
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (task.scheduledStart != null)
-                        TextSpan(
-                          text: '${TimeFormat.clock(task.scheduledStart!)}${task.hasKnownDuration && task.scheduledEnd != null ? '–${TimeFormat.clock(task.scheduledEnd!)}' : ''}  ',
-                          style: TextStyle(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(7.2)),
-                        ),
-                      TextSpan(text: task.title),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(
-                    color: done ? moody.textMuted : moody.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: context.px(8.2),
-                    decoration: done ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-              ),
-              if (task.isFixed)
-                Tooltip(
-                  message: 'Fija',
-                  child: Icon(Icons.lock_rounded, size: 12, color: moody.textMuted),
-                ),
-            ],
+          child: _BlockRow(
+            start: task.scheduledStart == null ? null : TimeFormat.clock(task.scheduledStart!),
+            end: task.hasKnownDuration && task.scheduledEnd != null ? TimeFormat.clock(task.scheduledEnd!) : null,
+            timeColor: moody.textSecondary,
+            title: task.title,
+            style: AppText.caption.copyWith(
+              color: done ? moody.textMuted : moody.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: context.px(8.8),
+              decoration: done ? TextDecoration.lineThrough : null,
+            ),
+            trailing: task.isFixed
+                ? Tooltip(
+                    message: 'Fija',
+                    child: Icon(Icons.lock_rounded, size: 12, color: moody.textMuted),
+                  )
+                : null,
           ),
         ),
       ),
     );
     if (emphasis == null) return block;
-    return DecoratedBox(
+    // El brillo dice «es esta» y se apaga solo.
+    return TweenAnimationBuilder<double>(
       key: ValueKey('emphasis-${task.id}'),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: emphasis!.withValues(alpha: .55), blurRadius: 16, spreadRadius: -2)]),
+      tween: Tween(begin: 1, end: 0),
+      duration: const Duration(milliseconds: 2800),
+      curve: const Interval(.55, 1, curve: Curves.easeOut),
+      builder: (context, t, child) => DecoratedBox(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: emphasis!.withValues(alpha: .55 * t), blurRadius: 16, spreadRadius: -2)]),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: emphasis!.withValues(alpha: t), width: 2)),
+          child: child,
+        ),
+      ),
       child: block,
     );
   }
+}
+
+/// Una fila de la rejilla: la hora a la izquierda (inicio y, debajo, fin) y el
+/// título, que es lo que manda. Si el bloque es bajo o angosto, la hora se
+/// reduce antes de quitarle sitio al título.
+class _BlockRow extends StatelessWidget {
+  const _BlockRow({required this.title, required this.style, required this.timeColor, this.start, this.end, this.trailing});
+
+  final String? start;
+  final String? end;
+  final String title;
+  final TextStyle style;
+  final Color timeColor;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final time = AppText.caption.copyWith(color: timeColor, fontWeight: FontWeight.w700, fontSize: context.px(7), height: 1.15);
+      final tall = box.maxHeight >= context.px(7) * 1.15 * 2 + 2;
+      final narrow = box.maxWidth < context.px(84);
+      final lines = math.max(1, (box.maxHeight / (style.fontSize! * 1.35)).floor());
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (start != null && !narrow) ...[
+            SizedBox(
+              width: context.px(TimeFormat.use24Hours ? 23 : 34),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(start!, maxLines: 1, style: time),
+                    if (end != null && tall) Text(end!, maxLines: 1, style: time.copyWith(color: timeColor.withValues(alpha: .7))),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(width: context.px(4)),
+          ],
+          Expanded(
+            child: Text(title, maxLines: math.min(lines, 3), overflow: TextOverflow.ellipsis, style: style),
+          ),
+          ?trailing,
+        ],
+      );
+    },
+  );
 }

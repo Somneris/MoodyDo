@@ -73,7 +73,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
       key: const ValueKey('notifications-page'),
       title: 'Notificaciones',
       children: [
-        SizedBox(height: context.px(34)),
         service == null
                   ? Padding(
                       padding: const EdgeInsets.all(20),
@@ -99,12 +98,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               t,
                         ];
                         // Solo los avisos de inicio (no los de marcar ni los agrupados).
-                        final upcoming = service.upcoming.where((r) => r.taskId != null && r.notificationId == NotificationService.idFor(r.taskId!)).take(3).toList();
+                        final upcoming = service.upcoming.where((r) => r.taskId != null && r.notificationId == NotificationService.idFor(r.taskId!)).take(2).toList();
                         // Lo atrasado ya va arriba, en vivo: su aviso no se repite.
-                        final arrived = service.feed.where((r) => r.status != NotificationStatus.achievement && !(r.status == NotificationStatus.overdueNotice && overdue.isNotEmpty)).toList();
+                        // Solo lo de hoy que aún pide algo, una vez por actividad: lo
+                        // hecho, lo viejo y lo que ya está arriba no se repite.
+                        final shownTasks = {for (final t in unmarked) t.id, for (final r in upcoming) r.taskId};
+                        final arrived = <NotificationRecord>[
+                          for (final r in service.feed)
+                            if (r.status != NotificationStatus.achievement &&
+                                DateUtils.isSameDay(r.at, today) &&
+                                !(r.status == NotificationStatus.overdueNotice && overdue.isNotEmpty) &&
+                                (r.taskId == null || ((controller.taskById(r.taskId)?.isActive ?? false) && shownTasks.add(r.taskId))))
+                              r,
+                        ].take(4).toList();
                         // «Ideas de Moody»: lo que encontré y los logros. No se borra.
                         final ideas = controller.moodyIdeas ? controller.ideas : const <ProgressModule>[];
-                        final achievements = service.feed.where((r) => r.status == NotificationStatus.achievement).toList();
+                        final achievements = service.feed.where((r) => r.status == NotificationStatus.achievement && now.difference(r.at).inDays < 7).take(2).toList();
                         Widget head(String title, {VoidCallback? onRead, Key? key}) => Padding(
                           padding: EdgeInsets.fromLTRB(4, context.px(12), 0, context.px(2)),
                           child: Row(
@@ -222,7 +231,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ),
                         ];
                         final ideaRows = <Widget>[
-                          for (final module in ideas)
+                          for (final module in ideas.take(3))
                             row(
                               Icons.eco_rounded,
                               AppColors.leafDeep,

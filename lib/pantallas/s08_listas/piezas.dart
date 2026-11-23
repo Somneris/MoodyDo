@@ -1,32 +1,36 @@
 // Qué hace: 8 · Piezas de Listas: la página con su luz y título (lTop), los títulos
 //   de grupo, la fila (.lr) y la lista vacía (LIS4).
-// Usado por: pantallas/s08_listas/categoria_lista.dart,
+// Usado por: pantallas/s06_marcar/pagina_energia.dart,
+//   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
-//   pantallas/s09_progreso/indicadores.dart,
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/eliminar_cuenta.dart,
 //   pantallas/s10_cuenta/notificaciones.dart,
 //   pantallas/s10_cuenta/preferencias.dart, pantallas/s11_notificaciones/panel.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/luz.dart,
-//   pantallas/s00_lenguaje_visual/navegacion.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart
+//   pantallas/s00_lenguaje_visual/luz.dart, pantallas/s00_lenguaje_visual/tema.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../models/task.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/luz.dart';
-import '../s00_lenguaje_visual/navegacion.dart';
 import '../s00_lenguaje_visual/tema.dart';
 
 /// Una página de Listas (`lTop` del artifact): la luz de arriba (del color de
 /// la categoría, si es una), ‹ y el título grande, una línea pequeña y el
 /// contenido.
 class ListPage extends StatelessWidget {
-  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band = .22, this.bottom, this.backKey, this.listKey, this.nav = false});
+  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band, this.bottom, this.backKey, this.listKey, this.trailing, this.centered = false});
 
-  /// El menú de abajo, en las listas de la Agenda.
-  final bool nav;
+  /// El contenido, al centro de la página (si cabe).
+  final bool centered;
+
+
+  /// Algo a la derecha del título (por ejemplo, editar la categoría).
+  final Widget? trailing;
 
   /// Clave de la lista (para desplazarla en las pruebas).
   final Key? listKey;
@@ -37,7 +41,8 @@ class ListPage extends StatelessWidget {
 
   /// El color de la categoría (LIS2), en lugar de [tone].
   final Color? color;
-  final double band;
+  /// Cuánto baja la luz; sin decirlo, la misma de la Agenda.
+  final double? band;
   final List<Widget> children;
 
   /// Algo fijo abajo (por ejemplo, el campo para escribir una nota).
@@ -47,20 +52,19 @@ class ListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final showNav = nav && MediaQuery.viewInsetsOf(context).bottom == 0;
-    final space = showNav ? MoodyBottomNav.spaceOf(context) : 0.0;
+    // Lo que ocupa el menú (o el borde del teléfono).
+    final space = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: moody.background,
-      body: LightStage(
-        tone: tone,
-        color: color,
-        band: band,
-        child: Stack(children: [SafeArea(
+      body: _stage(
+        context,
+        SafeArea(
+          bottom: false,
           child: Column(
             children: [
               // `lTop`: ‹ y el título quedan fijos arriba.
               Padding(
-                padding: context.pad(10, 2, 10, 0),
+                padding: context.pad(10, 16, 10, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -80,6 +84,7 @@ class ListPage extends StatelessWidget {
                             style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800),
                           ),
                         ),
+                        ?trailing,
                       ],
                     ),
                     if (subtitle != null)
@@ -94,17 +99,34 @@ class ListPage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(key: listKey, padding: context.pad(10, 8, 10, 24) + EdgeInsets.only(bottom: bottom == null ? space : 0), children: [...children]),
+                child: centered
+                    ? LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          key: listKey,
+                          padding: context.pad(10, 8, 10, 12) + EdgeInsets.only(bottom: bottom == null ? space : 0),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - context.px(20) - (bottom == null ? space : 0))),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                          ),
+                        ),
+                      )
+                    : ListView(key: listKey, padding: context.pad(10, 8, 10, 24) + EdgeInsets.only(bottom: bottom == null ? space : 0), children: [...children]),
               ),
-              if (bottom != null) Padding(padding: EdgeInsets.only(bottom: space), child: bottom),
+              if (bottom != null)
+                Padding(
+                  padding: EdgeInsets.only(bottom: space),
+                  child: MediaQuery.removePadding(context: context, removeBottom: true, child: bottom!),
+                ),
             ],
           ),
         ),
-        if (showNav) const Positioned(left: 0, right: 0, bottom: 0, child: PageNav(selected: 0)),
-        ]),
       ),
     );
   }
+
+  Widget _stage(BuildContext context, Widget child) => band == null
+      ? LightStage.agenda(tone: tone, color: color, band: LightStage.agendaBand(context), child: child)
+      : LightStage(tone: tone, color: color, band: band!, child: child);
 }
 
 /// Un título de grupo (`.lrows .h`): «Atrasadas» en ámbar, el resto en gris.

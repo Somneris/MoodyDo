@@ -3,11 +3,14 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: pantallas/s00_lenguaje_visual/anillo_energia.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, state/app_controller.dart
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import 'dart:math' as math;
+import 'escenario.dart';
 import 'movimiento.dart';
 import '../../state/app_controller.dart' show EnergySpend;
 import 'escala.dart';
@@ -173,13 +176,42 @@ class StreakPill extends StatefulWidget {
   State<StreakPill> createState() => _StreakPillState();
 }
 
-class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateMixin {
+class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
+  /// Los días que se muestran: esperan a que termine la animación de la energía.
+  late int _shown = widget.days;
+  late final AnimationController _bump = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    holdCelebrations.addListener(_update);
+  }
+
+  @override
+  void didUpdateWidget(StreakPill old) {
+    super.didUpdateWidget(old);
+    if (old.days != widget.days) _update(build: false);
+  }
+
+  void _update({bool build = true}) {
+    if (!mounted || _shown == widget.days || holdCelebrations.value) return;
+    final up = widget.days > _shown;
+    _shown = widget.days;
+    if (up && !MediaQuery.disableAnimationsOf(context)) _bump.forward(from: 0);
+    _flicker();
+    if (build) setState(() {});
+  }
+
   late final AnimationController _flick = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final animate = widget.days > 0 && MotionScope.ambientOf(context);
+    _flicker();
+  }
+
+  void _flicker() {
+    final animate = _shown > 0 && MotionScope.ambientOf(context);
     if (animate && !_flick.isAnimating) {
       _flick.repeat(reverse: true);
     } else if (!animate) {
@@ -189,20 +221,35 @@ class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    holdCelebrations.removeListener(_update);
+    _bump.dispose();
     _flick.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final on = widget.days > 0;
+    final on = _shown > 0;
     return Tooltip(
       message: 'Racha de constancia: ${widget.days} ${widget.days == 1 ? 'día' : 'días'}',
       child: InkWell(
         key: const ValueKey('header-streak'),
         borderRadius: BorderRadius.circular(99),
         onTap: widget.onTap,
-        child: Container(
+        child: AnimatedBuilder(
+          animation: _bump,
+          builder: (context, child) {
+            final t = Curves.easeInOut.transform(_bump.value);
+            final glow = math.sin(math.pi * t);
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: glow <= 0 ? null : [BoxShadow(color: AppColors.flame.withValues(alpha: .9 * glow), blurRadius: 26 * glow, spreadRadius: 4 * glow)],
+              ),
+              child: Transform.scale(scale: 1 + .28 * glow, child: child),
+            );
+          },
+          child: Container(
           height: context.px(26),
           padding: context.pad(5, 0, 8, 0),
           decoration: BoxDecoration(
@@ -229,9 +276,10 @@ class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateM
                 ),
               ),
               SizedBox(width: context.px(2)),
-              Text('${widget.days}', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5))),
+              Text('$_shown', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5))),
             ],
           ),
+        ),
         ),
       ),
     );

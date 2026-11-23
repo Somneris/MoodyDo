@@ -2,7 +2,8 @@
 // Usado por: pantallas/s07_agenda/agenda.dart, pantallas/s07_agenda/dia.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s07_agenda/dia.dart,
+//   services/time_format.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../s00_lenguaje_visual/escala.dart';
 
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
+import 'dia.dart' show RoutineBlock;
 import '../s00_lenguaje_visual/componentes.dart';
 
 /// Qué se muestra en una tarjeta del mes.
@@ -18,7 +20,10 @@ enum AgendaKind { event, task, routine }
 
 /// Una actividad resumida para la vista mensual.
 class AgendaItem {
-  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.category, this.id});
+  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.category, this.id, this.routine});
+
+  /// La rutina, para poder editarla.
+  final RoutineBlock? routine;
 
   final String title;
   final AgendaKind kind;
@@ -39,10 +44,13 @@ class AgendaItem {
 /// actividad: la hora y hasta dos líneas del título, con el color de su
 /// categoría; las tareas llevan su bolita. Tocar un día abre su línea de tiempo.
 class MonthAgenda extends StatefulWidget {
-  const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus, this.controls});
+  const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, required this.onOpenItem, this.focus, this.onMonth});
 
-  /// Fila de controles bajo el título (Mes/Semana, Hoy, Listas).
-  final Widget? controls;
+  /// Tocar una actividad abre su detalle; tocar el resto del día, el día.
+  final ValueChanged<AgendaItem> onOpenItem;
+
+  /// El mes a la vista, para el título.
+  final ValueChanged<DateTime>? onMonth;
 
   final DateTime today;
   final List<AgendaItem> Function(DateTime day) itemsFor;
@@ -56,10 +64,10 @@ class MonthAgenda extends StatefulWidget {
   static const weeksAhead = 78;
 
   @override
-  State<MonthAgenda> createState() => _MonthAgendaState();
+  State<MonthAgenda> createState() => MonthAgendaState();
 }
 
-class _MonthAgendaState extends State<MonthAgenda> {
+class MonthAgendaState extends State<MonthAgenda> {
   ScrollController? _scroll;
   late DateTime _visibleMonth = _monthOf(widget.focus ?? widget.today);
 
@@ -148,10 +156,21 @@ class _MonthAgendaState extends State<MonthAgenda> {
     final index = _indexAt(controller.offset + context.px(104) * .35);
     final thursday = _weekStart(index).add(const Duration(days: 3));
     final month = _monthOf(thursday);
-    if (month != _visibleMonth) setState(() => _visibleMonth = month);
+    if (month != _visibleMonth) {
+      _visibleMonth = month;
+      widget.onMonth?.call(month);
+    }
   }
 
-  void _goToday() {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onMonth?.call(_visibleMonth);
+    });
+  }
+
+  void goToday() {
     final controller = _scroll;
     if (controller == null || !controller.hasClients || _offsets.isEmpty) return;
     controller.animateTo(_offsets[_openingIndex(widget.today)], duration: AppMotion.duration(context, const Duration(milliseconds: 420)), curve: Curves.easeOutCubic);
@@ -166,41 +185,8 @@ class _MonthAgendaState extends State<MonthAgenda> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final name = TaskLabels.months[_visibleMonth.month - 1];
-    final showToday = _monthOf(widget.today) != _visibleMonth;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                  child: Column(
-                    key: ValueKey('month-title-${_visibleMonth.year}-${_visibleMonth.month}'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${name[0].toUpperCase()}${name.substring(1)}',
-                        style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
-                      ),
-                      Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white)),
-                    ],
-                  ),
-                ),
-              ),
-              if (showToday)
-                TextButton(
-                  key: const ValueKey('calendar-today'),
-                  onPressed: _goToday,
-                  child: Text('Este mes', style: AppText.pill.copyWith(color: Colors.white)),
-                ),
-            ],
-          ),
-        ),
-        ?widget.controls,
         Padding(
           padding: EdgeInsets.symmetric(horizontal: context.px(6)),
           child: Row(
@@ -228,7 +214,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
                 itemExtentBuilder: (index, _) => index < extents.length ? extents[index] : null,
                 padding: EdgeInsets.fromLTRB(context.px(6), 0, context.px(6), MediaQuery.paddingOf(context).bottom),
                 itemCount: _count,
-                itemBuilder: (context, index) => _WeekRow(start: _weekStart(index), today: _day(widget.today), itemsFor: widget.itemsFor, onOpenDay: widget.onOpenDay),
+                itemBuilder: (context, index) => _WeekRow(start: _weekStart(index), today: _day(widget.today), itemsFor: widget.itemsFor, onOpenDay: widget.onOpenDay, onOpenItem: widget.onOpenItem),
               );
             },
           ),
@@ -239,7 +225,9 @@ class _MonthAgendaState extends State<MonthAgenda> {
 }
 
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.start, required this.today, required this.itemsFor, required this.onOpenDay});
+  const _WeekRow({required this.start, required this.today, required this.itemsFor, required this.onOpenDay, required this.onOpenItem});
+
+  final ValueChanged<AgendaItem> onOpenItem;
 
   final DateTime start;
   final DateTime today;
@@ -262,7 +250,7 @@ class _WeekRow extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: context.px(1)),
-                child: _DayCell(day: DateTime(start.year, start.month, start.day + i), today: today, items: itemsFor(DateTime(start.year, start.month, start.day + i)), onTap: onOpenDay),
+                child: _DayCell(day: DateTime(start.year, start.month, start.day + i), today: today, items: itemsFor(DateTime(start.year, start.month, start.day + i)), onTap: onOpenDay, onOpenItem: onOpenItem),
               ),
             ),
         ],
@@ -274,7 +262,9 @@ class _WeekRow extends StatelessWidget {
 /// Un día (`.mday`): el número (en verde si es hoy) y sus actividades, cada
 /// una con la hora pequeña arriba y el título en varias líneas.
 class _DayCell extends StatelessWidget {
-  const _DayCell({required this.day, required this.today, required this.items, required this.onTap});
+  const _DayCell({required this.day, required this.today, required this.items, required this.onTap, required this.onOpenItem});
+
+  final ValueChanged<AgendaItem> onOpenItem;
 
   final DateTime day;
   final DateTime today;
@@ -374,7 +364,7 @@ class _DayCell extends StatelessWidget {
                     for (final item in items.take(fit))
                       Padding(
                         padding: EdgeInsets.only(bottom: gap),
-                        child: _Card(item: item),
+                        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onOpenItem(item), child: _Card(item: item)),
                       ),
                     if (hidden > 0)
                       Text(

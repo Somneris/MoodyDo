@@ -1,11 +1,12 @@
 // Qué hace: La energía del día con reglas fijas: empieza según «¿Cómo amaneciste?»,
 //   baja hasta 5 % a la hora de dormir (a la mitad en modo Focus), resta el gasto
 //   de lo completado y suma los descansos.
-// Usado por: algorithm/algorithm_topics.dart, algorithm/pillar_scorer.dart,
-//   algorithm/placement_advisor.dart, algorithm/slot_scorer.dart,
-//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/anillo_energia.dart,
+// Usado por: algorithm/pillar_scorer.dart, algorithm/placement_advisor.dart,
+//   algorithm/slot_scorer.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/anillo_energia.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/completar.dart,
-//   pantallas/s06_marcar/preguntas.dart, state/app_controller.dart
+//   pantallas/s06_marcar/pagina_energia.dart, pantallas/s06_marcar/preguntas.dart,
+//   state/app_controller.dart
 // Depende de: algorithm/category_memory.dart, models/task.dart,
 //   models/user_profile.dart
 // Notas: Dart puro. Da el gasto esperado por categoría y las palabras de cada nivel

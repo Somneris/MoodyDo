@@ -2,7 +2,8 @@
 //   en una ventana (C&A6).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s09_progreso/progreso.dart
-// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
+// Depende de: pantallas/s00_lenguaje_visual/aviso_breve.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
 //   pantallas/s09_progreso/progreso.dart,
@@ -23,6 +24,7 @@ import 'package:provider/provider.dart';
 import '../../state/app_controller.dart';
 import '../../state/device_preferences.dart';
 import '../../state/session_controller.dart';
+import '../s00_lenguaje_visual/aviso_breve.dart';
 import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s08_listas/piezas.dart' show ListPage;
@@ -61,18 +63,20 @@ class SettingsScreen extends StatelessWidget {
         const _GroupLabel('Preferencias'),
         _Group(
           children: [
-            for (final (key, icon, title, summary, onTap) in preferenceEntries(context)) SettingsRow(key: ValueKey(key), icon: icon, title: title, summary: summary, onTap: onTap),
+            for (final (key, icon, color, title, summary, onTap) in preferenceEntries(context)) SettingsRow(key: ValueKey(key), icon: icon, color: color, title: title, summary: summary, onTap: onTap),
             SettingsRow(
               key: const ValueKey('settings-notifications'),
-              icon: Icons.notifications_none_rounded,
+              icon: Icons.notifications_rounded,
+              color: AppColors.flame,
               title: 'Notificaciones',
               summary: controller.leads.isEmpty ? 'A la hora' : 'A la hora y ${controller.leads.map(leadLabel).join(' y ')} antes',
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen())),
             ),
-            SettingsRow(key: const ValueKey('settings-appearance'), icon: Icons.contrast_rounded, title: 'Apariencia', value: themeLabel(prefs.themeMode), onTap: () => showAppearance(context)),
+            SettingsRow(key: const ValueKey('settings-appearance'), icon: Icons.contrast_rounded, color: const Color(0xFF64748B), title: 'Apariencia', value: themeLabel(prefs.themeMode), onTap: () => showAppearance(context)),
             SettingsRow(
               key: const ValueKey('sounds-switch'),
               icon: Icons.music_note_rounded,
+              color: const Color(0xFFC46BC0),
               title: 'Sonidos',
               trailing: Switch(value: prefs.soundsEnabled, onChanged: prefs.setSoundsEnabled),
               onTap: () => prefs.setSoundsEnabled(!prefs.soundsEnabled),
@@ -80,6 +84,7 @@ class SettingsScreen extends StatelessWidget {
             SettingsRow(
               key: const ValueKey('haptics-switch'),
               icon: Icons.vibration_rounded,
+              color: const Color(0xFF7FAE3A),
               title: 'Vibración',
               trailing: Switch(value: prefs.hapticsEnabled, onChanged: prefs.setHapticsEnabled),
               onTap: () => prefs.setHapticsEnabled(!prefs.hapticsEnabled),
@@ -91,21 +96,23 @@ class SettingsScreen extends StatelessWidget {
           children: [
             SettingsRow(
               key: const ValueKey('settings-how'),
-              icon: Icons.help_outline_rounded,
+              icon: Icons.help_rounded,
+              color: AppColors.leafDeep,
               title: '¿Cómo funciona Moody?',
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowMoodyWorksScreen())),
             ),
-            SettingsRow(key: const ValueKey('repeat-tutorial'), icon: Icons.play_arrow_rounded, title: 'Ver el tutorial', onTap: () => showTutorial(context)),
+            SettingsRow(key: const ValueKey('repeat-tutorial'), icon: Icons.play_arrow_rounded, color: const Color(0xFF17A2B8), title: 'Ver el tutorial', onTap: () => showTutorial(context)),
             SettingsRow(
               key: const ValueKey('repeat-questionnaire'),
               icon: Icons.restart_alt_rounded,
+              color: AppColors.electricBlue,
               title: 'Repetir la configuración inicial',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true))),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true))),
             ),
             if (!controller.isGuest && session.email != null)
-              SettingsRow(key: const ValueKey('settings-password'), icon: Icons.key_rounded, title: 'Cambiar contraseña', onTap: () => _changePassword(context, session)),
+              SettingsRow(key: const ValueKey('settings-password'), icon: Icons.key_rounded, color: AppColors.amber, title: 'Cambiar contraseña', onTap: () => _changePassword(context, session)),
             if (!controller.isGuest)
-              SettingsRow(key: const ValueKey('profile-sign-out'), icon: Icons.logout_rounded, title: 'Cerrar sesión', chevron: false, onTap: () => SyncSection.confirmSignOut(context)),
+              SettingsRow(key: const ValueKey('profile-sign-out'), icon: Icons.logout_rounded, color: const Color(0xFF64748B), title: 'Cerrar sesión', chevron: false, onTap: () => SyncSection.confirmSignOut(context)),
           ],
         ),
         SizedBox(height: context.px(10)),
@@ -144,12 +151,11 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (send != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await session.sendPasswordReset(email);
-      messenger.showSnackBar(const SnackBar(content: Text('Listo: revisa tu correo.')));
+      if (context.mounted) showBriefNotice(context, 'Listo: revisa tu correo.');
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('No se pudo enviar. Inténtalo más tarde.')));
+      if (context.mounted) showBriefNotice(context, 'No se pudo enviar. Inténtalo más tarde.', error: true);
     }
   }
 }
@@ -281,12 +287,13 @@ class _Group extends StatelessWidget {
 
 /// Una fila: icono en un cuadro de color, título, resumen o valor y ›.
 class SettingsRow extends StatelessWidget {
-  const SettingsRow({super.key, required this.icon, required this.title, this.summary, this.value, this.trailing, this.onTap, this.chevron = true, this.danger = false});
+  const SettingsRow({super.key, required this.icon, required this.title, this.color = AppColors.electricBlue, this.summary, this.value, this.trailing, this.onTap, this.chevron = true, this.danger = false});
 
   /// En rojo: lo que no se puede deshacer (eliminar la cuenta).
   final bool danger;
 
   final IconData icon;
+  final Color color;
   final String title;
   final String? summary;
   final String? value;
@@ -306,8 +313,8 @@ class SettingsRow extends StatelessWidget {
             Container(
               width: 34,
               height: 34,
-              decoration: BoxDecoration(color: (danger ? AppColors.red : AppColors.electricBlue).withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, size: 19, color: danger ? AppColors.red : AppColors.electricBlue),
+              decoration: BoxDecoration(color: (danger ? AppColors.red : color).withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 19, color: danger ? AppColors.red : color),
             ),
             const SizedBox(width: 12),
             Expanded(

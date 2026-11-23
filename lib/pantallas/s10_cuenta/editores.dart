@@ -2,11 +2,12 @@
 // Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/user_profile.dart, pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/ruedas.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
-//   services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
 import 'package:flutter/material.dart';
 
+import '../s00_lenguaje_visual/ruedas.dart';
 import '../s00_lenguaje_visual/superficie.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
@@ -14,7 +15,6 @@ import '../s00_lenguaje_visual/escala.dart';
 import '../../models/user_profile.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import '../s02_escribir/campos.dart' show showTimeDialog;
 
 /// Horario de una franja, para mostrarlo junto a su nombre.
 String periodHours(ProductivePeriod period) => '${TimeFormat.clockMinutes(period.startHour * 60)} – ${TimeFormat.clockMinutes((period.endHour % 24) * 60)}';
@@ -92,58 +92,50 @@ class SleepTimesEditor extends StatelessWidget {
     final moody = context.moody;
     final hours = sleep.midHours;
     String h(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
-    Widget range({required String label, required IconData icon, required String keyPrefix, required int from, required int to, required void Function(int from, int to) onPick}) {
-      // `.bigfield` (C&A3): la etiqueta pequeña y las dos horas grandes.
-      Widget time(String key, String label, int minute, ValueChanged<int> onPicked) => InkWell(
-        key: ValueKey(key),
-        borderRadius: BorderRadius.circular(context.px(10)),
-        onTap: () async {
-          final picked = await showTimeDialog(context, title: label, hour: minute ~/ 60, minute: minute % 60);
-          final value = picked?.time;
-          if (value != null) onPicked(value.hour * 60 + value.minute);
-        },
-        child: Padding(
-          padding: context.pad(6, 2, 6, 2),
-          child: Text(
-            TimeFormat.clockMinutes(minute),
-            style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(24), decoration: TextDecoration.underline, decorationColor: moody.textMuted.withValues(alpha: .4)),
-          ),
-        ),
-      );
+    Widget range({required String label, required IconData icon, required Color color, required String keyPrefix, required int from, required int to, required void Function(int from, int to) onPick}) {
+      // La etiqueta y las ruedas, siempre a la vista: se mueven y ya.
       return Container(
-        padding: context.pad(12, 12, 12, 12),
-        decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: Superficie.sombra(context)),
+        padding: context.pad(8, 12, 8, 12),
+        decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(18)), boxShadow: Superficie.sombra(context)),
         child: Column(
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: context.px(12), color: AppColors.electricBlue),
+                Icon(icon, size: context.px(13), color: color),
                 SizedBox(width: context.px(4)),
                 Text(
                   label,
-                  style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+                  style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(11.5)),
                 ),
               ],
             ),
-            SizedBox(height: context.px(4)),
+            SizedBox(height: context.px(8)),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  time('$keyPrefix-from', 'Desde', from, (minute) {
-                    final (a, b) = _ordered(minute, to, movedFrom: true);
-                    onPick(a, b);
-                  }),
-                  Text(
-                    ' y ',
-                    style: AppText.headline.copyWith(color: moody.textSecondary, fontSize: context.px(18)),
+                  TimeWheels(
+                    keyPrefix: '$keyPrefix-from',
+                    minute: from,
+                    onChanged: (minute) {
+                      final (a, b) = _ordered(minute, to, movedFrom: true);
+                      onPick(a, b);
+                    },
                   ),
-                  time('$keyPrefix-to', 'Hasta', to, (minute) {
-                    final (a, b) = _ordered(from, minute, movedFrom: false);
-                    onPick(a, b);
-                  }),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.px(6)),
+                    child: Text('y', style: AppText.headline.copyWith(color: moody.textSecondary, fontSize: context.px(15))),
+                  ),
+                  TimeWheels(
+                    keyPrefix: '$keyPrefix-to',
+                    minute: to,
+                    onChanged: (minute) {
+                      final (a, b) = _ordered(from, minute, movedFrom: false);
+                      onPick(a, b);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -158,6 +150,7 @@ class SleepTimesEditor extends StatelessWidget {
         range(
           label: 'Me acuesto entre',
           icon: Icons.bedtime_rounded,
+          color: const Color(0xFF7A55E8),
           keyPrefix: 'sleep-bed',
           from: sleep.bedtimeEarliest,
           to: sleep.bedtimeLatest,
@@ -167,6 +160,7 @@ class SleepTimesEditor extends StatelessWidget {
         range(
           label: 'Me levanto entre',
           icon: Icons.wb_sunny_rounded,
+          color: AppColors.amber,
           keyPrefix: 'sleep-wake',
           from: sleep.wakeEarliest,
           to: sleep.wakeLatest,

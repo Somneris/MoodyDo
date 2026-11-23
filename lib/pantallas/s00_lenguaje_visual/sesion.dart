@@ -7,9 +7,9 @@
 //   pantallas/s09_progreso/modulos.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
-//   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   services/haptics.dart, services/time_format.dart
@@ -18,7 +18,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'navegacion.dart';
+import 'escenario.dart';
 
 import '../../models/task.dart';
 import '../../services/haptics.dart';
@@ -88,9 +88,24 @@ class _SessionScaffoldState extends State<SessionScaffold> {
   Timer? _timer;
 
   @override
+  void initState() {
+    super.initState();
+    menuGuards.add(_mayLeave);
+  }
+
+  @override
   void dispose() {
+    menuGuards.remove(_mayLeave);
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// El menú también sale: si la sesión pide confirmar, el primer toque
+  /// enciende «¿Salir? Sí» y el segundo sale.
+  bool _mayLeave() {
+    if (!mounted || !widget.confirmClose || _confirming || !(ModalRoute.of(context)?.isCurrent ?? true)) return true;
+    _close();
+    return false;
   }
 
   void _close() {
@@ -133,14 +148,12 @@ class _SessionScaffoldState extends State<SessionScaffold> {
     final moody = context.moody;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
     final side = context.px(64);
-    final showNav = MediaQuery.viewInsetsOf(context).bottom == 0;
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
         band: widget.band,
         child: SafeArea(
-          bottom: !showNav,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
@@ -160,7 +173,10 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                         ),
                         Expanded(
                           child: Center(
-                            child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark),
+                            child: Hero(
+                              tag: moodyOrbTag,
+                              child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -276,18 +292,6 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                       ),
                     ),
                   if (widget.work != null) WorkCard(task: widget.work!),
-                  SizedBox(height: context.px(8)),
-                  // El menú también aquí: si la sesión pide confirmar, el primer
-                  // toque enciende «¿Salir? Sí» y el segundo sale.
-                  if (showNav)
-                    PageNav(
-                      selected: 1,
-                      mayLeave: () {
-                        if (!widget.confirmClose || _confirming) return true;
-                        _close();
-                        return false;
-                      },
-                    ),
                 ],
               ),
             ),
@@ -431,10 +435,9 @@ Future<T?> showSessionQuestion<T>(
   StageTone tone = StageTone.blue,
   Task? work,
   Widget? footer,
-}) => Navigator.of(context).push<T>(
-  MaterialPageRoute<T>(
-    fullscreenDialog: true,
-    builder: (context) => SessionScaffold(
+}) => openMoodySession<T>(
+  context,
+  (context) => SessionScaffold(
       eyebrow: eyebrow,
       message: message,
       detail: detail,
@@ -455,7 +458,6 @@ Future<T?> showSessionQuestion<T>(
         ],
       ),
     ),
-  ),
 );
 
 class _OptionCard<T> extends StatelessWidget {

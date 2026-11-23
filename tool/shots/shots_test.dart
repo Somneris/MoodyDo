@@ -96,6 +96,11 @@ void main() {
   }
 
   Future<void> shot(WidgetTester tester, String name) async {
+    await tester.runAsync(() async {
+      for (final element in find.byType(Image).evaluate()) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name-$suffix.png'));
   }
@@ -118,6 +123,18 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar').last);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('energy-input')));
+    await shot(tester, '01d-energia');
+    await tester.drag(find.byKey(const ValueKey('energy-panel')), const Offset(0, -500));
+    await shot(tester, '01e-energia-abajo');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('header-streak')));
+    await shot(tester, '01f-racha');
+    await tester.drag(find.byKey(const ValueKey('page-title-Racha')), const Offset(0, -500));
+    await shot(tester, '01g-racha-abajo');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
     await shot(tester, '02-agenda-mes');
     await tester.tap(find.byKey(const ValueKey('agenda-week')));
@@ -128,6 +145,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('agenda-lists')));
     await shot(tester, '05-listas');
+    await tester.tap(find.byKey(const ValueKey('lists-all')));
+    await shot(tester, '05d-todas');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-rescheduled')));
+    await shot(tester, '05e-reprogramadas');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('quick-notes')));
     await shot(tester, '05b-notas');
     await tester.tap(find.byKey(const ValueKey('list-back')));
@@ -327,7 +352,7 @@ void main() {
     late AppController controller;
     await tester.runAsync(() async => controller = await _controller(() => now));
     await pump(tester, controller);
-    final context = tester.element(find.byKey(const ValueKey('navigation-Moody')));
+    final context = tester.element(find.byKey(const ValueKey('home-scroll-view')));
     final gym = controller.tasks.firstWhere((t) => t.title == 'Gimnasio' && t.scheduledStart!.isAfter(now) && t.scheduledStart!.day == 11);
     AppFlows.reschedule(context, gym);
     await tester.pump(const Duration(milliseconds: 900));

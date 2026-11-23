@@ -158,6 +158,6 @@ class _TutorialScreenState extends State<TutorialScreen> {
 }
 
 /// «Ver el tutorial» desde Cuenta y ajustes.
-Future<void> showTutorial(BuildContext context) => Navigator.of(context).push(
+Future<void> showTutorial(BuildContext context) => Navigator.of(context, rootNavigator: true).push(
   MaterialPageRoute<void>(builder: (routeContext) => TutorialScreen(onDone: () => Navigator.of(routeContext).pop())),
 );

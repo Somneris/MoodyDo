@@ -2,15 +2,12 @@
 //   «Lo que encontré» y los logros.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s10_cuenta/cuenta.dart
-// Depende de: algorithm/algorithm_topics.dart, algorithm/insights.dart,
-//   algorithm/profile_indicators.dart, algorithm/progress_modules.dart,
-//   models/task.dart, models/user_profile.dart, pantallas/flujos.dart,
+// Depende de: algorithm/profile_indicators.dart, algorithm/progress_modules.dart,
+//   models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/insignia.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
-//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,
 //   pantallas/s09_progreso/partes.dart, pantallas/s09_progreso/racha.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/sincronizar.dart,
@@ -26,30 +23,23 @@ import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
 
-import '../../algorithm/algorithm_topics.dart';
-import '../../algorithm/insights.dart';
 import '../../algorithm/profile_indicators.dart';
 import '../../models/task.dart';
-import '../../models/user_profile.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
 import '../../state/session_controller.dart';
 import '../../sync/sync_service.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s08_listas/hoja_lista.dart';
-import '../s00_lenguaje_visual/insignia.dart';
 import 'partes.dart';
 import '../s10_cuenta/sincronizar.dart';
-import '../s02_escribir/campos.dart' show formatDuration;
 import '../s00_lenguaje_visual/componentes.dart';
-import '../s08_listas/categoria.dart';
 import '../flujos.dart';
 import 'indicadores.dart';
 import '../s10_cuenta/cuenta.dart';
 import 'racha.dart';
 
 const _weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-const _weekdayLetters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 String _percent(double? rate) => rate == null ? '—' : '${(rate * 100).round()} %';
 
@@ -70,16 +60,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: controller.now);
-    final insights = const InsightEngine().forProfile(controller.profile, indicators: indicators);
-    final streak = controller.streak;
-    final quality = indicators.quality;
-    final logros = <(IconData, String)>[
-      for (final insight in insights.where((i) => i.good)) (Icons.check_rounded, insight.text),
-      if (streak.currentStreak >= 3) (Icons.local_fire_department_rounded, 'Llevas ${streak.currentStreak} días de racha'),
-      if ((quality.rate ?? 0) >= .85) (Icons.verified_rounded, 'Cumpliste ${quality.onPlan.length} de ${quality.total} como las planeaste'),
-      if ((indicators.weekly.rate ?? 0) >= .7)
-        (Icons.task_alt_rounded, 'Esta semana completaste ${indicators.weekly.completed.length} de ${indicators.weekly.total}'),
-    ];
     // PM1–PM9: los módulos de «Lo que encontré», con datos reales.
     final (ready, resolved, usedDays) = ProgressModules.readiness(controller.tasks, controller.now);
     final modules = const ProgressModules().compute(
@@ -112,84 +92,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ModulesNeedData(resolved: resolved, days: usedDays)
               else if (found.isNotEmpty)
                 ModulesCarousel(key: const ValueKey('moody-says'), modules: found),
-              if (logros.isNotEmpty) ...[const SizedBox(height: 14), AchievementsCard(items: logros.take(4).toList(), allGood: found.every((m) => m.good))],
               if (record != null && ready) ...[const SizedBox(height: 14), ModuleCard(key: const ValueKey('module-record'), module: record)],
-              const _SectionTitle('Tu rendimiento'),
-              _Recommendations(indicators: indicators),
-              _Details(indicators: indicators),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-    child: Text(text, style: AppText.sectionTitle.copyWith(color: context.moody.textPrimary, fontSize: context.px(11.8))),
-  );
-}
-
-/// Tarjeta de una sección del Perfil.
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.icon, required this.child, this.onTap, this.cardKey, this.topic});
-
-  final String title;
-  final IconData icon;
-  final Widget child;
-  final VoidCallback? onTap;
-  final Key? cardKey;
-
-  /// Si es del algoritmo, lleva la insignia «Moody».
-  final AlgorithmTopic? topic;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: MoodyCard(
-        key: cardKey,
-        depth: 2,
-        onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: AppColors.electricBlue),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
-                ),
-                if (topic != null) MoodyBadge(topic: topic!),
-                if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
-              ],
-            ),
-            const SizedBox(height: 10),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(text, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontSize: context.px(8.2)));
 }
 
 // -----------------------------------------------------------------------------
@@ -544,7 +453,6 @@ class _Indicators extends StatelessWidget {
     final quality = indicators.quality;
     final weekly = indicators.weekly;
     final streak = controller.streak;
-    final bestDay = indicators.bestDay;
     void openQuality() => _page(
       context,
       title: 'Calidad de planificación',
@@ -575,38 +483,7 @@ class _Indicators extends StatelessWidget {
         ),
       ],
     );
-    void openStreak() => _page(
-      context,
-      title: 'Tu racha',
-      icon: Icons.local_fire_department_rounded,
-      color: AppColors.flame,
-      value: '${streak.currentStreak}',
-      label: streak.currentStreak == 1 ? 'día de racha' : 'días de racha',
-      flame: streak.currentStreak > 0,
-      explanation: 'Días seguidos completando al menos una actividad. Tu mejor racha: ${streak.bestStreak} días.',
-      onOpen: (task) => _open(context, task),
-      empty: 'Completa una actividad para empezar tu racha.',
-      sections: [
-        if (bestDay != null)
-          (
-            'Tu mejor día · ${TaskLabels.day(bestDay, today: today)}',
-            [for (final task in indicators.bestDayTasks) ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}')],
-          ),
-      ],
-      trailing: (pageContext) => TextButton.icon(
-        key: const ValueKey('open-achievements'),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Racha y logros')),
-              body: const StreakScreen(),
-            ),
-          ),
-        ),
-        icon: const Icon(Icons.emoji_events_rounded, size: 18),
-        label: const Text('Racha y logros'),
-      ),
-    );
+    void openStreak() => openStreakPage(context);
     void openWeek() => _page(
       context,
       title: 'Esta semana',
@@ -766,8 +643,6 @@ class _QualitySummary extends StatelessWidget {
                 ],
               ),
             ),
-          SizedBox(height: context.px(6)),
-          const MoodyBadge(topic: AlgorithmTopic.quality),
         ],
       ),
     );
@@ -786,9 +661,7 @@ void _page(
   required void Function(Task task) onOpen,
   String? explanation,
   Widget? summary,
-  Widget Function(BuildContext context)? trailing,
   bool collapsed = false,
-  bool flame = false,
   String empty = 'Aún no hay actividades que mostrar.',
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
@@ -802,548 +675,8 @@ void _page(
       summary: summary,
       sections: sections,
       onOpen: onOpen,
-      trailing: trailing,
       collapsed: collapsed,
-      flame: flame,
       empty: empty,
     ),
   ),
 );
-
-/// Las gráficas, plegadas bajo «Ver detalles».
-class _Details extends StatefulWidget {
-  const _Details({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  State<_Details> createState() => _DetailsState();
-}
-
-class _DetailsState extends State<_Details> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Center(
-        child: TextButton.icon(
-          key: const ValueKey('profile-details'),
-          onPressed: () => setState(() => _open = !_open),
-          icon: Icon(_open ? Icons.expand_less_rounded : Icons.bar_chart_rounded, size: 18),
-          label: Text(_open ? 'Ocultar detalles' : 'Ver detalles'),
-        ),
-      ),
-      AnimatedSize(
-        duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: _open
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Distribution(indicators: widget.indicators),
-                  _Activity(indicators: widget.indicators),
-                  _Periods(indicators: widget.indicators),
-                ],
-              )
-            : const SizedBox(width: double.infinity),
-      ),
-    ],
-  );
-}
-
-// -----------------------------------------------------------------------------
-// Rendimiento
-// -----------------------------------------------------------------------------
-
-class _Distribution extends StatelessWidget {
-  const _Distribution({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final today = context.watch<AppController>().now;
-    final shares = indicators.shares;
-    final hasTime = shares.any((share) => share.minutes > 0);
-    return _Card(
-      cardKey: const ValueKey('profile-distribution'),
-      title: indicators.sharesAreWeekly ? 'Tu tiempo esta semana' : 'Tu tiempo en 30 días',
-      icon: Icons.donut_large_rounded,
-      child: !hasTime
-          ? const _Empty('Al completar actividades verás el tiempo real de cada categoría frente al que quisieras.')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 14,
-                      height: 8,
-                      decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(2)),
-                    ),
-                    const SizedBox(width: 5),
-                    Text('Real', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
-                    const SizedBox(width: 12),
-                    Container(width: 2, height: 12, color: moody.textPrimary),
-                    const SizedBox(width: 5),
-                    Text('Lo que quisieras', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                for (final share in shares)
-                  _ShareRow(
-                    key: ValueKey('share-row-${share.name}'),
-                    share: share,
-                    onTap: () => showActivityList(
-                      context,
-                      title: share.name,
-                      explanation: _comparison(share, weekly: indicators.sharesAreWeekly),
-                      onOpen: (task) => AppFlows.openTask(context, task),
-                      empty: 'No completaste actividades de esta categoría en este periodo.',
-                      sections: [
-                        (
-                          'Completadas',
-                          [
-                            for (final task in share.tasks)
-                              ActivityEntry.task(
-                                task,
-                                detail:
-                                    '${formatDuration(task.actualDurationMinutes ?? task.durationMinutes ?? 0)} · ${shortMoment(task.completedAt!, today: today).toLowerCase()}',
-                              ),
-                          ],
-                        ),
-                      ],
-                      trailing: (sheetContext) => TextButton(
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: share.name)));
-                        },
-                        child: const Text('Ver la categoría'),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-    );
-  }
-}
-
-String _comparison(CategoryShare share, {required bool weekly}) {
-  final when = weekly ? 'Esta semana' : 'En 30 días';
-  final difference = share.difference;
-  final lower = share.name.toLowerCase();
-  if (difference == null) return '$when dedicaste a $lower el ${share.realPercent.round()} % de tu tiempo.';
-  final points = difference.abs().round();
-  if (points < 5) return '$when dedicaste a $lower lo que habías previsto (${share.realPercent.round()} %).';
-  return '$when dedicaste un $points % ${difference > 0 ? 'más' : 'menos'} a $lower de lo que habías previsto.';
-}
-
-class _ShareRow extends StatelessWidget {
-  const _ShareRow({super.key, required this.share, required this.onTap});
-
-  final CategoryShare share;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final difference = share.difference;
-    final color = TaskLabels.categoryColor(share.name);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(TaskLabels.categoryIcon(share.name), size: 15, color: color),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    share.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Text(
-                  '${share.realPercent.round()} %${share.desiredPercent == null ? '' : ' de ${share.desiredPercent!.round()} %'}',
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
-                ),
-                if (difference != null && difference.abs() >= 5) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    '${difference > 0 ? '+' : '−'}${difference.abs().round()}',
-                    style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(7.9)),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                return SizedBox(
-                  height: 12,
-                  child: Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Container(
-                        height: 8,
-                        decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(4)),
-                      ),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: (share.realPercent / 100).clamp(0.0, 1.0)),
-                        duration: AppMotion.duration(context, const Duration(milliseconds: 500)),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, value, _) => Container(
-                          height: 8,
-                          width: width * value,
-                          decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(4)),
-                        ),
-                      ),
-                      if (share.desiredPercent != null)
-                        Positioned(
-                          left: (width * (share.desiredPercent! / 100).clamp(0.0, 1.0) - 1).clamp(0.0, width - 2),
-                          child: Container(width: 2, height: 12, color: moody.textPrimary),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Activity extends StatelessWidget {
-  const _Activity({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final today = context.watch<AppController>().now;
-    void list(String title, String explanation, List<(String, List<ActivityEntry>)> sections) =>
-        showActivityList(context, title: title, explanation: explanation, sections: sections, onOpen: (task) => AppFlows.openTask(context, task));
-    final counts = [
-      (
-        'count-completed',
-        Icons.check_circle_rounded,
-        AppColors.leafDeep,
-        indicators.completed.length,
-        'Completadas',
-        () => list('Completadas', 'Lo que completaste en los últimos 30 días.', [
-          ('Completadas', [for (final task in indicators.completed.reversed) ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today))]),
-        ]),
-      ),
-      (
-        'count-rescheduled',
-        Icons.update_rounded,
-        AppColors.amber,
-        indicators.rescheduled.length,
-        'Reprogramadas',
-        () => list('Reprogramadas', 'Actividades que cambiaron de horario.', [
-          ('Reprogramadas', [for (final task in indicators.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
-        ]),
-      ),
-      (
-        'count-deleted',
-        Icons.delete_outline_rounded,
-        AppColors.red,
-        indicators.deleted.length,
-        'Eliminadas',
-        () => list('Eliminadas', 'Actividades planificadas que eliminaste.', [
-          (
-            'Eliminadas',
-            [
-              for (final record in indicators.deleted.reversed)
-                ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
-            ],
-          ),
-        ]),
-      ),
-    ];
-    final max = indicators.byWeekday.values.fold<int>(0, (top, list) => list.length > top ? list.length : top);
-    final busiest = indicators.busiestWeekday;
-    return _Card(
-      title: 'Qué hiciste en 30 días',
-      icon: Icons.insights_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              for (final (key, icon, color, count, label, onTap) in counts) ...[
-                if (key != counts.first.$1) const SizedBox(width: 6),
-                Expanded(
-                  child: Material(
-                    color: moody.surfaceSunken,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      key: ValueKey(key),
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: onTap,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(icon, size: 15, color: color),
-                                const SizedBox(width: 4),
-                                Text('$count', style: AppText.metric.copyWith(color: moody.textPrimary, fontSize: context.px(12.5))),
-                              ],
-                            ),
-                            Text(label, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Días de mayor actividad',
-            style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          if (max == 0)
-            const _Empty('Se verá cuando completes actividades en distintos días.')
-          else
-            SizedBox(
-              key: const ValueKey('weekday-bars'),
-              height: 100,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var day = 1; day <= 7; day++)
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: indicators.byWeekday[day]!.isEmpty
-                            ? null
-                            : () => list(_weekdayNames[day - 1], 'Lo que completaste los ${_weekdayNames[day - 1].toLowerCase()} de los últimos 30 días.', [
-                                (
-                                  'Completadas',
-                                  [
-                                    for (final task in indicators.byWeekday[day]!)
-                                      ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today)),
-                                  ],
-                                ),
-                              ]),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text('${indicators.byWeekday[day]!.length}', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.2))),
-                            const SizedBox(height: 2),
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: indicators.byWeekday[day]!.length / max),
-                              duration: AppMotion.duration(context, const Duration(milliseconds: 500)),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, value, _) => Container(
-                                width: 20,
-                                height: 4 + 48 * value,
-                                decoration: BoxDecoration(
-                                  color: day == busiest ? AppColors.electricBlue : AppColors.electricBlue.withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _weekdayLetters[day - 1],
-                              style: AppText.caption.copyWith(
-                                color: day == busiest ? moody.textPrimary : moody.textSecondary,
-                                fontWeight: day == busiest ? FontWeight.w800 : FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (busiest != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Los ${_weekdayNames[busiest - 1].toLowerCase()} son tu día más activo.',
-                key: const ValueKey('busiest-day'),
-                style: AppText.caption.copyWith(color: moody.textPrimary),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Periods extends StatelessWidget {
-  const _Periods({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final today = context.watch<AppController>().now;
-    final declared = indicators.declaredPeriods;
-    final real = indicators.realBestPeriod;
-    final inside = indicators.insideDeclaredRate;
-    return _Card(
-      cardKey: const ValueKey('profile-periods'),
-      title: 'Cuándo rindes de verdad',
-      icon: Icons.schedule_rounded,
-      onTap: real == null
-          ? null
-          : () => showActivityList(
-              context,
-              title: 'Cuándo terminas tus actividades',
-              explanation: 'Según la hora en que las completaste en los últimos 30 días.',
-              onOpen: (task) => AppFlows.openTask(context, task),
-              sections: [
-                for (final period in ProductivePeriod.values)
-                  if (indicators.byPeriod[period]?.isNotEmpty ?? false)
-                    (
-                      '${period.label}${declared.contains(period) ? ' · la elegiste' : ''}',
-                      [for (final task in indicators.byPeriod[period]!) ActivityEntry.task(task, detail: shortMoment(task.completedAt!, today: today))],
-                    ),
-              ],
-            ),
-      child: real == null
-          ? const _Empty('Hacen falta al menos 3 actividades completadas. Cuenta la hora en que las terminas.')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _PeriodLine(
-                  icon: Icons.person_rounded,
-                  label: 'Dijiste',
-                  value: declared.isEmpty ? 'Sin elegir' : declared.map((p) => p.label.toLowerCase()).join(' y '),
-                ),
-                const SizedBox(height: 6),
-                _PeriodLine(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'En realidad',
-                  value:
-                      '${real.label.toLowerCase()} (${(indicators.byPeriod[real]!.length / indicators.completed.length * 100).round()} % de lo que completas)',
-                ),
-                if (inside != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    inside >= 0.5
-                        ? 'El ${(inside * 100).round()} % de lo que completas cae en tus franjas. Van bien.'
-                        : 'Solo el ${(inside * 100).round()} % de lo que completas cae en tus franjas. Quizá te convenga cambiarlas.',
-                    key: const ValueKey('periods-summary'),
-                    style: AppText.caption.copyWith(color: moody.textPrimary),
-                  ),
-                ],
-              ],
-            ),
-    );
-  }
-}
-
-class _PeriodLine extends StatelessWidget {
-  const _PeriodLine({required this.icon, required this.label, required this.value});
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: moody.textSecondary),
-        const SizedBox(width: 6),
-        SizedBox(
-          width: 82,
-          child: Text(label, style: AppText.caption.copyWith(color: moody.textSecondary)),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Recommendations extends StatefulWidget {
-  const _Recommendations({required this.indicators});
-
-  final ProfileIndicators indicators;
-
-  @override
-  State<_Recommendations> createState() => _RecommendationsState();
-}
-
-class _RecommendationsState extends State<_Recommendations> {
-  bool _all = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.watch<AppController>();
-    final moody = context.moody;
-    final all = const InsightEngine().forProfile(controller.profile, indicators: widget.indicators);
-    // «Lo que encontré» muestra los módulos; aquí van todas las conclusiones
-    // por categoría, cada una con sus datos.
-    final insights = all;
-    final shown = _all ? insights : insights.take(3).toList();
-    return _Card(
-      title: 'Recomendaciones',
-      icon: Icons.tips_and_updates_rounded,
-      topic: AlgorithmTopic.insights,
-      child: all.isEmpty
-          ? const _Empty('Aparecerán cuando haya registros suficientes para decirte algo cierto sobre ti.')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final insight in shown)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          insight.text,
-                          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
-                        ),
-                        Text(insight.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
-                      ],
-                    ),
-                  ),
-                if (insights.length > 3)
-                  Center(
-                    child: TextButton(
-                      key: const ValueKey('insights-more'),
-                      onPressed: () => setState(() => _all = !_all),
-                      child: Text(_all ? 'Ver menos' : 'Ver todas (${insights.length})'),
-                    ),
-                  ),
-              ],
-            ),
-    );
-  }
-}

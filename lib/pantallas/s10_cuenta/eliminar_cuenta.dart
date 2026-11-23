@@ -30,7 +30,7 @@ import 'sincronizar.dart';
 
 /// Abre «Eliminar cuenta» (C&A10).
 Future<void> openDeleteAccount(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeleteAccountScreen()));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const DeleteAccountScreen()));
 
 /// C&A10 · Eliminar la cuenta: primero dice, con tus cifras, todo lo que se
 /// pierde; ofrece cerrar sesión en su lugar; y solo borra con la contraseña

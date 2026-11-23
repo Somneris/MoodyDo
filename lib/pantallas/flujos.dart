@@ -2,25 +2,28 @@
 //   asistí (EV5), reprogramar (P1–P3), atrasadas (AT) y poca energía (EN).
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s01_reposo/reposo.dart, pantallas/s06_marcar/atrasadas.dart,
-//   pantallas/s07_agenda/agenda.dart, pantallas/s08_listas/categoria.dart,
-//   pantallas/s08_listas/categoria_lista.dart,
-//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/listas.dart,
-//   pantallas/s08_listas/notas.dart, pantallas/s09_progreso/modulos.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
-//   pantallas/s10_cuenta/preferencias.dart
+//   pantallas/s06_marcar/pagina_energia.dart, pantallas/s07_agenda/agenda.dart,
+//   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
+//   pantallas/s09_progreso/modulos.dart, pantallas/s09_progreso/progreso.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/available_slot_generator.dart, algorithm/energy_curve.dart,
 //   algorithm/pillar_rules.dart, algorithm/pillar_scorer.dart,
 //   algorithm/plan_advisor.dart, models/task.dart,
 //   pantallas/s00_lenguaje_visual/anillo_energia.dart,
+//   pantallas/s00_lenguaje_visual/aviso_breve.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/destinos.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s06_marcar/completar.dart, pantallas/s06_marcar/energia.dart,
-//   pantallas/s06_marcar/preguntas.dart, pantallas/s07_agenda/detalle.dart,
+//   pantallas/s06_marcar/pagina_energia.dart, pantallas/s06_marcar/preguntas.dart,
+//   pantallas/s07_agenda/detalle.dart, pantallas/s09_progreso/racha_del_dia.dart,
 //   pantallas/s12_identidad/sonidos.dart, services/haptics.dart,
 //   services/time_format.dart, state/app_controller.dart, paquete provider
 // Notas: Cada flujo decide qué pantalla de cada sección abrir y qué guardar.
@@ -48,10 +51,15 @@ import 's00_lenguaje_visual/destinos.dart';
 import 's06_marcar/completar.dart';
 import 's00_lenguaje_visual/anillo_energia.dart' show flySpendTo;
 import 's06_marcar/preguntas.dart';
+import 's06_marcar/pagina_energia.dart';
 import 's03_planificar/conversacion.dart';
+import 's00_lenguaje_visual/aviso_breve.dart';
+import 's00_lenguaje_visual/escenario.dart';
+import 's09_progreso/racha_del_dia.dart';
 import 's00_lenguaje_visual/luz.dart';
 import 's00_lenguaje_visual/esfera.dart';
 import 's00_lenguaje_visual/escala.dart';
+import 's00_lenguaje_visual/movimiento.dart';
 import 's00_lenguaje_visual/sesion.dart';
 import 's07_agenda/detalle.dart';
 import 's00_lenguaje_visual/componentes.dart' show MoodyButtonKind, TaskLabels;
@@ -64,13 +72,8 @@ class AppFlows {
   static AppController _controller(BuildContext context) =>
       context.read<AppController>();
 
-  static void showResult(BuildContext context, ActionResult result) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(result.message)));
-  }
+  /// Dice lo que pasó sin tapar nada (ver aviso_breve.dart).
+  static void showResult(BuildContext context, ActionResult result) => showBriefNotice(context, result.message, error: !result.ok);
 
   /// Guarda el texto como anotación, sin pasar por el algoritmo.
   static Future<bool> saveNote(BuildContext context, String title) async {
@@ -98,9 +101,10 @@ class AppFlows {
     final targets = FlyTargets.maybeOf(context);
     final outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
     if (outcome == null || !context.mounted) return false;
+    // Al crear, se queda en Moody; lo demás vuelve a donde estaba.
+    if (draft.id == null) stayInMoody();
     final start = outcome.task?.scheduledStart;
     if (start != null) controller.say('Listo: ${TaskLabels.day(start, today: controller.now).toLowerCase()} a las ${TimeFormat.clock(start)}');
-    unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
     final task = outcome.task;
     final freed = outcome.freed;
     if (freed != null && context.mounted) await _offerFreedSlot(context, freed, moved: task, from: draft.scheduledStart);
@@ -203,13 +207,9 @@ class AppFlows {
     await plan(context, draft, startWithOptions: true);
   }
 
-  /// Panel de energía: decir cómo se siente o registrar un descanso.
+  /// «Tu energía»: la curva del día, lo gastado y los descansos.
   static Future<void> openEnergy(BuildContext context) async {
-    final controller = _controller(context);
-    final choice = await showEnergyPanel(context);
-    if (choice == null || !context.mounted) return;
-    await controller.registerRest(choice.kind, choice.minutes);
-    if (context.mounted) showResult(context, const ActionResult('Descanso registrado.'));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EnergyPage()));
   }
 
   /// Con poca energía cerca de la hora de dormir y cosas pendientes, propone
@@ -288,37 +288,45 @@ class AppFlows {
       await _resolveOverdue(context, task);
       return;
     }
-    final done = await controller.markDone(task);
-    if (!context.mounted) return;
-    if (!done.ok) {
-      showResult(context, done);
-      return;
-    }
-    Haptics.success();
-    unawaited(Sounds.play(AppSound.complete));
-    final current = controller.taskById(task.id) ?? task;
-    final feeling = await showFeelingDialog(context, current, now: controller.now);
-    if (!context.mounted) return;
-    if (feeling == null || feeling.cancelled) {
-      await reopen(context, controller.taskById(task.id) ?? current);
-      return;
-    }
-    final feedback = feeling.feedback;
-    final result = await controller.recordAttempt(
-      controller.taskById(task.id) ?? current,
-      feedback: feedback,
-      actualDurationMinutes: feeling.actualMinutes,
-      actualSatisfaction: feeling.actualSatisfaction,
-      doneAt: feeling.doneAt,
-    );
-    if (!context.mounted) return;
-    if (!result.ok) showResult(context, result);
-    if (result.ok) {
+    final wasActive = controller.streak.activeToday;
+    // La racha y los logros esperan al final: primero la energía.
+    holdCelebrations.value = true;
+    try {
+      final done = await controller.markDone(task);
+      if (!context.mounted) return;
+      if (!done.ok) {
+        showResult(context, done);
+        return;
+      }
+      final current = controller.taskById(task.id) ?? task;
+      final feeling = await showFeelingDialog(context, current, now: controller.now);
+      // «No he terminado» o tocar fuera: vuelve a estar pendiente, sin más.
+      if (feeling == null || feeling.cancelled) {
+        final back = await controller.reopenTask(controller.taskById(task.id) ?? current);
+        if (context.mounted && !back.ok) showResult(context, back);
+        return;
+      }
+      if (!context.mounted) return;
+      Haptics.success();
+      unawaited(Sounds.play(AppSound.complete));
+      final result = await controller.recordAttempt(
+        controller.taskById(task.id) ?? current,
+        feedback: feeling.feedback,
+        actualDurationMinutes: feeling.actualMinutes,
+        actualSatisfaction: feeling.actualSatisfaction,
+        doneAt: feeling.doneAt,
+      );
+      if (!context.mounted) return;
+      if (!result.ok) {
+        showResult(context, result);
+        return;
+      }
       controller.say(current.isEvent ? '¡Qué bien que fuiste!' : '¡Bien hecho!');
       // El gasto vuela hasta el anillo de energía del encabezado.
       final ring = FlyTargets.maybeOf(context)?.energyRing;
       final spend = controller.lastSpend.value;
-      if (ring != null && spend != null) {
+      final header = stageHost?.atSections ?? false;
+      if (ring != null && spend != null && header) {
         final size = MediaQuery.sizeOf(context);
         unawaited(flySpendTo(
           context,
@@ -327,7 +335,21 @@ class AppFlows {
           target: ring,
         ));
       }
+      // Lo primero del día: cuando la energía termina de bajar, la racha se
+      // enciende en el encabezado y después se celebra.
+      if (!wasActive && controller.streak.activeToday) {
+        if (header) await waitFrames(context, const Duration(milliseconds: 2100));
+        holdCelebrations.value = false;
+        if (!context.mounted) return;
+        if (header) await waitFrames(context, const Duration(milliseconds: 750));
+        if (!context.mounted) return;
+        await showStreakOfTheDay(context, controller.streak);
+        if (!context.mounted) return;
+      }
+    } finally {
+      holdCelebrations.value = false;
     }
+    if (!context.mounted) return;
     await maybeAskLowEnergy(context);
   }
 
@@ -349,12 +371,14 @@ class AppFlows {
         if (saved || !context.mounted) return;
         continue;
       }
+      final wasActive = controller.streak.activeToday;
       final result = await controller.resolveOverdue(task, answer);
       if (!context.mounted) return;
       showResult(context, result);
       if (result.ok && answer == OverdueAnswer.done) {
         Haptics.success();
         unawaited(Sounds.play(AppSound.complete));
+        if (!wasActive && controller.streak.activeToday) await showStreakOfTheDay(context, controller.streak);
       }
       return;
     }
@@ -370,6 +394,17 @@ class AppFlows {
       categories: controller.activeCategories,
       justCreated: justCreated,
       better: (task.generatedByAlgorithm || justCreated) ? null : controller.betterSlotFor(controller.taskById(task.id) ?? task),
+      // Guardar y reabrir no cierran el detalle.
+      onSave: (edited) async {
+        final original = controller.taskById(edited.id) ?? task;
+        if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return (null, null);
+        final saved = await controller.updateTask(edited);
+        return saved.ok ? (controller.taskById(edited.id) ?? edited, null) : (null, saved.message);
+      },
+      onReopen: (closed) async {
+        final opened = await controller.reopenTask(closed);
+        return opened.ok ? (controller.taskById(closed.id) ?? closed, null) : (null, opened.message);
+      },
     );
     if (result == null || !context.mounted) return;
     var current = controller.taskById(task.id) ?? task;
@@ -378,10 +413,12 @@ class AppFlows {
       if (context.mounted) showResult(context, deleted);
       return;
     }
-    // Las ediciones se guardan antes de cualquier otra acción.
+    // Un cambio de horario pasa por Moody; al terminar se vuelve al detalle.
     if (result.edited) {
       final saved = await _saveEdits(context, current, result.task);
-      if (!context.mounted || saved == null) return;
+      if (!context.mounted) return;
+      if (result.action == TaskDetailAction.save) return openTask(context, controller.taskById(task.id) ?? current);
+      if (saved == null) return;
       current = saved;
     }
     switch (result.action) {
@@ -400,16 +437,14 @@ class AppFlows {
     }
   }
 
+  static bool _scheduleChanged(Task original, Task edited) =>
+      edited.scheduledDate != original.scheduledDate || edited.scheduledStart != original.scheduledStart || edited.durationMinutes != original.durationMinutes;
+
   /// «No asistí»: una sola pregunta de un toque. «Se canceló» no cuenta;
   /// «No pude ir» y «Lo olvidé» cuentan como planificado y no hecho.
   static Future<void> notAttended(BuildContext context, Task task) async {
     final controller = _controller(context);
-    final picked = await Navigator.of(context).push<(OverdueAnswer, bool)>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => MissedEventSession(task: task),
-      ),
-    );
+    final picked = await openMoodySession<(OverdueAnswer, bool)>(context, (_) => MissedEventSession(task: task));
     if (picked == null || !context.mounted) return;
     final (answer, forgot) = picked;
     final result = await controller.resolveOverdue(task, answer);
@@ -436,11 +471,7 @@ class AppFlows {
   /// los demás datos se guardan directo.
   static Future<Task?> _saveEdits(BuildContext context, Task original, Task edited) async {
     final controller = _controller(context);
-    final scheduleChanged =
-        edited.scheduledDate != original.scheduledDate ||
-        edited.scheduledStart != original.scheduledStart ||
-        edited.durationMinutes != original.durationMinutes;
-    if (scheduleChanged && edited.isActive && edited.scheduledDate != null) {
+    if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) {
       final saved = await plan(context, edited);
       return saved ? controller.taskById(edited.id) : null;
     }

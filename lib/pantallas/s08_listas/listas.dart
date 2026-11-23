@@ -1,19 +1,15 @@
 // Qué hace: 8 · Listas (LIS1): por resolver, todas, Notas, importantes,
 //   reprogramadas y cada categoría.
 // Usado por: pantallas/s07_agenda/agenda.dart
-// Depende de: pantallas/flujos.dart,
-//   pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
-//   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s06_marcar/atrasadas.dart,
 //   pantallas/s08_listas/categoria_lista.dart,
-//   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
-//   pantallas/s08_listas/notas.dart, services/haptics.dart,
-//   state/app_controller.dart, paquete provider
+//   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
+//   services/haptics.dart, state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
 import '../s06_marcar/atrasadas.dart';
-import '../s00_lenguaje_visual/navegacion.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +17,9 @@ import 'package:provider/provider.dart';
 import '../../services/haptics.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import 'hoja_lista.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import 'categoria_lista.dart';
-import '../flujos.dart';
 import 'notas.dart';
 import 'lista_rapida.dart';
 
@@ -42,12 +36,13 @@ class ListsScreen extends StatelessWidget {
     final all = controller.tasks.where((task) => task.isActive && !task.isNote).length;
     return Scaffold(
       backgroundColor: moody.background,
-      body: LightStage(
+      body: LightStage.agenda(
         tone: StageTone.blue,
-        band: .22,
-        child: Stack(children: [SafeArea(
+        band: LightStage.agendaBand(context),
+        child: SafeArea(
+          bottom: false,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MoodyBottomNav.spaceOf(context)),
+            padding: EdgeInsets.fromLTRB(16, context.px(16), 16, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
               Row(
                 children: [
@@ -60,7 +55,7 @@ class ListsScreen extends StatelessWidget {
                   Text('Listas', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800)),
                 ],
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.px(14)),
               if (pastDue.isNotEmpty)
                 _WarnRow(
                   count: pastDue.length,
@@ -71,24 +66,15 @@ class ListsScreen extends StatelessWidget {
                   _Row(
                     key: const ValueKey('lists-all'),
                     icon: Icons.view_agenda_rounded,
+                    color: AppColors.electricBlue,
                     label: 'Todas',
                     count: all,
-                    onTap: () => showActivityList(
-                      context,
-                      title: 'Todas',
-                      onOpen: (task) => AppFlows.openTask(context, task),
-                      empty: 'No tienes nada pendiente.',
-                      sections: [
-                        (
-                          'Pendientes',
-                          [for (final task in controller.tasks.where((task) => task.isActive && !task.isNote)) ActivityEntry.task(task, detail: TaskLabels.when(task))],
-                        ),
-                      ],
-                    ),
+                    onTap: () => _open(context, const AllActivitiesScreen()),
                   ),
                   _Row(
                     key: const ValueKey('quick-notes'),
                     icon: Icons.sticky_note_2_rounded,
+                    color: const Color(0xFF8660EE),
                     label: 'Notas',
                     hint: 'cosas sin fecha',
                     count: controller.notes.length,
@@ -97,6 +83,7 @@ class ListsScreen extends StatelessWidget {
                   _Row(
                     key: const ValueKey('quick-important'),
                     icon: Icons.flag_rounded,
+                    color: AppColors.red,
                     label: 'Importantes',
                     count: ImportantScreen.activeOf(controller).where((task) => task.importance == 3).length,
                     onTap: () => _open(context, const ImportantScreen()),
@@ -104,6 +91,7 @@ class ListsScreen extends StatelessWidget {
                   _Row(
                     key: const ValueKey('quick-rescheduled'),
                     icon: Icons.update_rounded,
+                    color: AppColors.amber,
                     label: 'Reprogramadas',
                     count: RescheduledScreen.of(controller).where((task) => task.isActive).length,
                     onTap: () => _open(context, const RescheduledScreen()),
@@ -119,7 +107,8 @@ class ListsScreen extends StatelessWidget {
                   for (final category in controller.activeCategories)
                     _Row(
                       key: ValueKey('lists-category-$category'),
-                      dot: TaskLabels.categoryColor(category),
+                      icon: TaskLabels.categoryIcon(category),
+                      color: TaskLabels.categoryColor(category),
                       label: category,
                       count: controller.tasks.where((task) => task.isActive && task.category == category).length,
                       onTap: () => _open(context, CategoryListScreen(category: category)),
@@ -129,8 +118,6 @@ class ListsScreen extends StatelessWidget {
             ],
           ),
         ),
-        const Positioned(left: 0, right: 0, bottom: 0, child: PageNav(selected: 0)),
-        ]),
       ),
     );
   }
@@ -193,10 +180,10 @@ class _Group extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, this.icon, this.dot, required this.label, this.hint, required this.count, required this.onTap});
+  const _Row({super.key, required this.icon, required this.color, required this.label, this.hint, required this.count, required this.onTap});
 
-  final IconData? icon;
-  final Color? dot;
+  final IconData icon;
+  final Color color;
   final String label;
   final String? hint;
   final int count;
@@ -214,18 +201,12 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(
           children: [
-            if (icon != null)
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(9)),
-                child: Icon(icon, size: 17, color: moody.textSecondary),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Container(width: 11, height: 11, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-              ),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 18, color: color),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(

@@ -5,10 +5,10 @@
 // Depende de: models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/ruedas.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart,
-//   pantallas/s00_lenguaje_visual/ventanas.dart,
-//   pantallas/s02_escribir/campos.dart, services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../../models/user_profile.dart';
@@ -16,8 +16,7 @@ import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import '../s00_lenguaje_visual/ventanas.dart';
-import '../s02_escribir/campos.dart';
+import '../s00_lenguaje_visual/ruedas.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 
 /// Rango editable (días + inicio/fin) con un nombre opcional para rutinas.
@@ -161,8 +160,8 @@ class RangeListEditor extends StatelessWidget {
               Container(
                 width: context.px(22),
                 height: context.px(22),
-                decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(context.px(7))),
-                child: Icon(named ? routineIcon(range.name) : Icons.schedule_rounded, size: context.px(12), color: moody.textSecondary),
+                decoration: BoxDecoration(color: const Color(0xFF17A2B8).withValues(alpha: .15), borderRadius: BorderRadius.circular(context.px(7))),
+                child: Icon(named ? routineIcon(range.name) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
               ),
               SizedBox(width: context.px(9)),
               Expanded(
@@ -224,9 +223,13 @@ Future<RangeEditResult?> showRangeEditor(
   BuildContext context, {
   EditableRange? range,
   bool withName = true,
-}) => showMoodyDialog<RangeEditResult>(
-  context,
-  maxWidth: 440,
+}) => showModalBottomSheet<RangeEditResult>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  useRootNavigator: true,
+  backgroundColor: context.moody.background,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
   builder: (_) => _RangeEditor(range: range, withName: withName),
 );
 
@@ -246,9 +249,9 @@ class _RangeEditorState extends State<_RangeEditor> {
   late final _name = TextEditingController(text: widget.range?.name ?? '');
   late final Set<Weekday> _days = {...?widget.range?.days};
 
-  /// Una rutina nueva no trae horas: nadie almuerza a una hora impuesta.
-  late TimeOfDay? _start = widget.range?.start;
-  late TimeOfDay? _end = widget.range?.end;
+  /// Las ruedas están siempre a la vista; una rutina nueva empieza al mediodía.
+  late TimeOfDay _start = widget.range?.start ?? const TimeOfDay(hour: 12, minute: 0);
+  late TimeOfDay _end = widget.range?.end ?? const TimeOfDay(hour: 13, minute: 0);
 
   @override
   void dispose() {
@@ -256,146 +259,146 @@ class _RangeEditorState extends State<_RangeEditor> {
     super.dispose();
   }
 
-  EditableRange? get _draft {
-    final start = _start;
-    final end = _end;
-    if (start == null || end == null) return null;
-    return EditableRange(days: {..._days}, start: start, end: end, name: _name.text.trim());
+  EditableRange get _draft => EditableRange(days: {..._days}, start: _start, end: _end, name: _name.text.trim());
+
+  String? get _problem => _days.isEmpty ? null : _draft.error;
+
+  bool get _valid => _draft.error == null && (!widget.withName || _draft.name.isNotEmpty);
+
+  bool get _changed {
+    final old = widget.range;
+    return old == null || old.name != _draft.name || old.start != _start || old.end != _end || !setEquals(old.days, _days);
   }
-
-  String? get _problem {
-    if (widget.withName && _name.text.trim().isEmpty) return null;
-    if (_start == null || _end == null || _days.isEmpty) return null;
-    return _draft?.error;
-  }
-
-  bool get _valid {
-    final draft = _draft;
-    if (draft == null || draft.error != null) return false;
-    return !widget.withName || draft.name.isNotEmpty;
-  }
-
-  /// La rueda del fin arranca una hora después del inicio; no es un valor elegido.
-  int? get _suggestedEndHour => _start == null ? null : (_start!.hour + 1) % 24;
-
-  /// Qué hora se está eligiendo: el selector se contrae al confirmar.
-  bool? _pickingStart;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final existing = widget.range != null;
-    return SheetScaffold(
-      title: widget.withName
-          ? (existing ? 'Rutina' : 'Nueva rutina')
-          : (existing ? 'Horario' : 'Nuevo horario'),
-      actions: [
-        if (existing)
-          TextButton(
-            key: const ValueKey('range-delete'),
-            onPressed: () => Navigator.pop(context, const RangeEditResult.deleted()),
-            child: const Text('Eliminar', style: TextStyle(color: AppColors.red)),
-          ),
-        FilledButton(
-          key: const ValueKey('range-save'),
-          onPressed: _valid ? () => Navigator.pop(context, RangeEditResult.saved(_draft!)) : null,
-          child: const Text('Guardar'),
+    Widget label(String text) => Padding(
+      padding: EdgeInsets.only(top: context.px(12), bottom: context.px(6)),
+      child: Text(text, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
+    );
+    Widget time(String text, String prefix, TimeOfDay value, ValueChanged<TimeOfDay> onPick) => Column(
+      children: [
+        Text(text, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700, fontSize: context.px(9))),
+        SizedBox(height: context.px(3)),
+        TimeWheels(
+          keyPrefix: prefix,
+          minute: value.hour * 60 + value.minute,
+          onChanged: (minute) => onPick(TimeOfDay(hour: minute ~/ 60, minute: minute % 60)),
         ),
       ],
-      children: [
-        if (widget.withName) ...[
-          TextField(
-            key: const ValueKey('range-name'),
-            controller: _name,
-            onChanged: (_) => setState(() {}),
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(isDense: true, hintText: '¿Qué actividad es?'),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          key: const ValueKey('range-sheet'),
+          padding: context.pad(14, 9, 14, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final name in _suggestions)
-                ActionChip(
-                  key: ValueKey('range-name-$name'),
-                  visualDensity: VisualDensity.compact,
-                  label: Text(name),
-                  onPressed: () => setState(() => _name.text = name),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(widget.withName ? routineIcon(_name.text) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
+                  SizedBox(width: context.px(4)),
+                  Text(
+                    widget.withName ? (existing ? 'Rutina' : 'Nueva rutina') : (existing ? 'Horario' : 'Nuevo horario'),
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9)),
+                  ),
+                ],
+              ),
+              if (widget.withName) ...[
+                TextField(
+                  key: const ValueKey('range-name'),
+                  controller: _name,
+                  onChanged: (_) => setState(() {}),
+                  textAlign: TextAlign.center,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(18)),
+                  decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: '¿Qué actividad es?'),
                 ),
+                if (!existing)
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final name in _suggestions)
+                        ActionChip(
+                          key: ValueKey('range-name-$name'),
+                          visualDensity: VisualDensity.compact,
+                          label: Text(name),
+                          onPressed: () => setState(() => _name.text = name),
+                        ),
+                    ],
+                  ),
+              ],
+              label('¿A qué hora?'),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    time('Empieza', 'range-start', _start, (value) => setState(() => _start = value)),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: context.px(8)),
+                      child: Icon(Icons.arrow_forward_rounded, size: context.px(12), color: moody.textMuted),
+                    ),
+                    time('Termina', 'range-end', _end, (value) => setState(() => _end = value)),
+                  ],
+                ),
+              ),
+              label('¿Qué días?'),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final day in Weekday.values)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: context.px(2.5)),
+                      child: Semantics(
+                        selected: _days.contains(day),
+                        button: true,
+                        child: InkResponse(
+                          key: ValueKey('range-day-${day.name}'),
+                          radius: context.px(16),
+                          onTap: () => setState(() => _days.contains(day) ? _days.remove(day) : _days.add(day)),
+                          child: AnimatedContainer(
+                            duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
+                            width: context.px(26),
+                            height: context.px(26),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: _days.contains(day) ? const Color(0xFF1C8F66) : moody.surfaceSunken),
+                            child: Text(
+                              const ['L', 'M', 'X', 'J', 'V', 'S', 'D'][day.index],
+                              style: AppText.pill.copyWith(color: _days.contains(day) ? Colors.white : moody.textSecondary, fontSize: context.px(10.5)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (_problem != null)
+                Padding(
+                  padding: EdgeInsets.only(top: context.px(6)),
+                  child: Text(_problem!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
+                ),
+              SizedBox(height: context.px(14)),
+              MoodyButton(
+                key: const ValueKey('range-save'),
+                label: 'Guardar',
+                onPressed: _valid && _changed ? () => Navigator.pop(context, RangeEditResult.saved(_draft)) : null,
+              ),
+              if (existing)
+                MoodyButton.link(key: const ValueKey('range-delete'), label: 'Eliminar', onPressed: () => Navigator.pop(context, const RangeEditResult.deleted())),
             ],
           ),
-          const SizedBox(height: 12),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                key: const ValueKey('range-start'),
-                onPressed: () => setState(() => _pickingStart = _pickingStart == true ? null : true),
-                child: Text(_start == null ? 'Inicio' : TimeFormat.parts(_start!.hour, _start!.minute)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.arrow_forward_rounded, size: 16, color: moody.textMuted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                key: const ValueKey('range-end'),
-                onPressed: () => setState(() => _pickingStart = _pickingStart == false ? null : false),
-                child: Text(_end == null ? 'Fin' : TimeFormat.parts(_end!.hour, _end!.minute)),
-              ),
-            ),
-          ],
         ),
-        AnimatedSize(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _pickingStart == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TimeWheel(
-                    key: ValueKey('range-wheel-$_pickingStart'),
-                    hour: _pickingStart! ? _start?.hour : (_end?.hour ?? _suggestedEndHour),
-                    minute: _pickingStart! ? _start?.minute : (_end?.minute ?? _start?.minute),
-                    allowNone: false,
-                    onChanged: (time) => setState(() {
-                      if (_pickingStart!) {
-                        _start = time;
-                      } else {
-                        _end = time;
-                      }
-                      _pickingStart = null;
-                    }),
-                  ),
-                ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final day in Weekday.values)
-              FilterChip(
-                key: ValueKey('range-day-${day.name}'),
-                label: Text(TaskLabels.weekdaysShort[day.index]),
-                selected: _days.contains(day),
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                onSelected: (selected) => setState(() => selected ? _days.add(day) : _days.remove(day)),
-              ),
-          ],
-        ),
-        if (_problem != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_problem!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-          ),
-      ],
+      ),
     );
   }
 }

@@ -1,10 +1,9 @@
 // Qué hace: Entrada única del algoritmo al planificar: revisa lo pedido contra la
 //   agenda, la carga del día, la energía y la memoria, y devuelve avisos breves y
 //   hasta tres opciones viables.
-// Usado por: algorithm/algorithm_topics.dart, pantallas/flujos.dart,
-//   pantallas/s01_reposo/reposo.dart, pantallas/s03_planificar/conversacion.dart,
-//   pantallas/s07_agenda/detalle.dart, pantallas/s10_cuenta/como_funciona.dart,
-//   state/app_controller.dart
+// Usado por: pantallas/flujos.dart, pantallas/s01_reposo/reposo.dart,
+//   pantallas/s03_planificar/conversacion.dart, pantallas/s07_agenda/detalle.dart,
+//   pantallas/s10_cuenta/como_funciona.dart, state/app_controller.dart
 // Depende de: algorithm/Ese día ya está bastante cargado.,
 //   algorithm/agenda_replanner.dart, algorithm/available_slot_generator.dart,
 //   algorithm/category_memory.dart, algorithm/plan_explainer.dart,

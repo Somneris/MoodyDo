@@ -8,8 +8,6 @@
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/variables.dart, services/haptics.dart,
 //   services/input_interpreter_service.dart, services/time_format.dart
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -41,8 +39,7 @@ enum EntryKind {
   final Color color;
 }
 
-/// Ejemplos que rotan en el campo vacío para enseñar a escribir.
-const kInputExamples = ['Estudiar mañana a las 9', 'Reunión el viernes de 3 a 4', 'Comprar pan hoy', 'Leer durante 30 minutos', 'Entregar el informe antes del lunes'];
+const kInputHint = '¿Qué quieres guardar?';
 
 Color _partColor(TextPartKind kind) => switch (kind) {
   TextPartKind.date => AppColors.electricBlue,
@@ -118,8 +115,6 @@ class InputBarState extends State<InputBar> {
   final _controller = _HighlightController();
   late final _interpreter = InputInterpreterService(clock: widget.now);
   final _focusNode = FocusNode();
-  Timer? _examples;
-  int _example = 0;
 
   /// Lo que se está creando. Nada viene elegido: se elige al tocar la barra.
   EntryKind? _chosen;
@@ -134,6 +129,9 @@ class InputBarState extends State<InputBar> {
   /// El usuario eligió "No lo sé" para la duración.
   bool _durationUnknown = false;
 
+  /// Se quitó el día con su ✕.
+  bool _noDate = false;
+
   /// Valores elegidos a mano; tienen prioridad sobre lo interpretado del texto.
   final Map<TaskField, Task> _overrides = {};
 
@@ -146,10 +144,6 @@ class InputBarState extends State<InputBar> {
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocus);
-    _examples = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || _controller.text.isNotEmpty) return;
-      setState(() => _example = (_example + 1) % kInputExamples.length);
-    });
   }
 
   void _onFocus() {
@@ -197,6 +191,16 @@ class InputBarState extends State<InputBar> {
   /// Abre la barra para escribir (el «+» de la Agenda).
   void open() => _focusNode.requestFocus();
 
+  /// Tocar fuera: sin nada escrito se cierra; con algo, solo baja el teclado
+  /// (lo escrito no se pierde).
+  void dismiss() {
+    if (_hasText) {
+      _focusNode.unfocus();
+    } else {
+      _cancel();
+    }
+  }
+
   /// Abre la creación con una fecha y hora ya puestas (calendario).
   void startAt(DateTime start) {
     final placed = Task(id: null, title: '', scheduledDate: DateTime(start.year, start.month, start.day), scheduledHour: start.hour, scheduledMinute: start.minute);
@@ -233,12 +237,15 @@ class InputBarState extends State<InputBar> {
     for (final entry in _overrides.entries) {
       draft = applyTaskField(draft, entry.value, entry.key);
     }
+    // Se quitó el día: la hora se queda, aunque por sí sola diría «hoy».
+    if (_noDate && !_overrides.containsKey(TaskField.date) && interpretation.partOf(TextPartKind.date) == null) {
+      draft = draft.copyWith(clearScheduledDate: true);
+    }
     return draft;
   }
 
   @override
   void dispose() {
-    _examples?.cancel();
     _controller.dispose();
     _focusNode.removeListener(_onFocus);
     _focusNode.dispose();
@@ -254,6 +261,7 @@ class InputBarState extends State<InputBar> {
       _message = null;
       _showMissing = false;
       _durationUnknown = false;
+      _noDate = false;
     });
     _publishSlot(null);
   }
@@ -274,10 +282,12 @@ class InputBarState extends State<InputBar> {
     ],
   ];
 
-  static String _pendingMessage(List<String> names) {
-    final list = names.length == 1 ? names.single : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
-    return names.first == 'qué quieres hacer' && names.length == 1 ? 'Cuéntame qué quieres hacer.' : 'Todavía necesitas indicar $list.';
-  }
+  /// Sin listar lo que falta: los círculos marcados ya lo muestran.
+  static String _pendingMessage(List<String> names) => names.first != 'qué quieres hacer'
+      ? 'Te falta indicar lo que está marcado.'
+      : names.length == 1
+      ? 'Cuéntame qué quieres hacer.'
+      : 'Cuéntame qué quieres hacer e indica lo marcado.';
 
   Future<void> _submit() async {
     if (_saving) return;
@@ -326,12 +336,10 @@ class InputBarState extends State<InputBar> {
     setState(() => _message = null);
   }
 
-  /// La X de la fecha: quita fecha y hora (lo elegido y lo escrito).
-  void _clearWhen(Interpretation interpretation) {
+  /// Quita del texto las expresiones de esos tipos y lo elegido a mano.
+  void _clear(Interpretation interpretation, List<TextPartKind> kinds, List<TaskField> fields, VoidCallback then) {
     var text = _controller.text;
-    final parts = [
-      for (final kind in const [TextPartKind.date, TextPartKind.time]) ?interpretation.partOf(kind),
-    ]..sort((a, b) => b.start.compareTo(a.start));
+    final parts = [for (final kind in kinds) ?interpretation.partOf(kind)]..sort((a, b) => b.start.compareTo(a.start));
     for (final part in parts) {
       text = InputInterpreterService.removePart(text, part);
     }
@@ -340,14 +348,27 @@ class InputBarState extends State<InputBar> {
       selection: TextSelection.collapsed(offset: text.length),
     );
     setState(() {
-      for (final field in const [TaskField.date, TaskField.time, TaskField.allDay]) {
-        _overrides.remove(field);
-      }
-      if (_kind == EntryKind.event) _overrides.remove(TaskField.endTime);
+      fields.forEach(_overrides.remove);
+      then();
       _message = null;
     });
-    if (_fromSlot) _publishSlot(null);
+    if (_fromSlot) _publishSlot(_draftFrom(_interpretation).scheduledStart);
   }
+
+  /// La ✕ del día: borra solo el día («mañana»); la hora se queda.
+  void _clearDate(Interpretation interpretation) => _clear(interpretation, const [TextPartKind.date], const [TaskField.date, TaskField.allDay], () => _noDate = true);
+
+  /// La ✕ de la hora: borra solo la hora («a las 9»); el día se queda.
+  void _clearTime(Interpretation interpretation) {
+    final base = _draftFrom(interpretation);
+    _clear(interpretation, const [TextPartKind.time], const [TaskField.time, TaskField.endTime, TaskField.allDay], () {
+      // El día que se veía se conserva, aunque viniera de la hora.
+      if (base.scheduledDate != null && interpretation.partOf(TextPartKind.date) == null) _overrides[TaskField.date] = base;
+    });
+  }
+
+  /// La ✕ de la duración.
+  void _clearDuration(Interpretation interpretation) => _clear(interpretation, const [TextPartKind.duration], const [TaskField.duration], () => _durationUnknown = false);
 
   /// Al elegir fecha u hora en el selector, la expresión escrita sobra.
   void _onFieldChanged(TaskField field, Task updated, Interpretation interpretation) {
@@ -430,8 +451,12 @@ class InputBarState extends State<InputBar> {
                         decoration: BoxDecoration(
                           color: Superficie.de(context).withValues(alpha: .94),
                           borderRadius: BorderRadius.circular(context.px(22)),
-                          border: Border.all(color: Colors.white.withValues(alpha: context.moody.isDark ? .16 : .35)),
-                          boxShadow: Superficie.sombra(context),
+                          border: Border.all(color: _kind.color.withValues(alpha: .45), width: 1.2),
+                          // La luz del tipo va aquí, no en la barra: así no tapa nada.
+                          boxShadow: [
+                            ...?Superficie.sombra(context),
+                            BoxShadow(color: _kind.color.withValues(alpha: context.moody.isDark ? .38 : .3), blurRadius: context.px(26), spreadRadius: -context.px(4)),
+                          ],
                         ),
                         child: SingleChildScrollView(
                           padding: context.pad(11, 11, 11, 10),
@@ -460,7 +485,9 @@ class InputBarState extends State<InputBar> {
                                   durationUnknown: _durationUnknown,
                                   onDurationUnknown: (value) => setState(() => _durationUnknown = value),
                                   missing: missingGroups,
-                                  onClearWhen: () => _clearWhen(interpretation),
+                                  onClearWhen: () => _clearDate(interpretation),
+                                  onClearTime: () => _clearTime(interpretation),
+                                  onClearDuration: () => _clearDuration(interpretation),
                                   onChanged: (field, updated) => _onFieldChanged(field, updated, interpretation),
                                 ),
                               ],
@@ -538,14 +565,8 @@ class InputBarState extends State<InputBar> {
     return AnimatedContainer(
       key: const ValueKey('task-input-bar'),
       duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-      // Activa, la barra brilla en azul y verde.
-      decoration: base.copyWith(
-        border: Border.all(color: _active ? (_chosen?.color ?? AppColors.electricBlue).withValues(alpha: 0.4) : Colors.transparent, width: 1.2),
-        boxShadow: [
-          ...?base.boxShadow,
-          BoxShadow(color: (_chosen?.color ?? AppColors.electricBlue).withValues(alpha: _active ? 0.32 : 0), blurRadius: 26, spreadRadius: 1),
-        ],
-      ),
+      // El borde fino de vidrio.
+      decoration: base.copyWith(border: Border.all(color: moody.isDark ? Colors.white.withValues(alpha: .16) : AppColors.electricBlue.withValues(alpha: .18), width: 1.2)),
       padding: context.pad(4, 4, 4, 4),
       child: Row(
         // Los botones quedan centrados aunque el texto ocupe varias líneas.
@@ -579,7 +600,7 @@ class InputBarState extends State<InputBar> {
                   onChanged: (_) => setState(() => _message = null),
                   style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(11.5)),
                   decoration: InputDecoration(
-                    hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputExamples[_example],
+                    hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputHint,
                     // Una sola línea: el alto de la barra depende solo de lo escrito.
                     hintMaxLines: 1,
                     hintStyle: AppText.body.copyWith(color: moody.textMuted, overflow: TextOverflow.ellipsis, fontSize: context.px(11.5)),

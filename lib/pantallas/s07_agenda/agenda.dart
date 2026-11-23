@@ -10,6 +10,8 @@
 //   pantallas/s08_listas/listas.dart, pantallas/s10_cuenta/rutinas.dart,
 //   services/haptics.dart, services/keyboard_guard.dart, state/app_controller.dart,
 //   paquete provider
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -91,6 +93,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void dispose() {
     widget.openDay?.removeListener(_onRequest);
+    _visibleMonth.dispose();
     super.dispose();
   }
 
@@ -103,12 +106,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
       _untimedOpen = false;
       _highlight = request.focusId;
       _unmarked = request.unmarked;
+      _requests++;
     });
   }
 
   /// Actividad que se resalta al llegar desde «Ver».
   String? _highlight;
   bool _unmarked = false;
+
+  /// Cambia con cada «Ver», para repetir el brillo.
+  int _requests = 0;
 
   /// Día abierto; `null` muestra el mes.
   DateTime? _day;
@@ -171,6 +178,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           AgendaItem(
             title: routine.name,
             kind: AgendaKind.routine,
+            routine: routine,
             start: DateTime(day.year, day.month, day.day).add(Duration(minutes: routine.start)),
           ),
         ),
@@ -226,35 +234,118 @@ class _CalendarScreenState extends State<CalendarScreen> {
             opacity: animation,
             child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
           ),
-          child: day == null && _week
-              ? KeyedSubtree(
-                  key: const ValueKey('calendar-week'),
-                  child: _WeekView(
-                    today: _dayOf(controller.now),
-                    start: _weekStart,
-                    itemsFor: (date) => _itemsFor(controller, date),
-                    onOpenDay: _open,
-                    onShift: (weeks) => setState(() => _weekStart = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7 * weeks)),
-                    onToggle: (id) {
-                      final task = controller.taskById(id);
-                      if (task != null) AppFlows.toggleComplete(context, task);
-                    },
-                    controls: _controls(controller),
-                  ),
-                )
-              : day == null
-              ? KeyedSubtree(
-                  key: const ValueKey('calendar-month'),
-                  child: MonthAgenda(
-                    today: controller.now,
-                    focus: _focus,
-                    itemsFor: (date) => _itemsFor(controller, date),
-                    onOpenDay: _open,
-                    controls: _controls(controller),
-                  ),
-                )
-              : KeyedSubtree(key: ValueKey('calendar-day-$day'), child: _dayView(context, controller, day)),
+          child: day == null ? KeyedSubtree(key: const ValueKey('calendar-overview'), child: _overview(context, controller)) : KeyedSubtree(key: ValueKey('calendar-day-$day'), child: _dayView(context, controller, day)),
         ),
+      ),
+    );
+  }
+
+  /// Abre lo que se tocó en el mes o la semana: la actividad o la rutina.
+  void _openItem(AppController controller, AgendaItem item) {
+    final task = controller.taskById(item.id);
+    if (task != null) {
+      AppFlows.openTask(context, task);
+    } else if (item.routine case final routine?) {
+      _editRoutine(controller, routine);
+    }
+  }
+
+  /// El mes y la semana comparten pantalla: solo cambian el título y lo que va
+  /// debajo de los botones.
+  Widget _overview(BuildContext context, AppController controller) {
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
+    final today = _dayOf(controller.now);
+    Widget swap(Widget child) => AnimatedSwitcher(
+      duration: duration,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+      child: child,
+    );
+    return Column(
+      children: [
+        SizedBox(
+          height: math.max(52, context.px(34)),
+          child: swap(_week ? KeyedSubtree(key: const ValueKey('week-header'), child: _weekHeader(context)) : KeyedSubtree(key: const ValueKey('month-header'), child: _monthHeader(context, today))),
+        ),
+        _controls(controller),
+        Expanded(
+          child: swap(
+            _week
+                ? KeyedSubtree(
+                    key: const ValueKey('calendar-week'),
+                    child: _WeekView(
+                      today: today,
+                      start: _weekStart,
+                      itemsFor: (date) => _itemsFor(controller, date),
+                      onOpenDay: _open,
+                      onOpenItem: (item) => _openItem(controller, item),
+                      onToggle: (id) {
+                        final task = controller.taskById(id);
+                        if (task != null) AppFlows.toggleComplete(context, task);
+                      },
+                    ),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('calendar-month'),
+                    child: MonthAgenda(
+                      key: _monthKey,
+                      today: controller.now,
+                      focus: _focus,
+                      itemsFor: (date) => _itemsFor(controller, date),
+                      onOpenDay: _open,
+                      onOpenItem: (item) => _openItem(controller, item),
+                      onMonth: (month) => _visibleMonth.value = month,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  final _monthKey = GlobalKey<MonthAgendaState>(debugLabel: 'month');
+  final _visibleMonth = ValueNotifier<DateTime?>(null);
+
+  Widget _monthHeader(BuildContext context, DateTime today) => ValueListenableBuilder<DateTime?>(
+    valueListenable: _visibleMonth,
+    builder: (context, visible, _) {
+      final base = visible ?? _focus ?? today;
+      final month = DateTime(base.year, base.month);
+      final name = TaskLabels.months[month.month - 1];
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                child: _Titles(key: ValueKey('month-title-${month.year}-${month.month}'), title: '${name[0].toUpperCase()}${name.substring(1)}', line: '${month.year}'),
+              ),
+            ),
+            if (month != DateTime(today.year, today.month))
+              TextButton(
+                key: const ValueKey('calendar-today'),
+                onPressed: () => _monthKey.currentState?.goToday(),
+                child: Text('Este mes', style: AppText.pill.copyWith(color: Colors.white)),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _weekHeader(BuildContext context) {
+    final end = _weekStart.add(const Duration(days: 6));
+    final month = TaskLabels.months[end.month - 1];
+    void shift(int weeks) => setState(() => _weekStart = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7 * weeks));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 6, 0),
+      child: Row(
+        children: [
+          Expanded(child: _Titles(titleKey: const ValueKey('week-title'), title: 'Semana del ${_weekStart.day} al ${end.day}', line: '${month[0].toUpperCase()}${month.substring(1)} ${end.year}')),
+          IconButton(tooltip: 'Semana anterior', onPressed: () => shift(-1), icon: const Icon(Icons.chevron_left_rounded, color: Colors.white)),
+          IconButton(tooltip: 'Semana siguiente', onPressed: () => shift(1), icon: const Icon(Icons.chevron_right_rounded, color: Colors.white)),
+        ],
       ),
     );
   }
@@ -410,7 +501,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ],
                   )
                 : _DayGridView(
-                    key: ValueKey('page-title-Calendario-$day'),
+                    key: ValueKey('page-title-Calendario-$day-$_requests'),
                     day: day,
                     tasks: dayTasks,
                     creatingAt: widget.creatingAt,
@@ -452,7 +543,16 @@ class _DayGridView extends StatefulWidget {
 }
 
 class _DayGridViewState extends State<_DayGridView> {
-  final _scroll = ScrollController(initialScrollOffset: 7 * DayGrid.hourHeight);
+  late final _scroll = ScrollController(initialScrollOffset: _initial());
+
+  /// Empieza en las 7, o una hora antes de lo que se viene a ver.
+  double _initial() {
+    for (final task in widget.tasks) {
+      final start = task.scheduledStart;
+      if (widget.focusId != null && task.id == widget.focusId && start != null) return ((start.hour - 1).clamp(0, 18)) * DayGrid.hourHeight;
+    }
+    return 7 * DayGrid.hourHeight;
+  }
 
   @override
   void dispose() {
@@ -583,7 +683,8 @@ class _PlusButton extends StatelessWidget {
           shape: BoxShape.circle,
           // El azul del degradado de arriba.
           gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5C9BFF), Color(0xFF2D7CFF)]),
-          boxShadow: [BoxShadow(color: const Color(0xFF2D7CFF).withValues(alpha: moody.isDark ? .5 : .38), blurRadius: 16, offset: const Offset(0, 5))],
+          // Sin brillo: solo una sombra pequeña que lo separa del fondo.
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: moody.isDark ? .4 : .14), blurRadius: 6, offset: const Offset(0, 2))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -600,6 +701,29 @@ class _PlusButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El título grande de la Agenda y su línea pequeña.
+class _Titles extends StatelessWidget {
+  const _Titles({super.key, required this.title, required this.line, this.titleKey});
+
+  final String title;
+  final String line;
+  final Key? titleKey;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, key: titleKey, maxLines: 1, style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800)),
+        Text(line, style: AppText.caption.copyWith(color: Colors.white)),
+      ],
+    ),
+  );
 }
 
 /// Mes | Semana.
@@ -679,10 +803,11 @@ class _WeekView extends StatelessWidget {
     required this.start,
     required this.itemsFor,
     required this.onOpenDay,
-    required this.onShift,
+    required this.onOpenItem,
     required this.onToggle,
-    required this.controls,
   });
+
+  final ValueChanged<AgendaItem> onOpenItem;
 
   /// Marca (o desmarca) una tarea desde su bolita.
   final ValueChanged<String> onToggle;
@@ -691,47 +816,14 @@ class _WeekView extends StatelessWidget {
   final DateTime start;
   final List<AgendaItem> Function(DateTime day) itemsFor;
   final ValueChanged<DateTime> onOpenDay;
-  final ValueChanged<int> onShift;
-  final Widget controls;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final end = start.add(const Duration(days: 6));
-    final month = TaskLabels.months[end.month - 1];
-    return Column(
+    return ListView(
+      padding: EdgeInsets.fromLTRB(context.px(11), context.px(2), context.px(11), context.px(44) + MediaQuery.paddingOf(context).bottom),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 6, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Semana del ${start.day} al ${end.day}',
-                      key: const ValueKey('week-title'),
-                      style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
-                    ),
-                    Text('${month[0].toUpperCase()}${month.substring(1)} ${end.year}', style: AppText.caption.copyWith(color: Colors.white)),
-                  ],
-                ),
-              ),
-              IconButton(tooltip: 'Semana anterior', onPressed: () => onShift(-1), icon: const Icon(Icons.chevron_left_rounded, color: Colors.white)),
-              IconButton(tooltip: 'Semana siguiente', onPressed: () => onShift(1), icon: const Icon(Icons.chevron_right_rounded, color: Colors.white)),
-            ],
-          ),
-        ),
-        controls,
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(context.px(11), context.px(2), context.px(11), context.px(44) + MediaQuery.paddingOf(context).bottom),
-            children: [
-              for (var i = 0; i < 7; i++) _dayRow(context, moody, DateTime(start.year, start.month, start.day + i)),
-            ],
-          ),
-        ),
+        for (var i = 0; i < 7; i++) _dayRow(context, moody, DateTime(start.year, start.month, start.day + i)),
       ],
     );
   }
@@ -784,7 +876,7 @@ class _WeekView extends StatelessWidget {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                for (final (i, item) in items.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : context.px(3)), child: Opacity(opacity: past && !item.late ? .55 : 1, child: _WeekItem(item: item, onToggle: onToggle))),
+                                for (final (i, item) in items.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : context.px(3)), child: Opacity(opacity: past && !item.late ? .55 : 1, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onOpenItem(item), child: _WeekItem(item: item, onToggle: onToggle)))),
                               ],
                             ),
                     ),

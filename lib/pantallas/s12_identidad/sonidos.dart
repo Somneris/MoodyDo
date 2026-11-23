@@ -1,7 +1,9 @@
 // Qué hace: 12 · Sonidos: complete al tocar Completar o «Sí, la hice»; confirm al
 //   guardar con tu hora; accept al guardar la recomendación de Moody; notice cuando
 //   Moody pregunta por poca energía; streak con un logro o la racha.
-// Usado por: main.dart, pantallas/flujos.dart, pantallas/s09_progreso/logro.dart
+// Usado por: main.dart, pantallas/flujos.dart,
+//   pantallas/s03_planificar/conversacion.dart, pantallas/s09_progreso/logro.dart,
+//   pantallas/s09_progreso/racha_del_dia.dart
 // Depende de: paquete audioplayers
 // Notas: Se apagan en Cuenta y ajustes › Sonidos.
 import 'package:audioplayers/audioplayers.dart';

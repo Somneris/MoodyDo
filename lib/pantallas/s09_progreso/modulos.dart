@@ -4,8 +4,10 @@
 //   pantallas/s11_notificaciones/panel.dart
 // Depende de: algorithm/progress_modules.dart, models/task.dart,
 //   models/user_profile.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/carrete.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
@@ -24,6 +26,8 @@ import '../../state/app_controller.dart';
 import '../flujos.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/carrete.dart';
+import '../s00_lenguaje_visual/escenario.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/sesion.dart';
@@ -65,18 +69,11 @@ class _ModulesCarouselState extends State<ModulesCarousel> {
             ],
           ),
         ),
-        GestureDetector(
-          onHorizontalDragEnd: items.length < 2
-              ? null
-              : (details) {
-                  final v = details.primaryVelocity ?? 0;
-                  if (v.abs() < 120) return;
-                  setState(() => _page = (page + (v < 0 ? 1 : -1)) % items.length);
-                },
-          child: AnimatedSwitcher(
-            duration: AppMotion.duration(context, const Duration(milliseconds: 240)),
-            child: ModuleCard(key: ValueKey('module-${items[page].code}'), module: items[page]),
-          ),
+        SwipeReel(
+          page: page,
+          onPage: (page) => setState(() => _page = page),
+          gap: context.px(12),
+          children: [for (final module in items) ModuleCard(key: ValueKey('module-${module.code}'), module: module)],
         ),
         if (items.length > 1)
           Padding(
@@ -281,10 +278,9 @@ Future<void> runModuleAction(BuildContext context, ProgressModule module) async 
 /// lleva «Te recomiendo esta», porque no compara opciones. «Entendido» cierra y
 /// la recomendación sigue en Progreso mientras el dato no cambie.
 Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
-  final picked = await Navigator.of(context).push<String>(
-    MaterialPageRoute<String>(
-      fullscreenDialog: true,
-      builder: (context) {
+  final picked = await openMoodySession<String>(
+    context,
+      (context) {
         final moody = context.moody;
         return SessionScaffold(
           key: ValueKey('advice-${advice.code}'),
@@ -306,7 +302,6 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
           body: const SizedBox.shrink(),
         );
       },
-    ),
   );
   if (picked == null || picked == 'ok' || picked == 'ok-main' || picked == 'keep' || !context.mounted) return;
   final controller = context.read<AppController>();

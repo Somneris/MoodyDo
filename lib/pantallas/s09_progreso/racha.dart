@@ -4,9 +4,12 @@
 // Depende de: algorithm/profile_indicators.dart, algorithm/streak_calculator.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/luz.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart,
-//   pantallas/s08_listas/hoja_lista.dart, services/time_format.dart,
+//   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/piezas.dart,
+//   pantallas/s09_progreso/indicadores.dart, services/time_format.dart,
 //   state/app_controller.dart, paquete provider
 import 'package:flutter/material.dart';
 
@@ -22,14 +25,21 @@ import '../s08_listas/hoja_lista.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../flujos.dart';
+import '../s00_lenguaje_visual/luz.dart';
+import '../s00_lenguaje_visual/superficie.dart';
+import '../s08_listas/piezas.dart';
+import 'indicadores.dart' show GlowingIcon;
 
 /// Racha y logros. Solo lo esencial: el número de días seguidos, el mejor día
 /// (que se puede abrir) y los logros como hitos con el día en que se
 /// consiguieron. Todo sale de las actividades y del historial real.
-class StreakScreen extends StatelessWidget {
-  const StreakScreen({super.key, this.wide = false});
+/// Abre «Tu racha», desde el encabezado, Progreso o un logro.
+Future<void> openStreakPage(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreakPage()));
 
-  final bool wide;
+/// «Tu racha»: los días seguidos, las semanas con los días cumplidos, tu mejor
+/// día y los logros.
+class StreakPage extends StatelessWidget {
+  const StreakPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -39,43 +49,56 @@ class StreakScreen extends StatelessWidget {
     final today = controller.now;
     final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: today);
     final bestDay = indicators.bestDay;
+    final on = summary.currentStreak > 0;
 
     final hero = Column(
       key: const ValueKey('streak-hero'),
       children: [
-        const Icon(Icons.local_fire_department_rounded, size: 56, color: AppColors.flame),
+        GlowingIcon(icon: Icons.local_fire_department_rounded, color: Colors.white, size: context.px(46), flame: on),
+        SizedBox(height: context.px(4)),
         Text(
           '${summary.currentStreak}',
           key: const ValueKey('streak-number'),
-          style: AppText.metric.copyWith(fontSize: context.px(47.3), height: 1.0, color: moody.textPrimary),
+          style: AppText.metric.copyWith(fontSize: context.px(38), height: 1, color: Colors.white, fontWeight: FontWeight.w900),
         ),
         Text(
-          summary.currentStreak == 1 ? 'día seguido' : 'días seguidos',
-          style: AppText.body.copyWith(color: moody.textSecondary),
+          summary.currentStreak == 1 ? 'DÍA DE RACHA' : 'DÍAS DE RACHA',
+          style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontWeight: FontWeight.w900, letterSpacing: context.px(.8), fontSize: context.px(9.5)),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: context.px(6)),
         Text(
           summary.activeToday
               ? '¡Hoy ya sumaste a tu racha!'
-              : summary.currentStreak > 0
+              : on
               ? 'Completa una actividad hoy para mantenerla.'
               : 'Completa una actividad para empezar tu racha.',
           textAlign: TextAlign.center,
-          style: AppText.caption.copyWith(
-            color: summary.activeToday ? AppColors.leafDeep : moody.textSecondary,
-            fontWeight: FontWeight.w700,
-          ),
+          style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(11)),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas; '
-            'descansar un día solo reinicia el contador.',
-            key: const ValueKey('streak-rule'),
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.9)),
+      ],
+    );
+
+    final stats = Row(
+      children: [
+        for (final (i, (value, label)) in [
+          ('${summary.bestStreak}', 'mejor racha'),
+          ('${summary.activeDays.length}', 'días cumplidos'),
+          ('${summary.completedThisWeek}', 'hechas esta semana'),
+        ].indexed) ...[
+          if (i > 0) SizedBox(width: context.px(6)),
+          Expanded(
+            child: Container(
+              padding: context.pad(6, 9, 6, 9),
+              decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
+              child: Column(
+                children: [
+                  Text(value, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(17), fontWeight: FontWeight.w800)),
+                  Text(label, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       ],
     );
 
@@ -156,28 +179,135 @@ class StreakScreen extends StatelessWidget {
       ],
     );
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 720 : 640),
-        child: ListView(
-          key: const ValueKey('page-title-Racha'),
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+    return ListPage(
+      key: const ValueKey('indicator-page-Tu racha'),
+      listKey: const ValueKey('page-title-Racha'),
+      title: 'Tu racha',
+      tone: StageTone.orange,
+      band: .55,
+      children: [
+        hero,
+        SizedBox(height: context.px(18)),
+        _Weeks(active: summary.activeDays, today: DateTime(today.year, today.month, today.day)),
+        SizedBox(height: context.px(9)),
+        stats,
+        SizedBox(height: context.px(9)),
+        best,
+        SizedBox(height: context.px(16)),
+        milestones,
+        SizedBox(height: context.px(12)),
+        Text(
+          'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas.',
+          key: const ValueKey('streak-rule'),
+          textAlign: TextAlign.center,
+          style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Las últimas semanas, una por fila: cada día cumplido, con su llama; los
+/// seguidos se unen.
+class _Weeks extends StatelessWidget {
+  const _Weeks({required this.active, required this.today});
+
+  final Set<DateTime> active;
+  final DateTime today;
+
+  static const _count = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1));
+    final size = context.px(24);
+    Widget label(String text, {double? width}) => SizedBox(
+      width: width,
+      child: Text(text, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9))),
+    );
+    Widget week(int back) {
+      final start = DateTime(monday.year, monday.month, monday.day - 7 * back);
+      final days = [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)];
+      final done = days.where(active.contains).length;
+      return Padding(
+        padding: EdgeInsets.only(top: context.px(5)),
+        child: Row(
+          key: ValueKey('streak-week-$back'),
           children: [
-            hero,
-            const SizedBox(height: 18),
-            best,
-            const SizedBox(height: 22),
-            milestones,
+            SizedBox(
+              width: context.px(42),
+              child: Text(
+                back == 0 ? 'Esta' : '${start.day} ${TaskLabels.months[start.month - 1].substring(0, 3)}',
+                style: AppText.caption.copyWith(color: back == 0 ? moody.textPrimary : moody.textMuted, fontWeight: FontWeight.w700, fontSize: context.px(9.5)),
+              ),
+            ),
+            for (final (i, day) in days.indexed)
+              Expanded(
+                child: SizedBox(
+                  height: size,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // La unión con el día anterior y el siguiente.
+                      if (active.contains(day))
+                        Row(
+                          children: [
+                            Expanded(child: Container(height: size, color: i > 0 && active.contains(days[i - 1]) ? AppColors.flame.withValues(alpha: .2) : null)),
+                            Expanded(child: Container(height: size, color: i < 6 && active.contains(days[i + 1]) ? AppColors.flame.withValues(alpha: .2) : null)),
+                          ],
+                        ),
+                      Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: active.contains(day) ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFB04D), AppColors.flame]) : null,
+                          color: active.contains(day) ? null : moody.textPrimary.withValues(alpha: day.isAfter(today) ? .03 : .07),
+                          border: day == today && !active.contains(day) ? Border.all(color: AppColors.flame, width: 1.6) : null,
+                        ),
+                        child: active.contains(day)
+                            ? Icon(Icons.local_fire_department_rounded, size: size * .62, color: Colors.white, semanticLabel: 'Cumplido')
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            SizedBox(
+              width: context.px(26),
+              child: done == 7
+                  ? const Icon(Icons.star_rounded, color: AppColors.amber, size: 18, semanticLabel: 'Semana completa')
+                  : Text('$done/7', textAlign: TextAlign.right, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700, fontSize: context.px(9))),
+            ),
           ],
         ),
+      );
+    }
+
+    return Container(
+      key: const ValueKey('streak-weeks'),
+      padding: context.pad(12, 11, 12, 12),
+      decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(18)), boxShadow: Superficie.sombra(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Tus semanas', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13))),
+          SizedBox(height: context.px(7)),
+          Row(
+            children: [
+              SizedBox(width: context.px(42)),
+              for (final letter in const ['L', 'M', 'X', 'J', 'V', 'S', 'D']) Expanded(child: label(letter)),
+              SizedBox(width: context.px(26)),
+            ],
+          ),
+          for (var back = 0; back < _count; back++) week(back),
+        ],
       ),
     );
   }
 }
 
-/// Un hito de la fila de logros: medalla, nombre, y la fecha en que se
-/// consiguió o el avance que falta.
 class _Milestone extends StatelessWidget {
   const _Milestone({required this.achievement, required this.date, required this.today, required this.first, required this.last});
 

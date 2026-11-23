@@ -4,9 +4,7 @@
 //   pantallas/s01_reposo/reposo.dart, pantallas/s02_escribir/barra.dart,
 //   pantallas/s02_escribir/variables.dart,
 //   pantallas/s03_planificar/conversacion.dart, pantallas/s07_agenda/detalle.dart,
-//   pantallas/s07_agenda/tarjeta_detalle.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/editores.dart,
-//   pantallas/s10_cuenta/rutinas.dart
+//   pantallas/s07_agenda/tarjeta_detalle.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/tema.dart,
 //   services/time_format.dart
 import 'package:flutter/cupertino.dart';

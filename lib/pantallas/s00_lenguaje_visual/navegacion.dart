@@ -1,19 +1,15 @@
 // Qué hace: 0 · La navegación flotante: Agenda, Moody y Progreso.
-// Usado por: pantallas/s00_lenguaje_visual/marco.dart,
-//   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s08_listas/listas.dart,
-//   pantallas/s08_listas/piezas.dart
-// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/esfera.dart,
-//   pantallas/s00_lenguaje_visual/movimiento.dart,
+// Usado por: pantallas/s00_lenguaje_visual/marco.dart
+// Depende de: pantallas/s00_lenguaje_visual/aviso_breve.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import 'escala.dart';
-import 'esfera.dart';
-import 'movimiento.dart';
+import 'aviso_breve.dart';
 import 'tema.dart';
 
 /// Destino de navegación principal.
@@ -34,31 +30,7 @@ const navDestinations = [
   NavDestination(label: 'Progreso', icon: Icons.insights_rounded),
 ];
 
-/// Pide al marco una sección desde una página abierta encima.
-final sectionRequest = ValueNotifier<int?>(null);
-
-/// El menú en las listas y las sesiones, que se abren sobre el marco. Al tocar
-/// un destino se cierran y se va a esa sección. [mayLeave] puede impedirlo (una
-/// sesión pide confirmación antes).
-class PageNav extends StatelessWidget {
-  const PageNav({super.key, required this.selected, this.mayLeave});
-
-  final int selected;
-  final bool Function()? mayLeave;
-
-  @override
-  Widget build(BuildContext context) => MoodyBottomNav(
-    destinations: navDestinations,
-    selectedIndex: selected,
-    onSelect: (index) {
-      if (!(mayLeave?.call() ?? true)) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      sectionRequest.value = index;
-    },
-  );
-}
-
-/// La píldora recta que flota abajo: el contenido pasa por detrás, desenfocado.
+/// La píldora recta que flota abajo; el contenido pasa por detrás.
 class MoodyBottomNav extends StatelessWidget {
   const MoodyBottomNav({
     super.key,
@@ -104,25 +76,23 @@ class MoodyBottomNav extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: radius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: DecoratedBox(
+              child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: radius,
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: dark
-                          ? [const Color(0xFF26324C).withValues(alpha: .86), const Color(0xFF10151F).withValues(alpha: .86), const Color(0xFF10222B).withValues(alpha: .86)]
-                          : [const Color(0xFFF3F8FF).withValues(alpha: .95), Colors.white.withValues(alpha: .9), const Color(0xFFF0FBF7).withValues(alpha: .95)],
+                          ? [const Color(0xFF202A40), const Color(0xFF10151F), const Color(0xFF0F1E26)]
+                          : [const Color(0xFFF3F8FF), Colors.white, const Color(0xFFF0FBF7)],
                     ),
-                    border: Border.all(color: Colors.white.withValues(alpha: dark ? .13 : 1), width: 1.2),
                   ),
                   child: LayoutBuilder(
                     builder: (context, box) {
                       final slot = box.maxWidth / destinations.length;
                       final width = math.min(slot - context.px(8), context.px(68));
-                      return Stack(
+                      return _MenuNotice(
+                        child: Stack(
                         children: [
                           // El indicador se desliza hasta el destino.
                           AnimatedPositioned(
@@ -161,11 +131,11 @@ class MoodyBottomNav extends StatelessWidget {
                             ),
                           ),
                         ],
+                        ),
                       );
                     },
                   ),
                 ),
-              ),
             ),
           ),
         ),
@@ -249,7 +219,7 @@ class _NavItemState extends State<_NavItem> {
                       key: widget.iconKey,
                       padding: EdgeInsets.symmetric(horizontal: context.px(6)),
                       child: brand
-                          ? MotionScope(ambient: false, child: MoodyOrb(size: context.px(25), onBand: dark, ink: !dark))
+                          ? Image.asset(dark ? 'assets/images/moody_oscuro.png' : 'assets/images/moody_claro.png', width: context.px(28), height: context.px(28), fit: BoxFit.contain, filterQuality: FilterQuality.medium)
                           : Icon(destination.icon, color: color, size: context.px(16)),
                     ),
                   ),
@@ -289,11 +259,100 @@ class SectionTransition extends StatelessWidget {
     builder: (context, child) {
       final page = controller.hasClients && controller.position.hasContentDimensions ? controller.page! : controller.initialPage.toDouble();
       final away = (page - index).abs().clamp(0.0, 1.0);
-      return Opacity(
-        opacity: 1 - .6 * away,
-        child: Transform.scale(scale: 1 - .07 * away, child: child),
+      // Lo que no se ve no se anima: la esfera, los avisos y las cifras solo se
+      // mueven en la sección a la vista (o la que va entrando).
+      return TickerMode(
+        enabled: away < .995,
+        child: Opacity(
+          opacity: 1 - .6 * away,
+          child: Transform.scale(scale: 1 - .07 * away, child: child),
+        ),
       );
     },
     child: child,
   );
+}
+
+/// Por un momento, el menú dice lo que acaba de pasar («Nota guardada») en el
+/// lugar de sus iconos: no tapa nada y los toques siguen funcionando.
+class _MenuNotice extends StatefulWidget {
+  const _MenuNotice({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MenuNotice> createState() => _MenuNoticeState();
+}
+
+class _MenuNoticeState extends State<_MenuNotice> {
+  BriefNotice? _notice;
+  bool _shown = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    menuNoticeHosts++;
+    menuNotice.addListener(_onNotice);
+  }
+
+  @override
+  void dispose() {
+    menuNoticeHosts--;
+    menuNotice.removeListener(_onNotice);
+    menuNotice.value = null;
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _onNotice() {
+    final notice = menuNotice.value;
+    if (notice == null || !mounted) return;
+    _timer?.cancel();
+    setState(() {
+      _notice = notice;
+      _shown = true;
+    });
+    _timer = Timer(notice.duration, () {
+      if (mounted) setState(() => _shown = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
+    final green = context.moody.isDark ? const Color(0xFF43E2A6) : AppColors.leafDeep;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedOpacity(duration: duration, opacity: _shown ? .06 : 1, child: widget.child),
+        if (_notice != null)
+          IgnorePointer(
+            child: AnimatedOpacity(
+              key: const ValueKey('menu-notice'),
+              duration: duration,
+              opacity: _shown ? 1 : 0,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.px(16)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: green, size: context.px(14)),
+                    SizedBox(width: context.px(6)),
+                    Flexible(
+                      child: Text(
+                        _notice!.text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.pill.copyWith(color: context.moody.textPrimary, fontSize: context.px(10.5)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

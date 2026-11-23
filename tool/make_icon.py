@@ -151,4 +151,9 @@ if __name__ == '__main__':
     render(192, False, scale=1.15).save(os.path.join(RES, 'drawable-xxxhdpi', 'ic_notification_large.png'))
     render(512, False, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_claro.png'))
     render(512, True, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_oscuro.png'))
+    # El icono de Moody en el menú: la misma esfera, sin fondo.
+    menu = os.path.join(os.path.dirname(__file__), '..', 'assets', 'images')
+    os.makedirs(menu, exist_ok=True)
+    render(192, False, scale=1.22, background=False).save(os.path.join(menu, 'moody_claro.png'), optimize=True)
+    render(192, True, scale=1.22, background=False).save(os.path.join(menu, 'moody_oscuro.png'), optimize=True)
     print('ok')

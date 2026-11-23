@@ -4,6 +4,7 @@
 // Depende de: pantallas/flujos.dart, pantallas/s00_lenguaje_visual/destinos.dart,
 //   pantallas/s00_lenguaje_visual/encabezado.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/navegacion.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
@@ -44,6 +45,7 @@ import '../s01_reposo/reposo.dart';
 import '../s09_progreso/progreso.dart';
 import '../s10_cuenta/cuenta.dart';
 import '../s09_progreso/racha.dart';
+import 'escenario.dart';
 
 /// Contenedor principal: fondo ambiental, header, secciones y navegación.
 ///
@@ -67,7 +69,39 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
+class _ShellScreenState extends State<ShellScreen> implements StageHost {
+  /// Las listas, las páginas y las sesiones se abren aquí dentro: el menú de
+  /// abajo es uno solo y nunca se mueve con ellas.
+  final _inner = GlobalKey<NavigatorState>(debugLabel: 'inner-navigator');
+  late final _innerObservers = [MaterialApp.createMaterialHeroController(), KeyboardGuardObserver()];
+  int _menuTaps = 0;
+
+  BuildContext get _innerContext => _inner.currentContext ?? context;
+
+  @override
+  NavigatorState? get inner => _inner.currentState;
+
+  @override
+  int get section => _selected.value;
+
+  @override
+  int get menuTaps => _menuTaps;
+
+  @override
+  bool get atSections => !(_inner.currentState?.canPop() ?? false);
+
+  @override
+  Future<void> showSection(int index) => _goTo(index);
+
+  void _onMenu(int index) {
+    for (final guard in menuGuards.reversed.toList()) {
+      if (!guard()) return;
+    }
+    _menuTaps++;
+    _inner.currentState?.popUntil((route) => route.isFirst);
+    _goTo(index);
+  }
+
   final _pageController = PageController(initialPage: ShellScreen.homeIndex);
   final _selected = ValueNotifier<int>(ShellScreen.homeIndex);
 
@@ -81,9 +115,6 @@ class _ShellScreenState extends State<ShellScreen> {
 
   /// Tono del día en Moody (lo fija la pantalla de reposo).
   final _homeTone = ValueNotifier<StageTone>(StageTone.blue);
-
-  /// Tipo elegido en la barra (su color tiñe la luz de abajo).
-  final _barKind = ValueNotifier<StageTone?>(null);
 
   /// Día que la Agenda debe abrir.
   final _dayRequest = ValueNotifier<DayRequest?>(null);
@@ -101,8 +132,11 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    stageHost = this;
+    openSessions.value = 0;
+    menuGuards.clear();
+    holdCelebrations.value = false;
     _taps = NotificationTaps.stream.listen(_openTaskById);
-    sectionRequest.addListener(_onSectionRequest);
     _barActive.addListener(() {
       if (!_barActive.value) _agendaWriting.value = false;
     });
@@ -115,22 +149,20 @@ class _ShellScreenState extends State<ShellScreen> {
     final controller = context.read<AppController>();
     final task = controller.taskById(id);
     if (task == null) {
-      AppFlows.showResult(context, const ActionResult.error('Esa actividad ya no existe.'));
+      AppFlows.showResult(_innerContext, const ActionResult.error('Esa actividad ya no existe.'));
       return;
     }
-    AppFlows.openTask(context, task);
+    AppFlows.openTask(_innerContext, task);
   }
 
   void _openAchievements() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Racha y logros')), body: const StreakScreen())),
-    );
+    openStreakPage(_innerContext);
   }
 
   void _openNotifications(AppController controller) {
     dismissKeyboard();
     controller.notifications?.refreshReached();
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationsPage(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements)));
+    Navigator.of(_innerContext).push(MaterialPageRoute<void>(builder: (_) => NotificationsPage(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements)));
   }
 
   /// Al entrar: ofrecer migrar los datos del invitado (si acaba de iniciar
@@ -259,11 +291,10 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   void dispose() {
-    sectionRequest.removeListener(_onSectionRequest);
+    if (stageHost == this) stageHost = null;
     _barActive.dispose();
     _agendaWriting.dispose();
     _homeTone.dispose();
-    _barKind.dispose();
     _dayRequest.dispose();
     _taps?.cancel();
     _pageController.dispose();
@@ -272,15 +303,8 @@ class _ShellScreenState extends State<ShellScreen> {
     super.dispose();
   }
 
-  void _onSectionRequest() {
-    final index = sectionRequest.value;
-    if (index == null || !mounted) return;
-    sectionRequest.value = null;
-    _goTo(index);
-  }
-
-  void _goTo(int index) {
-    if (!_pageController.hasClients) return;
+  Future<void> _goTo(int index) async {
+    if (!mounted || !_pageController.hasClients) return;
     dismissKeyboard();
     if (_selected.value != index) Haptics.selection();
     _selected.value = index;
@@ -289,23 +313,11 @@ class _ShellScreenState extends State<ShellScreen> {
       return;
     }
     _programmaticJumps++;
-    unawaited(
-      _pageController
-          .animateToPage(
-            index,
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic,
-          )
-          .whenComplete(() {
-            _programmaticJumps--;
-            if (_programmaticJumps == 0 &&
-                mounted &&
-                _pageController.hasClients) {
-              _selected.value =
-                  _pageController.page?.round() ?? _selected.value;
-            }
-          }),
-    );
+    await _pageController.animateToPage(index, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+    _programmaticJumps--;
+    if (_programmaticJumps == 0 && mounted && _pageController.hasClients) {
+      _selected.value = _pageController.page?.round() ?? _selected.value;
+    }
   }
 
   void _onPageChanged(int index) {
@@ -330,15 +342,69 @@ class _ShellScreenState extends State<ShellScreen> {
     });
   }
 
-  /// La racha es constancia: se explica sin presionar y su detalle está en Perfil.
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final navSpace = keyboard > 0 ? 0.0 : MoodyBottomNav.spaceOf(context);
+    final media = MediaQuery.of(context);
+    return FlyTargets(
+      onNavigate: _goTo,
+      calendarNav: _calendarNavKey,
+      homeNav: _homeNavKey,
+      todayList: _todayListKey,
+      pendingList: _pendingListKey,
+      inputBar: _inputBarKey,
+      energyRing: _energyRingKey,
+      child: NavigatorPopHandler<Object?>(
+        onPopWithResult: (_) => _inner.currentState?.maybePop(),
+        child: Material(
+          color: context.moody.background,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Cada página deja libre, al final, lo que ocupa el menú.
+              MediaQuery(
+                data: media.copyWith(padding: media.padding.copyWith(bottom: navSpace)),
+                child: Navigator(
+                  key: _inner,
+                  observers: _innerObservers,
+                  onGenerateRoute: (settings) => PageRouteBuilder<void>(
+                    settings: settings,
+                    transitionDuration: Duration.zero,
+                    pageBuilder: (_, _, _) => Builder(builder: _sections),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Offstage(
+                  offstage: keyboard > 0,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([_selected, openSessions]),
+                    builder: (context, _) => MoodyBottomNav(
+                      destinations: ShellScreen.destinations,
+                      selectedIndex: openSessions.value > 0 ? ShellScreen.homeIndex : _selected.value,
+                      onSelect: _onMenu,
+                      itemKeys: [_calendarNavKey, _homeNavKey],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Las tres secciones: el encabezado, la luz, la página y la barra.
+  Widget _sections(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final controller = context.watch<AppController>();
 
-    // La navegación flota: las páginas reciben como margen de abajo lo que ella
-    // ocupa y dejan ese espacio al final.
-    final navSpace = keyboard > 0 ? 0.0 : MoodyBottomNav.spaceOf(context);
+    final navSpace = MediaQuery.paddingOf(context).bottom;
     Widget section(int index, Widget page) => _KeepAlive(child: SectionTransition(controller: _pageController, index: index, child: page));
 
     final pageView = PageView(
@@ -371,11 +437,6 @@ class _ShellScreenState extends State<ShellScreen> {
         section(2, const ProfileScreen()),
       ],
     );
-    final pages = MediaQuery(
-      data: MediaQuery.of(context).copyWith(padding: MediaQuery.paddingOf(context).copyWith(bottom: navSpace)),
-      child: pageView,
-    );
-
     final notificationService = controller.notifications;
     Widget headerFor(int index, int notificationBadge) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -390,10 +451,10 @@ class _ShellScreenState extends State<ShellScreen> {
           notificationBadge: notificationBadge,
           energy: controller.displayedEnergy,
           focus: controller.energyCurve.inFocus(controller.now),
-          onEnergy: () => AppFlows.openEnergy(context),
+          onEnergy: () => AppFlows.openEnergy(_innerContext),
           spend: controller.lastSpend,
           energyKey: _energyRingKey,
-          onAccount: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+          onAccount: () => Navigator.of(_innerContext).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
           initial: (controller.displayName ?? '').trim().isEmpty ? null : controller.displayName!.trim()[0].toUpperCase(),
         ),
       ),
@@ -420,12 +481,6 @@ class _ShellScreenState extends State<ShellScreen> {
               now: () => controller.now,
               onCreatingAt: (start) => _creatingAt.value = start,
               active: _barActive,
-              onKind: (kind) => _barKind.value = switch (kind) {
-                EntryKind.task => StageTone.green,
-                EntryKind.event => StageTone.blue,
-                EntryKind.note => StageTone.purple,
-                null => null,
-              },
               onPlan: (draft) => AppFlows.plan(context, draft),
               onSaveNote: (title) => AppFlows.saveNote(context, title),
             ),
@@ -434,15 +489,7 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
 
-    return FlyTargets(
-      onNavigate: _goTo,
-      calendarNav: _calendarNavKey,
-      homeNav: _homeNavKey,
-      todayList: _todayListKey,
-      pendingList: _pendingListKey,
-      inputBar: _inputBarKey,
-      energyRing: _energyRingKey,
-      child: ValueListenableBuilder<int>(
+    return ValueListenableBuilder<int>(
         valueListenable: _selected,
         builder: (context, index, _) => PopScope<void>(
           canPop: index == ShellScreen.homeIndex,
@@ -454,44 +501,65 @@ class _ShellScreenState extends State<ShellScreen> {
             backgroundColor: context.moody.background,
             resizeToAvoidBottomInset: false,
             body: ListenableBuilder(
-              listenable: Listenable.merge([_barActive, _homeTone, _barKind]),
+              listenable: Listenable.merge([_barActive, _homeTone]),
               builder: (context, child) {
-                final active = _barActive.value && index != 2;
+                final base = (index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index]).colorFor(context.moody.isDark);
+                // Al escribir en Moody, la luz solo baja un poco; no se mueve.
+                final dim = _barActive.value && index == ShellScreen.homeIndex;
                 return LightStage(
-                  tone: index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index],
+                  color: dim ? Color.lerp(base, context.moody.background, .35) : base,
                   // En la Agenda, en claro, la luz llega solo hasta el título.
-                  band: active
-                      ? 0
-                      : index == 0 && !context.moody.isDark
-                      ? (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height
-                      : ShellScreen.bands[index],
+                  band: index == 0 ? LightStage.agendaBand(context) : ShellScreen.bands[index],
                   hold: index == 0 ? .24 : .45,
                   // En oscuro, la luz de la Agenda se carga hacia el título.
                   glowX: index == 0 ? .28 : .5,
                   glowWide: index == 0 ? 2 : 1,
-                  rise: active ? _riseColor(context) : (index == ShellScreen.homeIndex ? _homeTone.value : ShellScreen.tones[index]).colorFor(context.moody.isDark),
-                  riseSoft: !active,
-                  child: child!,
+                  rise: base,
+                  riseSoft: true,
+                  child: FadeUnderSession(child: child!),
                 );
               },
               child: Padding(
                 padding: EdgeInsets.only(bottom: keyboard),
                 child: Column(
                   children: [
-                    SafeArea(bottom: false, child: Center(heightFactor: 1, child: header(index))),
+                    SafeArea(
+                      bottom: false,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _barActive,
+                        builder: (context, active, child) => GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: active ? () => _inputBarKey.currentState?.dismiss() : null,
+                          child: AbsorbPointer(absorbing: active, child: child),
+                        ),
+                        child: Center(heightFactor: 1, child: header(index)),
+                      ),
+                    ),
                     // La barra flota sobre el contenido, que se desplaza debajo.
                     // Perfil no crea actividades, así que allí no aparece.
                     Expanded(
                       child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Positioned.fill(child: pages),
-                          // Mientras se escribe, lo de atrás se desenfoca (sin
-                          // bloquear los toques).
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: ValueListenableBuilder<bool>(
-                                valueListenable: _barActive,
-                                builder: (context, active, _) => _BarBlur(active: active && index != 2),
+                          Positioned.fill(child: pageView),
+                          // Mientras se escribe, lo de atrás se desenfoca y no
+                          // recibe toques: tocar fuera cierra la barra.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            // También cubre el encabezado, sin corte.
+                            top: -(MediaQuery.paddingOf(context).top + AppHeader.heightOf(context)),
+                            bottom: 0,
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: _barActive,
+                              builder: (context, active, _) => IgnorePointer(
+                                ignoring: !active || index == 2,
+                                child: GestureDetector(
+                                  key: const ValueKey('bar-barrier'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _inputBarKey.currentState?.dismiss(),
+                                  child: _BarBlur(active: active && index != 2),
+                                ),
                               ),
                             ),
                           ),
@@ -500,9 +568,11 @@ class _ShellScreenState extends State<ShellScreen> {
                             left: 16,
                             right: 16,
                             top: 8,
-                            child: ValueListenableBuilder(
-                              valueListenable: controller.unlockedAchievement,
-                              builder: (context, achievement, _) => achievement == null
+                            child: ListenableBuilder(
+                              listenable: Listenable.merge([controller.unlockedAchievement, holdCelebrations]),
+                              builder: (context, _) {
+                                final achievement = controller.unlockedAchievement.value;
+                                return achievement == null || holdCelebrations.value
                                   ? const SizedBox.shrink()
                                   : AchievementCelebration(
                                       achievement: achievement,
@@ -511,7 +581,8 @@ class _ShellScreenState extends State<ShellScreen> {
                                         controller.unlockedAchievement.value = null;
                                         _openAchievements();
                                       },
-                                    ),
+                                    );
+                              },
                             ),
                           ),
                           Positioned(
@@ -527,18 +598,6 @@ class _ShellScreenState extends State<ShellScreen> {
                               ),
                             ),
                           ),
-                          if (keyboard == 0)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: MoodyBottomNav(
-                                destinations: ShellScreen.destinations,
-                                selectedIndex: index,
-                                onSelect: _goTo,
-                                itemKeys: [_calendarNavKey, _homeNavKey],
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -548,12 +607,8 @@ class _ShellScreenState extends State<ShellScreen> {
             ),
           ),
         ),
-      ),
     );
   }
-
-  /// Color de la luz de abajo mientras se escribe: el del tipo elegido.
-  Color _riseColor(BuildContext context) => (_barKind.value ?? StageTone.white).colorFor(context.moody.isDark);
 }
 
 /// Desenfoque del contenido mientras la barra está activa.

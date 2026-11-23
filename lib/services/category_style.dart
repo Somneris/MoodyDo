@@ -103,6 +103,11 @@ class CategoryStyle {
     return 'other';
   }
 
+  /// El color y el icono de una categoría que aún puede no estar guardada.
+  static Color colorFor(CategoryPreference category) => category.colorValue == null ? defaultColor(category.name) : _current(category.colorValue!);
+
+  static IconData iconFor(CategoryPreference category) => icons[category.icon ?? defaultIcon(category.name)] ?? Icons.label_rounded;
+
   static Color colorOf(String? name) {
     final chosen = name == null ? null : _chosen[_key(name)]?.colorValue;
     return chosen == null ? defaultColor(name) : _current(chosen);

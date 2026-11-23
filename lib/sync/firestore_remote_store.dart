@@ -96,7 +96,9 @@ class FirestoreRemoteStore implements RemoteStore {
   @override
   Future<bool> upsertDailyLogIfNewer(String uid, Map<String, Object?> log, int updatedAtMs) =>
       _writeIfNewer(_logs(uid).doc(log['dateKey'] as String), updatedAtMs, {
-        ...log,
+        // Las reglas no aceptan otros campos: un documento rechazado dejaba
+        // toda la cola sin subir. Los descansos quedan en el dispositivo.
+        for (final field in const ['dateKey', 'energy', 'mood', 'skipped', 'updatedAt']) field: log[field],
         'updatedAtMs': updatedAtMs,
       });
 

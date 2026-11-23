@@ -69,6 +69,7 @@ flutter:
   # Shaders de fragmentos para la esfera y el fondo ambiental animados.
   assets:
     - assets/sounds/
+    - assets/images/
 
   # Nunito va incluida en la app (licencia OFL, assets/fonts/OFL.txt) para que
   # la tipografía funcione sin conexión.

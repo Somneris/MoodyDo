@@ -6,16 +6,20 @@
 //   algorithm/plan_advisor.dart, models/task.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/hoja_moody.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
-//   pantallas/s03_planificar/por_que.dart, services/haptics.dart,
-//   services/time_format.dart, state/app_controller.dart, paquete provider
+//   pantallas/s03_planificar/por_que.dart, pantallas/s12_identidad/sonidos.dart,
+//   services/haptics.dart, services/time_format.dart, state/app_controller.dart,
+//   paquete provider
 // Notas: Se puede volver atrás en cada paso; nada se guarda hasta el final.
 //   Reprogramar usa la misma conversación.
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +39,8 @@ import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/sesion.dart';
+import '../s00_lenguaje_visual/escenario.dart';
+import '../s12_identidad/sonidos.dart';
 import 'por_que.dart';
 import '../s02_escribir/campos.dart';
 import '../s00_lenguaje_visual/componentes.dart';
@@ -689,7 +695,11 @@ class _PlanConversationState extends State<PlanConversation> {
   /// sesión se cierra y vuelve el reposo.
   PlanOutcome? _done;
 
-  void _showDone(PlanOutcome outcome) => setState(() => _done = outcome);
+  void _showDone(PlanOutcome outcome) {
+    // El sonido va con la pantalla «Listo», apenas aparece.
+    unawaited(Sounds.play(outcome.task?.generatedByAlgorithm == true ? AppSound.accept : AppSound.confirm));
+    setState(() => _done = outcome);
+  }
 
   String _doneText(PlanOutcome outcome) {
     final task = outcome.task;
@@ -733,7 +743,17 @@ class _PlanConversationState extends State<PlanConversation> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                MoodyOrb(mood: OrbMood.done, size: context.px(110), onBand: !context.moody.isDark),
+                // La esfera baja desde donde estaba y crece.
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: AppMotion.duration(context, const Duration(milliseconds: 520)),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, child) => Transform.translate(
+                    offset: Offset(0, -context.px(150) * (1 - t)),
+                    child: Transform.scale(scale: .53 + .47 * t, child: child),
+                  ),
+                  child: MoodyOrb(mood: OrbMood.done, size: context.px(110), onBand: !context.moody.isDark),
+                ),
                 SizedBox(height: context.px(14)),
                 Text(
                   _doneText(outcome),
@@ -784,7 +804,7 @@ class _PlanConversationState extends State<PlanConversation> {
   @override
   Widget build(BuildContext context) {
     final done = _done;
-    if (done != null) return _doneScreen(context, done);
+    if (done != null) return _DoneFade(child: _doneScreen(context, done));
     final moody = context.moody;
     final thinking = _state.stage == _Stage.thinking;
     return SessionScaffold(
@@ -1729,17 +1749,22 @@ class _EventTimesState extends State<_EventTimes> {
 }
 
 /// Abre la conversación; devuelve el resultado ya guardado (o `null`).
-Future<PlanOutcome?> showPlanConversation(BuildContext context, Task task, {bool reschedule = false, Future<bool> Function()? beforeSave}) => Navigator.of(context).push<PlanOutcome>(
-  PageRouteBuilder<PlanOutcome>(
-    transitionDuration: AppMotion.duration(context, const Duration(milliseconds: 320)),
-    reverseTransitionDuration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-    pageBuilder: (_, _, _) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave),
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-        child: child,
-      ),
+Future<PlanOutcome?> showPlanConversation(BuildContext context, Task task, {bool reschedule = false, Future<bool> Function()? beforeSave}) => openMoodySession<PlanOutcome>(context, (_) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave));
+
+/// «Listo» se enciende sobre la sesión, sin saltos.
+class _DoneFade extends StatelessWidget {
+  const _DoneFade({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: AppMotion.duration(context, const Duration(milliseconds: 360)),
+    builder: (context, t, child) => ColoredBox(
+      color: context.moody.background,
+      child: Opacity(opacity: .25 + .75 * t, child: child),
     ),
-  ),
-);
+    child: child,
+  );
+}

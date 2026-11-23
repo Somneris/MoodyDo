@@ -4,8 +4,10 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
 // Depende de: algorithm/energy_curve.dart, algorithm/plan_advisor.dart,
 //   models/daily_log.dart, models/task.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/carrete.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
@@ -37,6 +39,8 @@ import '../../state/app_controller.dart';
 import '../../state/device_preferences.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s02_escribir/barra.dart' show kFloatingBarClearance;
+import '../s00_lenguaje_visual/carrete.dart';
+import '../s00_lenguaje_visual/escenario.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/movimiento.dart' show MotionScope;
@@ -538,7 +542,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   children: [
                     Semantics(
                       label: 'Moody',
-                      child: MoodyOrb(key: const ValueKey('home-leaf'), mood: head.orb, size: context.px(72), onBand: !context.moody.isDark),
+                      child: Hero(
+                        tag: moodyOrbTag,
+                        child: MoodyOrb(key: const ValueKey('home-leaf'), mood: head.orb, size: context.px(72), onBand: !context.moody.isDark),
+                      ),
                     ),
                     AnimatedSize(
                       duration: duration,
@@ -739,10 +746,10 @@ class _GlassButton extends StatelessWidget {
               onTap!();
             },
       child: Padding(
-        padding: context.pad(16, 6, 16, 6),
+        padding: context.pad(12, 4, 12, 4),
         child: Text(
           label,
-          style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5)),
+          style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(10)),
         ),
       ),
     ),
@@ -898,35 +905,15 @@ class _Carousel extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final loop = notices.length > 1;
-    final current = notices[page % notices.length];
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: !loop
-          ? null
-          : (details) {
-              final v = details.primaryVelocity ?? 0;
-              if (v.abs() < 120) return;
-              Haptics.selection();
-              onPage((page + (v < 0 ? 1 : -1)) % notices.length);
-            },
-      child: Column(
+    return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedSize(
-            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.bottomCenter,
-            child: AnimatedSwitcher(
-              duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween(begin: const Offset(.08, 0), end: Offset.zero).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: _NoticeCard(key: ValueKey('notice-${current.id}'), notice: current),
-            ),
+          SwipeReel(
+            page: page % notices.length,
+            onPage: onPage,
+            anchor: 1,
+            gap: 0,
+            children: [for (final notice in notices) _NoticeCard(key: ValueKey('notice-${notice.id}'), notice: notice)],
           ),
           if (loop)
             Padding(
@@ -952,7 +939,6 @@ class _Carousel extends StatelessWidget {
               ),
             ),
         ],
-      ),
     );
   }
 }

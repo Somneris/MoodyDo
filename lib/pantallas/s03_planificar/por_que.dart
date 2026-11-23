@@ -4,6 +4,7 @@
 // Depende de: algorithm/placement_advisor.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
@@ -18,6 +19,7 @@ import 'package:flutter/material.dart';
 import '../../algorithm/placement_advisor.dart';
 import '../../services/haptics.dart';
 import '../../services/time_format.dart';
+import '../s00_lenguaje_visual/escenario.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
 import '../s10_cuenta/como_funciona_moody.dart' show openHowSection;
@@ -177,14 +179,7 @@ String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase(
 /// «Ver por qué»: la nota de cada opción, con la recomendada marcada, y la
 /// suma de la elegida pilar por pilar. Si no es la recomendada, al lado va
 /// cuánto le falta en cada pilar.
-Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today}) => Navigator.of(context).push<void>(
-  PageRouteBuilder<void>(
-    transitionDuration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-    reverseTransitionDuration: AppMotion.duration(context, const Duration(milliseconds: 200)),
-    pageBuilder: (_, _, _) => _WhySheet(options: options, initial: selected, best: best, today: today),
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  ),
-);
+Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today}) => openMoodySession<void>(context, (_) => _WhySheet(options: options, initial: selected, best: best, today: today));
 
 /// CD1 y CD2: una sesión morada, con Moody explicando. Arriba, la nota de cada
 /// opción (la recomendada marcada); debajo, la suma de la elegida pilar por

@@ -1,6 +1,5 @@
 // Qué hace: 0 · El logo de la hoja.
-// Usado por: pantallas/s00_lenguaje_visual/insignia.dart,
-//   pantallas/s10_cuenta/como_funciona.dart
+// Usado por: pantallas/s10_cuenta/como_funciona.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'dart:math' as math;
 

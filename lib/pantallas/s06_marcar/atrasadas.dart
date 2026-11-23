@@ -5,6 +5,7 @@
 // Depende de: models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/escenario.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
 //   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart,
@@ -19,6 +20,7 @@ import '../../state/app_controller.dart';
 import '../flujos.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/escenario.dart';
 import '../s00_lenguaje_visual/esfera.dart';
 import '../s00_lenguaje_visual/luz.dart';
 import '../s00_lenguaje_visual/sesion.dart';
@@ -32,7 +34,7 @@ Future<void> resolveOverdueList(BuildContext context) async {
   final overdue = controller.tasks.where((t) => !t.isNote && controller.isPastDue(t)).toList();
   if (overdue.isEmpty) return;
   if (overdue.length == 1) return AppFlows.complete(context, overdue.single);
-  await Navigator.of(context).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => OverdueListSession(tasks: overdue)));
+  await openMoodySession<void>(context, (_) => OverdueListSession(tasks: overdue));
 }
 
 class OverdueListSession extends StatefulWidget {

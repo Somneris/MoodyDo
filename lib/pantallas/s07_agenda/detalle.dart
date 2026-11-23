@@ -1,24 +1,23 @@
 // Qué hace: 7 · Detalle de una actividad (AG7, AG7b): la hoja con tipo, hora,
 //   variables y acciones.
 // Usado por: pantallas/flujos.dart
-// Depende de: algorithm/algorithm_topics.dart, algorithm/plan_advisor.dart,
-//   models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: algorithm/plan_advisor.dart, models/task.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/insignia.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s02_escribir/variables.dart,
-//   pantallas/s07_agenda/tarjeta_detalle.dart, services/time_format.dart
+//   pantallas/s07_agenda/tarjeta_detalle.dart, services/haptics.dart,
+//   services/time_format.dart
 import 'package:flutter/material.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 
-import '../../algorithm/algorithm_topics.dart';
 import '../../algorithm/plan_advisor.dart';
 import '../../models/task.dart';
+import '../../services/haptics.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s02_escribir/variables.dart';
-import '../s00_lenguaje_visual/insignia.dart';
 import 'tarjeta_detalle.dart';
 import '../s02_escribir/campos.dart';
 import '../s00_lenguaje_visual/componentes.dart';
@@ -42,7 +41,14 @@ class TaskDetailResult {
 /// muestran en gris. Nada se guarda hasta pulsar "Guardar" (o una acción que
 /// guarda primero las ediciones).
 class TaskDetailPanel extends StatefulWidget {
-  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false, this.better});
+  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false, this.better, this.onSave, this.onReopen});
+
+  /// Guarda sin cerrar: (lo guardado, error). Con los dos vacíos hay que cerrar,
+  /// porque el cambio de horario pasa por Moody.
+  final Future<(Task?, String?)> Function(Task edited)? onSave;
+
+  /// Reabre sin cerrar el detalle.
+  final Future<(Task?, String?)> Function(Task task)? onReopen;
 
   final Task task;
   final DateTime? now;
@@ -59,18 +65,21 @@ class TaskDetailPanel extends StatefulWidget {
 }
 
 class _TaskDetailPanelState extends State<TaskDetailPanel> {
-  late Task _draft = widget.task;
-  late final _title = TextEditingController(text: widget.task.title);
-  late final _description = TextEditingController(text: widget.task.description ?? '');
+  /// Lo guardado: cambia al guardar o reabrir sin cerrar.
+  late Task _base = widget.task;
+  late Task _draft = _base;
+  late final _title = TextEditingController(text: _base.title);
+  late final _description = TextEditingController(text: _base.description ?? '');
+  bool _busy = false;
   bool _confirmDelete = false;
   bool _durationUnknown = false;
   String? _error;
 
   /// Vuelve a como estaba al abrir.
   void _undo() => setState(() {
-    _draft = widget.task;
-    _title.text = widget.task.title;
-    _description.text = widget.task.description ?? '';
+    _draft = _base;
+    _title.text = _base.title;
+    _description.text = _base.description ?? '';
     _error = null;
   });
 
@@ -98,7 +107,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     return FieldGroup.time;
   }
 
-  bool get _edited => _current.toJson().toString() != widget.task.toJson().toString();
+  bool get _edited => _current.toJson().toString() != _base.toJson().toString();
 
   /// Qué quedó registrado, en una línea.
   String _createdSummary(Task task) {
@@ -123,7 +132,37 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       setState(() => _error = invalid);
       return;
     }
+    if (action == TaskDetailAction.save && widget.onSave != null) {
+      _stay(() => widget.onSave!(task), otherwise: () => Navigator.pop(context, TaskDetailResult(action, task, edited: true)));
+      return;
+    }
+    if (action == TaskDetailAction.reopen && widget.onReopen != null && !_edited) {
+      _stay(() => widget.onReopen!(task), otherwise: () => Navigator.pop(context, TaskDetailResult(action, task)));
+      return;
+    }
     Navigator.pop(context, TaskDetailResult(action, task, edited: _edited));
+  }
+
+  /// Aplica el cambio y deja el detalle abierto con lo nuevo.
+  Future<void> _stay(Future<(Task?, String?)> Function() change, {required VoidCallback otherwise}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final (saved, error) = await change();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      if (saved != null) {
+        _base = saved;
+        _undo();
+      }
+    });
+    if (saved != null) {
+      FocusScope.of(context).unfocus();
+      Haptics.success();
+    } else if (error == null) {
+      otherwise();
+    }
   }
 
   @override
@@ -157,7 +196,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     if (_confirmDelete) {
       actions = [
         Text(
-          '¿Eliminar «${widget.task.title}»? Esta acción no se puede deshacer.',
+          '¿Eliminar «${_base.title}»? Esta acción no se puede deshacer.',
           textAlign: TextAlign.center,
           style: AppText.body.copyWith(color: AppColors.red),
         ),
@@ -165,7 +204,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
         _SheetButton(
           label: 'Eliminar definitivamente',
           color: AppColors.red,
-          onTap: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, widget.task)),
+          onTap: () => Navigator.pop(context, TaskDetailResult(TaskDetailAction.delete, _base)),
         ),
         link('Conservar', () => setState(() => _confirmDelete = false)),
       ];
@@ -191,7 +230,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       actions = [
         Row(
           children: [
-            Expanded(child: _SheetButton(key: const ValueKey('detail-complete'), label: 'Asistí', accent: AppColors.leafDeep, onTap: () => _finish(TaskDetailAction.complete))),
+            Expanded(child: _SheetButton(key: const ValueKey('detail-complete'), label: 'Asistí', solid: true, onTap: () => _finish(TaskDetailAction.complete))),
             const SizedBox(width: 8),
             Expanded(child: _SheetButton(key: const ValueKey('detail-not-attended'), label: 'No asistí', onTap: () => _finish(TaskDetailAction.notAttended))),
           ],
@@ -253,7 +292,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                 textAlign: TextAlign.center,
                 textCapitalization: TextCapitalization.sentences,
                 maxLines: null,
-                style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13.8)),
+                style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(18), height: 1.15),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Título',
@@ -267,20 +306,15 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                   suffixIconConstraints: const BoxConstraints(minWidth: 22),
                 ),
               ),
-              // La hora justo debajo del título.
-              if (_whenLine(task, now) != null)
-                Text(
-                  _whenLine(task, now)!,
-                  key: const ValueKey('detail-when'),
-                  textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
-                ),
               const SizedBox(height: 10),
-              // Los iconos de las variables en una fila (se tocan para editar).
+              // Debajo del título, el día, la hora y la duración; luego, las tres
+              // variables. Todo se toca para editarlo, como al crear.
               if (!task.isNote || _error != null) ...[
                 FieldCircles(
                   key: const ValueKey('detail-fields'),
-                  whenAsIcon: true,
+                  onClearWhen: task.isEvent
+                      ? null
+                      : () => setState(() => _draft = _draft.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true)),
                   task: _draft,
                   now: widget.now,
                   categories: widget.categories,
@@ -315,7 +349,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               ),
               if (!task.isNote && task.scheduledStart != null && !task.generatedByAlgorithm && widget.better != null) ...[
                 const SizedBox(height: 6),
-                _Origin(task: widget.task, better: widget.better, now: widget.now),
+                _Origin(task: _base, better: widget.better, now: widget.now),
               ],
               if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
                 const SizedBox(height: 6),
@@ -343,41 +377,31 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     );
   }
 
-  /// «Ayer, 18:00–19:00», «Mar 25, 10:00–11:00», «Hoy, sin hora».
-  String? _whenLine(Task task, DateTime now) {
-    final start = task.scheduledStart;
-    final date = task.scheduledDate ?? start;
-    if (date == null) return task.isNote ? null : 'Sin fecha';
-    final day = TaskLabels.day(date, today: now);
-    if (start == null || task.allDay) return task.allDay ? '$day, todo el día' : '$day, sin hora';
-    final end = task.scheduledEnd;
-    return task.hasKnownDuration && end != null ? '$day, ${TimeFormat.clock(start)}–${TimeFormat.clock(end)}' : '$day, ${TimeFormat.clock(start)}';
-  }
 }
 
-/// Un botón de la hoja: principal (negro), con acento o secundario.
+/// Un botón de la hoja: principal (verde) o secundario.
 class _SheetButton extends StatelessWidget {
-  const _SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.accent, this.color});
+  const _SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.color});
 
   final String label;
   final VoidCallback onTap;
   final bool solid;
-  final Color? accent;
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final background = color ?? (solid ? moody.textPrimary : moody.surfaceSunken);
-    final foreground = color != null || solid ? (color != null ? Colors.white : moody.background) : moody.textPrimary;
+    // Verde tranquilo: se ve cuál es el principal sin robarle la vista al título.
+    final background = color ?? (solid ? (moody.isDark ? const Color(0xFF155E45) : const Color(0xFF1C8F66)) : moody.surfaceSunken);
+    final foreground = color != null || solid ? Colors.white : moody.textPrimary;
     return Material(
       color: background,
-      shape: StadiumBorder(side: accent == null ? BorderSide.none : BorderSide(color: accent!, width: 1.6)),
+      shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: foreground, fontSize: context.px(9.8))),
         ),
       ),
@@ -419,8 +443,7 @@ class _Origin extends StatelessWidget {
                     style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w700, fontSize: context.px(7.9)),
                   ),
                 ),
-                const SizedBox(width: 2),
-                const MoodyBadge(topic: AlgorithmTopic.origin, compact: true),
+                const SizedBox(width: 6),
               ],
             ),
           ),
@@ -464,11 +487,14 @@ Future<TaskDetailResult?> showTaskDetail(
   List<String> categories = const [],
   bool justCreated = false,
   PlanOption? better,
+  Future<(Task?, String?)> Function(Task edited)? onSave,
+  Future<(Task?, String?)> Function(Task task)? onReopen,
 }) => showModalBottomSheet<TaskDetailResult>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: context.moody.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better),
+  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better, onSave: onSave, onReopen: onReopen),
 );

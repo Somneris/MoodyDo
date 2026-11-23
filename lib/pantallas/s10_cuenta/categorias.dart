@@ -1,18 +1,22 @@
 // Qué hace: 10 · Categorías y prioridades (C&A2, C&A2b).
-// Usado por: pantallas/s10_cuenta/configuracion_inicial.dart,
+// Usado por: pantallas/s08_listas/categoria_lista.dart,
+//   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
+//   pantallas/s00_lenguaje_visual/aviso_breve.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart,
-//   services/haptics.dart
+//   services/haptics.dart, state/app_controller.dart
 import 'package:flutter/material.dart';
 
 import '../../algorithm/category_rules.dart';
 import '../../models/category.dart';
 import '../../services/category_style.dart';
 import '../../services/haptics.dart';
+import '../../state/app_controller.dart' show ActionResult;
+import '../s00_lenguaje_visual/aviso_breve.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/superficie.dart';
@@ -24,14 +28,16 @@ import '../s00_lenguaje_visual/tema.dart';
 ///
 /// El orden de la lista es la prioridad: ya no hay porcentajes.
 class CategoryOrderEditor extends StatelessWidget {
-  const CategoryOrderEditor({super.key, required this.categories, required this.onChanged, this.onRename});
+  const CategoryOrderEditor({super.key, required this.categories, required this.onChanged, this.onRename, this.onEdited});
+
+  /// Se creó, cambió o quitó una categoría (no solo el orden).
+  final ValueChanged<List<CategoryPreference>>? onEdited;
 
   final List<CategoryPreference> categories;
   final ValueChanged<List<CategoryPreference>> onChanged;
 
   /// Cambiar el nombre toca también sus actividades: lo hace quien lo usa.
-  /// Devuelve la lista nueva, o `null` si no se pudo.
-  final Future<List<CategoryPreference>?> Function(String from, String to)? onRename;
+  final Future<ActionResult> Function(String from, String to)? onRename;
 
   void _reorder(int from, int to) {
     final active = [...CategoryRules.active(categories)];
@@ -43,30 +49,10 @@ class CategoryOrderEditor extends StatelessWidget {
   }
 
   Future<void> _edit(BuildContext context, CategoryPreference? category) async {
-    final result = await showCategorySheet(context, category: category, canArchive: category != null && CategoryRules.active(categories).length > CategoryRules.minActive);
+    final result = await editCategory(context, categories, category, rename: onRename);
     if (result == null) return;
-    if (result.archive && category != null) {
-      final next = CategoryRules.archive(categories, category.name);
-      if (next != null) onChanged(next);
-      return;
-    }
-    var next = categories;
-    final newName = result.name.trim();
-    if (category != null && newName.isNotEmpty && newName != category.name && onRename != null) {
-      final renamed = await onRename!(category.name, newName);
-      if (renamed == null) return;
-      next = renamed;
-    }
-    if (category == null) {
-      final added = CategoryRules.add(categories, result.name);
-      if (added == null) return;
-      next = added;
-    }
-    final name = category == null || onRename == null ? (category?.name ?? newName) : (newName.isEmpty ? category.name : newName);
-    onChanged([
-      for (final c in next)
-        if (c.name.trim().toLowerCase() == name.toLowerCase()) c.copyWith(colorValue: result.color, icon: result.icon) else c,
-    ]);
+    onChanged(result.categories);
+    onEdited?.call(result.categories);
   }
 
   @override
@@ -106,10 +92,10 @@ class CategoryOrderEditor extends StatelessWidget {
                             child: Text('${i + 1}', key: ValueKey('category-rank-${category.name}'), style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5))),
                           ),
                           SizedBox(width: context.px(9)),
-                          Icon(CategoryStyle.iconOf(category.name), size: context.px(14), color: CategoryStyle.colorOf(category.name)),
+                          Icon(CategoryStyle.iconFor(category), size: context.px(14), color: CategoryStyle.colorFor(category)),
                           SizedBox(width: context.px(6)),
                           Expanded(child: Text(category.name, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)))),
-                          Container(width: context.px(10), height: context.px(10), decoration: BoxDecoration(shape: BoxShape.circle, color: CategoryStyle.colorOf(category.name))),
+                          Container(width: context.px(10), height: context.px(10), decoration: BoxDecoration(shape: BoxShape.circle, color: CategoryStyle.colorFor(category))),
                           ReorderableDragStartListener(
                             index: i,
                             child: Padding(
@@ -133,6 +119,47 @@ class CategoryOrderEditor extends StatelessWidget {
   }
 }
 
+/// Abre C&A2b y aplica lo elegido sobre [categories]. Devuelve la lista nueva y
+/// el nombre (`null` si se quitó), o `null` si se cerró.
+Future<({List<CategoryPreference> categories, String? name})?> editCategory(
+  BuildContext context,
+  List<CategoryPreference> categories,
+  CategoryPreference? category, {
+  Future<ActionResult> Function(String from, String to)? rename,
+}) async {
+  final result = await showCategorySheet(context, category: category, canArchive: category != null && CategoryRules.active(categories).length > CategoryRules.minActive);
+  if (result == null) return null;
+  if (result.archive && category != null) {
+    final next = CategoryRules.archive(categories, category.name);
+    return next == null ? null : (categories: next, name: null);
+  }
+  var next = categories;
+  var name = category?.name ?? result.name.trim();
+  if (category == null) {
+    final added = CategoryRules.add(categories, result.name);
+    if (added == null) return null;
+    next = added;
+  } else {
+    final wanted = result.name.trim();
+    if (wanted.isNotEmpty && wanted != category.name && rename != null) {
+      final renamed = await rename(category.name, wanted);
+      if (!renamed.ok) {
+        if (context.mounted) showBriefNotice(context, renamed.message, error: true);
+        return null;
+      }
+      name = wanted;
+      next = [for (final c in categories) c.name == category.name ? c.copyWith(name: wanted) : c];
+    }
+  }
+  return (
+    categories: [
+      for (final c in next)
+        if (c.name.trim().toLowerCase() == name.trim().toLowerCase()) c.copyWith(colorValue: result.color, icon: result.icon) else c,
+    ],
+    name: name,
+  );
+}
+
 /// Lo que se eligió en C&A2b.
 class CategoryEdit {
   const CategoryEdit({required this.name, required this.color, required this.icon, this.archive = false});
@@ -147,6 +174,7 @@ class CategoryEdit {
 /// El color se usa en la luz de su lista, en sus iconos y en el calendario.
 Future<CategoryEdit?> showCategorySheet(BuildContext context, {CategoryPreference? category, bool canArchive = false}) => showModalBottomSheet<CategoryEdit>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: Superficie.fondo(context),
@@ -166,7 +194,7 @@ class _CategorySheet extends StatefulWidget {
 
 class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
-  late int _color = CategoryStyle.colorOf(widget.category?.name).toARGB32();
+  late int _color = (widget.category == null ? CategoryStyle.palette.first : CategoryStyle.colorFor(widget.category!)).toARGB32();
   late String _icon = widget.category?.icon ?? CategoryStyle.defaultIcon(widget.category?.name);
 
   @override

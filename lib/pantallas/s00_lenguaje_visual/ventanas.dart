@@ -1,9 +1,7 @@
 // Qué hace: 0 · Ventanas y hojas con el estilo de Moody.
-// Usado por: pantallas/s00_lenguaje_visual/insignia.dart,
-//   pantallas/s00_lenguaje_visual/marco.dart,
+// Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s08_listas/hoja_lista.dart,
-//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/demo.dart,
-//   pantallas/s10_cuenta/rutinas.dart
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/demo.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/keyboard_guard.dart
 import 'package:flutter/material.dart';
@@ -22,6 +20,7 @@ Future<T?> showMoodySheet<T>(
   dismissKeyboard();
   return showModalBottomSheet<T>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   isDismissible: isDismissible,

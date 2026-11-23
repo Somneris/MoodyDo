@@ -11,6 +11,7 @@
 //   state/device_preferences.dart, state/session_controller.dart,
 //   sync/firebase_bootstrap.dart, paquete provider
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'demo/demo_mode.dart';
@@ -32,6 +33,9 @@ import 'pantallas/s00_lenguaje_visual/componentes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // De borde a borde: la app pinta también detrás de la barra del sistema, así
+  // no queda una franja negra abajo.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   if (kWeekDemo) {
     final clock = testClock()!;
     runApp(MoodyDo(
@@ -126,9 +130,20 @@ class MoodyDo extends StatelessWidget {
               home: SessionGate(demo: controller != null),
               builder: (context, child) {
                 // Los selectores de hora del sistema siguen la misma preferencia.
-                final navigator = MediaQuery(
-                  data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: prefs.use24Hours),
-                  child: child ?? const SizedBox.shrink(),
+                final dark = Theme.of(context).brightness == Brightness.dark;
+                final navigator = AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: Brightness.light,
+                    systemNavigationBarColor: Colors.transparent,
+                    systemNavigationBarDividerColor: Colors.transparent,
+                    systemNavigationBarContrastEnforced: false,
+                    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+                  ),
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: prefs.use24Hours),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 );
                 final demo = controller;
                 if (demo != null) {

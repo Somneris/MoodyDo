@@ -1,12 +1,13 @@
 // Qué hace: 8 · Una categoría (LIS2, LIS2b): la luz de su color, filtros y grupos
 //   Atrasadas, Próximas y Notas.
 // Usado por: pantallas/s08_listas/listas.dart, pantallas/s09_progreso/modulos.dart
-// Depende de: models/task.dart, pantallas/flujos.dart,
-//   pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: algorithm/category_rules.dart, models/task.dart,
+//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/categoria.dart,
-//   pantallas/s08_listas/piezas.dart, state/app_controller.dart, paquete provider
+//   pantallas/s08_listas/piezas.dart, pantallas/s10_cuenta/categorias.dart,
+//   state/app_controller.dart, paquete provider
 // Notas: Abajo lleva a lo que Moody sabe de ella (categoria.dart).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,8 @@ import 'package:provider/provider.dart';
 import '../../models/task.dart';
 import '../../state/app_controller.dart';
 import '../flujos.dart';
+import '../../algorithm/category_rules.dart';
+import '../s10_cuenta/categorias.dart';
 import '../s00_lenguaje_visual/componentes.dart';
 import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/superficie.dart';
@@ -38,12 +41,29 @@ class CategoryListScreen extends StatefulWidget {
 
 class _CategoryListScreenState extends State<CategoryListScreen> {
   _Filter _filter = _Filter.pending;
+  late String _name = widget.category;
+
+  Future<void> _edit(AppController controller) async {
+    final categories = controller.profile.categories.isEmpty ? CategoryRules.defaults() : controller.profile.categories;
+    final category = categories.where((c) => c.name.trim().toLowerCase() == _name.trim().toLowerCase()).firstOrNull;
+    if (category == null) return;
+    final result = await editCategory(context, categories, category, rename: controller.renameCategory);
+    if (result == null || !mounted) return;
+    final saved = await controller.savePlanningPreferences(controller.profile.copyWith(categories: result.categories));
+    if (!mounted) return;
+    AppFlows.showResult(context, saved.ok ? const ActionResult('Categoría guardada.') : saved);
+    if (result.name == null) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _name = result.name!);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final moody = context.moody;
-    final name = widget.category;
+    final name = _name;
     final now = controller.now;
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     final mine = controller.tasks.where((t) => t.category?.trim().toLowerCase() == name.trim().toLowerCase() && !t.isClosed).toList();
@@ -73,12 +93,17 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
       ],
     );
     return ListPage(
-      nav: true,
       key: const ValueKey('category-list'),
       title: name,
       subtitle: '${pending.length} ${pending.length == 1 ? 'pendiente' : 'pendientes'} · $doneWeek ${doneWeek == 1 ? 'completada' : 'completadas'} esta semana',
       color: TaskLabels.categoryColor(name),
-      band: .30,
+      // El lápiz: nombre, icono y color, sin salir de la lista.
+      trailing: IconButton(
+        key: const ValueKey('category-edit'),
+        tooltip: 'Editar la categoría',
+        onPressed: () => _edit(controller),
+        icon: Icon(Icons.edit_rounded, color: Colors.white, size: context.px(14)),
+      ),
       children: [
         // `.fchips`: los filtros, sobre la luz.
         Padding(

@@ -104,7 +104,7 @@ enum AuthMode { register, signIn, reset }
 /// completa (E1–E3).
 Future<void> openAuth(BuildContext context, AuthMode mode) {
   Haptics.selection();
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AuthPanel(register: mode == AuthMode.register, mode: mode)));
+  return Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => AuthPanel(register: mode == AuthMode.register, mode: mode)));
 }
 
 /// E1–E3b · Crear cuenta, iniciar sesión y restablecer la contraseña, a

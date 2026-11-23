@@ -4,18 +4,21 @@
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
 //   pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/atrasadas.dart,
-//   pantallas/s06_marcar/energia.dart, pantallas/s06_marcar/preguntas.dart,
-//   pantallas/s08_listas/listas.dart, pantallas/s08_listas/notas.dart,
-//   pantallas/s08_listas/piezas.dart, pantallas/s09_progreso/indicadores.dart,
-//   pantallas/s09_progreso/modulos.dart, pantallas/s10_cuenta/bienvenida.dart,
+//   pantallas/s06_marcar/energia.dart, pantallas/s06_marcar/pagina_energia.dart,
+//   pantallas/s06_marcar/preguntas.dart, pantallas/s08_listas/listas.dart,
+//   pantallas/s08_listas/notas.dart, pantallas/s08_listas/piezas.dart,
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,
+//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/eliminar_cuenta.dart, pantallas/s10_cuenta/tutorial.dart
-// Depende de: pantallas/s00_lenguaje_visual/tema.dart
+// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'escala.dart';
 import 'tema.dart';
 
 /// Colores de la luz según lo que pasa.
@@ -48,6 +51,18 @@ class LightStage extends StatelessWidget {
     this.rise,
     this.riseSoft = false,
   });
+
+  /// La luz de la Agenda, que comparten las listas, los avisos y la cuenta:
+  /// repartida a lo ancho y un poco hacia el título.
+  const LightStage.agenda({super.key, required this.child, required this.band, this.tone, this.color})
+    : hold = .24,
+      glowX = .28,
+      glowWide = 2,
+      rise = null,
+      riseSoft = false;
+
+  /// En claro, la luz de la Agenda llega solo hasta el título.
+  static double agendaBand(BuildContext context) => context.moody.isDark ? Medidas.franjaAgenda : (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height;
 
   final Widget child;
   final StageTone? tone;

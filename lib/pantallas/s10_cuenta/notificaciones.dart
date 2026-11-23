@@ -20,10 +20,10 @@ const List<int?> kLeadOptions = [null, 5, 10, 15, 30, 60, 120];
 
 String leadLabel(int? minutes) => minutes == null ? 'Ninguno' : (minutes >= 60 ? '${minutes ~/ 60} h' : '$minutes min');
 
-/// C&A5 · Notificaciones. Arriba, el recordatorio para marcar, con «Temporal»
-/// cuando Moody lo activó (no se activa a mano). Debajo, hasta 2 avisos antes,
-/// en «Ninguno» por defecto. El recordatorio a la hora siempre está y no se
-/// muestra. Al final, los avisos importantes y las ideas de Moody.
+/// C&A5 · Notificaciones. Arriba, hasta 2 avisos antes, en «Ninguno» por
+/// defecto. El recordatorio a la hora siempre está y no se muestra. Luego, los
+/// avisos importantes y las ideas de Moody y, al final, el recordatorio para
+/// marcar, con «Temporal» cuando Moody lo activó (no se activa a mano).
 class NotificationSettingsScreen extends StatelessWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -39,7 +39,7 @@ class NotificationSettingsScreen extends StatelessWidget {
       decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
       child: Column(children: [for (final (i, c) in children.indexed) ...[if (i > 0) Divider(height: 1, color: moody.textPrimary.withValues(alpha: .08)), c]]),
     );
-    Widget row(IconData icon, String title, {String? small, Widget? trailing, Widget? tag, Key? key}) => Padding(
+    Widget row(IconData icon, Color color, String title, {String? small, Widget? trailing, Widget? tag, Key? key}) => Padding(
       key: key,
       padding: context.pad(11, 8, 6, 8),
       child: Row(
@@ -47,8 +47,8 @@ class NotificationSettingsScreen extends StatelessWidget {
           Container(
             width: context.px(22),
             height: context.px(22),
-            decoration: BoxDecoration(color: Superficie.marcada(context), borderRadius: BorderRadius.circular(context.px(7))),
-            child: Icon(icon, size: context.px(12), color: moody.textSecondary),
+            decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(context.px(7))),
+            child: Icon(icon, size: context.px(12), color: color),
           ),
           SizedBox(width: context.px(9)),
           Expanded(
@@ -69,26 +69,6 @@ class NotificationSettingsScreen extends StatelessWidget {
       title: 'Notificaciones',
       subtitle: 'A la hora de cada actividad siempre te aviso.',
       children: [
-        group([
-          row(
-            Icons.check_rounded,
-            'Recordatorio para marcar',
-            key: const ValueKey('mark-reminder'),
-            small: controller.markReminderOn
-                ? '10 min después, si no la marcaste. Se apaga solo cuando marcas a tiempo.'
-                : 'Lo activo si olvidas marcar seguido (30 % o más en 14 días).',
-            tag: controller.markReminderOn
-                ? Container(
-                    key: const ValueKey('mark-reminder-temporary'),
-                    margin: EdgeInsets.only(left: context.px(6)),
-                    padding: context.pad(6, 1, 6, 1),
-                    decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
-                  )
-                : null,
-            trailing: Switch(value: controller.markReminderOn, onChanged: null),
-          ),
-        ]),
         Padding(
           padding: EdgeInsets.only(top: context.px(14), bottom: context.px(4)),
           child: Text('Avisos antes de cada actividad', textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10.5))),
@@ -105,15 +85,39 @@ class NotificationSettingsScreen extends StatelessWidget {
         group([
           row(
             Icons.warning_amber_rounded,
+            AppColors.amber,
             'Avisos importantes',
             small: 'Lo que quedó atrasado',
             trailing: Switch(key: const ValueKey('important-switch'), value: controller.importantNotices, onChanged: (v) => controller.setNoticeSwitches(important: v)),
           ),
           row(
             Icons.eco_rounded,
+            AppColors.electricBlue,
             'Ideas de Moody',
             small: 'Lo que encontré y tus logros',
             trailing: Switch(key: const ValueKey('ideas-switch'), value: controller.moodyIdeas, onChanged: (v) => controller.setNoticeSwitches(ideas: v)),
+          ),
+        ]),
+        SizedBox(height: context.px(9)),
+        group([
+          row(
+            Icons.check_rounded,
+            AppColors.leafDeep,
+            'Recordatorio para marcar',
+            key: const ValueKey('mark-reminder'),
+            small: controller.markReminderOn
+                ? '10 min después, si no la marcaste. Se apaga solo cuando marcas a tiempo.'
+                : 'Lo activo si olvidas marcar seguido (30 % o más en 14 días).',
+            tag: controller.markReminderOn
+                ? Container(
+                    key: const ValueKey('mark-reminder-temporary'),
+                    margin: EdgeInsets.only(left: context.px(6)),
+                    padding: context.pad(6, 1, 6, 1),
+                    decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
+                  )
+                : null,
+            trailing: Switch(value: controller.markReminderOn, onChanged: null),
           ),
         ]),
       ],

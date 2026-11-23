@@ -179,6 +179,21 @@ class _CompletionDialogState extends State<_CompletionDialog> {
   /// Horas tardadas: `null` es «No sé».
   int? _hours;
   int _minuteIndex = 0;
+  final _hoursWheel = FixedExtentScrollController();
+  final _minutesWheel = FixedExtentScrollController();
+  late final _doneHourWheel = FixedExtentScrollController(initialItem: _doneHour);
+  late final _doneMinuteWheel = FixedExtentScrollController(initialItem: _doneMinuteIndex);
+
+  @override
+  void dispose() {
+    _hoursWheel.dispose();
+    _minutesWheel.dispose();
+    if (_untimed) {
+      _doneHourWheel.dispose();
+      _doneMinuteWheel.dispose();
+    }
+    super.dispose();
+  }
 
   /// A qué hora la hizo (solo sin hora): empieza en la hora actual.
   late final DateTime _now = widget.now ?? DateTime.now();
@@ -210,30 +225,33 @@ class _CompletionDialogState extends State<_CompletionDialog> {
     final hoursWheel = _Wheel(
       key: const ValueKey('actual-duration'),
       label: 'Horas',
-      items: ['No sé', for (var h = 0; h <= 12; h++) '$h h'],
-      initial: 0,
+      items: ['No sé', for (var h = 0; h <= 12; h++) '$h'],
+      controller: _hoursWheel,
       onChanged: (i) => setState(() => _hours = i == 0 ? null : i - 1),
     );
     final minutesWheel = _Wheel(
       key: const ValueKey('actual-minutes'),
       label: 'Minutos',
       items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
-      initial: 0,
-      enabled: _hours != null,
-      onChanged: (i) => setState(() => _minuteIndex = i),
+      controller: _minutesWheel,
+      // Mover los minutos ya dice algo: «No sé» pasa a 0 horas.
+      onChanged: (i) {
+        final unknown = _hours == null && i > 0;
+        setState(() {
+          _minuteIndex = i;
+          if (unknown) _hours = 0;
+        });
+        if (unknown) _hoursWheel.animateToItem(1, duration: AppMotion.duration(context, const Duration(milliseconds: 260)), curve: Curves.easeOutCubic);
+      },
     );
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: context.pad(14, 8, 14, 14),
+        padding: context.pad(14, 0, 14, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(width: 38, height: 4, decoration: BoxDecoration(color: moody.stroke, borderRadius: BorderRadius.circular(2))),
-            ),
-            SizedBox(height: context.px(6)),
             Text(
               task.isEvent ? 'Asististe a «${task.title}»' : '¡Bien hecho! ${task.title} está lista',
               key: const ValueKey('feeling-message'),
@@ -279,19 +297,19 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                         _Wheel(
                           key: const ValueKey('done-hour'),
                           items: [for (var h = 0; h < 24; h++) '$h'],
-                          initial: _doneHour,
+                          controller: _doneHourWheel,
                           onChanged: (i) => setState(() => _doneHour = i),
                         ),
                         _Wheel(
                           key: const ValueKey('done-minute'),
                           items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
-                          initial: _doneMinuteIndex,
+                          controller: _doneMinuteWheel,
                           onChanged: (i) => setState(() => _doneMinuteIndex = i),
                         ),
                       ],
                     ),
                   ),
-                  Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel])),
+                  Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel], labels: true)),
                 ],
               )
             else
@@ -330,8 +348,8 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                     style: FilledButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: context.px(10)),
                       shape: const StadiumBorder(),
-                      backgroundColor: moody.textPrimary,
-                      foregroundColor: moody.background,
+                      backgroundColor: AppColors.leafDeep,
+                      foregroundColor: Colors.white,
                     ),
                     child: Text.rich(
                       TextSpan(children: [
@@ -340,7 +358,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                           TextSpan(text: ' · ⚡ −${spend.round()} %', style: const TextStyle(fontWeight: FontWeight.w800)),
                       ]),
                       key: const ValueKey('feeling-spend'),
-                      style: AppText.pill.copyWith(fontSize: context.px(11), color: face == null ? null : moody.background),
+                      style: AppText.pill.copyWith(fontSize: context.px(11), color: face == null ? null : Colors.white),
                     ),
                   ),
                 ),
@@ -388,28 +406,23 @@ class _WheelGroup extends StatelessWidget {
 
 /// Una rueda pequeña, como la del reloj del teléfono.
 class _Wheel extends StatelessWidget {
-  const _Wheel({super.key, required this.items, required this.initial, required this.onChanged, this.label, this.enabled = true});
+  const _Wheel({super.key, required this.items, required this.controller, required this.onChanged, this.label});
 
   final List<String> items;
-  final int initial;
+  final FixedExtentScrollController controller;
   final ValueChanged<int> onChanged;
   final String? label;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return Opacity(
-      opacity: enabled ? 1 : .4,
-      child: IgnorePointer(
-        ignoring: !enabled,
-        child: Container(
+    return Container(
           width: context.px(58),
           height: context.px(62),
           decoration: BoxDecoration(color: Superficie.de(context), boxShadow: Superficie.sombra(context), borderRadius: BorderRadius.circular(context.px(12))),
           child: CupertinoPicker(
             itemExtent: context.px(19),
-            scrollController: FixedExtentScrollController(initialItem: initial),
+            scrollController: controller,
             selectionOverlay: Container(
               margin: const EdgeInsets.symmetric(horizontal: 5),
               decoration: BoxDecoration(color: moody.textPrimary.withValues(alpha: .07), borderRadius: BorderRadius.circular(context.px(8))),
@@ -423,8 +436,6 @@ class _Wheel extends StatelessWidget {
                 Center(child: Text(item, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(12.5), fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily))),
             ],
           ),
-        ),
-      ),
     );
   }
 }
@@ -433,9 +444,9 @@ class _Wheel extends StatelessWidget {
 /// gasto de energía.
 Future<FeelingResult?> showFeelingDialog(BuildContext context, Task task, {DateTime? now}) => showModalBottomSheet<FeelingResult>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
-  isDismissible: false,
-  enableDrag: false,
+  // Tocar fuera cancela: la actividad vuelve a estar pendiente.
   useSafeArea: true,
   backgroundColor: context.moody.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),

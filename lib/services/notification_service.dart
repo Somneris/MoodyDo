@@ -349,7 +349,11 @@ class NotificationService extends ChangeNotifier {
 
   bool get supported => scheduler.supportsScheduling;
   int get upcomingCount => upcoming.length;
-  int get unreadCount => feed.where((r) => !r.read).length;
+  /// Solo cuenta lo reciente: lo de días anteriores ya no se muestra.
+  int get unreadCount {
+    final from = _clock().subtract(const Duration(hours: 24));
+    return feed.where((r) => !r.read && r.at.isAfter(from)).length;
+  }
 
   static String _minutesText(int minutes) => minutes >= 60 && minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
 

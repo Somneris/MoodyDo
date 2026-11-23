@@ -282,6 +282,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
           await _push();
           await _pull();
         } while (_again);
+        if (_rejected case final error?) throw error;
         _failures = 0;
         final syncedAt = _clock();
         _set(_state.copyWith(phase: SyncPhase.synced, lastSyncedAt: syncedAt, clearMessage: true));
@@ -309,13 +310,19 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   }
 
   Future<void> _push() async {
+    Object? rejected;
     for (final op in List.of(_queue.values)) {
-      final accepted = switch (op.kind) {
-        'upsert' => await remote.upsertTaskIfNewer(uid, op.data!, op.atMs),
-        'delete' => await remote.deleteTaskIfNewer(uid, op.key.substring(5), op.atMs),
-        'log' => await remote.upsertDailyLogIfNewer(uid, op.data!, op.atMs),
-        _ => await remote.upsertProfileIfNewer(uid, op.data!, op.atMs),
-      };
+      final bool accepted;
+      try {
+        accepted = await _upload(op);
+      } catch (error) {
+        if (_isNetwork(error)) rethrow;
+        // Un documento rechazado no detiene a los demás.
+        debugPrint('No se pudo subir ${op.key}: $error');
+        rejected ??= error;
+        continue;
+      }
+
       // La copia remota era más nueva: se descarta la local y se fuerza una
       // descarga completa para traer la versión ganadora.
       if (!accepted) {
@@ -325,7 +332,18 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
       if (identical(_queue[op.key], op)) _queue.remove(op.key);
       await _persistQueue();
     }
+    _rejected = rejected;
   }
+
+  /// Lo que el servidor rechazó en la última subida.
+  Object? _rejected;
+
+  Future<bool> _upload(_Op op) => switch (op.kind) {
+    'upsert' => remote.upsertTaskIfNewer(uid, op.data!, op.atMs),
+    'delete' => remote.deleteTaskIfNewer(uid, op.key.substring(5), op.atMs),
+    'log' => remote.upsertDailyLogIfNewer(uid, op.data!, op.atMs),
+    _ => remote.upsertProfileIfNewer(uid, op.data!, op.atMs),
+  };
 
   Future<void> _pull() async {
     var changed = false;

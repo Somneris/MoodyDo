@@ -25,7 +25,11 @@ class TaskTile extends StatelessWidget {
     required this.onToggleComplete,
     this.showDay = false,
     this.hideTime = false,
+    this.footer,
   });
+
+  /// Una línea más debajo (por ejemplo, de dónde se movió).
+  final Widget? footer;
 
   final Task task;
   final VoidCallback onOpen;
@@ -117,6 +121,7 @@ class TaskTile extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (footer != null) ...[const SizedBox(height: 4), footer!],
               ],
             ),
           ),

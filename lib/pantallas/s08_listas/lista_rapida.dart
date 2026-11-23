@@ -32,14 +32,67 @@ class _ListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListPage(
-      nav: true,
     title: title,
     subtitle: why,
-    children: [Column(key: listKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: children)],
+    children: [
+      SizedBox(height: context.px(16)),
+      Column(key: listKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    ],
   );
 }
 
 /// Tareas y eventos abiertos según su prioridad.
+/// «Todas»: lo atrasado, hoy, lo que viene y lo que no tiene fecha.
+class AllActivitiesScreen extends StatelessWidget {
+  const AllActivitiesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final now = controller.now;
+    final today = DateTime(now.year, now.month, now.day);
+    final active = controller.tasks.where((task) => task.isActive && !task.isNote).toList()..sort(_byDate);
+    DateTime? day(Task task) {
+      final value = task.scheduledDate;
+      return value == null ? null : DateTime(value.year, value.month, value.day);
+    }
+
+    final late = active.where(controller.isPastDue).toList();
+    final rest = active.where((task) => !late.contains(task)).toList();
+    final groups = [
+      ('Atrasadas', late, true),
+      ('Hoy', rest.where((task) => day(task) == today).toList(), false),
+      ('Próximas', rest.where((task) => day(task)?.isAfter(today) ?? false).toList(), false),
+      ('Sin fecha', rest.where((task) => day(task) == null).toList(), false),
+    ];
+    return _ListPage(
+      title: 'Todas',
+      listKey: const ValueKey('all-list'),
+      why: '${active.length} ${active.length == 1 ? 'actividad pendiente' : 'actividades pendientes'}.',
+      children: [
+        if (active.isEmpty) const ListEmpty(title: 'No tienes nada pendiente', message: 'Lo que crees aparecerá aquí.'),
+        for (final (title, tasks, warn) in groups)
+          if (tasks.isNotEmpty) ...[
+            ListGroupTitle('$title · ${tasks.length}', warn: warn),
+            SizedBox(height: context.px(4)),
+            for (final task in tasks) _tile(context, task),
+          ],
+      ],
+    );
+  }
+}
+
+Widget _tile(BuildContext context, Task task, {Widget? footer}) => Padding(
+  padding: const EdgeInsets.only(bottom: 8),
+  child: TaskTile(
+    task: task,
+    showDay: true,
+    footer: footer,
+    onOpen: () => AppFlows.openTask(context, task),
+    onToggleComplete: () => AppFlows.toggleComplete(context, task),
+  ),
+);
+
 class ImportantScreen extends StatelessWidget {
   const ImportantScreen({super.key});
 
@@ -58,7 +111,7 @@ class ImportantScreen extends StatelessWidget {
     return _ListPage(
       title: 'Importantes',
       listKey: const ValueKey('important-list'),
-      why: 'La prioridad es el factor que más pesa al recomendar un horario: lo importante se ubica antes y en tus mejores momentos.',
+      why: 'La prioridad es el factor que más pesa: lo importante va antes y en tus mejores momentos.',
       children: [
         if (active.isEmpty)
           const ListEmpty(title: 'Nada importante pendiente', message: 'Aquí verás lo que tiene importancia alta, media o baja.'),
@@ -121,64 +174,40 @@ class RescheduledScreen extends StatelessWidget {
     return _ListPage(
       title: 'Reprogramadas',
       listKey: const ValueKey('rescheduled-list'),
-      why: 'Actividades que cambiaron de horario. Si una categoría se mueve mucho, MoodyDo deja más margen y lo tiene en cuenta al proponer.',
+      why: 'Lo que cambió de horario, desde cuándo y cuántas veces.',
       children: [
         if (tasks.isEmpty)
           const ListEmpty(title: 'Nada reprogramado', message: 'Aquí verás lo que cambió de horario y cuántas veces.'),
-        for (final task in tasks)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: MoodyCard(
-              key: ValueKey('rescheduled-${task.id}'),
-              depth: 2,
-              onTap: () => AppFlows.openTask(context, task),
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(task.title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700)),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: AppSurfaces.tonal(task.reagendaCount > 0 ? AppColors.flame : AppColors.amber, radius: 10, alpha: 0.14),
-                        child: Text(
-                          task.reagendaCount > 0 ? 'Por no hacerla a tiempo' : 'Nueva planificación',
-                          style: AppText.caption.copyWith(color: moody.textPrimary, fontSize: context.px(7.2), fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
+        for (final (title, group) in [
+          ('Pendientes', tasks.where((task) => task.isActive).toList()),
+          ('Completadas', tasks.where((task) => !task.isActive).toList()),
+        ])
+          if (group.isNotEmpty) ...[
+            ListGroupTitle('$title · ${group.length}'),
+            SizedBox(height: context.px(4)),
+            for (final task in group)
+              KeyedSubtree(
+                key: ValueKey('rescheduled-${task.id}'),
+                child: _tile(
+                  context,
+                  task,
+                  footer: Text.rich(
+                    TextSpan(
+                      children: [
+                        if (task.originalScheduledStart != null) ...[
+                          TextSpan(text: moment(task.originalScheduledStart), style: const TextStyle(decoration: TextDecoration.lineThrough)),
+                          const TextSpan(text: '  ·  '),
+                        ],
+                        TextSpan(text: '${task.reagendaCount > 0 ? 'no se hizo a tiempo' : 'la moviste'} ${task.rescheduleCount + task.reagendaCount} ${task.rescheduleCount + task.reagendaCount == 1 ? 'vez' : 'veces'}'),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.6)),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(Icons.event_rounded, size: 15, color: moody.textMuted),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          moment(task.originalScheduledStart),
-                          style: AppText.caption.copyWith(color: moody.textMuted, decoration: TextDecoration.lineThrough),
-                        ),
-                      ),
-                      Icon(Icons.arrow_right_alt_rounded, size: 18, color: moody.textMuted),
-                      Flexible(
-                        child: Text(
-                          moment(task.scheduledStart ?? task.scheduledDate),
-                          style: AppText.caption.copyWith(color: AppColors.electricBlue, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    'Se movió ${task.rescheduleCount + task.reagendaCount} ${task.rescheduleCount + task.reagendaCount == 1 ? 'vez' : 'veces'}${task.isCompleted ? ' · completada' : ''}',
-                    style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+          ],
       ],
     );
   }
