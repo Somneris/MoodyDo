@@ -1,0 +1,173 @@
+// Qué hace: 10 · Notificaciones (C&A5): recordatorio para marcar («Temporal»),
+//   avisos antes, avisos importantes e ideas de Moody.
+// Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart
+// Depende de: comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   estado/controlador_de_la_app.dart, paquete provider
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../estado/controlador_de_la_app.dart';
+import '../../../comun/diseno/escala.dart';
+import '../../../comun/diseno/superficies.dart';
+import '../../../comun/diseno/tema.dart';
+import '../../../comun/componentes/pagina_de_lista.dart';
+
+/// Minutos que se pueden elegir para un aviso antes (`null` es «Ninguno»).
+const List<int?> kLeadOptions = [null, 5, 10, 15, 30, 60, 120];
+
+String leadLabel(int? minutes) => minutes == null ? 'Ninguno' : (minutes >= 60 ? '${minutes ~/ 60} h' : '$minutes min');
+
+/// C&A5 · Notificaciones. Arriba, hasta 2 avisos antes, en «Ninguno» por
+/// defecto. El recordatorio a la hora siempre está y no se muestra. Luego, los
+/// avisos importantes y las ideas de Moody y, al final, el recordatorio para
+/// marcar, con «Temporal» cuando Moody lo activó (no se activa a mano).
+class NotificationSettingsScreen extends StatelessWidget {
+  const NotificationSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final moody = context.moody;
+    final leads = controller.leads;
+    final first = leads.isNotEmpty ? leads.first : null;
+    final second = leads.length > 1 ? leads[1] : null;
+    Widget group(List<Widget> children) => Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
+      child: Column(children: [for (final (i, c) in children.indexed) ...[if (i > 0) Divider(height: 1, color: moody.textPrimary.withValues(alpha: .08)), c]]),
+    );
+    Widget row(IconData icon, Color color, String title, {String? small, Widget? trailing, Widget? tag, Key? key}) => Padding(
+      key: key,
+      padding: context.pad(11, 8, 6, 8),
+      child: Row(
+        children: [
+          Container(
+            width: context.px(22),
+            height: context.px(22),
+            decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(context.px(7))),
+            child: Icon(icon, size: context.px(12), color: color),
+          ),
+          SizedBox(width: context.px(9)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [Flexible(child: Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)))), ?tag]),
+                if (small != null) Text(small, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5))),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+    return ListPage(
+      key: const ValueKey('notification-settings'),
+      title: 'Notificaciones',
+      subtitle: 'A la hora de cada actividad siempre te aviso.',
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: context.px(14), bottom: context.px(4)),
+          child: Text('Avisos antes de cada actividad', textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10.5))),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _LeadWheel(key: const ValueKey('lead-first'), label: '1.º aviso', value: first, onChanged: (v) => controller.setLeads(v, v == null ? null : second)),
+            SizedBox(width: context.px(6)),
+            _LeadWheel(key: const ValueKey('lead-second'), label: '2.º aviso', value: second, enabled: first != null, onChanged: (v) => controller.setLeads(first, v)),
+          ],
+        ),
+        SizedBox(height: context.px(12)),
+        group([
+          row(
+            Icons.warning_amber_rounded,
+            AppColors.amber,
+            'Avisos importantes',
+            small: 'Lo que quedó atrasado',
+            trailing: Switch(key: const ValueKey('important-switch'), value: controller.importantNotices, onChanged: (v) => controller.setNoticeSwitches(important: v)),
+          ),
+          row(
+            Icons.eco_rounded,
+            AppColors.electricBlue,
+            'Ideas de Moody',
+            small: 'Lo que encontré y tus logros',
+            trailing: Switch(key: const ValueKey('ideas-switch'), value: controller.moodyIdeas, onChanged: (v) => controller.setNoticeSwitches(ideas: v)),
+          ),
+        ]),
+        SizedBox(height: context.px(9)),
+        group([
+          row(
+            Icons.check_rounded,
+            AppColors.leafDeep,
+            'Recordatorio para marcar',
+            key: const ValueKey('mark-reminder'),
+            small: controller.markReminderOn
+                ? '10 min después, si no la marcaste. Se apaga solo cuando marcas a tiempo.'
+                : 'Lo activo si olvidas marcar seguido (30 % o más en 14 días).',
+            tag: controller.markReminderOn
+                ? Container(
+                    key: const ValueKey('mark-reminder-temporary'),
+                    margin: EdgeInsets.only(left: context.px(6)),
+                    padding: context.pad(6, 1, 6, 1),
+                    decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
+                  )
+                : null,
+            trailing: Switch(value: controller.markReminderOn, onChanged: null),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+/// `.wheel` del artifact: un aviso antes, con «Ninguno» arriba.
+class _LeadWheel extends StatelessWidget {
+  const _LeadWheel({super.key, required this.label, required this.value, required this.onChanged, this.enabled = true});
+
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    return Opacity(
+      opacity: enabled ? 1 : .4,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: Container(
+          width: context.px(92),
+          padding: context.pad(0, 6, 0, 4),
+          decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: MoodySurface.shadow(context)),
+          child: Column(
+            children: [
+              Text(label, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9))),
+              SizedBox(
+                height: context.px(72),
+                child: CupertinoPicker(
+                  itemExtent: context.px(22),
+                  scrollController: FixedExtentScrollController(initialItem: kLeadOptions.indexOf(value).clamp(0, kLeadOptions.length - 1)),
+                  selectionOverlay: Container(
+                    margin: EdgeInsets.symmetric(horizontal: context.px(7)),
+                    decoration: BoxDecoration(color: moody.textPrimary.withValues(alpha: .07), borderRadius: BorderRadius.circular(context.px(10))),
+                  ),
+                  onSelectedItemChanged: (i) => onChanged(kLeadOptions[i]),
+                  children: [
+                    for (final option in kLeadOptions)
+                      Center(child: Text(leadLabel(option), style: TextStyle(fontFamily: family, color: moody.textPrimary, fontSize: context.px(12.5), fontWeight: FontWeight.w600))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

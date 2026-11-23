@@ -1,5 +1,5 @@
-import 'package:moodydo/sync/firebase_bootstrap.dart';
-import 'package:moodydo/sync/remote_store.dart';
+import 'package:moodydo/sincronizacion/iniciar_firebase.dart';
+import 'package:moodydo/sincronizacion/contrato_de_la_nube.dart';
 
 /// Firestore simulado: documentos por uid, sello de servidor creciente,
 /// fallos de red a voluntad y registro de escrituras por uid.

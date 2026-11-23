@@ -1,8 +1,8 @@
 // Cubre: la nota de 0 a 10 por pilares con sus valores fijos de la tabla.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/pillar_scorer.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/nota_por_pilares.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   const scorer = PillarScorer();

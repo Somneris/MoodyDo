@@ -12,7 +12,7 @@ Este documento es el **informe de continuidad** del proyecto y describe el estad
 
 1. [MoodyDo explicado fácil](#moodydo-explicado-fácil)
 2. [Ejecutar la aplicación](#ejecutar-la-aplicación)
-3. [Reporte del rediseño (22-nov-2026)](#reporte-del-rediseño-propuesta-de-diseño-versión-8-22-nov-2026), [el algoritmo como secretaria y la energía con reglas fijas](#reporte-el-algoritmo-como-secretaria-la-energía-con-reglas-fijas-y-los-últimos-ajustes-13-nov-2026), [de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
+3. [Ajustes tras probar en el teléfono y orden del proyecto (23-nov-2026)](#reporte-ajustes-tras-probar-en-el-teléfono-y-orden-del-proyecto-23-nov-2026), [reporte del rediseño (22-nov-2026)](#reporte-del-rediseño-propuesta-de-diseño-versión-8-22-nov-2026), [el algoritmo como secretaria y la energía con reglas fijas](#reporte-el-algoritmo-como-secretaria-la-energía-con-reglas-fijas-y-los-últimos-ajustes-13-nov-2026), [de la planificación conversacional](#reporte-de-la-planificación-conversacional), [de los ajustes tras la revisión](#reporte-de-ajustes-tras-la-revisión-12-nov-2026) y [de la última ronda de mejoras](#reporte-de-la-última-ronda-de-mejoras)
    - [Qué es del algoritmo y qué es complemento](#qué-es-del-algoritmo-y-qué-es-complemento)
 4. [Reporte de cambios del paso 12](#reporte-de-cambios-del-paso-12)
 5. [Reporte de cambios del paso 11](#reporte-de-cambios-del-paso-11)
@@ -61,6 +61,57 @@ flutter build apk --debug
 ```
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
+
+## Reporte: ajustes tras probar en el teléfono y orden del proyecto (23-nov-2026)
+
+La suite queda en verde (444 pruebas). Los comportamientos que dependen del teléfono (sonido, vibración, fluidez, la franja de abajo y la cuenta real) están por comprobar en él.
+
+### Una sola pantalla
+
+- **Menú:** es uno solo y no se mueve. Las listas, las páginas y las sesiones se abren debajo de él (`pantalla_principal.dart`). Dice por un momento lo que acaba de pasar («Nota guardada»), en lugar de la ventanita blanca. Los errores salen en una línea fina arriba. Ya no desenfoca el fondo.
+- **Conversación dentro de Moody** (`abrir_sesion_con_moody.dart`): el menú pasa a Moody, la esfera sube, lo que había se apaga y la pregunta se enciende. Al cancelar vuelve a donde se estaba; al crear, se queda en Moody.
+- **Agenda:** Mes y Semana cambian en el mismo sitio.
+- **Carrete** (`carrete_deslizable.dart`): los avisos y «Lo que encontré» siguen al dedo y el alto cambia poco a poco.
+
+### Crear y detalle
+
+- El texto de la barra es fijo. La luz del tipo va en la vista previa.
+- Tocar fuera no llega a lo de atrás. Cada ✕ borra solo lo suyo.
+- Día azul, hora verde y duración amarilla. Las categorías van en dos filas y solo el día y la duración llevan «Listo». Lo que falta se marca, sin enumerarlo.
+- El detalle no se cierra al guardar ni al reabrir. El día, la hora y la duración van bajo el título.
+- Las rutinas se abren en una hoja desde abajo, con las ruedas a la vista.
+
+### Completar, energía y racha
+
+- El sonido de completar suena al confirmar; el de «Listo», al aparecer la pantalla. Tocar fuera cancela.
+- Con lo primero del día, cuando baja la energía se enciende la racha y aparece su ventana con sonido.
+- **Tu racha** reúne las semanas cumplidas, el mejor día y los logros. «Racha y logros» ya no existe.
+- **Tu energía** es una página nueva. Se quitó la hojita que explicaba el algoritmo.
+
+### Agenda, listas, progreso y cuenta
+
+- En el día, la hora va a la izquierda y el título manda. «Ver» resalta unos segundos.
+- Tocar una actividad del mes o la semana abre su detalle.
+- «Todas» es una página; las reprogramadas pendientes van arriba; las categorías se editan con el lápiz.
+- Progreso ya no tiene «Tu rendimiento», «Ver detalles» ni «Vas muy bien», que repetían lo de arriba.
+- Notificaciones muestra solo lo de hoy que aún pide algo.
+- El icono y el color de una categoría se guardan al momento. En Sueño, Franjas y Categorías, Guardar se habilita solo con cambios y pide confirmación.
+- Los títulos bajan, la luz es la de la Agenda y cada icono tiene su color.
+
+### Rendimiento
+
+- Solo se anima la sección a la vista. Se quitaron los ejemplos que rotaban en la barra y el desenfoque permanente del menú.
+
+### Sincronización
+
+- **Causa encontrada:** el registro diario enviaba `restMinutes`, que las reglas no aceptan; Firestore rechazaba el documento y la cola se detenía. Ya no se envía: los descansos quedan en el dispositivo.
+- Un documento rechazado ya no detiene a los demás y se reintenta.
+- No se tocaron las reglas ni las cuentas.
+
+### Orden del proyecto
+
+- Carpetas y archivos en español, con pantallas separadas de componentes. Los archivos que mezclaban temas se dividieron; `controlador_de_la_app.dart` y `conversacion.dart` siguen enteros porque tratan un solo tema.
+- Se borraron código y dependencias sin uso (`intl`, `cupertino_icons`, la insignia y sus explicaciones) y las imágenes de referencia. El anteproyecto pasó a `docs/anteproyecto.pdf`.
 
 ## Reporte: rutinas, semana y mes, el repaso del artifact y eliminar la cuenta (23-nov-2026)
 
@@ -1058,42 +1109,25 @@ Un día cuenta si se completó al menos una actividad, y la racha sigue viva si 
 
 ## Mapa del código
 
+El mapa completo, con dónde está cada pantalla y qué tocar para cambiar cada cosa, está en [lib/MAPA.md](lib/MAPA.md). Las carpetas y los archivos van en español; las clases y funciones, en inglés.
+
 ```
 lib/
-  algorithm/  Decisiones. Dart puro, sin interfaz
-  models/     Task, UserProfile, categorías y memoria, energía, registro diario
-  services/   Persistencia local, interpretación, notificaciones, sonidos, retención
-  state/      AppController (casos de uso), SessionController, DevicePreferences
-  sync/       Firebase: identidad, Firestore, sincronización, migración de invitado
-  screens/    Pantallas y flows.dart, que coordina diálogos y casos de uso
-  widgets/    Componentes de interfaz
-  motion/     Animaciones
-  demo/       Escenarios de un mes y de la semana
-  theme/      Colores, tipografía y superficies
-tool/         Carga de la cuenta, exportar escenario, sonidos y encabezados
-test/         Pruebas; test/firestore_rules con las reglas
+  pantallas/       Lo que se ve, una carpeta por sección
+                   (dentro: pantallas/ son páginas completas y componentes/, sus piezas)
+  comun/           diseno/, componentes/ y navegacion/ que usan varias secciones
+  algoritmo/       Decisiones. Dart puro, sin interfaz
+  modelos/         Actividad, perfil, categorías, registro diario
+  servicios/       Guardar, interpretar el texto, notificar, sonidos
+  estado/          Controlador de la app, sesión y preferencias del teléfono
+  sincronizacion/  Firebase: identidad, Firestore, migración de invitado
+  demostracion/    Escenarios de un mes y de la semana
+tool/              Carga de la cuenta, exportar escenario, icono, sonidos y encabezados
+test/              Pruebas; test/firestore_rules con las reglas
+docs/              ALGORITMO.md, el artifact de diseño y anteproyecto.pdf
 ```
 
-| Si quieres cambiar… | Mira… |
-| --- | --- |
-| Pesos del algoritmo | `algorithm/slot_scorer.dart` (`SlotScoringWeights`) |
-| Qué responde ante conflictos | `algorithm/plan_advisor.dart` |
-| Cómo aprende y muestras mínimas | `algorithm/category_memory.dart` |
-| Recomendaciones del perfil | `algorithm/insights.dart` |
-| Cálculo de energía | `algorithm/energy_curve.dart` |
-| Qué entiende del texto | `services/input_interpreter_service.dart` |
-| Barra de creación y sus controles | `widgets/input_bar.dart`, `widgets/task_fields.dart` |
-| Panel de planificación (conversación) | `widgets/plan_conversation.dart`, `widgets/plan_cards.dart` |
-| Ventana de completar | `widgets/completion_dialog.dart` |
-| Anillo de energía del encabezado | `widgets/energy_ring.dart` |
-| Páginas de los indicadores | `screens/indicator_pages.dart` |
-| Explicaciones de cada horario | `algorithm/plan_explainer.dart` |
-| Insignia «Moody» y «¿Cómo funcionas?» | `widgets/moody_badge.dart`, `algorithm/algorithm_topics.dart`, `screens/algorithm_tour_screen.dart` |
-| Resumen del día y aura de la hoja | `algorithm/day_summary.dart`, `widgets/moody_leaf.dart` |
-| Indicadores del Perfil | `algorithm/profile_indicators.dart` |
-| Avisos y su historial | `services/notification_service.dart`, `widgets/notifications_panel.dart` |
-| Completar y vencidas | `screens/flows.dart`, `widgets/moody_dialogs.dart` |
-| Colores y tipografía | `theme/app_theme.dart` |
+Los reportes anteriores de este documento nombran los archivos como se llamaban en su momento.
 
 Cada archivo de `lib/` empieza con su descripción. Tras cambiar `import`, ejecuta `python tool/update_file_headers.py`.
 

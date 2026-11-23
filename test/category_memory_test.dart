@@ -2,20 +2,20 @@
 // no realizadas), la distinción completar tarde / no hacer / cancelar y las
 // recomendaciones con muestra mínima.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/agenda_replanner.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/category_memory.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/algorithm/insights.dart';
-import 'package:moodydo/algorithm/plan_advisor.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/app_settings_repository.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/algoritmo/mover_actividades.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/memoria_por_categoria.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/algoritmo/conclusiones.dart';
+import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/guardar_ajustes.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
 
 import 'support/memory_storage.dart';
 

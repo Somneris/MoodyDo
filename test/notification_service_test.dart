@@ -1,9 +1,9 @@
 // Cubre: las notificaciones: horario, sin duplicados, cancelaciones, atrasos e
 // historial.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/services/notification_service.dart';
-import 'package:moodydo/services/time_format.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/servicios/notificaciones_del_sistema.dart';
+import 'package:moodydo/servicios/formato_de_hora.dart';
 
 import 'support/memory_storage.dart';
 

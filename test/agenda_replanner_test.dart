@@ -1,9 +1,9 @@
 // Cubre: el replanificador: posponer, interrumpir, conflictos y tareas fijas que
 // nunca se mueven.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/agenda_replanner.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/mover_actividades.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   final now = DateTime(2026, 10, 19, 8); // lunes

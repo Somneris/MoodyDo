@@ -31,11 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   provider: ^6.0.0
-  intl: ^0.18.1
   shared_preferences: ^2.5.5
   firebase_core: ^5.0.0
   firebase_auth: ^7.0.0
@@ -66,7 +62,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Shaders de fragmentos para la esfera y el fondo ambiental animados.
+  # Sonidos y el icono de Moody del menú.
   assets:
     - assets/sounds/
     - assets/images/

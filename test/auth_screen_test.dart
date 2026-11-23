@@ -4,10 +4,10 @@
 // viven en esta identidad falsa, en memoria.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/pantallas/s00_lenguaje_visual/movimiento.dart';
-import 'package:moodydo/pantallas/s00_lenguaje_visual/tema.dart';
-import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
-import 'package:moodydo/state/session_controller.dart';
+import 'package:moodydo/comun/diseno/movimiento.dart';
+import 'package:moodydo/comun/diseno/tema.dart';
+import 'package:moodydo/pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart';
+import 'package:moodydo/estado/controlador_de_sesion.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fakes.dart';

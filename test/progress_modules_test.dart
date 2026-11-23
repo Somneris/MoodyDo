@@ -2,11 +2,11 @@
 // bien» o «se puede mejorar», calculado con datos reales, y el mínimo de datos
 // para decir algo (PR3).
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/algorithm/progress_modules.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/algoritmo/lo_que_encontre.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   final now = DateTime(2026, 11, 22, 20);

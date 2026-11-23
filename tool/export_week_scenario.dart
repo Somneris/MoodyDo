@@ -1,12 +1,12 @@
 // Qué hace: exporta el escenario de la semana (9 a 15 nov 2026) con la forma exacta
 //   de los documentos de Firestore, para que lo cargue seed_test_account.mjs.
 // Uso: dart run tool/export_week_scenario.dart [salida.json]
-// Depende de: lib/demo/week_scenario.dart
+// Depende de: lib/demostracion/escenario_de_una_semana.dart
 // Notas: por defecto escribe build/seed/week_scenario.json, que no se versiona.
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:moodydo/demo/week_scenario.dart';
+import 'package:moodydo/demostracion/escenario_de_una_semana.dart';
 
 void main(List<String> args) {
   final out = File(args.isEmpty ? 'build/seed/week_scenario.json' : args.first);

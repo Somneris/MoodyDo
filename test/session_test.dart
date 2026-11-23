@@ -1,17 +1,17 @@
 // Cubre: invitado y cuenta, aislamiento de datos, migración y registro diario.
-import 'package:moodydo/algorithm/category_rules.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/demo/demo_seeder.dart';
-import 'package:moodydo/models/daily_log.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/input_interpreter_service.dart';
-import 'package:moodydo/services/scoped_storage.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/state/app_controller.dart';
-import 'package:moodydo/state/session_controller.dart';
-import 'package:moodydo/sync/guest_migration.dart';
-import 'package:moodydo/sync/remote_store.dart';
+import 'package:moodydo/demostracion/cargar_datos_de_prueba.dart';
+import 'package:moodydo/modelos/registro_diario.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/interprete_de_texto.dart';
+import 'package:moodydo/servicios/almacenamiento_por_cuenta.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
+import 'package:moodydo/estado/controlador_de_sesion.dart';
+import 'package:moodydo/sincronizacion/traer_datos_de_invitado.dart';
+import 'package:moodydo/sincronizacion/contrato_de_la_nube.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_storage.dart';

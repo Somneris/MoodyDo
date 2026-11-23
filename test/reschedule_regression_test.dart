@@ -3,16 +3,16 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
 import 'package:moodydo/main.dart';
-import 'package:moodydo/models/daily_log.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/scoped_storage.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/state/session_controller.dart';
+import 'package:moodydo/modelos/registro_diario.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/almacenamiento_por_cuenta.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/estado/controlador_de_sesion.dart';
 import 'support/memory_storage.dart';
 
 void main() {

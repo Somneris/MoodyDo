@@ -2,14 +2,14 @@
 // agenda, la energía, el historial y la carga), la comparación con la mejor
 // opción y la búsqueda alrededor de un día elegido en el calendario.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/algorithm/plan_advisor.dart';
-import 'package:moodydo/algorithm/plan_explainer.dart';
-import 'package:moodydo/algorithm/slot_scorer.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
+import 'package:moodydo/algoritmo/explicar_recomendacion.dart';
+import 'package:moodydo/algoritmo/nota_de_un_horario.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   // Lunes 9 de noviembre de 2026, 07:00.

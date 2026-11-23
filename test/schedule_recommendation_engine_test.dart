@@ -1,9 +1,9 @@
 // Cubre: el motor de recomendaciones: mejores opciones, roles, propuesta del
 // usuario y variedad.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/schedule_recommendation_engine.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/motor_de_horarios.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   final now = DateTime(2026, 10, 19, 8);

@@ -1,18 +1,18 @@
 // Cubre: la estimación de energía: punto de partida sin asumir 100 %, reporte que
 // manda, franja productiva, respuestas tras las tareas y descansos aprendidos.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/energy_curve.dart';
-import 'package:moodydo/algorithm/energy_calculator.dart';
-import 'package:moodydo/algorithm/energy_estimator.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/energy_state.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/app_settings_repository.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/algoritmo/curva_de_energia.dart';
+import 'package:moodydo/algoritmo/gasto_de_energia.dart';
+import 'package:moodydo/algoritmo/energia_estimada.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/estado_de_energia.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/guardar_ajustes.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
 
 import 'support/memory_storage.dart';
 

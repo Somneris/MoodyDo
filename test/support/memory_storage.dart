@@ -1,5 +1,5 @@
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
 
 /// Almacenamiento en memoria compartido por las pruebas. Sobrevive a la
 /// recreación de repositorios, lo que permite simular un reinicio de la app.

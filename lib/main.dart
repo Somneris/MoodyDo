@@ -1,35 +1,36 @@
 // Qué hace: Punto de entrada: inicia Firebase y las notificaciones, y arma la app
 //   con su tema y sus preferencias.
 // Usado por: punto de entrada
-// Depende de: demo/demo_mode.dart, pantallas/s00_lenguaje_visual/componentes.dart,
-//   pantallas/s00_lenguaje_visual/movimiento.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s10_cuenta/entrada.dart,
-//   pantallas/s12_identidad/sonidos.dart, services/haptics.dart,
-//   services/keyboard_guard.dart, services/memory_storage.dart,
-//   services/notification_service.dart, services/task_repository.dart,
-//   services/time_format.dart, state/app_controller.dart,
-//   state/device_preferences.dart, state/session_controller.dart,
-//   sync/firebase_bootstrap.dart, paquete provider
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/diseno/movimiento.dart, comun/diseno/tema.dart,
+//   demostracion/modo_demostracion.dart, estado/controlador_de_la_app.dart,
+//   estado/controlador_de_sesion.dart, estado/preferencias_del_dispositivo.dart,
+//   pantallas/entrada/pantallas/puerta_de_entrada.dart,
+//   servicios/almacenamiento_en_memoria.dart, servicios/cerrar_teclado.dart,
+//   servicios/formato_de_hora.dart, servicios/guardar_actividades.dart,
+//   servicios/notificaciones_del_sistema.dart, servicios/sonidos.dart,
+//   servicios/vibracion.dart, sincronizacion/iniciar_firebase.dart, paquete
+//   provider
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import 'demo/demo_mode.dart';
-import 'pantallas/s00_lenguaje_visual/movimiento.dart';
-import 'pantallas/s10_cuenta/entrada.dart';
-import 'services/haptics.dart';
-import 'services/keyboard_guard.dart';
-import 'services/memory_storage.dart';
-import 'services/notification_service.dart';
-import 'pantallas/s12_identidad/sonidos.dart';
-import 'services/task_repository.dart';
-import 'services/time_format.dart';
-import 'state/app_controller.dart';
-import 'state/device_preferences.dart';
-import 'state/session_controller.dart';
-import 'sync/firebase_bootstrap.dart';
-import 'pantallas/s00_lenguaje_visual/tema.dart';
-import 'pantallas/s00_lenguaje_visual/componentes.dart';
+import 'demostracion/modo_demostracion.dart';
+import 'comun/diseno/movimiento.dart';
+import 'pantallas/entrada/pantallas/puerta_de_entrada.dart';
+import 'servicios/vibracion.dart';
+import 'servicios/cerrar_teclado.dart';
+import 'servicios/almacenamiento_en_memoria.dart';
+import 'servicios/notificaciones_del_sistema.dart';
+import 'servicios/sonidos.dart';
+import 'servicios/guardar_actividades.dart';
+import 'servicios/formato_de_hora.dart';
+import 'estado/controlador_de_la_app.dart';
+import 'estado/preferencias_del_dispositivo.dart';
+import 'estado/controlador_de_sesion.dart';
+import 'sincronizacion/iniciar_firebase.dart';
+import 'comun/diseno/tema.dart';
+import 'comun/componentes/botones_y_tarjetas.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

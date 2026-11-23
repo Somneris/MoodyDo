@@ -1,7 +1,7 @@
 // Cubre: la interpretación del texto: fechas, horas, duraciones, rangos y las
 // partes del texto que se resaltan.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/services/input_interpreter_service.dart';
+import 'package:moodydo/servicios/interprete_de_texto.dart';
 
 void main() {
   final interpreter = InputInterpreterService(

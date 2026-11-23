@@ -1,12 +1,12 @@
 // Cubre: la función de puntuación: normalización, pesos, energía, urgencia y hora
 // deseada.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/energy_curve.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/slot_scorer.dart';
-import 'package:moodydo/models/energy_state.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/curva_de_energia.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/nota_de_un_horario.dart';
+import 'package:moodydo/modelos/estado_de_energia.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   final now = DateTime(2026, 10, 19, 8);

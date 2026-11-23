@@ -1,0 +1,318 @@
+// Qué hace: 10 · Las preferencias que usa Moody: categorías y prioridades (C&A2),
+//   sueño (C&A3), franjas productivas y rutinas (C&A4).
+// Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
+//   pantallas/moody/pantallas/pantalla_moody.dart,
+//   pantallas/progreso/componentes/lo_que_encontre.dart
+// Depende de: algoritmo/reglas_de_categorias.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
+//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
+//   estado/controlador_de_la_app.dart, modelos/categoria.dart, modelos/perfil.dart,
+//   pantallas/cuenta/componentes/editor_de_categorias.dart,
+//   pantallas/cuenta/componentes/editor_de_rutina.dart,
+//   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
+//   pantallas/cuenta/componentes/lista_de_rutinas.dart,
+//   servicios/formato_de_hora.dart, paquete provider
+// Notas: Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.
+import '../componentes/editor_de_rutina.dart';
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../algoritmo/reglas_de_categorias.dart';
+import '../../../modelos/categoria.dart';
+import '../../../modelos/perfil.dart';
+import '../../../servicios/formato_de_hora.dart';
+import '../../../estado/controlador_de_la_app.dart';
+import '../../../comun/diseno/escala.dart';
+import '../../../comun/diseno/tema.dart';
+import '../../../comun/componentes/pagina_de_lista.dart' show ListPage;
+import '../componentes/editor_de_categorias.dart';
+import '../componentes/editor_de_sueno_y_franjas.dart';
+import '../componentes/lista_de_rutinas.dart';
+import '../../../comun/componentes/botones_y_tarjetas.dart';
+import '../../../comun/navegacion/flujos.dart';
+
+
+/// Las preferencias que usa el algoritmo, como filas de «Cuenta y ajustes»:
+/// (clave, icono, color, título, resumen, al tocar).
+List<(String, IconData, Color, String, String, VoidCallback)> preferenceEntries(BuildContext context) {
+  final controller = context.watch<AppController>();
+  final profile = controller.profile;
+  final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
+  final sleep = profile.sleepWindow;
+  final active = CategoryRules.active(categories);
+  return [
+    (
+      'pref-categories',
+      Icons.sell_rounded,
+      const Color(0xFF8660EE),
+      'Categorías y prioridades',
+      active.map((c) => c.name).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories))),
+    ),
+    (
+      'pref-sleep',
+      Icons.bedtime_rounded,
+      const Color(0xFF4B50CF),
+      'Sueño',
+      sleep == null ? 'Sin indicar' : '${TimeFormat.clockMinutes(sleep.bedMinute)} – ${TimeFormat.clockMinutes(sleep.wakeMinute)}',
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SleepEditor())),
+    ),
+    (
+      'pref-periods',
+      Icons.wb_sunny_rounded,
+      AppColors.amber,
+      'Franjas productivas',
+      profile.productivePeriods.isEmpty ? 'Sin elegir' : profile.productivePeriods.map((p) => p.label).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor())),
+    ),
+    (
+      'pref-routines',
+      Icons.repeat_rounded,
+      const Color(0xFF17A2B8),
+      'Rutinas',
+      profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
+    ),
+  ];
+}
+
+/// Página de edición de una preferencia, con Guardar abajo si hace falta.
+class _EditorPage extends StatelessWidget {
+  const _EditorPage({required this.title, required this.why, required this.child, this.onSave, this.savesItself = false, this.centered = false});
+
+  /// El contenido al centro de la página.
+  final bool centered;
+
+
+  final String title;
+  final String why;
+  final Widget child;
+
+  /// `null` mientras no haya cambios o no se pueda guardar.
+  final VoidCallback? onSave;
+
+  /// La página guarda cada cambio sola (sin botón Guardar).
+  final bool savesItself;
+
+  @override
+  Widget build(BuildContext context) {
+    // `caTop`: ‹ y el título grande sobre la luz azul, como en el artifact.
+    return ListPage(
+      title: title,
+      subtitle: why,
+      centered: centered,
+      backKey: const ValueKey('pref-back'),
+      bottom: savesItself
+          ? null
+          : Padding(
+              padding: context.pad(14, 4, 14, 12),
+              child: MoodyButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
+            ),
+      children: [
+        child,
+      ],
+    );
+  }
+}
+
+/// Antes de guardar dice qué cambia.
+Future<bool> _sure(BuildContext context, String what) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const ValueKey('pref-confirm'),
+      title: const Text('¿Guardar estos cambios?'),
+      content: Text('$what Lo que ya tienes planificado no se mueve.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        FilledButton(key: const ValueKey('pref-confirm-yes'), onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
+      ],
+    ),
+  );
+  return answer == true;
+}
+
+Future<void> _save(BuildContext context, UserProfile updated, {required String what}) async {
+  final controller = context.read<AppController>();
+  final navigator = Navigator.of(context);
+  if (!await _sure(context, what) || !context.mounted) return;
+  final result = await controller.savePlanningPreferences(updated);
+  if (!context.mounted) return;
+  AppFlows.showResult(context, result);
+  if (result.ok) navigator.pop();
+}
+
+class _CategoriesEditor extends StatefulWidget {
+  const _CategoriesEditor({required this.initial});
+
+  final List<CategoryPreference> initial;
+
+  @override
+  State<_CategoriesEditor> createState() => _CategoriesEditorState();
+}
+
+class _CategoriesEditorState extends State<_CategoriesEditor> {
+  late List<CategoryPreference> _draft = widget.initial;
+  late List<CategoryPreference> _saved = widget.initial;
+
+  static String _order(List<CategoryPreference> list) => CategoryRules.active(list).map((c) => c.name).join('|');
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.read<AppController>();
+    final profile = controller.profile;
+    return _EditorPage(
+      title: 'Categorías',
+      why: 'Arrastra para ordenar por prioridad: la primera es la más importante para ti. Compararé ese orden con el tiempo que de verdad le dedicas.',
+      // Solo si cambió el orden: lo demás se guarda al editar cada una.
+      onSave: CategoryRules.validate(_draft) == null && _order(_draft) != _order(_saved)
+          ? () => _save(context, profile.copyWith(categories: _draft), what: 'El nuevo orden de prioridades cambia mis recomendaciones.')
+          : null,
+      child: CategoryOrderEditor(
+        key: const ValueKey('profile-categories'),
+        categories: _draft,
+        onChanged: (next) => setState(() => _draft = next),
+        onRename: controller.renameCategory,
+        // El nombre, el icono y el color se guardan de una vez.
+        onEdited: (next) async {
+          final result = await controller.savePlanningPreferences(controller.profile.copyWith(categories: next));
+          if (!context.mounted) return;
+          if (result.ok) setState(() => _saved = next);
+          AppFlows.showResult(context, result.ok ? const ActionResult('Categoría guardada.') : result);
+        },
+      ),
+    );
+  }
+}
+
+class _SleepEditor extends StatefulWidget {
+  const _SleepEditor();
+
+  @override
+  State<_SleepEditor> createState() => _SleepEditorState();
+}
+
+class _SleepEditorState extends State<_SleepEditor> {
+  late final SleepWindow? _saved = context.read<AppController>().profile.sleepWindow;
+  late SleepWindow _sleep = _saved ?? sleepAt(bedMinute: 23 * 60, wakeMinute: 7 * 60);
+
+  bool get _changed {
+    final saved = _saved;
+    return saved == null ||
+        saved.bedtimeEarliest != _sleep.bedtimeEarliest ||
+        saved.bedtimeLatest != _sleep.bedtimeLatest ||
+        saved.wakeEarliest != _sleep.wakeEarliest ||
+        saved.wakeLatest != _sleep.wakeLatest;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.read<AppController>().profile;
+    final hours = _sleep.midHours;
+    final controller = context.read<AppController>();
+    final plans = controller.sleepPlansRecent;
+    return _EditorPage(
+      title: 'Sueño',
+      centered: true,
+      // Desde AV6 o PM6b, arriba dice lo que Moody notó.
+      why: plans >= 3
+          ? 'Planificaste $plans veces en tu horario de sueño estas semanas. Si ahora te acuestas más tarde, ajústalo aquí.'
+          : 'Estimo tu energía con él y planifico solo cuando estás despierto.',
+      onSave: !_changed || hours < 3 || hours > 14
+          ? null
+          : () async {
+              final sleep = _sleep;
+              final choice = await askPeriodConflict(context, profile.productivePeriods, sleep);
+              if (choice != 'keep' || !context.mounted) return;
+              await _save(context, profile.copyWith(sleepWindow: sleep), what: 'Tu horario de sueño cambia tu energía y las horas que te recomiendo.');
+            },
+      child: SleepTimesEditor(sleep: _sleep, onChanged: (sleep) => setState(() => _sleep = sleep)),
+    );
+  }
+}
+
+class _PeriodsEditor extends StatefulWidget {
+  const _PeriodsEditor();
+
+  @override
+  State<_PeriodsEditor> createState() => _PeriodsEditorState();
+}
+
+class _PeriodsEditorState extends State<_PeriodsEditor> {
+  late Set<ProductivePeriod> _draft = {...context.read<AppController>().profile.productivePeriods};
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.read<AppController>();
+    final profile = controller.profile;
+    // PR4: dónde completas de verdad (con al menos 5 completadas).
+    final counts = <ProductivePeriod, int>{};
+    for (final t in controller.tasks.where((t) => t.isCompleted && t.completedAt != null)) {
+      counts.update(ProductivePeriod.ofHour(t.completedAt!.hour), (v) => v + 1, ifAbsent: () => 1);
+    }
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    final top = total < 5 ? null : counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return _EditorPage(
+      title: 'Franjas productivas',
+      centered: true,
+      why: top == null || profile.productivePeriods.contains(top.key)
+          ? 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.'
+          : 'Completas ${top.value} de $total ${top.key.label.toLowerCase()}. Te sugiero esa franja; tú eliges y guardas.',
+      onSave: setEquals(_draft, profile.productivePeriods) ? null : () async {
+        final sleep = profile.sleepWindow;
+        if (sleep != null) {
+          final choice = await askPeriodConflict(context, _draft, sleep);
+          if (choice != 'keep' || !context.mounted) return;
+        }
+        await _save(context, profile.copyWith(productivePeriods: _draft), what: 'Tus franjas cambian cuándo te recomiendo lo más exigente y cómo baja tu energía.');
+      },
+      child: PeriodPicker(selected: _draft, suggested: top?.key, onChanged: (next) => setState(() => _draft = next)),
+    );
+  }
+}
+
+class _RoutinesEditor extends StatelessWidget {
+  const _RoutinesEditor();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final profile = controller.profile;
+    final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name)];
+    return _EditorPage(
+      title: 'Rutinas',
+      why: 'Cada rutina con sus días y horas. Nunca te recomiendo nada encima de ellas.',
+      savesItself: true,
+      child: RangeListEditor(
+        ranges: ranges,
+        withName: true,
+        addLabel: 'Agregar rutina',
+        emptyLabel: 'Sin rutinas por ahora.',
+        onChanged: () async {
+          final result = await controller.savePlanningPreferences(
+            profile.copyWith(
+              fixedRoutines: [
+                for (final range in ranges) FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
+              ],
+            ),
+          );
+          if (context.mounted) AppFlows.showResult(context, result);
+        },
+      ),
+    );
+  }
+}
+
+/// Abre Sueño (C&A3), por ejemplo desde el aviso AV6 o desde Progreso.
+Future<void> openSleepEditor(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SleepEditor()));
+
+/// Abre las franjas productivas (desde Progreso, PR4).
+Future<void> openPeriodsEditor(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor()));
+
+/// Abre Categorías y prioridades (C&A2), por ejemplo desde RE2.
+Future<void> openCategoriesEditor(BuildContext context) {
+  final profile = context.read<AppController>().profile;
+  final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
+  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories)));
+}

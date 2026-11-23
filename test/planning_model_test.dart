@@ -1,11 +1,11 @@
 // Cubre: modelo de planificación (anotaciones, estados, eventos de todo el día,
 // datos antiguos compatibles) y reglas de categorías y porcentajes.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   group('Task', () {

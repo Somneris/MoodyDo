@@ -1,14 +1,14 @@
 // Cubre: la sincronización: sin conexión, cola tras reiniciar, sin duplicados, dos
 // dispositivos y borrados.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/models/daily_log.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/scoped_storage.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/sync/sync_service.dart';
+import 'package:moodydo/modelos/registro_diario.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/almacenamiento_por_cuenta.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/sincronizacion/sincronizar.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_storage.dart';

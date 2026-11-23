@@ -3,13 +3,13 @@
 // (cruces, rutina, sueño, vecinos, algo mejor para lo importante) y los
 // criterios que no distinguen entre opciones.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/algorithm/placement_advisor.dart';
-import 'package:moodydo/algorithm/slot_scorer.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/input_interpreter_service.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/algoritmo/recomendar_lugar.dart';
+import 'package:moodydo/algoritmo/nota_de_un_horario.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/interprete_de_texto.dart';
 
 void main() {
   // Lunes 9 de noviembre de 2026, 15:00.

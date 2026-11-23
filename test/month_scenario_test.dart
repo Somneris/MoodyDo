@@ -3,13 +3,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/demo/month_scenario.dart';
-import 'package:moodydo/services/app_settings_repository.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/memory_storage.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/demostracion/escenario_de_un_mes.dart';
+import 'package:moodydo/servicios/guardar_ajustes.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/almacenamiento_en_memoria.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
 
 void main() {
   final today = DateTime(2026, 10, 22, 7, 30);

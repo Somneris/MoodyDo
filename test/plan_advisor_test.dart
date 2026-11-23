@@ -2,15 +2,15 @@
 // alternativas viables, compromisos fijos, espacio liberado) y la influencia de
 // prioridades, porcentajes, plazos y energía en la elección de horarios.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/available_slot_generator.dart';
-import 'package:moodydo/algorithm/category_rules.dart';
-import 'package:moodydo/algorithm/plan_advisor.dart';
-import 'package:moodydo/algorithm/schedule_recommendation_engine.dart';
-import 'package:moodydo/algorithm/slot_scorer.dart';
-import 'package:moodydo/models/category.dart';
-import 'package:moodydo/models/energy_state.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
+import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
+import 'package:moodydo/algoritmo/motor_de_horarios.dart';
+import 'package:moodydo/algoritmo/nota_de_un_horario.dart';
+import 'package:moodydo/modelos/categoria.dart';
+import 'package:moodydo/modelos/estado_de_energia.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
 
 void main() {
   // Lunes 9 de noviembre de 2026, 07:00.

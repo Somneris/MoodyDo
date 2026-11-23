@@ -1,13 +1,13 @@
 // Cubre: los casos de uso del controlador, fallos de escritura y persistencia.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algorithm/streak_calculator.dart';
-import 'package:moodydo/models/task.dart';
-import 'package:moodydo/models/user_profile.dart';
-import 'package:moodydo/services/app_settings_repository.dart';
-import 'package:moodydo/services/daily_log_repository.dart';
-import 'package:moodydo/services/task_repository.dart';
-import 'package:moodydo/services/user_profile_repository.dart';
-import 'package:moodydo/state/app_controller.dart';
+import 'package:moodydo/algoritmo/racha_y_logros.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/perfil.dart';
+import 'package:moodydo/servicios/guardar_ajustes.dart';
+import 'package:moodydo/servicios/guardar_registros_diarios.dart';
+import 'package:moodydo/servicios/guardar_actividades.dart';
+import 'package:moodydo/servicios/guardar_perfil.dart';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
 
 import 'support/memory_storage.dart';
 

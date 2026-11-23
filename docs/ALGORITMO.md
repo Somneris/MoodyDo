@@ -200,7 +200,7 @@ En los eventos sí hace falta saber a qué hora terminan.
 
 Por eso Moody no impone ninguno de los dos órdenes ni lo pregunta.
 
-**Dónde está.** En `lib/algorithm/pillar_scorer.dart`. `PlacementAdvisor` ordena con esta nota los lugares que propone y la usa para comparar una hora elegida con el mejor lugar del día. El puntaje anterior de 0 a 100 (`SlotScorer`) se sigue usando solo para redactar las explicaciones con datos (antes y después, energía, franjas).
+**Dónde está.** En `lib/algoritmo/nota_por_pilares.dart`. `PlacementAdvisor` ordena con esta nota los lugares que propone y la usa para comparar una hora elegida con el mejor lugar del día. El puntaje anterior de 0 a 100 (`SlotScorer`) se sigue usando solo para redactar las explicaciones con datos (antes y después, energía, franjas).
 
 ### 3.5 La conversación: recomendar dónde, no una hora exacta
 
