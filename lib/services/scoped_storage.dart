@@ -49,6 +49,16 @@ class ScopedStorage implements TaskStorage, UserProfileStorage {
 
   @override
   Future<void> write(String key, String value) => inner.write(_key(key), value);
+
+  /// Borra todo lo de este ámbito en el dispositivo (al eliminar la cuenta).
+  /// Devuelve `false` si el almacenamiento no permite borrar.
+  Future<bool> wipe() async {
+    final store = inner;
+    if (store is! RemovableStorage) return false;
+    final prefix = '${scope.id}/';
+    await (store as RemovableStorage).removeWhere((key) => key.startsWith(prefix));
+    return true;
+  }
 }
 
 /// Copia los datos guardados antes de que existieran los ámbitos (claves sin

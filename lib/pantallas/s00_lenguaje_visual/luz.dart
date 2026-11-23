@@ -10,7 +10,7 @@
 //   pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/tutorial.dart
+//   pantallas/s10_cuenta/eliminar_cuenta.dart, pantallas/s10_cuenta/tutorial.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
 import 'package:flutter/material.dart';
 

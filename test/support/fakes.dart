@@ -108,6 +108,14 @@ class FakeRemote implements RemoteStore {
 
   @override
   Future<Set<String>> existingTaskIds(String uid) async => _bucket(uid).keys.toSet();
+
+  @override
+  Future<void> deleteAllUserData(String uid) async {
+    _check();
+    tasks.remove(uid);
+    logs.remove(uid);
+    users.remove(uid);
+  }
 }
 
 /// Firebase Authentication simulado (correo y contraseña).
@@ -148,6 +156,21 @@ class FakeIdentity implements IdentityService {
 
   @override
   Future<void> signOut() async => _current = null;
+
+  @override
+  Future<void> confirmPassword(String password) async {
+    final current = _current;
+    final account = current == null ? null : accounts[current.email];
+    if (account == null || account.$2 != password) {
+      throw const IdentityException('Correo o contraseña incorrectos.', code: 'invalid-credential');
+    }
+  }
+
+  @override
+  Future<void> deleteUser() async {
+    accounts.remove(_current?.email);
+    _current = null;
+  }
 }
 
 FirebaseBackend fakeBackend(FakeRemote remote, FakeIdentity identity) =>

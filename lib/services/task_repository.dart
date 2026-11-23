@@ -20,7 +20,13 @@ abstract interface class TaskStorage {
   Future<void> write(String key, String value);
 }
 
-class SharedPreferencesTaskStorage implements TaskStorage {
+/// Almacenamiento del que se pueden borrar claves (al eliminar la cuenta).
+abstract interface class RemovableStorage {
+  /// Borra todas las claves que cumplen [test].
+  Future<void> removeWhere(bool Function(String key) test);
+}
+
+class SharedPreferencesTaskStorage implements TaskStorage, RemovableStorage {
   SharedPreferencesTaskStorage({SharedPreferencesAsync? preferences})
     : _preferences = preferences ?? SharedPreferencesAsync();
 
@@ -32,6 +38,14 @@ class SharedPreferencesTaskStorage implements TaskStorage {
   @override
   Future<void> write(String key, String value) =>
       _preferences.setString(key, value);
+
+  @override
+  Future<void> removeWhere(bool Function(String key) test) async {
+    final keys = await _preferences.getKeys();
+    for (final key in keys.where(test)) {
+      await _preferences.remove(key);
+    }
+  }
 }
 
 /// Observador de cambios locales (lo usa la sincronización para encolar).

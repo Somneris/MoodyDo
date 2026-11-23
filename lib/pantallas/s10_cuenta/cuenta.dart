@@ -6,7 +6,8 @@
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s09_progreso/progreso.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/notificaciones.dart,
+//   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/eliminar_cuenta.dart,
+//   pantallas/s10_cuenta/notificaciones.dart,
 //   pantallas/s10_cuenta/preferencias.dart, pantallas/s10_cuenta/sincronizar.dart,
 //   pantallas/s10_cuenta/tutorial.dart, state/app_controller.dart,
 //   state/device_preferences.dart, state/session_controller.dart, paquete provider
@@ -29,6 +30,7 @@ import 'preferencias.dart';
 import 'configuracion_inicial.dart';
 import 'como_funciona_moody.dart';
 import 'tutorial.dart';
+import 'eliminar_cuenta.dart';
 
 /// «Cuenta y ajustes»: la cuenta arriba, las preferencias que usa Moody y, al
 /// final, «Más» (cómo funciona, tutorial, contraseña y cerrar sesión).
@@ -137,6 +139,20 @@ class SettingsScreen extends StatelessWidget {
                         SettingsRow(key: const ValueKey('settings-password'), icon: Icons.key_rounded, title: 'Cambiar contraseña', onTap: () => _changePassword(context, session)),
                       if (!controller.isGuest)
                         SettingsRow(key: const ValueKey('profile-sign-out'), icon: Icons.logout_rounded, title: 'Cerrar sesión', chevron: false, onTap: () => SyncSection.confirmSignOut(context)),
+                    ],
+                  ),
+                  SizedBox(height: context.px(10)),
+                  // C&A10: aparte y en rojo, porque no se puede deshacer.
+                  _Group(
+                    children: [
+                      SettingsRow(
+                        key: const ValueKey('settings-delete'),
+                        icon: Icons.delete_forever_rounded,
+                        title: controller.isGuest ? 'Borrar mis datos' : 'Eliminar cuenta',
+                        summary: controller.isGuest ? 'Todo lo de este dispositivo' : 'Tu cuenta y todos tus datos',
+                        danger: true,
+                        onTap: () => openDeleteAccount(context),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -298,7 +314,10 @@ class _Group extends StatelessWidget {
 
 /// Una fila: icono en un cuadro de color, título, resumen o valor y ›.
 class SettingsRow extends StatelessWidget {
-  const SettingsRow({super.key, required this.icon, required this.title, this.summary, this.value, this.trailing, this.onTap, this.chevron = true});
+  const SettingsRow({super.key, required this.icon, required this.title, this.summary, this.value, this.trailing, this.onTap, this.chevron = true, this.danger = false});
+
+  /// En rojo: lo que no se puede deshacer (eliminar la cuenta).
+  final bool danger;
 
   final IconData icon;
   final String title;
@@ -320,8 +339,8 @@ class SettingsRow extends StatelessWidget {
             Container(
               width: 34,
               height: 34,
-              decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, size: 19, color: AppColors.electricBlue),
+              decoration: BoxDecoration(color: (danger ? AppColors.red : AppColors.electricBlue).withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 19, color: danger ? AppColors.red : AppColors.electricBlue),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -330,7 +349,7 @@ class SettingsRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.5)),
+                    style: AppText.body.copyWith(color: danger ? AppColors.red : moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.5)),
                   ),
                   if (summary != null && summary!.isNotEmpty)
                     Text(

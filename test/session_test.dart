@@ -11,6 +11,7 @@ import 'package:moodydo/services/task_repository.dart';
 import 'package:moodydo/state/app_controller.dart';
 import 'package:moodydo/state/session_controller.dart';
 import 'package:moodydo/sync/guest_migration.dart';
+import 'package:moodydo/sync/remote_store.dart';
 
 import 'support/fakes.dart';
 import 'support/memory_storage.dart';
@@ -117,6 +118,85 @@ void main() {
       expect(remote.tasks[uidA]!.values.single['title'], 'De A');
       expect(remote.tasks.keys.where((uid) => uid != uidA).every((uid) => remote.tasks[uid]!.isEmpty), isTrue);
       aAgain.dispose();
+    });
+
+    group('C&A10: eliminar la cuenta', () {
+      test('with the right password it deletes the cloud, this device and the user', () async {
+        final device = MemoryStorage();
+        final remote = FakeRemote();
+        final identity = FakeIdentity();
+        final session = SessionController(device: device, backend: fakeBackend(remote, identity), clock: () => clock);
+        await session.init();
+        await session.register('borrar@prueba.co', 'secreto1');
+        final uid = session.uid!;
+        final controller = session.buildController();
+        await controller.load();
+        await controller.completeOnboarding(_onboarded());
+        await controller.addTask(Task(id: null, title: 'Se va'));
+        await controller.saveDailyCheckIn(energy: 70);
+        await controller.sync!.flush();
+        // Un invitado en el mismo teléfono no se toca.
+        await device.write('guest/moodydo.tasks.v1', '[]');
+        expect(remote.tasks[uid], isNotEmpty);
+        expect(device.values.keys.any((k) => k.startsWith('user/$uid/')), isTrue);
+
+        await session.deleteAccount(password: 'secreto1', sync: controller.sync);
+        controller.dispose();
+
+        expect(session.phase, SessionPhase.welcome);
+        expect(remote.tasks[uid], isNull, reason: 'sin tareas en la nube');
+        expect(remote.logs[uid], isNull);
+        expect(remote.users[uid], isNull, reason: 'sin perfil en la nube');
+        expect(identity.accounts.containsKey('borrar@prueba.co'), isFalse, reason: 'el usuario ya no existe');
+        expect(device.values.keys.where((k) => k.startsWith('user/$uid/')), isEmpty, reason: 'nada en el dispositivo');
+        expect(device.values['guest/moodydo.tasks.v1'], '[]');
+        await expectLater(session.signIn('borrar@prueba.co', 'secreto1'), throwsA(isA<IdentityException>()));
+      });
+
+      test('a wrong password or no connection deletes nothing and the account stays', () async {
+        final device = MemoryStorage();
+        final remote = FakeRemote();
+        final identity = FakeIdentity();
+        final session = SessionController(device: device, backend: fakeBackend(remote, identity), clock: () => clock);
+        await session.init();
+        await session.register('queda@prueba.co', 'secreto1');
+        final uid = session.uid!;
+        final controller = session.buildController();
+        await controller.load();
+        await controller.addTask(Task(id: null, title: 'Se queda'));
+        await controller.sync!.flush();
+
+        await expectLater(session.deleteAccount(password: 'otra', sync: controller.sync), throwsA(isA<IdentityException>()));
+        expect(remote.tasks[uid], isNotEmpty);
+        expect(identity.accounts.containsKey('queda@prueba.co'), isTrue);
+
+        remote.offline = true;
+        await expectLater(
+          session.deleteAccount(password: 'secreto1', sync: controller.sync),
+          throwsA(isA<IdentityException>().having((e) => e.code, 'code', 'delete-failed')),
+        );
+        expect(identity.accounts.containsKey('queda@prueba.co'), isTrue, reason: 'la cuenta sigue activa');
+        expect(session.phase, SessionPhase.active);
+        expect(device.values.keys.any((k) => k.startsWith('user/$uid/')), isTrue, reason: 'los datos locales siguen');
+
+        // La sincronización vuelve después del intento fallido.
+        remote.offline = false;
+        await controller.addTask(Task(id: null, title: 'Después'));
+        expect(await controller.sync!.flush(), isTrue);
+        controller.dispose();
+      });
+
+      test('a guest deletes only the data on this device', () async {
+        final device = MemoryStorage();
+        final (session, controller) = await start(device);
+        await controller.addTask(Task(id: null, title: 'Invitado'));
+        await device.write('user/otro/moodydo.tasks.v1', '[]');
+        await session.deleteAccount();
+        controller.dispose();
+        expect(session.phase, SessionPhase.welcome);
+        expect(device.values.keys.where((k) => k.startsWith('guest/')), isEmpty);
+        expect(device.values['user/otro/moodydo.tasks.v1'], '[]', reason: 'otras cuentas no se tocan');
+      });
     });
 
     test('the name asked at registration is stored in the synced profile and editable', () async {

@@ -128,6 +128,23 @@ class FirestoreRemoteStore implements RemoteStore {
   }
 
   @override
+  Future<void> deleteAllUserData(String uid) async {
+    // En lotes de 400 (el límite de Firestore es 500 por lote).
+    for (final collection in [_tasks(uid), _logs(uid)]) {
+      while (true) {
+        final page = await collection.limit(400).get();
+        if (page.docs.isEmpty) break;
+        final batch = _db.batch();
+        for (final doc in page.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+      }
+    }
+    await _user(uid).delete();
+  }
+
+  @override
   Future<RemoteProfile?> fetchProfile(String uid) async {
     final data = (await _user(uid).get()).data();
     final profile = data?['profile'];

@@ -11,7 +11,7 @@
 //   pantallas/s09_progreso/partes.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
-//   pantallas/s10_cuenta/tutorial.dart
+//   pantallas/s10_cuenta/eliminar_cuenta.dart, pantallas/s10_cuenta/tutorial.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

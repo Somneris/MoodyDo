@@ -1,8 +1,8 @@
 // Qué hace: 13 · Entrada: bienvenida (E0); crear cuenta, iniciar sesión y
 //   restablecer la contraseña a pantalla completa (E1–E3b), con cada error junto a
 //   su campo.
-// Usado por: pantallas/s10_cuenta/entrada.dart,
-//   pantallas/s10_cuenta/sincronizar.dart
+// Usado por: pantallas/s10_cuenta/eliminar_cuenta.dart,
+//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/sincronizar.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,
@@ -282,7 +282,7 @@ class _AuthPanelState extends State<AuthPanel> {
                           Text(subtitle, textAlign: TextAlign.center, style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .88), fontSize: context.px(11))),
                           SizedBox(height: context.px(14)),
                           if (_register)
-                            _Field(
+                            AuthField(
                               key: const ValueKey('auth-name'),
                               label: '¿Cómo quieres que te llame?',
                               controller: _name,
@@ -290,7 +290,7 @@ class _AuthPanelState extends State<AuthPanel> {
                               hints: const [AutofillHints.name],
                               onChanged: () => setState(() {}),
                             ),
-                          _Field(
+                          AuthField(
                             key: const ValueKey('auth-email'),
                             label: 'Correo',
                             controller: _email,
@@ -306,7 +306,7 @@ class _AuthPanelState extends State<AuthPanel> {
                             onBlur: () => setState(() => _emailTouched = true),
                           ),
                           if (_mode != AuthMode.reset)
-                            _Field(
+                            AuthField(
                               key: const ValueKey('auth-password'),
                               label: 'Contraseña',
                               controller: _password,
@@ -333,7 +333,7 @@ class _AuthPanelState extends State<AuthPanel> {
                                 ],
                               ),
                             ),
-                            _Field(
+                            AuthField(
                               key: const ValueKey('auth-confirm'),
                               label: 'Repite la contraseña',
                               controller: _confirm,
@@ -411,8 +411,8 @@ class _AuthPanelState extends State<AuthPanel> {
 }
 
 /// `.field` del artifact: el nombre arriba, el valor y su error o salida.
-class _Field extends StatelessWidget {
-  const _Field({
+class AuthField extends StatelessWidget {
+  const AuthField({
     super.key,
     required this.label,
     required this.controller,

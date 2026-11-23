@@ -3,7 +3,8 @@
 // Usado por: main.dart, pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/demo.dart,
-//   pantallas/s10_cuenta/entrada.dart, pantallas/s10_cuenta/sincronizar.dart
+//   pantallas/s10_cuenta/eliminar_cuenta.dart, pantallas/s10_cuenta/entrada.dart,
+//   pantallas/s10_cuenta/sincronizar.dart
 // Depende de: services/app_settings_repository.dart,
 //   services/daily_log_repository.dart, services/notification_service.dart,
 //   services/scoped_storage.dart, services/task_repository.dart,
@@ -102,7 +103,15 @@ class SessionController extends ChangeNotifier {
 
   Future<void> _saveMode(String mode) => device.write(sessionKey, jsonEncode({'mode': mode}));
 
+  /// Clave del controlador de datos. Cambia en cada activación (así nunca se
+  /// reutilizan datos de otra sesión) y se conserva al volver a la
+  /// bienvenida, para que las páginas que se cierran animadas aún lo lean.
+  String? get controllerKey => _controllerKey;
+  String? _controllerKey;
+  int _generation = 0;
+
   void _activate(DataScope scope, {String? email}) {
+    _controllerKey = 'scope-${scope.id}-${++_generation}';
     _scope = scope;
     _email = email;
     _phase = SessionPhase.active;
@@ -140,6 +149,51 @@ class SessionController extends ChangeNotifier {
     // Los avisos de la cuenta no deben seguir llegando tras cerrar sesión.
     await notificationScheduler?.cancelAll();
     await _saveMode('none');
+    _pendingMigration = false;
+    _scope = const DataScope.guest();
+    _email = null;
+    _phase = SessionPhase.welcome;
+    notifyListeners();
+  }
+
+  /// Elimina la cuenta para siempre: confirma la contraseña, borra sus datos
+  /// en la nube y en este dispositivo y, al final, el usuario de Firebase.
+  /// Sin cuenta (invitado), borra los datos de este dispositivo.
+  ///
+  /// Lanza [IdentityException] con un mensaje para la persona; si falla antes
+  /// de borrar el usuario, la cuenta sigue activa y la sincronización vuelve.
+  ///
+  /// [beforeLeaving] se llama justo antes de volver a la bienvenida (para
+  /// cerrar las páginas abiertas que dependen de la sesión).
+  Future<void> deleteAccount({String? password, SyncService? sync, VoidCallback? beforeLeaving}) async {
+    final uid = _scope.uid;
+    if (uid != null) {
+      final identity = _requireIdentity();
+      final remote = backend?.remote;
+      if (remote == null) throw const IdentityException('Firebase no está configurado en esta compilación.');
+      // Primero la contraseña: si no es correcta, no se toca nada.
+      await identity.confirmPassword(password ?? '');
+      await sync?.pause();
+      try {
+        await remote.deleteAllUserData(uid);
+        await identity.deleteUser();
+      } on IdentityException {
+        sync?.resume();
+        rethrow;
+      } catch (error) {
+        sync?.resume();
+        debugPrint('No se pudo eliminar la cuenta: $error');
+        throw const IdentityException(
+          'No pude borrar todo. Revisa tu conexión e inténtalo otra vez; tu cuenta sigue activa.',
+          code: 'delete-failed',
+        );
+      }
+    }
+    // Lo de este dispositivo: sus actividades, ajustes, avisos y la cola.
+    await ScopedStorage(device, _scope).wipe();
+    await notificationScheduler?.cancelAll();
+    await _saveMode('none');
+    beforeLeaving?.call();
     _pendingMigration = false;
     _scope = const DataScope.guest();
     _email = null;

@@ -7,7 +7,7 @@ import 'user_profile_repository.dart';
 /// Almacenamiento clave-valor en memoria. Se usa en el modo demostración y
 /// en las pruebas para que los datos sintéticos nunca lleguen al
 /// almacenamiento real del usuario.
-class MemoryKeyValueStorage implements TaskStorage, UserProfileStorage {
+class MemoryKeyValueStorage implements TaskStorage, UserProfileStorage, RemovableStorage {
   final Map<String, String> values = {};
 
   /// Simula fallos de escritura (pruebas de resiliencia).
@@ -21,4 +21,7 @@ class MemoryKeyValueStorage implements TaskStorage, UserProfileStorage {
     if (failWrites) throw StateError('Escritura simulada fallida');
     values[key] = value;
   }
+
+  @override
+  Future<void> removeWhere(bool Function(String key) test) async => values.removeWhere((key, _) => test(key));
 }

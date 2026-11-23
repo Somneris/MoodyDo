@@ -151,6 +151,12 @@ void main() {
     await shot(tester, '06g-sueno');
     await tester.tap(find.byKey(const ValueKey('pref-back')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('settings-delete')), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('settings-list')), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-delete')));
+    await shot(tester, '06h-eliminar');
+    await tester.tap(find.byKey(const ValueKey('delete-back')));
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));

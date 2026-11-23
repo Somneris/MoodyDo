@@ -126,6 +126,9 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   bool _running = false;
   bool _again = false;
   bool _disposed = false;
+
+  /// En pausa no sube ni descarga (mientras se elimina la cuenta).
+  bool _paused = false;
   int _failures = 0;
   Timer? _retry;
   Completer<void>? _current;
@@ -246,8 +249,23 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
     _set(_state);
   }
 
+  /// Detiene la sincronización y espera a que termine la que está en curso.
+  Future<void> pause() async {
+    _paused = true;
+    _retry?.cancel();
+    await _current?.future;
+  }
+
+  /// Vuelve a sincronizar (si eliminar la cuenta no se completó).
+  void resume() {
+    if (!_paused) return;
+    _paused = false;
+    unawaited(syncNow());
+  }
+
   /// Sube la cola y descarga cambios. Llamadas concurrentes se agrupan.
   Future<void> syncNow() {
+    if (_paused || _disposed) return Future.value();
     if (_running) {
       _again = true;
       return _current!.future;
@@ -355,7 +373,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   }
 
   void _scheduleRetry() {
-    if (_disposed) return;
+    if (_disposed || _paused) return;
     _retry?.cancel();
     final seconds = min(300, 2 * pow(2, min(_failures, 8)).toInt());
     _retry = Timer(Duration(seconds: seconds), () => unawaited(syncNow()));

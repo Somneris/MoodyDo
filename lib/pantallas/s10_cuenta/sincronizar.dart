@@ -1,5 +1,6 @@
 // Qué hace: 10 · Crear cuenta, iniciar sesión, sincronizar y cerrar sesión.
-// Usado por: pantallas/s09_progreso/progreso.dart, pantallas/s10_cuenta/cuenta.dart
+// Usado por: pantallas/s09_progreso/progreso.dart,
+//   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/eliminar_cuenta.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s10_cuenta/bienvenida.dart, state/app_controller.dart,
 //   state/session_controller.dart, sync/sync_service.dart, paquete provider

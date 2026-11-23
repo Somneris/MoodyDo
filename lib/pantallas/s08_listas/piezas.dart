@@ -4,6 +4,7 @@
 //   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
 //   pantallas/s09_progreso/indicadores.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
+//   pantallas/s10_cuenta/eliminar_cuenta.dart,
 //   pantallas/s10_cuenta/notificaciones.dart,
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,

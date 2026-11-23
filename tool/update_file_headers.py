@@ -62,6 +62,7 @@ DOCS = {
     'pantallas/s09_progreso/indicadores.dart': ('9 · Páginas de los indicadores (PI1–PI3).', None),
     'pantallas/s01_reposo/reposo.dart': ('1 · Moody en reposo: saludo (R0), «¿Qué tal dormiste?» y la energía de inicio (R1, R2), el texto grande (R3–R9) con «Ver» y los avisos abajo (AV1–AV7).', None),
     'pantallas/s08_listas/listas.dart': ('8 · Listas (LIS1): por resolver, todas, Notas, importantes, reprogramadas y cada categoría.', None),
+    'pantallas/s10_cuenta/eliminar_cuenta.dart': ('10 · Eliminar la cuenta (C&A10): dice con tus cifras todo lo que se pierde, ofrece cerrar sesión en su lugar y solo borra con la contraseña y «Entiendo».', 'Borra la nube, el dispositivo y el usuario de Firebase; la contraseña va directo a Firebase.'),
     'pantallas/s10_cuenta/configuracion_inicial.dart': ('13 · Configuración inicial (Q1–Q5): Moody pregunta el nombre, las prioridades, el sueño, las franjas y las rutinas.', None),
     'pantallas/s09_progreso/progreso.dart': ('9 · Progreso (PR1–PR7): la calidad arriba, la racha y el cumplimiento, «Lo que encontré» y los logros.', 'Las preferencias se editan desde «Cuenta y ajustes» (sección 10).'),
     'pantallas/s08_listas/notas.dart': ('8 · Notas (LIS3): las cosas sin fecha ni hora (notas, y tareas o eventos sin día), con la sugerencia de planificar una.', None),

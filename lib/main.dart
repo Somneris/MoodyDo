@@ -134,9 +134,13 @@ class MoodyDo extends StatelessWidget {
                 if (demo != null) {
                   return ChangeNotifierProvider<AppController>.value(value: demo, child: navigator);
                 }
-                if (session.phase != SessionPhase.active) return navigator;
+                // Al volver a la bienvenida se conserva el último controlador
+                // (lo leen las páginas que se cierran); cada sesión nueva crea
+                // otro, así los datos nunca se mezclan.
+                final key = session.controllerKey;
+                if (key == null) return navigator;
                 return ChangeNotifierProvider<AppController>(
-                  key: ValueKey('scope-${session.scope.id}'),
+                  key: ValueKey(key),
                   create: (_) => session.buildController()..load(),
                   child: navigator,
                 );

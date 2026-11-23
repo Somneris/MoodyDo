@@ -1,9 +1,9 @@
 // Qué hace: Contrato de la nube y de la identidad, para poder probar la
 //   sincronización sin Firebase.
 // Usado por: demo/demo_seeder.dart, pantallas/s10_cuenta/bienvenida.dart,
-//   state/session_controller.dart, sync/firebase_bootstrap.dart,
-//   sync/firebase_identity_service.dart, sync/firestore_remote_store.dart,
-//   sync/sync_service.dart
+//   pantallas/s10_cuenta/eliminar_cuenta.dart, state/session_controller.dart,
+//   sync/firebase_bootstrap.dart, sync/firebase_identity_service.dart,
+//   sync/firestore_remote_store.dart, sync/sync_service.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 abstract interface class RemoteStore {
   /// Sube la tarea solo si la remota no es más reciente. Devuelve `false` si
@@ -28,6 +28,10 @@ abstract interface class RemoteStore {
 
   /// Ids de las tareas remotas existentes (para la carga de la demo).
   Future<Set<String>> existingTaskIds(String uid);
+
+  /// Borra para siempre todo lo del usuario: sus tareas, sus registros
+  /// diarios y su documento (perfil). Al eliminar la cuenta.
+  Future<void> deleteAllUserData(String uid);
 }
 
 class RemoteTaskChange {
@@ -85,6 +89,13 @@ abstract interface class IdentityService {
   Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
+
+  /// Confirma la contraseña de la sesión actual (Firebase pide un inicio de
+  /// sesión reciente para eliminar la cuenta). Lanza [IdentityException].
+  Future<void> confirmPassword(String password);
+
+  /// Elimina el usuario de Firebase Authentication. Lanza [IdentityException].
+  Future<void> deleteUser();
 }
 
 /// Error de identidad con un mensaje apto para la interfaz.

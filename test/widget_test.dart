@@ -2171,6 +2171,30 @@ void main() {
       expect(find.descendant(of: day, matching: find.textContaining('10:00')), findsNothing, reason: 'sin hora de fin');
     });
 
+    testWidgets('C&A10: deleting warns what is lost and only works after «Entiendo»', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await harness.addScheduled(title: 'Estudiar', hour: 15);
+      await _pumpApp(tester, harness);
+      await _openPreference(tester, 'settings-delete');
+      expect(find.text('Borrar mis datos'), findsWidgets, reason: 'sin cuenta, son los datos del dispositivo');
+      expect(find.text('No se puede deshacer'), findsOneWidget);
+      expect(find.textContaining('1 actividad'), findsOneWidget, reason: 'con tus cifras');
+      expect(find.text('Lo que Moody aprendió de ti'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('delete-lost')), findsOneWidget, reason: 'sin «Entiendo» no borra');
+
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('delete-understood')), 200, scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.byKey(const ValueKey('delete-understood')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomeScreen), findsOneWidget, reason: 'vuelve a la bienvenida');
+      expect(harness.storage.values.keys.where((k) => k.startsWith('guest/')), isEmpty, reason: 'no queda nada');
+    });
+
     testWidgets('AG2: the bar hides in the Agenda and «+» brings it back to write', (tester) async {
       final harness = _Harness();
       await harness.ready();
