@@ -85,7 +85,8 @@ La suite queda en verde (435 pruebas).
 ### Agenda (`s07_agenda/`)
 
 - **Mes (AG1):**
-  - se probó con celdas altas y títulos en varias líneas, pero cabían una o dos actividades por día; volvió la versión de tarjetas pequeñas, con rutinas y hoy en azul;
+  - cada actividad muestra la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe todo, primero se ocultan las rutinas y luego dice «+N»;
+  - el color es el de la categoría (como en el día y las listas) y la forma, el tipo: el evento es un bloque con raya y la tarea lleva su bolita de marcar (✓ hecha, «!» ámbar atrasada). En la semana es igual;
   - en modo claro, la luz de arriba llega solo al título y los controles son blancos, para que se lea todo.
 - **Degradados (VS4):** ahora son continuos. En claro cambiaban de pendiente de golpe a media pantalla y en oscuro el resplandor se recortaba contra su borde.
 - **Semana (AG2):** cada actividad en una línea con la raya de su color. Hoy va en una tarjeta blanca y flotante; los días pasados, tenues; los días vacíos dicen «Libre».

@@ -320,9 +320,12 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .mlabel { font-family: var(--display); font-weight: 600; font-size: 12px; padding: 6px 4px 2px }
 .mweek { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 2px; padding: 3px 0; border-top: 1px solid var(--p-line); min-height: 104px }
 .mday { min-width: 0 } .mday > b { display: block; font-size: 9.5px; text-align: center; margin-bottom: 2px }
-.mday.t > b { background: var(--p-blue); color: #fff; border-radius: 999px; width: 19px; margin: 0 auto 2px }
+.mday.t > b { background: var(--p-green); color: #fff; border-radius: 999px; width: 19px; margin: 0 auto 2px }
 .mday.o > b { color: var(--p-ink3) }
-.mi { font-size: 7.2px; line-height: 1.18; font-weight: 700; padding: 2px 2px 2px 3px; margin-bottom: 2px; border-radius: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all }
+.mi { font-size: 7.2px; line-height: 1.18; font-weight: 700; padding: 2px 2px 2px 3px; margin-bottom: 2px; border-radius: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word }
+.mi.k, .it.k { background: color-mix(in srgb, var(--p-blue) 7%, transparent); box-shadow: none } .mi.k::before, .it.k::before { content: "○ "; color: var(--p-blue) } .mi.k.done::before, .it.k.done::before { content: "✓ " }
+.mi.late, .it.late { background: color-mix(in srgb, var(--p-green) 8%, transparent); box-shadow: none } .mi.late::before, .it.late::before { content: "! "; color: var(--p-amber); font-weight: 900 }
+.mi.oc, .it.oc { background: color-mix(in srgb, #B57BFF 20%, transparent); box-shadow: inset 2px 0 0 #B57BFF }
 .mi.rt { background: var(--p-s2); color: var(--p-ink3) }
 .mock:not(.dark) .seg .s, .mock:not(.dark) .seg .lists { background: #fff; color: #10141C; box-shadow: 0 4px 12px -4px rgba(16,20,28,.25) }
 .mock:not(.dark) .seg .s div { color: #4A5363 } .mock:not(.dark) .seg .s .on { background: #10141C; color: #fff }
@@ -2093,13 +2096,13 @@ flowchart TD
     '<div class="wd past"><div class="d">MIÉ<b>18</b></div><div class="items"><div class="it e done">8:00 Clase de Cálculo</div><div class="it late">Formulario de beca</div></div></div>' +
     '<div class="wd past"><div class="d">JUE<b>19</b></div><div class="items"><div class="it late">Pagar la factura</div></div></div>' +
     '<div class="wd past"><div class="d">VIE<b>20</b></div><div class="items"><div class="free">Libre</div></div></div>' +
-    '<div class="wd today"><div class="d">SÁB<b>21</b></div><div class="items"><div class="it e done">8:00 Clase de Cálculo</div><div class="it k">16:30 Llamar a la abuela</div><div class="it e">18:00 Gimnasio</div></div></div>' +
+    '<div class="wd today"><div class="d">SÁB<b>21</b></div><div class="items"><div class="it e done">8:00 Clase de Cálculo</div><div class="it k">16:30 Llamar a la abuela</div><div class="it oc">18:00 Gimnasio</div></div></div>' +
     '<div class="wd"><div class="d">DOM<b>22</b></div><div class="items"><div class="it k">Estudiar cálculo</div></div></div></div>';
   const mi = (c, t, h) => `<div class="mi ${c}">${h ? `<small>${h}</small>` : ''}${t}</div>`;
   const mweek = (days) => '<div class="mweek">' + days.map(d => `<div class="mday ${d[1] || ''}"><b>${d[0]}</b>${d[2] || ''}</div>`).join('') + '</div>';
   const monthView = '<div class="month"><div class="mhead"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>' +
-    mweek([['16', '', mi('e done', 'Clase de Cálculo', '8:00')], ['17', '', mi('k done', 'Informe')], ['18', '', mi('e done', 'Clase de Cálculo', '8:00') + mi('late', 'Formulario de beca')], ['19', '', mi('late', 'Pagar la factura')], ['20'], ['21', 't', mi('e done', 'Clase de Cálculo', '8:00') + mi('k', 'Llamar a la abuela', '16:30') + mi('e', 'Gimnasio', '18:00')], ['22', '', mi('k', 'Estudiar cálculo')]]) +
-    mweek([['23', '', mi('e', 'Clase de Cálculo', '8:00') + mi('rt', 'Almuerzo') + mi('k', 'Repasar parcial', '19:00')], ['24'], ['25', '', mi('e', 'Reunión de grupo', '10:00')], ['26', '', mi('k', 'Leer capítulo 3')], ['27'], ['28', '', mi('e', 'Gimnasio', '18:00')], ['29']]) +
+    mweek([['16', '', mi('e done', 'Clase de Cálculo', '8:00')], ['17', '', mi('k done', 'Informe')], ['18', '', mi('e done', 'Clase de Cálculo', '8:00') + mi('late', 'Formulario de beca')], ['19', '', mi('late', 'Pagar la factura')], ['20'], ['21', 't', mi('e done', 'Clase de Cálculo', '8:00') + mi('k', 'Llamar a la abuela', '16:30') + mi('oc', 'Gimnasio', '18:00')], ['22', '', mi('k', 'Estudiar cálculo')]]) +
+    mweek([['23', '', mi('e', 'Clase de Cálculo', '8:00') + mi('rt', 'Almuerzo') + mi('k', 'Repasar parcial', '19:00')], ['24'], ['25', '', mi('e', 'Reunión de grupo', '10:00')], ['26', '', mi('k', 'Leer capítulo 3')], ['27'], ['28', '', mi('oc', 'Gimnasio', '18:00')], ['29']]) +
     mweek([['30', '', mi('e', 'Clase de Cálculo', '8:00')], ['1', 'o'], ['2', 'o', mi('k', 'Parcial de física', '7:00')], ['3', 'o'], ['4', 'o'], ['5', 'o'], ['6', 'o']]) + '</div>';
   const dayView = (focus, unmarked) => '<div class="tl">' + ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'].map(h => `<div class="hr"><span>${h}</span></div>`).join('') +
     `<div class="ev routine" style="top:3px;height:32px">Almuerzo<small>Rutina</small></div><div class="ev task ${unmarked ? 'unmarked' : ''}" style="top:75px;height:32px">Repasar parcial<small>14:00–15:00${unmarked ? ' · sin marcar' : ''}</small></div><div class="nowline" style="top:120px"></div>` +
@@ -2108,9 +2111,9 @@ flowchart TD
   const agTop = (title, sub, seg, back) => status + `<div class="zone">${hdr('Agenda')}<div class="ahead">${back ? '<span class="back">‹</span>' : ''}<div><h4>${title}</h4><span>${sub}</span></div>${back ? '<span class="hoy" style="margin-left:auto;padding:5px 12px">Hoy</span>' : ''}</div>${seg ? `<div class="seg"><div class="s"><div class="${seg === 'm' ? 'on' : ''}">Mes</div><div class="${seg === 's' ? 'on' : ''}">Semana</div></div><span class="hoy">Hoy</span><span class="lists">Listas</span></div>` : '<div style="height:8px"></div>'}</div>`;
   const agO = { amb: 'blue', bh: '24%' };
   fill('g-agenda', [
-    phone('AG1', 'Mes (por defecto)', 'Tarjetas pequeñas para ver muchas cosas de cada día, con la hora y el título recortado; también las rutinas, en gris. Hoy en azul. La luz llega solo al título. El botón «Listas» lleva su nombre.',
+    phone('AG1', 'Mes (por defecto)', 'Equilibrio entre ver varias y leerlas: la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe, primero se ocultan las rutinas. El color es el de la categoría; la forma, el tipo: el evento es un bloque con raya y la tarea lleva su bolita de marcar (✓ hecha, «!» atrasada). La luz llega solo al título. El botón «Listas» lleva su nombre.',
       agTop('Noviembre', '2026', 'm') + monthView + nav('a'), agO),
-    phone('AG2', 'Semana', 'Filas por día; hoy resaltado y lo atrasado en ámbar. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
+    phone('AG2', 'Semana', 'Filas por día; hoy resaltado. El mismo color y la misma bolita del mes. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
       agTop('Semana del 16 al 22', 'Noviembre 2026', 's') + weekView + '<div class="plus">+</div>' + spacer + nav('a'), agO),
     phone('AG3', 'Hoy', 'Desde «Hoy»: abre en la hora actual. La flecha vuelve a donde estabas.',
       agTop('Hoy, sábado 21', '1 de 3 hechas', '', true) + dayView(false) + '<div class="plus">+</div>' + nav('a'), agO),

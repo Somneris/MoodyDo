@@ -2536,6 +2536,30 @@ void main() {
     expect(field, greaterThan(560));
   });
 
+  testWidgets('AG1: in the month a task carries its circle and an event does not', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await harness.addScheduled(title: 'Leer', hour: 15);
+    await harness.tasks.addTask(Task(
+      id: null,
+      title: 'Gimnasio con un nombre bastante largo para la celda',
+      type: TaskType.event,
+      scheduledDate: DateTime(2026, 10, 19),
+      scheduledHour: 18,
+      durationMinutes: 60,
+    ));
+    await _pumpApp(tester, harness);
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+    await tester.pumpAndSettle();
+    final all = await harness.tasks.loadTasks();
+    final task = all.firstWhere((t) => !t.isEvent);
+    final event = all.firstWhere((t) => t.isEvent);
+    expect(find.byKey(ValueKey('agenda-mark-${task.id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('agenda-mark-${event.id}')), findsNothing);
+    expect(tester.widget<Text>(find.text(event.title)).maxLines, 2, reason: 'un título largo no ocupa toda la celda');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('month cards show part of the title, not only the time', (tester) async {
     final harness = _Harness();
     await harness.ready();

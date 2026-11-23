@@ -162,6 +162,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             start: task.allDay ? null : task.scheduledStart,
             done: task.isClosed,
             late: controller.isPastDue(task),
+            category: task.category,
           ),
         ),
       for (final routine in controller.routinesOn(day))
@@ -788,7 +789,8 @@ class _WeekView extends StatelessWidget {
   }
 }
 
-/// `.it`: una línea con la hora corta y el título, con la raya de su color.
+/// `.it`: una línea con la hora corta y el título. Color de la categoría; el
+/// evento con raya y la tarea con su bolita, como en el mes.
 class _WeekItem extends StatelessWidget {
   const _WeekItem({required this.item});
 
@@ -797,18 +799,22 @@ class _WeekItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = agendaColor(item);
+    final color = agendaColor(context, item);
+    final event = item.kind == AgendaKind.event;
     return Opacity(
       opacity: item.done ? .5 : 1,
       child: Container(
         key: item.id == null ? null : ValueKey('week-item-${item.id}'),
         padding: context.pad(7, 3, 7, 3),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: item.kind == AgendaKind.task && !item.late ? .12 : .14),
+          color: color.withValues(alpha: event ? (moody.isDark ? .3 : .2) : (moody.isDark ? .12 : .07)),
           borderRadius: BorderRadius.circular(context.px(6)),
-          border: Border(left: BorderSide(color: color, width: 2)),
+          border: Border(left: BorderSide(color: event ? color : Colors.transparent, width: 2)),
         ),
-        child: Text(
+        child: Row(
+          children: [
+            if (!event || item.late) ...[AgendaMark(item: item, size: context.px(11)), SizedBox(width: context.px(4))],
+            Expanded(child: Text(
           '${item.start == null ? '' : '${shortClock(item.start!)} '}${item.title}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -818,6 +824,8 @@ class _WeekItem extends StatelessWidget {
             fontSize: context.px(10),
             decoration: item.done ? TextDecoration.lineThrough : null,
           ),
+        )),
+          ],
         ),
       ),
     );

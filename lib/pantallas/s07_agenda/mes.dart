@@ -2,7 +2,8 @@
 // Usado por: pantallas/s07_agenda/agenda.dart
 // Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/time_format.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
+//   services/time_format.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,13 +13,14 @@ import '../s00_lenguaje_visual/escala.dart';
 import '../../services/time_format.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/componentes.dart';
+import '../s02_escribir/barra.dart' show kFloatingBarClearance;
 
 /// Qué se muestra en una tarjeta del mes.
 enum AgendaKind { event, task, routine }
 
 /// Una actividad resumida para la vista mensual.
 class AgendaItem {
-  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.id});
+  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.category, this.id});
 
   final String title;
   final AgendaKind kind;
@@ -27,14 +29,17 @@ class AgendaItem {
   final DateTime? start;
   final bool done;
 
-  /// Atrasada: en la semana se ve en ámbar.
+  /// Atrasada: lleva un «!» ámbar.
   final bool late;
+
+  /// Da el color de la tarjeta.
+  final String? category;
   final String? id;
 }
 
-/// Mes en semanas continuas que se desplazan en vertical, como un calendario
-/// de bolsillo. Cada día muestra tarjetas pequeñas (título recortado y hora) y
-/// tocarlo abre su línea de tiempo.
+/// El mes (AG1) en semanas continuas que se desplazan en vertical. Cada
+/// actividad: la hora y hasta dos líneas del título. El color es el de su
+/// categoría; la forma, su tipo. Tocar un día abre su línea de tiempo.
 class MonthAgenda extends StatefulWidget {
   const MonthAgenda({super.key, required this.today, required this.itemsFor, required this.onOpenDay, this.focus, this.controls});
 
@@ -58,7 +63,6 @@ class MonthAgenda extends StatefulWidget {
 
 class _MonthAgendaState extends State<MonthAgenda> {
   ScrollController? _scroll;
-  double _extent = 0;
   late DateTime _visibleMonth = _monthOf(widget.focus ?? widget.today);
 
   static DateTime _day(DateTime value) => DateTime(value.year, value.month, value.day);
@@ -75,8 +79,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
     return DateTime(first.year, first.month, first.day + 7 * index);
   }
 
-  int _indexOf(DateTime day) =>
-      (_day(day).difference(_firstMonday).inDays / 7).floor().clamp(0, MonthAgenda.weeksBack + MonthAgenda.weeksAhead);
+  int _indexOf(DateTime day) => (_day(day).difference(_firstMonday).inDays / 7).floor().clamp(0, MonthAgenda.weeksBack + MonthAgenda.weeksAhead);
 
   /// Semana donde empieza el mes de [day].
   int _indexOfMonth(DateTime day) => _indexOf(DateTime(day.year, day.month));
@@ -88,22 +91,63 @@ class _MonthAgendaState extends State<MonthAgenda> {
     return (week - 1).clamp(_indexOfMonth(day), week);
   }
 
-  void _ensureController(double extent) {
-    if (_scroll != null && (_extent - extent).abs() < 0.5) return;
-    final previous = _scroll;
-    final offset = previous == null || !previous.hasClients
-        ? _openingIndex(widget.focus ?? widget.today) * extent
-        : previous.offset / _extent * extent;
-    _extent = extent;
-    _scroll = ScrollController(initialScrollOffset: offset)..addListener(_onScroll);
-    if (previous != null) WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+  /// Dónde empieza cada semana: las semanas crecen con lo que tienen
+  /// (`.mweek`, `min-height: 104px`).
+  List<double> _offsets = const [];
+
+  static const _count = MonthAgenda.weeksBack + MonthAgenda.weeksAhead + 1;
+
+  /// El alto de cada semana: lo que necesita su día más lleno, entre 104 y
+  /// 208 px del artifact.
+  List<double> _extents(BuildContext context, double width) {
+    final cell = (width - 2 * context.px(6)) / 7 - 2 * context.px(1);
+    final scaler = MediaQuery.textScalerOf(context);
+    final min = context.px(104);
+    return [
+      for (var index = 0; index < _count; index++)
+        () {
+          var tallest = 0.0;
+          final start = _weekStart(index);
+          for (var d = 0; d < 7; d++) {
+            final day = DateTime(start.year, start.month, start.day + d);
+            final items = widget.itemsFor(day);
+            if (items.isEmpty) continue;
+            tallest = math.max(tallest, _DayCell.needed(context, day, items, cell, scaler));
+          }
+          return (tallest + 2 * context.px(3) + 1).clamp(min, 2 * min);
+        }(),
+    ];
+  }
+
+  int _indexAt(double offset) {
+    var low = 0;
+    var high = _offsets.length - 2;
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      if (_offsets[mid] <= offset) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return low;
+  }
+
+  void _ensureController(List<double> extents) {
+    final offsets = <double>[0];
+    for (final e in extents) {
+      offsets.add(offsets.last + e);
+    }
+    _offsets = offsets;
+    if (_scroll != null) return;
+    _scroll = ScrollController(initialScrollOffset: _offsets[_openingIndex(widget.focus ?? widget.today)])..addListener(_onScroll);
   }
 
   void _onScroll() {
     final controller = _scroll;
-    if (controller == null || _extent == 0) return;
+    if (controller == null || _offsets.isEmpty) return;
     // El mes del jueves de la primera semana visible (casi toda la semana).
-    final index = (controller.offset / _extent + 0.35).floor();
+    final index = _indexAt(controller.offset + context.px(104) * .35);
     final thursday = _weekStart(index).add(const Duration(days: 3));
     final month = _monthOf(thursday);
     if (month != _visibleMonth) setState(() => _visibleMonth = month);
@@ -111,12 +155,8 @@ class _MonthAgendaState extends State<MonthAgenda> {
 
   void _goToday() {
     final controller = _scroll;
-    if (controller == null || !controller.hasClients) return;
-    controller.animateTo(
-      _openingIndex(widget.today) * _extent,
-      duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
-      curve: Curves.easeOutCubic,
-    );
+    if (controller == null || !controller.hasClients || _offsets.isEmpty) return;
+    controller.animateTo(_offsets[_openingIndex(widget.today)], duration: AppMotion.duration(context, const Duration(milliseconds: 420)), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -144,7 +184,10 @@ class _MonthAgendaState extends State<MonthAgenda> {
                     key: ValueKey('month-title-${_visibleMonth.year}-${_visibleMonth.month}'),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${name[0].toUpperCase()}${name.substring(1)}', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800)),
+                      Text(
+                        '${name[0].toUpperCase()}${name.substring(1)}',
+                        style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800),
+                      ),
                       Text('${_visibleMonth.year}', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82))),
                     ],
                   ),
@@ -161,7 +204,7 @@ class _MonthAgendaState extends State<MonthAgenda> {
         ),
         ?widget.controls,
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: EdgeInsets.symmetric(horizontal: context.px(6)),
           child: Row(
             children: [
               for (final letter in const ['L', 'M', 'M', 'J', 'V', 'S', 'D'])
@@ -169,32 +212,25 @@ class _MonthAgendaState extends State<MonthAgenda> {
                   child: Text(
                     letter,
                     textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: moody.isDark ? moody.textMuted : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(7.9)),
+                    style: AppText.caption.copyWith(color: moody.isDark ? moody.textMuted : moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(8.5)),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: context.px(3)),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Unas dos semanas a la vista.
-              final extent = (constraints.maxHeight * 0.46).clamp(150.0, 300.0);
-              _ensureController(extent);
+              final extents = _extents(context, constraints.maxWidth);
+              _ensureController(extents);
               return ListView.builder(
                 key: const ValueKey('month-agenda'),
                 controller: _scroll,
-                itemExtent: extent,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
-                itemCount: MonthAgenda.weeksBack + MonthAgenda.weeksAhead + 1,
-                itemBuilder: (context, index) => _WeekRow(
-                  start: _weekStart(index),
-                  today: _day(widget.today),
-                  height: extent,
-                  itemsFor: widget.itemsFor,
-                  onOpenDay: widget.onOpenDay,
-                ),
+                itemExtentBuilder: (index, _) => index < extents.length ? extents[index] : null,
+                padding: EdgeInsets.fromLTRB(context.px(6), 0, context.px(6), kFloatingBarClearance),
+                itemCount: _count,
+                itemBuilder: (context, index) => _WeekRow(start: _weekStart(index), today: _day(widget.today), itemsFor: widget.itemsFor, onOpenDay: widget.onOpenDay),
               );
             },
           ),
@@ -205,11 +241,10 @@ class _MonthAgendaState extends State<MonthAgenda> {
 }
 
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.start, required this.today, required this.height, required this.itemsFor, required this.onOpenDay});
+  const _WeekRow({required this.start, required this.today, required this.itemsFor, required this.onOpenDay});
 
   final DateTime start;
   final DateTime today;
-  final double height;
   final List<AgendaItem> Function(DateTime day) itemsFor;
   final ValueChanged<DateTime> onOpenDay;
 
@@ -217,21 +252,19 @@ class _WeekRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Container(
+      // `.mweek`: solo una línea arriba; los días no se separan.
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: moody.stroke)),
       ),
+      padding: EdgeInsets.symmetric(vertical: context.px(3)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < 7; i++)
             Expanded(
-              // Sin líneas verticales: solo las semanas se separan.
-              child: _DayCell(
-                day: DateTime(start.year, start.month, start.day + i),
-                today: today,
-                height: height,
-                items: itemsFor(DateTime(start.year, start.month, start.day + i)),
-                onTap: onOpenDay,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.px(1)),
+                child: _DayCell(day: DateTime(start.year, start.month, start.day + i), today: today, items: itemsFor(DateTime(start.year, start.month, start.day + i)), onTap: onOpenDay),
               ),
             ),
         ],
@@ -240,20 +273,28 @@ class _WeekRow extends StatelessWidget {
   }
 }
 
+/// Un día (`.mday`): el número (en verde si es hoy) y sus actividades, cada
+/// una con la hora pequeña arriba y el título en varias líneas.
 class _DayCell extends StatelessWidget {
-  const _DayCell({required this.day, required this.today, required this.height, required this.items, required this.onTap});
+  const _DayCell({required this.day, required this.today, required this.items, required this.onTap});
 
   final DateTime day;
   final DateTime today;
-  final double height;
   final List<AgendaItem> items;
   final ValueChanged<DateTime> onTap;
 
-  static const _cardGap = 2.0;
+  /// Líneas del título como máximo: se lee buena parte y caben varias.
+  static const maxLines = 2;
 
-  /// Con hora: dos líneas (hora pequeña y título). Sin hora: solo el título.
-  static double _cardHeight(AgendaItem item) =>
-      item.start == null || item.kind == AgendaKind.routine ? 16.0 : (item.kind == AgendaKind.task ? 25.0 : 27.0);
+  /// El alto que necesita el día para mostrar todo.
+  static double needed(BuildContext context, DateTime day, List<AgendaItem> items, double width, TextScaler scaler) {
+    final gap = context.px(2);
+    var height = context.px(15) + gap + (day.day == 1 ? context.px(8) : 0);
+    for (final item in items) {
+      height += _Card.heightFor(context, item, width, scaler) + gap;
+    }
+    return height;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -261,143 +302,236 @@ class _DayCell extends StatelessWidget {
     final isToday = day == today;
     final past = day.isBefore(today);
     final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-    // Cuántas tarjetas caben; si no caben todas, la última dice cuántas faltan.
-    final room = height - 34;
-    var used = 0.0;
-    var fit = 0;
-    for (final item in items) {
-      final next = used + _cardHeight(item) + _cardGap;
-      if (next > room) break;
-      used = next;
-      fit++;
-    }
-    final overflow = items.length - fit;
-    final shown = overflow > 0 ? items.take(math.max(0, fit - 1)).toList() : items;
-    final hidden = items.length - shown.length;
+    final scaler = MediaQuery.textScalerOf(context);
     return Semantics(
       button: true,
       label: '${day.day} de ${TaskLabels.months[day.month - 1]}, ${items.length} actividades',
       child: InkWell(
         key: ValueKey('month-day-$key'),
+        borderRadius: BorderRadius.circular(6),
         onTap: () => onTap(day),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(1.5, 4, 1.5, 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: isToday ? const BoxDecoration(shape: BoxShape.circle, color: AppColors.electricBlue) : null,
-                  child: Text(
-                    day.day == 1 ? '1' : '${day.day}',
-                    style: AppText.body.copyWith(
-                      fontSize: context.px(8.5),
-                      fontWeight: isToday || day.day == 1 ? FontWeight.w800 : FontWeight.w600,
-                      color: isToday ? Colors.white : (past ? moody.textMuted : moody.textPrimary),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final gap = context.px(2);
+            final number = context.px(15);
+            final monthLabel = day.day == 1 ? context.px(8) : 0.0;
+            final more = context.px(11);
+            final room = constraints.maxHeight - number - gap - monthLabel;
+            // Si no cabe todo, primero se ocultan las rutinas y la última línea
+            // dice cuántas actividades faltan.
+            double heightOf(AgendaItem item) => _Card.heightFor(context, item, width, scaler) + gap;
+            var items = this.items;
+            double total() => items.fold(0.0, (sum, item) => sum + heightOf(item));
+            if (total() > room) {
+              items = [
+                for (final item in items)
+                  if (item.kind != AgendaKind.routine) item,
+              ];
+            }
+            final heights = [for (final item in items) heightOf(item)];
+            var fit = 0;
+            var used = 0.0;
+            for (final h in heights) {
+              if (used + h > room) break;
+              used += h;
+              fit++;
+            }
+            while (fit < items.length && fit > 0 && used + more > room) {
+              fit--;
+              used -= heights[fit];
+            }
+            final hidden = items.length - fit;
+            return ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: double.infinity,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        height: number,
+                        width: context.px(19),
+                        alignment: Alignment.center,
+                        decoration: isToday ? BoxDecoration(borderRadius: BorderRadius.circular(99), color: AppColors.leafDeep) : null,
+                        child: Text(
+                          '${day.day}',
+                          maxLines: 1,
+                          style: AppText.body.copyWith(fontSize: context.px(9.5), height: 1, fontWeight: FontWeight.w800, color: isToday ? Colors.white : (past ? moody.textMuted : moody.textPrimary)),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (day.day == 1)
+                      SizedBox(
+                        height: monthLabel,
+                        child: Text(
+                          TaskLabels.months[day.month - 1].substring(0, 3),
+                          textAlign: TextAlign.center,
+                          style: AppText.caption.copyWith(color: AppColors.electricBlue, fontSize: context.px(6.6), fontWeight: FontWeight.w800, height: 1.1),
+                        ),
+                      ),
+                    SizedBox(height: gap),
+                    for (final item in items.take(fit))
+                      Padding(
+                        padding: EdgeInsets.only(bottom: gap),
+                        child: _Card(item: item),
+                      ),
+                    if (hidden > 0)
+                      Text(
+                        '+$hidden',
+                        key: ValueKey('month-more-$key'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.2), fontWeight: FontWeight.w800, height: 1.2),
+                      ),
+                  ],
                 ),
               ),
-              if (day.day == 1)
-                Text(
-                  TaskLabels.months[day.month - 1].substring(0, 3),
-                  textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: AppColors.electricBlue, fontSize: context.px(6.2), fontWeight: FontWeight.w800, height: 1),
-                )
-              else
-                const SizedBox(height: 4),
-              const SizedBox(height: 2),
-              for (final item in shown) _Card(item: item),
-              if (hidden > 0)
-                Text(
-                  '+$hidden',
-                  key: ValueKey('month-more-$key'),
-                  textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(6.6), fontWeight: FontWeight.w800),
-                ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
+/// Una actividad del mes (`.mi`), con el color de su categoría. El evento es
+/// un bloque con raya; la tarea lleva su bolita de marcar (con ✓ si está
+/// hecha) y casi no tiene fondo; la rutina va en gris, en una línea.
 class _Card extends StatelessWidget {
   const _Card({required this.item});
 
   final AgendaItem item;
 
+  int get _lines => item.kind == AgendaKind.routine ? 1 : _DayCell.maxLines;
+  bool get _hasTop => item.start != null && item.kind != AgendaKind.routine;
+
+  static TextStyle _title(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(AppText.caption).copyWith(fontSize: context.px(6.2), fontWeight: FontWeight.w700, height: 1.16, letterSpacing: -.1);
+
+  static TextStyle _hour(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(AppText.caption).copyWith(fontSize: context.px(6), fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -.1);
+
+  static double _markSize(BuildContext context) => context.px(6.6);
+
+  static EdgeInsets _padding(BuildContext context) => EdgeInsets.fromLTRB(context.px(2) + 1, context.px(1.5), context.px(1), context.px(1.5));
+
+  /// Medir texto cuesta; el mismo título en el mismo ancho mide siempre igual.
+  static final Map<(String, AgendaKind, bool, bool, double, double, double), double> _measured = {};
+
+  /// Alto real de la tarjeta en ese ancho, para saber cuántas caben.
+  static double heightFor(BuildContext context, AgendaItem item, double width, TextScaler scaler) {
+    final title = _title(context);
+    final key = (item.title, item.kind, item.start != null, item.late, width, title.fontSize!, scaler.scale(100));
+    if (_measured.length > 4000) _measured.clear();
+    return _measured.putIfAbsent(key, () {
+      final card = _Card(item: item);
+      final padding = _padding(context);
+      // Raya de 2 px y, sin hora, la bolita al comienzo del título.
+      var inner = width - padding.horizontal - 2;
+      if (!card._hasTop && (item.kind == AgendaKind.task || item.late)) inner -= _markSize(context) + 2;
+      final painter = TextPainter(
+        text: TextSpan(text: item.title, style: title),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: card._lines,
+        ellipsis: '…',
+      )..layout(maxWidth: math.max(8.0, inner));
+      var height = painter.height + padding.vertical;
+      painter.dispose();
+      if (card._hasTop) height += math.max(scaler.scale(_hour(context).fontSize! * 1.1), _markSize(context)) + 1;
+      return height;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final (Color background, Color text) = switch (item.kind) {
-      AgendaKind.event => (AppColors.electricBlue.withValues(alpha: 0.16), AppColors.electricBlue),
-      AgendaKind.task => (AppColors.leaf.withValues(alpha: 0.18), AppColors.leafDeep),
-      AgendaKind.routine => (moody.surfaceSunken, moody.textMuted),
-    };
-    final start = item.start;
-    final twoLines = start != null && item.kind != AgendaKind.routine;
-    final titleStyle = AppText.caption.copyWith(
-      color: text,
-      fontSize: context.px(6.2),
-      fontWeight: FontWeight.w700,
-      height: 1.1,
-      decoration: item.done ? TextDecoration.lineThrough : null,
+    final color = agendaColor(context, item);
+    final routine = item.kind == AgendaKind.routine;
+    final event = item.kind == AgendaKind.event;
+    final done = item.done ? TextDecoration.lineThrough : null;
+    final mark = event && !item.late || routine ? null : AgendaMark(item: item, size: _markSize(context));
+    final title = Text(
+      item.title,
+      maxLines: _lines,
+      overflow: TextOverflow.ellipsis,
+      style: _title(context).copyWith(color: routine ? moody.textMuted : moody.textPrimary, decoration: done),
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: _DayCell._cardGap),
-      child: Opacity(
-        opacity: item.done ? 0.5 : 1,
-        child: Container(
-          key: item.id == null ? null : ValueKey('agenda-item-${item.id}'),
-          height: _DayCell._cardHeight(item),
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(4),
-            border: item.kind == AgendaKind.event ? const Border(left: BorderSide(color: AppColors.electricBlue, width: 2)) : null,
-          ),
-          // Con texto grande se recorta en vez de desbordarse.
-          child: ClipRect(
-            child: OverflowBox(
-              maxHeight: double.infinity,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+    return Opacity(
+      opacity: item.done ? 0.5 : 1,
+      child: Container(
+        key: item.id == null ? null : ValueKey('agenda-item-${item.id}'),
+        padding: _padding(context),
+        decoration: BoxDecoration(
+          color: routine ? moody.surfaceSunken : color.withValues(alpha: event ? (moody.isDark ? .3 : .2) : (moody.isDark ? .12 : .07)),
+          borderRadius: BorderRadius.circular(context.px(3)),
+          border: Border(left: BorderSide(color: event ? color : Colors.transparent, width: 2)),
+        ),
+        child: _hasTop
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (twoLines)
-                    Text(
-                      shortClock(start),
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      softWrap: false,
-                      style: AppText.caption.copyWith(
-                        color: text.withValues(alpha: 0.75),
-                        fontSize: context.px(5.3),
-                        fontWeight: FontWeight.w600,
-                        height: 1.05,
+                  Row(
+                    children: [
+                      if (mark != null) ...[mark, const SizedBox(width: 2)],
+                      Expanded(
+                        child: Text(
+                          shortClock(item.start!),
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          softWrap: false,
+                          style: _hour(context).copyWith(color: moody.textSecondary, decoration: done),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  title,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (mark != null) ...[
+                    Padding(
+                      padding: EdgeInsets.only(top: context.px(.8)),
+                      child: mark,
                     ),
-                  Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: titleStyle),
+                    const SizedBox(width: 2),
+                  ],
+                  Expanded(child: title),
                 ],
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-/// El color de una actividad en la semana: azul los eventos, verde las tareas
-/// y ámbar lo atrasado.
-Color agendaColor(AgendaItem item) => item.late ? AppColors.amber : (item.kind == AgendaKind.event ? AppColors.electricBlue : AppColors.leafDeep);
+/// La marca de una actividad: la bolita de marcar de las tareas (con ✓ si
+/// está hecha, con «!» ámbar si está atrasada) o un «!» suelto si es un evento
+/// sin marcar.
+class AgendaMark extends StatelessWidget {
+  const AgendaMark({super.key, required this.item, required this.size});
+
+  final AgendaItem item;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    item.late ? (item.kind == AgendaKind.event ? Icons.priority_high_rounded : Icons.error_outline_rounded) : (item.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
+    key: item.id == null ? null : ValueKey('agenda-mark-${item.id}'),
+    size: size,
+    color: item.late ? AppColors.amber : agendaColor(context, item),
+    semanticLabel: item.late ? 'Atrasada' : (item.done ? 'Tarea hecha' : 'Tarea'),
+  );
+}
+
+/// El color de una actividad: el de su categoría, como en el día y las listas.
+Color agendaColor(BuildContext context, AgendaItem item) => item.kind == AgendaKind.routine || item.category == null ? context.moody.textMuted : TaskLabels.categoryColor(item.category);
 
 /// «9:00» o «9:30 p. m.» abreviado a «9:30p» para que quepa.
 String shortClock(DateTime value) => TimeFormat.clock(value).replaceAll(' a. m.', 'a').replaceAll(' p. m.', 'p');
