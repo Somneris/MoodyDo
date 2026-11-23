@@ -3,19 +3,23 @@
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
 //   pantallas/s10_cuenta/cuenta.dart
 // Depende de: algorithm/algorithm_topics.dart, algorithm/insights.dart,
-//   algorithm/profile_indicators.dart, models/task.dart, models/user_profile.dart,
-//   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
+//   algorithm/profile_indicators.dart, algorithm/progress_modules.dart,
+//   models/task.dart, models/user_profile.dart, pantallas/flujos.dart,
+//   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/insignia.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
-//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/partes.dart,
-//   pantallas/s09_progreso/racha.dart, pantallas/s10_cuenta/cuenta.dart,
-//   pantallas/s10_cuenta/sincronizar.dart, services/time_format.dart,
-//   state/app_controller.dart, state/session_controller.dart,
-//   sync/sync_service.dart, paquete provider
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,
+//   pantallas/s09_progreso/partes.dart, pantallas/s09_progreso/racha.dart,
+//   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/sincronizar.dart,
+//   services/time_format.dart, state/app_controller.dart,
+//   state/session_controller.dart, sync/sync_service.dart, paquete provider
 // Notas: Las preferencias se editan desde «Cuenta y ajustes» (sección 10).
 import 'package:flutter/material.dart';
+
+import '../../algorithm/progress_modules.dart';
+import 'modulos.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
@@ -74,7 +78,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if ((indicators.weekly.rate ?? 0) >= .7)
         (Icons.task_alt_rounded, 'Esta semana completaste ${indicators.weekly.completed.length} de ${indicators.weekly.total}'),
     ];
-    final improve = insights.where((i) => !i.good).toList();
+    // PM1–PM9: los módulos de «Lo que encontré», con datos reales.
+    final (ready, resolved, usedDays) = ProgressModules.readiness(controller.tasks, controller.now);
+    final modules = const ProgressModules().compute(
+      tasks: controller.tasks,
+      profile: controller.profile,
+      now: controller.now,
+      days: _month ? 30 : 7,
+      sleepPlans: controller.sleepPlansRecent,
+      marks: controller.markStats(_month ? 30 : 14),
+      markReminderOn: controller.markReminderOn,
+    );
+    final found = [
+      ...modules.where((m) => !m.good && m.code != 'PM9'),
+      ...modules.where((m) => m.good && m.code != 'PM9'),
+    ];
+    final record = modules.where((m) => m.code == 'PM9').firstOrNull;
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -87,15 +106,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               PeriodChips(month: _month, onChanged: (month) => setState(() => _month = month)),
               _Indicators(indicators: indicators, month: _month),
               const SizedBox(height: 18),
-              if (improve.isNotEmpty) FindingsCarousel(key: const ValueKey('moody-says'), findings: improve),
-              if (improve.isEmpty && logros.isEmpty)
-                Text(
-                  'Cuando tenga registros suficientes, te diré algo cierto sobre ti.',
-                  key: const ValueKey('moody-says-text'),
-                  textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: context.moody.textSecondary),
-                ),
-              if (logros.isNotEmpty) ...[const SizedBox(height: 14), AchievementsCard(items: logros.take(4).toList(), allGood: improve.isEmpty)],
+              if (!ready)
+                ModulesNeedData(resolved: resolved, days: usedDays)
+              else if (found.isNotEmpty)
+                ModulesCarousel(key: const ValueKey('moody-says'), modules: found),
+              if (logros.isNotEmpty) ...[const SizedBox(height: 14), AchievementsCard(items: logros.take(4).toList(), allGood: found.every((m) => m.good))],
+              if (record != null && ready) ...[const SizedBox(height: 14), ModuleCard(key: const ValueKey('module-record'), module: record)],
               const _SectionTitle('Tu rendimiento'),
               _Recommendations(indicators: indicators),
               _Details(indicators: indicators),
@@ -1267,9 +1283,9 @@ class _RecommendationsState extends State<_Recommendations> {
     final controller = context.watch<AppController>();
     final moody = context.moody;
     final all = const InsightEngine().forProfile(controller.profile, indicators: widget.indicators);
-    // La primera ya la dice «Moody dice».
-    final insights = all.skip(1).toList();
-    if (all.isNotEmpty && insights.isEmpty) return const SizedBox.shrink();
+    // «Lo que encontré» muestra los módulos; aquí van todas las conclusiones
+    // por categoría, cada una con sus datos.
+    final insights = all;
     final shown = _all ? insights : insights.take(3).toList();
     return _Card(
       title: 'Recomendaciones',

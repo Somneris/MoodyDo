@@ -1,6 +1,6 @@
 // Qué hace: 8 · Una categoría (LIS2, LIS2b): la luz de su color, filtros y grupos
 //   Atrasadas, Próximas y Notas.
-// Usado por: pantallas/s08_listas/listas.dart
+// Usado por: pantallas/s08_listas/listas.dart, pantallas/s09_progreso/modulos.dart
 // Depende de: models/task.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,

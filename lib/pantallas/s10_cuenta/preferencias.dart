@@ -1,6 +1,7 @@
 // Qué hace: 10 · Las preferencias que usa Moody: categorías y prioridades (C&A2),
 //   sueño (C&A3), franjas productivas y rutinas (C&A4).
-// Usado por: pantallas/s01_reposo/reposo.dart, pantallas/s10_cuenta/cuenta.dart
+// Usado por: pantallas/s01_reposo/reposo.dart, pantallas/s09_progreso/modulos.dart,
+//   pantallas/s10_cuenta/cuenta.dart
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
@@ -275,3 +276,10 @@ Future<void> openSleepEditor(BuildContext context) => Navigator.of(context).push
 
 /// Abre las franjas productivas (desde Progreso, PR4).
 Future<void> openPeriodsEditor(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _PeriodsEditor()));
+
+/// Abre Categorías y prioridades (C&A2), por ejemplo desde RE2.
+Future<void> openCategoriesEditor(BuildContext context) {
+  final profile = context.read<AppController>().profile;
+  final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
+  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories)));
+}

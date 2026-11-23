@@ -7,9 +7,9 @@
 //   algorithm/pillar_scorer.dart, algorithm/placement_advisor.dart,
 //   algorithm/plan_advisor.dart, algorithm/plan_explainer.dart,
 //   algorithm/profile_indicators.dart, algorithm/profile_learning.dart,
-//   algorithm/schedule_recommendation_engine.dart, algorithm/slot_scorer.dart,
-//   algorithm/streak_calculator.dart, demo/month_scenario.dart,
-//   demo/week_scenario.dart, pantallas/flujos.dart,
+//   algorithm/progress_modules.dart, algorithm/schedule_recommendation_engine.dart,
+//   algorithm/slot_scorer.dart, algorithm/streak_calculator.dart,
+//   demo/month_scenario.dart, demo/week_scenario.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/destinos.dart,
 //   pantallas/s00_lenguaje_visual/sesion.dart, pantallas/s01_reposo/reposo.dart,
@@ -24,10 +24,11 @@
 //   pantallas/s08_listas/categoria_lista.dart,
 //   pantallas/s08_listas/hoja_lista.dart, pantallas/s08_listas/lista_rapida.dart,
 //   pantallas/s08_listas/notas.dart, pantallas/s08_listas/piezas.dart,
-//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/progreso.dart,
-//   services/input_interpreter_service.dart, services/notification_service.dart,
-//   services/retention_service.dart, services/task_repository.dart,
-//   state/app_controller.dart, sync/sync_service.dart
+//   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,
+//   pantallas/s09_progreso/progreso.dart, services/input_interpreter_service.dart,
+//   services/notification_service.dart, services/retention_service.dart,
+//   services/task_repository.dart, state/app_controller.dart,
+//   sync/sync_service.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Formato compatible: los campos nuevos son opcionales y los datos antiguos
 //   se siguen leyendo.

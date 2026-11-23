@@ -6,7 +6,7 @@
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
 //   pantallas/s06_marcar/preguntas.dart, pantallas/s08_listas/listas.dart,
 //   pantallas/s08_listas/notas.dart, pantallas/s08_listas/piezas.dart,
-//   pantallas/s10_cuenta/bienvenida.dart,
+//   pantallas/s09_progreso/modulos.dart, pantallas/s10_cuenta/bienvenida.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/tutorial.dart

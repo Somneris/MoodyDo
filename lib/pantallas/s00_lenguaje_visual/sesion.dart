@@ -2,7 +2,7 @@
 //   («¿Salir? Sí»), la pregunta grande, las opciones y la actividad al fondo.
 // Usado por: pantallas/flujos.dart, pantallas/s03_planificar/conversacion.dart,
 //   pantallas/s03_planificar/por_que.dart, pantallas/s06_marcar/energia.dart,
-//   pantallas/s06_marcar/preguntas.dart
+//   pantallas/s06_marcar/preguntas.dart, pantallas/s09_progreso/modulos.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/esfera.dart,

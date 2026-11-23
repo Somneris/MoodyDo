@@ -1,7 +1,7 @@
 // Qué hace: 9 · Piezas de Progreso: periodo, indicador principal y laterales,
 //   partículas, hallazgos y logros.
 // Usado por: pantallas/s09_progreso/progreso.dart
-// Depende de: algorithm/insights.dart, pantallas/s00_lenguaje_visual/escala.dart,
+// Depende de: pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/haptics.dart
 import 'dart:math' as math;
@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 
-import '../../algorithm/insights.dart';
 import '../s00_lenguaje_visual/movimiento.dart';
 import '../../services/haptics.dart';
 import '../s00_lenguaje_visual/tema.dart';
@@ -280,90 +279,6 @@ class _SparkPainter extends CustomPainter {
   bool shouldRepaint(_SparkPainter old) => old.color != color;
 }
 
-/// Lo que conviene mejorar: un carrusel de tarjetas cortas con su dato.
-class FindingsCarousel extends StatefulWidget {
-  const FindingsCarousel({super.key, required this.findings});
-
-  final List<Insight> findings;
-
-  @override
-  State<FindingsCarousel> createState() => _FindingsCarouselState();
-}
-
-class _FindingsCarouselState extends State<FindingsCarousel> {
-  int _page = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final items = widget.findings;
-    if (items.isEmpty) return const SizedBox.shrink();
-    final page = _page % items.length;
-    final current = items[page];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('Lo que encontré', style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: context.px(10.5)))),
-            Text('${page + 1} de ${items.length}', style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w700)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onHorizontalDragEnd: items.length < 2
-              ? null
-              : (details) {
-                  final v = details.primaryVelocity ?? 0;
-                  if (v.abs() < 120) return;
-                  Haptics.selection();
-                  setState(() => _page = (page + (v < 0 ? 1 : -1)) % items.length);
-                },
-          child: AnimatedSwitcher(
-            duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-            child: Container(
-              key: ValueKey('finding-$page'),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(
-                color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFF2F4F8),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.amber.withValues(alpha: .45)),
-                boxShadow: [BoxShadow(color: const Color(0xFFEE8516).withValues(alpha: .35), blurRadius: 26, spreadRadius: -10, offset: const Offset(0, 10))],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('MEJORAR', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w900, letterSpacing: 1.1, fontSize: context.px(6.6))),
-                  const SizedBox(height: 4),
-                  Text(current.text, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(10.2), height: 1.25)),
-                  const SizedBox(height: 4),
-                  Text(current.evidence, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(8.2))),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (items.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  AnimatedContainer(
-                    duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                    width: i == page ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: AppColors.amber.withValues(alpha: i == page ? 1 : .45)),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 /// Los logros: una tarjeta que felicita y nombra cada logro con su dato.
 class AchievementsCard extends StatelessWidget {

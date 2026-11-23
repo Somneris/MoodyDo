@@ -14,6 +14,8 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'algorithm/progress_modules.dart': ('Los módulos de Progreso (PM1–PM9) con datos reales: horarios tuyos frente a los de Moody, franjas, prioridades, lo que se mueve, varias a la vez, sueño, marcar a tiempo, duraciones y registro.', 'Dart puro. Calla sin muestra suficiente (PR3: 7 días y 10 actividades).'),
+    'pantallas/s09_progreso/modulos.dart': ('9 · «Lo que encontré»: las tarjetas de los módulos (PM), su carrusel, las páginas «Ver qué hacer» (RE1–RE6) y cuánto falta sin datos (PR3).', None),
     'pantallas/s10_cuenta/como_funciona_moody.dart': ('10b · ¿Cómo funciona Moody? (C&A8): una sección por cada parte de la app, y su página (C&A8b) con lo que hace Moody y con qué regla.', '«¿Cómo decido?» abre aquí la sección de su paso. El recorrido animado sigue en como_funciona.dart.'),
     'pantallas/s10_cuenta/notificaciones.dart': ('10 · Notificaciones (C&A5): recordatorio para marcar («Temporal»), avisos antes, avisos importantes e ideas de Moody.', None),
     'pantallas/s08_listas/piezas.dart': ('8 · Piezas de Listas: la página con su luz y título (lTop), los títulos de grupo, la fila (.lr) y la lista vacía (LIS4).', None),

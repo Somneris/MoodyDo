@@ -1812,7 +1812,9 @@ void main() {
       await openProfile(tester);
       expect(indicatorValue(tester, 'indicator-quality'), contains('Aún te conozco'));
       expect(indicatorValue(tester, 'indicator-week'), contains('—'));
-      expect(find.textContaining('Cuando tenga registros suficientes'), findsOneWidget, reason: '«Moody dice» no inventa');
+      // PR3: sin datos, dice cuánto falta en lugar de inventar.
+      expect(find.byKey(const ValueKey('modules-need-data')), findsOneWidget, reason: '«Lo que encontré» no inventa');
+      expect(find.byKey(const ValueKey('need-resolved')), findsOneWidget);
       expect(find.textContaining('Al completar actividades verás'), findsNothing, reason: 'las gráficas empiezan plegadas');
       await _scrollProfileTo(tester, find.textContaining('Aparecerán cuando haya registros'));
       await _openProfileDetails(tester);
