@@ -22,7 +22,7 @@
 //   algorithm/energy_curve.dart, algorithm/energy_estimator.dart,
 //   algorithm/pillar_rules.dart, algorithm/placement_advisor.dart,
 //   algorithm/plan_advisor.dart, algorithm/profile_learning.dart,
-//   algorithm/schedule_recommendation_engine.dart,
+//   algorithm/progress_modules.dart, algorithm/schedule_recommendation_engine.dart,
 //   algorithm/streak_calculator.dart, models/category.dart, models/daily_log.dart,
 //   models/energy_state.dart, models/task.dart, models/user_profile.dart,
 //   pantallas/s07_agenda/dia.dart, services/app_settings_repository.dart,
@@ -43,6 +43,7 @@ import '../algorithm/energy_calculator.dart';
 import '../algorithm/energy_curve.dart';
 import '../algorithm/energy_estimator.dart';
 import '../algorithm/pillar_rules.dart';
+import '../algorithm/progress_modules.dart';
 import '../algorithm/placement_advisor.dart';
 import '../algorithm/plan_advisor.dart';
 import '../algorithm/profile_learning.dart';
@@ -208,7 +209,14 @@ class AppController extends ChangeNotifier {
     scheduleMicrotask(() {
       _reconcilePending = false;
       _updateMarkReminder();
-      service.configure(leads: _settings.leads, markReminder: _settings.markReminderOn, important: _settings.importantNotices);
+      service.configure(
+        leads: _settings.leads,
+        markReminder: _settings.markReminderOn,
+        important: _settings.importantNotices,
+        wakeMinute: _profile.sleepWindow?.wakeMinute,
+        weeklyIdea: _settings.moodyIdeas ? weeklyIdea : null,
+        clearIdea: !_settings.moodyIdeas || weeklyIdea == null,
+      );
       service.reconcile(_tasks);
     });
   }
@@ -269,6 +277,23 @@ class AppController extends ChangeNotifier {
   }
 
   bool get markReminderOn => _settings.markReminderOn;
+
+  /// Lo primero que conviene mejorar según «Lo que encontré», para la idea de
+  /// la semana; `null` si todo va bien o aún no hay datos.
+  String? get weeklyIdea {
+    final (ready, _, _) = ProgressModules.readiness(_tasks, now);
+    if (!ready) return null;
+    for (final module in ideas) {
+      return module.tip ?? module.big ?? module.title;
+    }
+    return null;
+  }
+
+  /// Las ideas de Moody: los módulos que conviene mejorar (N1).
+  List<ProgressModule> get ideas => [
+    for (final m in const ProgressModules().compute(tasks: _tasks, profile: _profile, now: now, sleepPlans: sleepPlansRecent, marks: markStats(14), markReminderOn: markReminderOn))
+      if (!m.good && m.code != 'PM9') m,
+  ];
   bool get importantNotices => _settings.importantNotices;
   bool get moodyIdeas => _settings.moodyIdeas;
 

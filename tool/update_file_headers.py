@@ -117,7 +117,7 @@ DOCS = {
     'pantallas/s00_lenguaje_visual/insignia.dart': ('0 · La insignia «Moody» que abre la explicación de un tema.', None),
     'pantallas/s07_agenda/mes.dart': ('7 · La cuadrícula del mes (AG1).', None),
     'pantallas/s00_lenguaje_visual/hoja_moody.dart': ('0 · La hoja de Moody dibujada, con sus expresiones (bienvenida, configuración inicial y tutorial).', None),
-    'pantallas/s11_notificaciones/panel.dart': ('11 · Panel de notificaciones (N1).', None),
+    'pantallas/s11_notificaciones/panel.dart': ('11 · Panel de notificaciones (N1): «Por hacer» (atrasadas, sin marcar, próximas y avisos que llegaron) e «Ideas de Moody» (hallazgos y logros), cada una con «Marcar como leídas».', '«Por hacer» se limpia sola al resolver; las ideas no se borran.'),
     'pantallas/s09_progreso/logro.dart': ('9 · La celebración de un logro, con su sonido.', None),
     'pantallas/s00_lenguaje_visual/sesion.dart': ('0 · Sesión con Moody (VS2, VS3): pantalla completa con ‹, la esfera y ✕ («¿Salir? Sí»), la pregunta grande, las opciones y la actividad al fondo.', 'También las preguntas de un toque a pantalla completa (showSessionQuestion).'),
     'pantallas/s03_planificar/por_que.dart': ('3 · «Ver por qué» (CD1, CD2, CD4) y «¿Cómo decido?» (CD3): la nota pilar por pilar y la explicación en palabras.', None),

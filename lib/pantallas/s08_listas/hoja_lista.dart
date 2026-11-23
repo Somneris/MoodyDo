@@ -1,7 +1,8 @@
 // Qué hace: 8 · Una lista de actividades en una hoja.
 // Usado por: pantallas/s08_listas/listas.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,
-//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart
+//   pantallas/s09_progreso/progreso.dart, pantallas/s09_progreso/racha.dart,
+//   pantallas/s11_notificaciones/panel.dart
 // Depende de: models/task.dart, models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,

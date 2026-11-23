@@ -17,8 +17,7 @@
 //   pantallas/s10_cuenta/bienvenida.dart, pantallas/s10_cuenta/categorias.dart,
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/demo.dart, pantallas/s10_cuenta/preferencias.dart,
-//   pantallas/s10_cuenta/rutinas.dart, pantallas/s10_cuenta/tutorial.dart,
-//   pantallas/s11_notificaciones/panel.dart
+//   pantallas/s10_cuenta/rutinas.dart, pantallas/s10_cuenta/tutorial.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, services/category_style.dart,

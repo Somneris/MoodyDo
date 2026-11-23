@@ -314,8 +314,20 @@ class NotificationService extends ChangeNotifier {
   /// C&A5: avisos importantes (lo atrasado) en el teléfono.
   bool _important = true;
 
-  void configure({List<int>? leads, bool? markReminder, bool? important}) {
+  /// Hora de despertar (minutos): los avisos del día sin hora llegan a esa
+  /// hora, nunca mientras duermes.
+  int _wakeMinute = 7 * 60;
+
+  /// La idea de la semana (domingo 19:00); `null` la apaga.
+  String? _weeklyIdea;
+
+  /// Más de estas tareas sin hora en un día: una sola notificación (N3).
+  static const groupAbove = 3;
+
+  void configure({List<int>? leads, bool? markReminder, bool? important, int? wakeMinute, String? weeklyIdea, bool clearIdea = false}) {
     if (important != null) _important = important;
+    if (wakeMinute != null) _wakeMinute = wakeMinute;
+    if (weeklyIdea != null || clearIdea) _weeklyIdea = weeklyIdea;
     if (leads != null) _leads = [for (final m in leads) if (m > 0) m]..sort((a, b) => b.compareTo(a));
     if (markReminder != null) _markReminder = markReminder;
   }
@@ -511,6 +523,35 @@ class NotificationService extends ChangeNotifier {
         final at = end.add(markReminderDelay);
         if (at.isAfter(now)) desired[idFor('$id#mark')] = (task, at, '¿Terminaste «${task.title}»?', 'Márcala para saber cómo te fue.');
       }
+    }
+
+    // N2 y N3: las tareas del día sin hora, a la hora de despertar. Hasta 3,
+    // una por una; si son más, una sola que abre el día.
+    final untimedByDay = <DateTime, List<Task>>{};
+    for (final task in tasks) {
+      final date = task.scheduledDate;
+      if (task.id == null || !task.isActive || task.isEvent || date == null || task.scheduledHour != null) continue;
+      final at = DateTime(date.year, date.month, date.day).add(Duration(minutes: _wakeMinute));
+      if (!at.isAfter(now)) continue;
+      untimedByDay.putIfAbsent(DateTime(date.year, date.month, date.day), () => []).add(task);
+    }
+    for (final MapEntry(key: day, value: list) in untimedByDay.entries) {
+      final at = day.add(Duration(minutes: _wakeMinute));
+      if (list.length > groupAbove) {
+        final key = '${day.year}-${day.month}-${day.day}';
+        desired[idFor('day#$key')] = (list.first, at, 'Tienes ${list.length} tareas para hoy', 'Toca para verlas');
+      } else {
+        for (final task in list) {
+          desired[idFor('${task.id}#day')] = (task, at, task.title, 'Hoy, sin hora');
+        }
+      }
+    }
+    // La idea de la semana: el próximo domingo a las 19:00.
+    final idea = _weeklyIdea;
+    if (idea != null && tasks.isNotEmpty) {
+      var sunday = DateTime(now.year, now.month, now.day + (7 - now.weekday) % 7, 19);
+      if (!sunday.isAfter(now)) sunday = sunday.add(const Duration(days: 7));
+      desired[idFor('idea#week')] = (tasks.first, sunday, 'Tengo una idea para tu semana', idea);
     }
 
     final next = <NotificationRecord>[];

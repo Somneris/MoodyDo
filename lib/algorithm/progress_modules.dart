@@ -2,7 +2,8 @@
 //   frente a los de Moody, franjas, prioridades, lo que se mueve, varias a la vez,
 //   sueño, marcar a tiempo, duraciones y registro.
 // Usado por: pantallas/s09_progreso/modulos.dart,
-//   pantallas/s09_progreso/progreso.dart
+//   pantallas/s09_progreso/progreso.dart, pantallas/s11_notificaciones/panel.dart,
+//   state/app_controller.dart
 // Depende de: models/task.dart, models/user_profile.dart
 // Notas: Dart puro. Calla sin muestra suficiente (PR3: 7 días y 10 actividades).
 import '../models/task.dart';

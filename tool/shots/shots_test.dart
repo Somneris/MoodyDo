@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/services/notification_service.dart';
 import 'package:moodydo/pantallas/s10_cuenta/bienvenida.dart';
 import 'package:moodydo/pantallas/s10_cuenta/tutorial.dart';
 import 'package:moodydo/pantallas/s00_lenguaje_visual/movimiento.dart';
@@ -53,9 +54,24 @@ Future<AppController> _controller(DateTime Function() clock, {bool checkedIn = t
     settingsRepository: AppSettingsRepository(storage: storage),
     dailyLogRepository: logs,
     clock: clock,
+    notifications: NotificationService(scheduler: _ShotScheduler(), storage: storage, clock: clock),
   );
   await controller.load();
   return controller;
+}
+
+/// Programa en memoria: las capturas no tocan el sistema.
+class _ShotScheduler implements NotificationScheduler {
+  @override
+  bool get supportsScheduling => true;
+  @override
+  Future<void> schedule({required int id, required String title, required String body, required DateTime at, String? payload}) async {}
+  @override
+  Future<void> showNow({required int id, required String title, required String body, String? payload}) async {}
+  @override
+  Future<void> cancel(int id) async {}
+  @override
+  Future<void> cancelAll() async {}
 }
 
 void main() {
@@ -88,6 +104,10 @@ void main() {
     await tester.runAsync(() async => controller = await _controller(() => now));
     await pump(tester, controller);
     await shot(tester, '01-reposo');
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await shot(tester, '01b-notificaciones');
+    await tester.tap(find.byTooltip('Cerrar').last);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
     await shot(tester, '02-agenda-mes');

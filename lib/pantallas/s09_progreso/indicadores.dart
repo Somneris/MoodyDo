@@ -2,8 +2,10 @@
 // Usado por: pantallas/s09_progreso/progreso.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/luz.dart,
 //   pantallas/s00_lenguaje_visual/movimiento.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart,
+//   pantallas/s08_listas/piezas.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

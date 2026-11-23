@@ -146,9 +146,23 @@ void main() {
       task('done', done: true),
       task('past', hour: 6),
       Task(id: 'no-time', title: 'Sin hora'),
-      Task(id: 'date-only', title: 'Solo fecha', scheduledDate: DateTime(2026, 11, 3)),
     ]);
     expect(scheduler.tasks, isEmpty);
+  });
+
+  test('N2: a task with a day but no time is reminded at wake time; N3: more than 3 become one', () async {
+    final scheduler = FakeScheduler();
+    final notifications = service(scheduler, MemoryStorage());
+    await notifications.reconcile([Task(id: 'date-only', title: 'Solo fecha', scheduledDate: DateTime(2026, 11, 3))]);
+    final single = scheduler.tasks.values.single;
+    expect(single.$1, 'Solo fecha');
+    expect(single.$2, DateTime(2026, 11, 3, 7), reason: 'a la hora de despertar');
+
+    final grouped = FakeScheduler();
+    await service(grouped, MemoryStorage()).reconcile([
+      for (var i = 0; i < 5; i++) Task(id: 'u$i', title: 'Tarea $i', scheduledDate: DateTime(2026, 11, 3)),
+    ]);
+    expect(grouped.tasks.values.single.$1, 'Tienes 5 tareas para hoy', reason: 'una sola notificación');
   });
 
   test('reached alerts move to the history, keep across restarts and can be read and cleared', () async {

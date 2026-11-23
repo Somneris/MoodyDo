@@ -8,6 +8,7 @@
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/insignia.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/campos.dart,
 //   pantallas/s08_listas/categoria.dart, pantallas/s08_listas/hoja_lista.dart,
 //   pantallas/s09_progreso/indicadores.dart, pantallas/s09_progreso/modulos.dart,

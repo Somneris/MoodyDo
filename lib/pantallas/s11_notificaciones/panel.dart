@@ -1,10 +1,20 @@
-// Qué hace: 11 · Panel de notificaciones (N1).
+// Qué hace: 11 · Panel de notificaciones (N1): «Por hacer» (atrasadas, sin marcar,
+//   próximas y avisos que llegaron) e «Ideas de Moody» (hallazgos y logros), cada
+//   una con «Marcar como leídas».
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart
-// Depende de: pantallas/s00_lenguaje_visual/componentes.dart,
+// Depende de: algorithm/progress_modules.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, services/notification_service.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/hoja_lista.dart,
+//   pantallas/s09_progreso/modulos.dart, services/notification_service.dart,
 //   services/time_format.dart, state/app_controller.dart, paquete provider
+// Notas: «Por hacer» se limpia sola al resolver; las ideas no se borran.
 import 'package:flutter/material.dart';
+
+import '../s08_listas/hoja_lista.dart' show shortMoment;
+
+import '../s09_progreso/modulos.dart' show runModuleAction;
+
+import '../../algorithm/progress_modules.dart';
 
 import '../s00_lenguaje_visual/escala.dart';
 import 'package:provider/provider.dart';
@@ -13,16 +23,11 @@ import '../../services/notification_service.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
 import '../s00_lenguaje_visual/tema.dart';
-import '../s00_lenguaje_visual/componentes.dart';
 
 /// Panel lateral de notificaciones: lo que ya llegó (avisos, atrasos y logros)
 /// y lo que viene. Tocar un aviso abre su actividad.
 class NotificationsDrawer extends StatefulWidget {
-  const NotificationsDrawer({
-    super.key,
-    required this.onOpenTask,
-    required this.onOpenAchievements,
-  });
+  const NotificationsDrawer({super.key, required this.onOpenTask, required this.onOpenAchievements});
 
   final ValueChanged<String> onOpenTask;
   final VoidCallback onOpenAchievements;
@@ -65,9 +70,7 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
       key: const ValueKey('notifications-drawer'),
       backgroundColor: moody.background,
       width: 340,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,12 +80,7 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Notificaciones',
-                      style: AppText.sectionTitle.copyWith(
-                        color: moody.textPrimary,
-                      ),
-                    ),
+                    child: Text('Notificaciones', style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
                   ),
                   IconButton(
                     tooltip: 'Cerrar',
@@ -96,125 +94,183 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
               child: service == null
                   ? Padding(
                       padding: const EdgeInsets.all(20),
-                      child: Text(
-                        'Las notificaciones no están activas en esta sesión.',
-                        style: AppText.body.copyWith(
-                          color: moody.textSecondary,
-                        ),
-                      ),
+                      child: Text('Las notificaciones no están activas en esta sesión.', style: AppText.body.copyWith(color: moody.textSecondary)),
                     )
                   : ListenableBuilder(
                       listenable: service,
                       builder: (context, _) {
-                        final feed = service.feed;
-                        final upcoming = service.upcoming.take(5).toList();
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (feed.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    TextButton.icon(
-                                      key: const ValueKey('notifications-read'),
-                                      onPressed: service.unreadCount == 0
-                                          ? null
-                                          : service.markAllRead,
-                                      icon: const Icon(
-                                        Icons.done_all_rounded,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Marcar leídas'),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      key: const ValueKey(
-                                        'notifications-clear',
-                                      ),
-                                      tooltip: 'Limpiar historial',
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: service.clearFeed,
-                                      icon: Icon(
-                                        Icons.delete_sweep_outlined,
-                                        size: 20,
-                                        color: moody.textMuted,
-                                      ),
-                                    ),
-                                  ],
+                        final now = controller.now;
+                        final today = DateTime(now.year, now.month, now.day);
+                        // «Por hacer»: lo que pide algo de ti ahora. Se limpia
+                        // sola al abrir o resolver.
+                        final overdue = controller.tasks.where((t) => !t.isNote && controller.isPastDue(t)).toList();
+                        final unmarked = [
+                          for (final t in controller.tasks)
+                            if (t.isActive &&
+                                !t.allDay &&
+                                t.scheduledStart != null &&
+                                t.scheduledEnd != null &&
+                                DateUtils.isSameDay(t.scheduledStart, today) &&
+                                t.scheduledEnd!.add(const Duration(hours: 1)).isBefore(now) &&
+                                !controller.isPastDue(t))
+                              t,
+                        ];
+                        // Solo los avisos de inicio (no los de marcar ni los agrupados).
+                        final upcoming = service.upcoming.where((r) => r.taskId != null && r.notificationId == NotificationService.idFor(r.taskId!)).take(3).toList();
+                        // Lo atrasado ya va arriba, en vivo: su aviso no se repite.
+                        final arrived = service.feed.where((r) => r.status != NotificationStatus.achievement && !(r.status == NotificationStatus.overdueNotice && overdue.isNotEmpty)).toList();
+                        // «Ideas de Moody»: lo que encontré y los logros. No se borra.
+                        final ideas = controller.moodyIdeas ? controller.ideas : const <ProgressModule>[];
+                        final achievements = service.feed.where((r) => r.status == NotificationStatus.achievement).toList();
+                        Widget head(String title, {VoidCallback? onRead, Key? key}) => Padding(
+                          padding: EdgeInsets.fromLTRB(4, context.px(12), 0, context.px(2)),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13)),
                                 ),
                               ),
-                            Expanded(
-                              child: ListView(
-                                padding: const EdgeInsets.fromLTRB(
-                                  14,
-                                  4,
-                                  14,
-                                  20,
+                              if (onRead != null)
+                                TextButton(
+                                  key: key,
+                                  onPressed: onRead,
+                                  child: Text(
+                                    'Marcar como leídas',
+                                    style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+                                  ),
                                 ),
-                                children: [
-                                  if (!service.supported)
-                                    _Hint(
-                                      text:
-                                          'En este dispositivo no se entregan avisos del sistema; el historial sí se guarda.',
-                                    ),
-                                  if (upcoming.isNotEmpty) ...[
-                                    const _Label('Próximas'),
-                                    for (final record in upcoming)
-                                      _Item(
-                                        record: record,
-                                        now: controller.now,
-                                        onTap: record.taskId == null
-                                            ? null
-                                            : () => onOpenTask(record.taskId!),
+                            ],
+                          ),
+                        );
+                        Widget row(IconData icon, Color color, String title, String line, {bool unread = false, VoidCallback? onTap, Key? key}) => InkWell(
+                          key: key,
+                          onTap: onTap,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(vertical: context.px(7)),
+                            decoration: BoxDecoration(
+                              border: Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08))),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: context.px(26),
+                                  height: context.px(26),
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .14)),
+                                  child: Icon(icon, size: context.px(13), color: color),
+                                ),
+                                SizedBox(width: context.px(9)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11)),
                                       ),
-                                  ],
-                                  const _Label('Historial'),
-                                  if (feed.isEmpty)
-                                    const _Hint(
-                                      text:
-                                          'Aquí verás los avisos que lleguen, lo atrasado y tus logros.',
-                                    )
-                                  else
-                                  ...[
-                                    if (feed.isNotEmpty)
-                                      const _Hint(text: 'Desliza un aviso hacia la derecha para quitarlo.'),
-                                    for (final record in feed)
-                                      Dismissible(
-                                        key: ValueKey('dismiss-${record.key}'),
-                                        direction: DismissDirection.startToEnd,
-                                        onDismissed: (_) => service.remove(record.key),
-                                        background: Container(
-                                          margin: const EdgeInsets.only(bottom: 6),
-                                          padding: const EdgeInsets.only(left: 18),
-                                          alignment: Alignment.centerLeft,
-                                          decoration: BoxDecoration(
-                                            color: AppColors.red.withValues(alpha: 0.85),
-                                            borderRadius: BorderRadius.circular(16),
-                                          ),
-                                          child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
-                                        ),
-                                        child: Builder(
-                                          builder: (context) {
-                                            _seen.add(record.key);
-                                            return _Item(
-                                              record: record,
-                                              now: controller.now,
-                                              onTap: record.status == NotificationStatus.achievement
-                                                  ? () => _open(record, onOpenAchievements)
-                                                  : (record.taskId == null
-                                                        ? () => service.markRead([record.key])
-                                                        : () => _open(record, () => onOpenTask(record.taskId!))),
-                                            );
-                                          },
-                                        ),
+                                      Text(
+                                        line,
+                                        style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10)),
                                       ),
-                                  ],
-                                ],
+                                    ],
+                                  ),
+                                ),
+                                if (unread)
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.electricBlue),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                        final todo = <Widget>[
+                          if (overdue.isNotEmpty)
+                            row(
+                              Icons.warning_amber_rounded,
+                              AppColors.amber,
+                              overdue.length == 1 ? 'Tienes 1 actividad atrasada' : 'Tienes ${overdue.length} actividades atrasadas',
+                              'Resolver ›',
+                              key: const ValueKey('todo-overdue'),
+                              onTap: () => onOpenTask(overdue.first.id!),
+                            ),
+                          for (final t in unmarked)
+                            row(
+                              Icons.check_rounded,
+                              AppColors.leaf,
+                              '${t.title} sigue sin marcar',
+                              'Hoy ${TimeFormat.clock(t.scheduledStart!)} · ¿La hiciste? ›',
+                              key: ValueKey('todo-unmarked-${t.id}'),
+                              onTap: () => onOpenTask(t.id!),
+                            ),
+                          for (final record in upcoming)
+                            row(
+                              Icons.alarm_rounded,
+                              AppColors.electricBlue,
+                              record.title,
+                              '${record.body} · ${_inMinutes(record.at, now)}',
+                              onTap: record.taskId == null ? null : () => onOpenTask(record.taskId!),
+                            ),
+                          for (final record in arrived)
+                            Dismissible(
+                              key: ValueKey('dismiss-${record.key}'),
+                              direction: DismissDirection.startToEnd,
+                              onDismissed: (_) => service.remove(record.key),
+                              child: Builder(
+                                builder: (context) {
+                                  _seen.add(record.key);
+                                  return row(
+                                    record.status == NotificationStatus.overdueNotice ? Icons.warning_amber_rounded : Icons.notifications_rounded,
+                                    record.status == NotificationStatus.overdueNotice ? AppColors.amber : AppColors.electricBlue,
+                                    record.title,
+                                    '${shortMoment(record.at, today: now)} · ${record.body}',
+                                    unread: !record.read,
+                                    onTap: record.taskId == null ? () => service.markRead([record.key]) : () => _open(record, () => onOpenTask(record.taskId!)),
+                                  );
+                                },
                               ),
                             ),
+                        ];
+                        final ideaRows = <Widget>[
+                          for (final module in ideas)
+                            row(
+                              Icons.eco_rounded,
+                              AppColors.leafDeep,
+                              module.big ?? module.title,
+                              '${module.title} · ${module.actionLabel ?? 'Ver la idea'} ›',
+                              key: ValueKey('idea-${module.code}'),
+                              onTap: () => runModuleAction(context, module),
+                            ),
+                          for (final record in achievements)
+                            Builder(
+                              builder: (context) {
+                                _seen.add(record.key);
+                                return row(
+                                  Icons.emoji_events_rounded,
+                                  AppColors.flame,
+                                  record.title,
+                                  '${shortMoment(record.at, today: now)} · Ver tus logros ›',
+                                  unread: !record.read,
+                                  onTap: () => _open(record, onOpenAchievements),
+                                );
+                              },
+                            ),
+                        ];
+                        return ListView(
+                          padding: EdgeInsets.fromLTRB(context.px(12), 0, context.px(12), context.px(16)),
+                          children: [
+                            if (!service.supported) const _Hint(text: 'En este dispositivo no se entregan avisos del sistema; el historial sí se guarda.'),
+                            head('Por hacer', key: const ValueKey('notifications-read'), onRead: arrived.any((r) => !r.read) ? () => service.markRead([for (final r in arrived) r.key]) : null),
+                            if (todo.isEmpty) const _Hint(text: 'Nada pendiente. Aquí verás lo atrasado, lo que falta marcar y lo próximo.') else ...todo,
+                            head('Ideas de Moody', key: const ValueKey('ideas-read'), onRead: achievements.any((r) => !r.read) ? () => service.markRead([for (final r in achievements) r.key]) : null),
+                            if (ideaRows.isEmpty)
+                              _Hint(text: controller.moodyIdeas ? 'Cuando encuentre algo en tus datos, te lo cuento aquí.' : 'Las ideas de Moody están apagadas en Cuenta y ajustes › Notificaciones.')
+                            else
+                              ...ideaRows,
                           ],
                         );
                       },
@@ -225,24 +281,13 @@ class _NotificationsDrawerState extends State<NotificationsDrawer> {
       ),
     );
   }
-}
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
-    child: Text(
-      text,
-      style: AppText.caption.copyWith(
-        color: context.moody.textSecondary,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-  );
+  static String _inMinutes(DateTime at, DateTime now) {
+    final minutes = at.difference(now).inMinutes;
+    if (minutes < 60) return 'en $minutes min';
+    if (minutes < 24 * 60) return 'en ${minutes ~/ 60} h';
+    return TimeFormat.clock(at);
+  }
 }
 
 class _Hint extends StatelessWidget {
@@ -253,113 +298,6 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-    child: Text(
-      text,
-      style: AppText.caption.copyWith(color: context.moody.textSecondary),
-    ),
+    child: Text(text, style: AppText.caption.copyWith(color: context.moody.textSecondary)),
   );
-}
-
-class _Item extends StatelessWidget {
-  const _Item({required this.record, required this.now, this.onTap});
-
-  final NotificationRecord record;
-  final DateTime now;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final (IconData icon, Color color) = switch (record.status) {
-      NotificationStatus.achievement => (
-        Icons.emoji_events_rounded,
-        AppColors.amber,
-      ),
-      NotificationStatus.overdueNotice => (
-        Icons.history_rounded,
-        AppColors.flame,
-      ),
-      NotificationStatus.scheduled => (
-        Icons.schedule_rounded,
-        AppColors.electricBlue,
-      ),
-      _ => (Icons.notifications_active_rounded, AppColors.leafDeep),
-    };
-    final unread = record.isFeed && !record.read;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: unread
-            ? AppColors.electricBlue.withValues(alpha: 0.06)
-            : moody.surface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          key: ValueKey(
-            'notice-${record.notificationId}-${record.at.millisecondsSinceEpoch}',
-          ),
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: color.withValues(alpha: 0.14),
-                  ),
-                  child: Icon(icon, size: 18, color: color),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.title,
-                        style: AppText.body.copyWith(
-                          color: moody.textPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: context.px(9.2),
-                        ),
-                      ),
-                      if (record.body.isNotEmpty)
-                        Text(
-                          record.body,
-                          style: AppText.caption.copyWith(
-                            color: moody.textSecondary,
-                            fontSize: context.px(8.2),
-                          ),
-                        ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${TaskLabels.day(record.at, today: now)} · ${TimeFormat.clock(record.at)}',
-                        style: AppText.caption.copyWith(
-                          color: moody.textMuted,
-                          fontSize: context.px(7.6),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (unread)
-                  Container(
-                    margin: const EdgeInsets.only(top: 4, left: 6),
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.electricBlue,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -1,6 +1,7 @@
 // Qué hace: 9 · «Lo que encontré»: las tarjetas de los módulos (PM), su carrusel,
 //   las páginas «Ver qué hacer» (RE1–RE6) y cuánto falta sin datos (PR3).
-// Usado por: pantallas/s09_progreso/progreso.dart
+// Usado por: pantallas/s09_progreso/progreso.dart,
+//   pantallas/s11_notificaciones/panel.dart
 // Depende de: algorithm/progress_modules.dart, models/task.dart,
 //   pantallas/flujos.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
