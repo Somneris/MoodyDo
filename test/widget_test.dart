@@ -189,7 +189,8 @@ Future<void> _type(WidgetTester tester, String text) async {
 
 /// Vuelve atrás: con el ‹ propio de las páginas del artifact o el estándar.
 Future<void> _back(WidgetTester tester) async {
-  final own = find.byKey(const ValueKey('list-back'));
+  final pref = find.byKey(const ValueKey('pref-back'));
+  final own = pref.evaluate().isNotEmpty ? pref : find.byKey(const ValueKey('list-back'));
   if (own.evaluate().isNotEmpty) {
     await tester.tap(own.last);
   } else {
@@ -1579,7 +1580,7 @@ void main() {
     await _pumpApp(tester, harness);
     await _openPreference(tester, 'pref-routines');
     final card = find.byKey(const ValueKey('range-Clases'));
-    expect(find.text('Lun, Mié · 15:00 – 16:00'), findsOneWidget);
+    expect(find.text('L, X 15–16'), findsOneWidget, reason: 'C&A4: días y horas cortos');
     expect(find.byKey(const ValueKey('range-name')), findsNothing, reason: 'sin formularios desplegados');
 
     await tester.tap(card);
@@ -1590,7 +1591,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('range-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Lun, Mié, Vie · 15:00 – 16:00'), findsOneWidget);
+    expect(find.text('L, X, V 15–16'), findsOneWidget);
     var saved = (await harness.profiles.loadProfile())!.fixedRoutines.single;
     expect(saved.name, 'Taller');
     expect(saved.timeRange.weekdays, contains(Weekday.friday));
@@ -2134,7 +2135,7 @@ void main() {
   });
 
   group('calendario', () {
-    testWidgets('opens on the current month with letters, small cards by type and routines', (tester) async {
+    testWidgets('opens on the current month with letters and small cards by type, without routines', (tester) async {
       final harness = _Harness();
       await harness.ready();
       final base = (await harness.profiles.loadProfile())!;
@@ -2166,8 +2167,26 @@ void main() {
       expect(day, findsOneWidget, reason: 'la semana actual queda a la vista al abrir');
       expect(find.descendant(of: day, matching: find.textContaining('Reunión')), findsOneWidget);
       expect(find.descendant(of: day, matching: find.text('9:00')), findsOneWidget, reason: 'título recortado y hora de inicio');
-      expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsOneWidget, reason: 'las rutinas también');
+      expect(find.descendant(of: day, matching: find.textContaining('Almuerzo')), findsNothing, reason: 'AG1: las rutinas no van en el mes');
       expect(find.descendant(of: day, matching: find.textContaining('10:00')), findsNothing, reason: 'sin hora de fin');
+    });
+
+    testWidgets('AG2: the bar hides in the Agenda and «+» brings it back to write', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+      await tester.pumpAndSettle();
+      final bar = find.byKey(const ValueKey('task-input-bar'));
+      expect(bar.hitTestable(), findsNothing, reason: 'en la Agenda no hay barra');
+      expect(find.byKey(const ValueKey('agenda-add')), findsNothing, reason: 'en el mes se toca un día');
+      await tester.tap(find.byKey(const ValueKey('agenda-week')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('agenda-add')));
+      await tester.pumpAndSettle();
+      expect(bar.hitTestable(), findsOneWidget, reason: '«+» abre la barra');
+      final field = find.descendant(of: bar, matching: find.byType(TextField));
+      expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
     });
 
     testWidgets('a day opens its timeline and there is a clear way back to the month', (tester) async {

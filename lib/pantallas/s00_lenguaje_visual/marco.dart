@@ -79,6 +79,10 @@ class _ShellScreenState extends State<ShellScreen> {
   final _creatingAt = ValueNotifier<DateTime?>(null);
   final _barActive = ValueNotifier<bool>(false);
 
+  /// En la Agenda la barra no se ve (AG1–AG5): aparece con «+» o al tocar un
+  /// espacio del día, y se va al terminar.
+  final _agendaWriting = ValueNotifier<bool>(false);
+
   /// Tono del día en Moody (lo fija la pantalla de reposo).
   final _homeTone = ValueNotifier<StageTone>(StageTone.blue);
 
@@ -102,6 +106,9 @@ class _ShellScreenState extends State<ShellScreen> {
   void initState() {
     super.initState();
     _taps = NotificationTaps.stream.listen(_openTaskById);
+    _barActive.addListener(() {
+      if (!_barActive.value) _agendaWriting.value = false;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleStartup());
   }
 
@@ -258,6 +265,7 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void dispose() {
     _barActive.dispose();
+    _agendaWriting.dispose();
     _homeTone.dispose();
     _barKind.dispose();
     _dayRequest.dispose();
@@ -304,6 +312,21 @@ class _ShellScreenState extends State<ShellScreen> {
     _selected.value = index;
   }
 
+  /// Muestra la barra en la Agenda y la abre (con la hora, si viene de un
+  /// espacio del día).
+  void _writeInAgenda(DateTime? start) {
+    _agendaWriting.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final bar = _inputBarKey.currentState;
+      if (bar == null) return;
+      if (start == null) {
+        bar.open();
+      } else {
+        bar.startAt(start);
+      }
+    });
+  }
+
   /// La racha es constancia: se explica sin presionar y su detalle está en Perfil.
   @override
   Widget build(BuildContext context) {
@@ -318,7 +341,8 @@ class _ShellScreenState extends State<ShellScreen> {
           child: CalendarScreen(
             openDay: _dayRequest,
             creatingAt: _creatingAt,
-            onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
+            onCreateAt: _writeInAgenda,
+            onAdd: () => _writeInAgenda(null),
           ),
         ),
         _KeepAlive(
@@ -472,10 +496,13 @@ class _ShellScreenState extends State<ShellScreen> {
                             left: 0,
                             right: 0,
                             bottom: 0,
-                            child: Offstage(
-                              offstage: index == 2,
-                              // Hasta responder cómo dormiste, la barra queda bloqueada.
-                              child: controller.needsDailyCheckIn && index == ShellScreen.homeIndex ? const _LockedBar() : inputBar,
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: _agendaWriting,
+                              builder: (context, writing, _) => Offstage(
+                                offstage: index == 2 || (index == 0 && !writing),
+                                // Hasta responder cómo dormiste, la barra queda bloqueada.
+                                child: controller.needsDailyCheckIn && index == ShellScreen.homeIndex ? const _LockedBar() : inputBar,
+                              ),
                             ),
                           ),
                         ],

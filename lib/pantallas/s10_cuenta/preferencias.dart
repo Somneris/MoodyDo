@@ -5,9 +5,11 @@
 // Depende de: algorithm/category_rules.dart, models/category.dart,
 //   models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
-//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s10_cuenta/categorias.dart,
-//   pantallas/s10_cuenta/editores.dart, pantallas/s10_cuenta/rutinas.dart,
-//   services/time_format.dart, state/app_controller.dart, paquete provider
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s08_listas/piezas.dart,
+//   pantallas/s10_cuenta/categorias.dart, pantallas/s10_cuenta/editores.dart,
+//   pantallas/s10_cuenta/rutinas.dart, services/time_format.dart,
+//   state/app_controller.dart, paquete provider
 // Notas: Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +18,9 @@ import '../../models/category.dart';
 import '../../models/user_profile.dart';
 import '../../services/time_format.dart';
 import '../../state/app_controller.dart';
+import '../s00_lenguaje_visual/escala.dart';
 import '../s00_lenguaje_visual/tema.dart';
+import '../s08_listas/piezas.dart' show ListPage;
 import '../s10_cuenta/categorias.dart';
 import '../s10_cuenta/editores.dart';
 import '../s10_cuenta/rutinas.dart';
@@ -81,47 +85,26 @@ class _EditorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    return Scaffold(
-      backgroundColor: moody.background,
-      appBar: AppBar(
-        backgroundColor: moody.background,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary)),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                    children: [
-                      Text(
-                        why,
-                        textAlign: TextAlign.center,
-                        style: AppText.caption.copyWith(color: moody.textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-                      child,
-                    ],
-                  ),
-                ),
-                if (!savesItself)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: PrimaryButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
-                    ),
-                  ),
-              ],
+    // `caTop`: ‹ y el título grande sobre la luz azul, como en el artifact.
+    return ListPage(
+      title: title,
+      backKey: const ValueKey('pref-back'),
+      bottom: savesItself
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: context.pad(14, 4, 14, 12),
+                child: MoodyButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
+              ),
             ),
-          ),
+      children: [
+        Padding(
+          padding: context.pad(10, 0, 10, 12),
+          child: Text(why, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5))),
         ),
-      ),
+        child,
+      ],
     );
   }
 }
@@ -259,12 +242,12 @@ class _RoutinesEditor extends StatelessWidget {
     final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name)];
     return _EditorPage(
       title: 'Rutinas',
-      why: 'Actividades fijas: nunca recomendaré nada encima de ellas. También aparecen en el calendario.',
+      why: 'Cada rutina con sus días y horas. Nunca te recomiendo nada encima de ellas.',
       savesItself: true,
       child: RangeListEditor(
         ranges: ranges,
         withName: true,
-        addLabel: 'Añadir rutina',
+        addLabel: 'Agregar rutina',
         emptyLabel: 'Sin rutinas por ahora.',
         onChanged: () async {
           final result = await controller.savePlanningPreferences(

@@ -143,6 +143,14 @@ void main() {
     await shot(tester, '06d-apariencia');
     await tester.tap(find.byKey(const ValueKey('appearance-close')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pref-routines')));
+    await shot(tester, '06f-rutinas');
+    await tester.tap(find.byKey(const ValueKey('pref-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pref-sleep')));
+    await shot(tester, '06g-sueno');
+    await tester.tap(find.byKey(const ValueKey('pref-back')));
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));

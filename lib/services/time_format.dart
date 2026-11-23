@@ -33,6 +33,14 @@ class TimeFormat {
 
   static String clock(DateTime value) => parts(value.hour, value.minute);
 
+  /// Corta, para resúmenes como «L–V 7–8»: `7`, `12:30`, `7a` o `12:30p`.
+  static String compact(int hour, int minute) {
+    final h = hour % 24;
+    final mm = minute == 0 ? '' : ':${minute.toString().padLeft(2, '0')}';
+    if (use24Hours) return '$h$mm';
+    return '${hour12(h)}$mm${isPm(h) ? 'p' : 'a'}';
+  }
+
   /// A partir de minutos desde medianoche; 1440 se muestra como fin de día.
   static String clockMinutes(int minutes) {
     final wrapped = minutes % (24 * 60);

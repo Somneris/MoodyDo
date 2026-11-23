@@ -4,6 +4,8 @@
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/user_profile.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
+//   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart,
 //   pantallas/s00_lenguaje_visual/ventanas.dart,
 //   pantallas/s02_escribir/campos.dart, services/time_format.dart
@@ -11,6 +13,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/user_profile.dart';
 import '../../services/time_format.dart';
+import '../s00_lenguaje_visual/escala.dart';
+import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import '../s00_lenguaje_visual/ventanas.dart';
 import '../s02_escribir/campos.dart';
@@ -76,8 +80,40 @@ String describeDays(Set<Weekday> days) {
   return ordered.map((day) => TaskLabels.weekdaysShort[day.index]).join(', ');
 }
 
-/// Lista compacta de rutinas u horarios. Cada uno es una tarjeta pequeña; al
-/// tocarla se edita en un panel, sin formularios siempre desplegados.
+/// Las letras de los días, como en el artifact: «L–D», «L–V» o «L, X, V».
+String compactDays(Set<Weekday> days) {
+  const letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  final ordered = Weekday.values.where(days.contains).toList();
+  if (ordered.isEmpty) return '';
+  final consecutive = ordered.length >= 3 && ordered.last.index - ordered.first.index == ordered.length - 1;
+  if (consecutive) return '${letters[ordered.first.index]}–${letters[ordered.last.index]}';
+  return ordered.map((day) => letters[day.index]).join(', ');
+}
+
+/// «L–D 12–13»: los días y las horas, cortos.
+String compactRange(EditableRange range) {
+  final end = range._endMinutes;
+  final endText = end == 1440 ? '24' : TimeFormat.compact(end ~/ 60, end % 60);
+  return '${compactDays(range.days)} ${TimeFormat.compact(range.start.hour, range.start.minute)}–$endText';
+}
+
+/// El icono de una rutina según su nombre (🍽 Almuerzo, 🚌 Transporte…).
+IconData routineIcon(String name) {
+  final n = name.toLowerCase();
+  bool has(List<String> words) => words.any(n.contains);
+  if (has(['almuerzo', 'comida', 'cena', 'desayuno', 'comer', 'merienda'])) return Icons.restaurant_rounded;
+  if (has(['transporte', 'bus', 'viaje', 'camino', 'traslado', 'metro', 'carro'])) return Icons.directions_bus_rounded;
+  if (has(['clase', 'universidad', 'colegio', 'estudio', 'curso'])) return Icons.school_rounded;
+  if (has(['trabajo', 'oficina', 'turno'])) return Icons.work_rounded;
+  if (has(['gimnasio', 'deporte', 'entren', 'correr', 'fútbol', 'futbol'])) return Icons.fitness_center_rounded;
+  if (has(['descanso', 'siesta', 'dormir'])) return Icons.bedtime_rounded;
+  if (has(['misa', 'iglesia', 'medita', 'yoga'])) return Icons.self_improvement_rounded;
+  return Icons.repeat_rounded;
+}
+
+/// Rutinas (C&A4) u horarios: un grupo con una fila por cada uno (icono,
+/// nombre, «L–D 12–13» y ›) y, abajo, «Agregar rutina». Al tocar una fila se
+/// edita en una ventana, sin formularios siempre desplegados.
 class RangeListEditor extends StatelessWidget {
   const RangeListEditor({
     super.key,
@@ -112,62 +148,64 @@ class RangeListEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
+    Widget row(EditableRange range, bool first) {
+      final named = withName && range.name.trim().isNotEmpty;
+      return InkWell(
+        key: ValueKey('range-${range.name.isEmpty ? range.hoursLabel : range.name}'),
+        onTap: () => _edit(context, range),
+        child: Container(
+          padding: context.pad(11, 8, 11, 8),
+          decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: moody.stroke))),
+          child: Row(
+            children: [
+              Container(
+                width: context.px(22),
+                height: context.px(22),
+                decoration: BoxDecoration(color: moody.surfaceSunken, borderRadius: BorderRadius.circular(context.px(7))),
+                child: Icon(named ? routineIcon(range.name) : Icons.schedule_rounded, size: context.px(12), color: moody.textSecondary),
+              ),
+              SizedBox(width: context.px(9)),
+              Expanded(
+                child: Text(
+                  named ? range.name : range.daysLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)),
+                ),
+              ),
+              SizedBox(width: context.px(9)),
+              Text(
+                named ? compactRange(range) : range.hoursLabel,
+                style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(10.5)),
+              ),
+              SizedBox(width: context.px(6)),
+              Icon(Icons.chevron_right_rounded, size: context.px(14), color: moody.textMuted),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ranges.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(emptyLabel, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted)),
-          ),
-        for (final range in ranges)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: context.pad(8, 10, 8, 10),
+            child: Text(emptyLabel, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10.5))),
+          )
+        else
+          // `.group`: una tarjeta blanca y flotante con filas finas.
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
             child: Material(
-              color: moody.surfaceSunken,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                key: ValueKey('range-${range.name.isEmpty ? range.hoursLabel : range.name}'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _edit(context, range),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              withName && range.name.trim().isNotEmpty ? range.name : range.daysLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14),
-                            ),
-                            Text(
-                              withName ? '${range.daysLabel} · ${range.hoursLabel}' : range.hoursLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded, size: 18, color: moody.textMuted),
-                    ],
-                  ),
-                ),
-              ),
+              type: MaterialType.transparency,
+              child: Column(children: [for (final (i, range) in ranges.indexed) row(range, i == 0)]),
             ),
           ),
-        Center(
-          child: TextButton.icon(
-            key: const ValueKey('range-add'),
-            onPressed: () => _edit(context, null),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(addLabel),
-          ),
-        ),
+        SizedBox(height: context.px(12)),
+        MoodyButton.secondary(key: const ValueKey('range-add'), label: addLabel, onPressed: () => _edit(context, null)),
       ],
     );
   }

@@ -4,6 +4,7 @@
 // Depende de: models/task.dart, models/user_profile.dart, pantallas/flujos.dart,
 //   pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
+//   pantallas/s00_lenguaje_visual/superficie.dart,
 //   pantallas/s00_lenguaje_visual/tema.dart, pantallas/s02_escribir/barra.dart,
 //   pantallas/s07_agenda/dia.dart, pantallas/s07_agenda/mes.dart,
 //   pantallas/s08_listas/listas.dart, pantallas/s10_cuenta/rutinas.dart,
@@ -20,6 +21,7 @@ import '../../models/user_profile.dart';
 import '../../services/haptics.dart';
 import '../../services/keyboard_guard.dart';
 import '../../state/app_controller.dart';
+import '../s00_lenguaje_visual/superficie.dart';
 import '../s00_lenguaje_visual/tema.dart';
 import 'dia.dart';
 import '../s02_escribir/barra.dart' show kFloatingBarClearance;
@@ -35,7 +37,10 @@ const _weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'S�
 /// día, su línea de tiempo completa. Tocar un espacio vacío crea a esa hora y
 /// las rutinas se pueden modificar desde aquí.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.onCreateAt, this.creatingAt, this.openDay});
+  const CalendarScreen({super.key, required this.onCreateAt, this.creatingAt, this.openDay, this.onAdd});
+
+  /// El «+» de la semana y del día: abre la barra para escribir.
+  final VoidCallback? onAdd;
 
   /// Pide abrir un día desde fuera (por ejemplo, «Ver» en el reposo).
   final ValueListenable<DayRequest?>? openDay;
@@ -156,15 +161,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             kind: task.isEvent ? AgendaKind.event : AgendaKind.task,
             start: task.allDay ? null : task.scheduledStart,
             done: task.isClosed,
-          ),
-        ),
-      for (final routine in controller.routinesOn(day))
-        (
-          routine.start,
-          AgendaItem(
-            title: routine.name,
-            kind: AgendaKind.routine,
-            start: DateTime(day.year, day.month, day.day).add(Duration(minutes: routine.start)),
+            late: controller.isPastDue(task),
           ),
         ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
@@ -191,6 +188,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final day = _day;
+    final add = widget.onAdd;
+    return Stack(
+      children: [
+        Positioned.fill(child: _views(context, controller, day)),
+        // `.plus`: en la semana y en el día (en el mes se toca un día).
+        if (add != null && (day != null || _week))
+          Positioned(
+            right: context.px(16),
+            bottom: context.px(14),
+            child: _PlusButton(onTap: add),
+          ),
+      ],
+    );
+  }
+
+  Widget _views(BuildContext context, AppController controller, DateTime? day) {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -536,6 +549,44 @@ String _daySubtitle(AppController controller, DateTime day, String month) {
   return '$done de ${tasks.length} hechas';
 }
 
+/// `.plus`: el botón redondo para crear desde la Agenda.
+class _PlusButton extends StatelessWidget {
+  const _PlusButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final fill = moody.isDark ? const Color(0xFFF4F6FA) : const Color(0xFF10141C);
+    final ink = moody.isDark ? const Color(0xFF05070B) : Colors.white;
+    final size = context.px(36);
+    return Semantics(
+      button: true,
+      label: 'Crear',
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: fill,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: moody.isDark ? .4 : .18), blurRadius: 14, offset: const Offset(0, 5))],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+          key: const ValueKey('agenda-add'),
+          customBorder: const CircleBorder(),
+          onTap: () {
+            Haptics.selection();
+            onTap();
+          },
+          child: SizedBox(width: size, height: size, child: Icon(Icons.add_rounded, color: ink, size: context.px(20))),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Mes | Semana.
 class _Segmented extends StatelessWidget {
   const _Segmented({required this.week, required this.onChanged});
@@ -644,7 +695,7 @@ class _WeekView extends StatelessWidget {
         controls,
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, kFloatingBarClearance),
+            padding: EdgeInsets.fromLTRB(context.px(11), context.px(2), context.px(11), kFloatingBarClearance),
             children: [
               for (var i = 0; i < 7; i++) _dayRow(context, moody, DateTime(start.year, start.month, start.day + i)),
             ],
@@ -654,49 +705,62 @@ class _WeekView extends StatelessWidget {
     );
   }
 
+  /// `.wd`: el día a la izquierda y sus actividades; hoy resaltado y lo
+  /// pasado tenue.
   Widget _dayRow(BuildContext context, MoodyColors moody, DateTime day) {
-    final items = itemsFor(day).where((item) => item.kind != AgendaKind.routine).toList();
+    final items = itemsFor(day);
     final isToday = day == today;
     final past = day.isBefore(today);
-    return Opacity(
-      opacity: past ? .6 : 1,
-      child: Material(
-        color: isToday ? moody.surfaceRaised : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          key: ValueKey('week-day-${day.month}-${day.day}'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => onOpenDay(day),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 44,
-                  child: Column(
-                    children: [
-                      Text(
-                        TaskLabels.weekdaysShort[day.weekday - 1].toUpperCase(),
-                        style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(7.2)),
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.px(3)),
+      child: Opacity(
+        opacity: past ? .55 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: isToday ? Superficie.de(context) : null,
+            borderRadius: BorderRadius.circular(context.px(12)),
+            boxShadow: isToday ? Superficie.sombra(context) : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: ValueKey('week-day-${day.month}-${day.day}'),
+              borderRadius: BorderRadius.circular(context.px(12)),
+              onTap: () => onOpenDay(day),
+              child: Padding(
+                padding: context.pad(4, 5, 4, 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: context.px(34),
+                      child: Column(
+                        children: [
+                          Text(
+                            TaskLabels.weekdaysShort[day.weekday - 1].toUpperCase(),
+                            style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9)),
+                          ),
+                          Text(
+                            '${day.day}',
+                            style: AppText.headline.copyWith(color: isToday ? AppColors.leafDeep : moody.textPrimary, fontSize: context.px(14), fontWeight: FontWeight.w700, height: 1.1),
+                          ),
+                        ],
                       ),
-                      Text('${day.day}', style: AppText.cardTitle.copyWith(color: isToday ? AppColors.leafDeep : moody.textPrimary, fontSize: context.px(11.8))),
-                    ],
-                  ),
+                    ),
+                    SizedBox(width: context.px(8)),
+                    Expanded(
+                      child: items.isEmpty
+                          ? Text('Libre', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10)))
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final (i, item) in items.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : context.px(3)), child: _WeekItem(item: item)),
+                              ],
+                            ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: items.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text('Libre', style: AppText.caption.copyWith(color: moody.textMuted)),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [for (final item in items) _WeekItem(item: item)],
-                        ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -705,6 +769,7 @@ class _WeekView extends StatelessWidget {
   }
 }
 
+/// `.it`: una línea con la hora corta y el título, con la raya de su color.
 class _WeekItem extends StatelessWidget {
   const _WeekItem({required this.item});
 
@@ -713,23 +778,27 @@ class _WeekItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = item.kind == AgendaKind.event ? AppColors.electricBlue : AppColors.leaf;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(8),
-        border: Border(left: BorderSide(color: color, width: 3)),
-      ),
-      child: Text(
-        '${item.start == null ? '' : '${TaskLabels.time(item.start!)} '}${item.title}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppText.caption.copyWith(
-          color: item.done ? moody.textMuted : moody.textPrimary,
-          fontWeight: FontWeight.w700,
-          decoration: item.done ? TextDecoration.lineThrough : null,
+    final color = agendaColor(item);
+    return Opacity(
+      opacity: item.done ? .5 : 1,
+      child: Container(
+        key: item.id == null ? null : ValueKey('week-item-${item.id}'),
+        padding: context.pad(7, 3, 7, 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: item.kind == AgendaKind.task && !item.late ? .12 : .14),
+          borderRadius: BorderRadius.circular(context.px(6)),
+          border: Border(left: BorderSide(color: color, width: 2)),
+        ),
+        child: Text(
+          '${item.start == null ? '' : '${shortClock(item.start!)} '}${item.title}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.caption.copyWith(
+            color: moody.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: context.px(10),
+            decoration: item.done ? TextDecoration.lineThrough : null,
+          ),
         ),
       ),
     );

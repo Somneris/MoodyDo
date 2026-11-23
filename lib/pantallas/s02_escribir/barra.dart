@@ -1,7 +1,8 @@
 // Qué hace: 2 · La barra (C0–C6): elegir tarea, evento o nota, escribir, ver lo que
 //   se entendió y enviar a planificar.
 // Usado por: pantallas/s00_lenguaje_visual/marco.dart,
-//   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart
+//   pantallas/s01_reposo/reposo.dart, pantallas/s07_agenda/agenda.dart,
+//   pantallas/s07_agenda/mes.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/componentes.dart,
 //   pantallas/s00_lenguaje_visual/escala.dart,
 //   pantallas/s00_lenguaje_visual/superficie.dart,
@@ -193,6 +194,9 @@ class InputBarState extends State<InputBar> {
     if (_lastKeyboard > 0 && keyboard == 0 && _focusNode.hasFocus) _focusNode.unfocus();
     _lastKeyboard = keyboard;
   }
+
+  /// Abre la barra para escribir (el «+» de la Agenda).
+  void open() => _focusNode.requestFocus();
 
   /// Abre la creación con una fecha y hora ya puestas (calendario).
   void startAt(DateTime start) {
