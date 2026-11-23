@@ -98,6 +98,8 @@ void main() {
   }
 
   testWidgets('pantallas', (tester) async {
+    // Sombras reales: sin esto salen como aros sólidos.
+    debugDisableShadows = false;
     await tester.runAsync(_fonts);
     var now = DateTime(2026, 11, 11, 10, 20);
     late AppController controller;
@@ -172,6 +174,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('type-event')));
     await tester.enterText(field, 'Reunión de grupo el viernes de 3 a 4');
     await shot(tester, '07c-evento');
+    debugDisableShadows = true;
   });
 
   testWidgets('sesión', (tester) async {

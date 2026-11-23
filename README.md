@@ -86,7 +86,10 @@ La suite queda en verde (435 pruebas).
 
 - **Mes (AG1):**
   - cada actividad muestra la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe todo, primero se ocultan las rutinas y luego dice «+N»;
-  - el color es el de la categoría (como en el día y las listas) y la forma, el tipo: el evento es un bloque con raya y la tarea lleva su bolita de marcar (✓ hecha, «!» ámbar atrasada). En la semana es igual;
+  - azul los eventos y verde las tareas, que llevan su bolita a la derecha; la raya de la izquierda es la categoría;
+  - lo atrasado (desde el día siguiente) alumbra y su hora va en naranja, sin símbolos; si no tiene hora dice «Atrasada»;
+  - la semana usa los mismos colores, con un icono de tipo (calendario azul, lista verde), y su bolita marca la tarea;
+  - en oscuro, la luz de la Agenda se carga hacia el título y se extiende a los lados;
   - en modo claro, la luz de arriba llega solo al título y los controles son blancos, para que se lea todo.
 - **Degradados (VS4):** ahora son continuos. En claro cambiaban de pendiente de golpe a media pantalla y en oscuro el resplandor se recortaba contra su borde.
 - **Semana (AG2):** cada actividad en una línea con la raya de su color. Hoy va en una tarjeta blanca y flotante; los días pasados, tenues; los días vacíos dicen «Libre».

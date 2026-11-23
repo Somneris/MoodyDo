@@ -323,9 +323,17 @@ figcaption b { color: var(--ink); font-family: var(--display) }
 .mday.t > b { background: var(--p-green); color: #fff; border-radius: 999px; width: 19px; margin: 0 auto 2px }
 .mday.o > b { color: var(--p-ink3) }
 .mi { font-size: 7.2px; line-height: 1.18; font-weight: 700; padding: 2px 2px 2px 3px; margin-bottom: 2px; border-radius: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word }
-.mi.k, .it.k { background: color-mix(in srgb, var(--p-blue) 7%, transparent); box-shadow: none } .mi.k::before, .it.k::before { content: "○ "; color: var(--p-blue) } .mi.k.done::before, .it.k.done::before { content: "✓ " }
-.mi.late, .it.late { background: color-mix(in srgb, var(--p-green) 8%, transparent); box-shadow: none } .mi.late::before, .it.late::before { content: "! "; color: var(--p-amber); font-weight: 900 }
-.mi.oc, .it.oc { background: color-mix(in srgb, #B57BFF 20%, transparent); box-shadow: inset 2px 0 0 #B57BFF }
+/* Azul el evento, verde la tarea; la raya es la categoría; lo atrasado alumbra */
+.mi, .it { --cat: var(--p-blue); box-shadow: inset 2.5px 0 0 var(--cat) !important; padding-left: 6px } .it { padding-left: 9px; box-shadow: inset 3px 0 0 var(--cat) !important }
+.mi.k, .mi.late, .it.k, .it.late { --cat: #F0A030; background: color-mix(in srgb, var(--p-green) 15%, var(--p-bg)) } .mi.oc, .it.oc { --cat: #B57BFF; background: color-mix(in srgb, var(--p-blue) 15%, var(--p-bg)) }
+.mi.k::after, .mi.late::after { content: "○"; float: right; color: var(--p-green) } .mi.k.done::after { content: "✓" }
+.it.e::before, .it.oc::before { content: "▣ "; color: var(--p-blue) } .it.k::before, .it.late::before { content: "☰ "; color: var(--p-green) }
+.it.k::after, .it.late::after { content: "○"; float: right; color: var(--p-green); font-size: 11px } .it.k.done::after { content: "✓" }
+.mi.late, .it.late { background: color-mix(in srgb, var(--p-green) 24%, var(--p-bg)); box-shadow: inset 2.5px 0 0 var(--cat), 0 0 7px 0 rgba(255,138,31,.6) !important }
+.mi.late::after { content: none }
+.mi.late::before { content: "Atrasada"; display: block; color: #C2410C; font-size: 5.4px; font-weight: 800; white-space: nowrap } .it.late::before { content: "☰ Atrasada "; color: #C2410C }
+.wd.past { opacity: 1 } .wd.past .d, .wd.past .it:not(.late), .wd.past .free { opacity: .55 }
+.mi.rt { box-shadow: none !important }
 .mi.rt { background: var(--p-s2); color: var(--p-ink3) }
 .mock:not(.dark) .seg .s, .mock:not(.dark) .seg .lists { background: #fff; color: #10141C; box-shadow: 0 4px 12px -4px rgba(16,20,28,.25) }
 .mock:not(.dark) .seg .s div { color: #4A5363 } .mock:not(.dark) .seg .s .on { background: #10141C; color: #fff }
@@ -2111,9 +2119,9 @@ flowchart TD
   const agTop = (title, sub, seg, back) => status + `<div class="zone">${hdr('Agenda')}<div class="ahead">${back ? '<span class="back">‹</span>' : ''}<div><h4>${title}</h4><span>${sub}</span></div>${back ? '<span class="hoy" style="margin-left:auto;padding:5px 12px">Hoy</span>' : ''}</div>${seg ? `<div class="seg"><div class="s"><div class="${seg === 'm' ? 'on' : ''}">Mes</div><div class="${seg === 's' ? 'on' : ''}">Semana</div></div><span class="hoy">Hoy</span><span class="lists">Listas</span></div>` : '<div style="height:8px"></div>'}</div>`;
   const agO = { amb: 'blue', bh: '24%' };
   fill('g-agenda', [
-    phone('AG1', 'Mes (por defecto)', 'Equilibrio entre ver varias y leerlas: la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe, primero se ocultan las rutinas. El color es el de la categoría; la forma, el tipo: el evento es un bloque con raya y la tarea lleva su bolita de marcar (✓ hecha, «!» atrasada). La luz llega solo al título. El botón «Listas» lleva su nombre.',
+    phone('AG1', 'Mes (por defecto)', 'Equilibrio entre ver varias y leerlas: la hora y hasta dos líneas del título; la semana crece hasta el doble y, si no cabe, primero se ocultan las rutinas. Azul los eventos, verde las tareas (con su bolita a la derecha), y la raya de la izquierda es la categoría. Lo atrasado, desde el día siguiente, alumbra y su hora va en naranja, sin símbolos (sin hora dice «Atrasada»). La luz llega solo al título. El botón «Listas» lleva su nombre.',
       agTop('Noviembre', '2026', 'm') + monthView + nav('a'), agO),
-    phone('AG2', 'Semana', 'Filas por día; hoy resaltado. El mismo color y la misma bolita del mes. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
+    phone('AG2', 'Semana', 'Filas por día; hoy resaltado. Los mismos colores del mes, con un icono de tipo (calendario azul, lista verde); la bolita de la derecha marca la tarea. En la Agenda no hay barra: «+» la abre (y tocar un espacio del día la abre con esa hora); al terminar se va.',
       agTop('Semana del 16 al 22', 'Noviembre 2026', 's') + weekView + '<div class="plus">+</div>' + spacer + nav('a'), agO),
     phone('AG3', 'Hoy', 'Desde «Hoy»: abre en la hora actual. La flecha vuelve a donde estabas.',
       agTop('Hoy, sábado 21', '1 de 3 hechas', '', true) + dayView(false) + '<div class="plus">+</div>' + nav('a'), agO),

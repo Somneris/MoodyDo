@@ -235,6 +235,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     itemsFor: (date) => _itemsFor(controller, date),
                     onOpenDay: _open,
                     onShift: (weeks) => setState(() => _weekStart = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7 * weeks)),
+                    onToggle: (id) {
+                      final task = controller.taskById(id);
+                      if (task != null) AppFlows.toggleComplete(context, task);
+                    },
                     controls: _controls(controller),
                   ),
                 )
@@ -672,8 +676,12 @@ class _WeekView extends StatelessWidget {
     required this.itemsFor,
     required this.onOpenDay,
     required this.onShift,
+    required this.onToggle,
     required this.controls,
   });
+
+  /// Marca (o desmarca) una tarea desde su bolita.
+  final ValueChanged<String> onToggle;
 
   final DateTime today;
   final DateTime start;
@@ -733,9 +741,7 @@ class _WeekView extends StatelessWidget {
     final past = day.isBefore(today);
     return Padding(
       padding: EdgeInsets.only(bottom: context.px(3)),
-      child: Opacity(
-        opacity: past ? .55 : 1,
-        child: DecoratedBox(
+      child: DecoratedBox(
           decoration: BoxDecoration(
             color: isToday ? Superficie.de(context) : null,
             borderRadius: BorderRadius.circular(context.px(12)),
@@ -754,7 +760,7 @@ class _WeekView extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: context.px(34),
-                      child: Column(
+                      child: Opacity(opacity: past ? .55 : 1, child: Column(
                         children: [
                           Text(
                             TaskLabels.weekdaysShort[day.weekday - 1].toUpperCase(),
@@ -765,7 +771,7 @@ class _WeekView extends StatelessWidget {
                             style: AppText.headline.copyWith(color: isToday ? AppColors.leafDeep : moody.textPrimary, fontSize: context.px(14), fontWeight: FontWeight.w700, height: 1.1),
                           ),
                         ],
-                      ),
+                      )),
                     ),
                     SizedBox(width: context.px(8)),
                     Expanded(
@@ -774,7 +780,7 @@ class _WeekView extends StatelessWidget {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                for (final (i, item) in items.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : context.px(3)), child: _WeekItem(item: item)),
+                                for (final (i, item) in items.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : context.px(3)), child: Opacity(opacity: past && !item.late ? .55 : 1, child: _WeekItem(item: item, onToggle: onToggle))),
                               ],
                             ),
                     ),
@@ -783,50 +789,66 @@ class _WeekView extends StatelessWidget {
               ),
             ),
           ),
-        ),
       ),
     );
   }
 }
 
-/// `.it`: una línea con la hora corta y el título. Color de la categoría; el
-/// evento con raya y la tarea con su bolita, como en el mes.
+/// `.it`: la raya de su categoría, el icono de su tipo (calendario azul o lista
+/// verde), la hora, el título y, en las tareas, la bolita para marcarla.
 class _WeekItem extends StatelessWidget {
-  const _WeekItem({required this.item});
+  const _WeekItem({required this.item, required this.onToggle});
 
   final AgendaItem item;
+  final ValueChanged<String> onToggle;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final color = agendaColor(context, item);
     final event = item.kind == AgendaKind.event;
-    return Opacity(
-      opacity: item.done ? .5 : 1,
-      child: Container(
-        key: item.id == null ? null : ValueKey('week-item-${item.id}'),
-        padding: context.pad(7, 3, 7, 3),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: event ? (moody.isDark ? .3 : .2) : (moody.isDark ? .12 : .07)),
-          borderRadius: BorderRadius.circular(context.px(6)),
-          border: Border(left: BorderSide(color: event ? color : Colors.transparent, width: 2)),
-        ),
-        child: Row(
-          children: [
-            if (!event || item.late) ...[AgendaMark(item: item, size: context.px(11)), SizedBox(width: context.px(4))],
-            Expanded(child: Text(
-          '${item.start == null ? '' : '${shortClock(item.start!)} '}${item.title}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.caption.copyWith(
-            color: moody.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: context.px(10),
-            decoration: item.done ? TextDecoration.lineThrough : null,
+    final id = item.id;
+    final style = AppText.caption.copyWith(
+      color: moody.textPrimary,
+      fontWeight: FontWeight.w700,
+      fontSize: context.px(10),
+      decoration: item.done ? TextDecoration.lineThrough : null,
+    );
+    final top = item.start != null ? shortClock(item.start!) : (item.late ? 'Atrasada' : null);
+    return AgendaCard(
+      key: id == null ? null : ValueKey('week-item-$id'),
+      item: item,
+      radius: context.px(6),
+      bar: context.px(3),
+      padding: EdgeInsets.fromLTRB(context.px(8), context.px(3), context.px(event ? 7 : 0), context.px(3)),
+      child: Row(
+        children: [
+          Icon(event ? Icons.calendar_today_rounded : Icons.checklist_rounded, size: context.px(10), color: color, semanticLabel: event ? 'Evento' : 'Tarea'),
+          SizedBox(width: context.px(5)),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (top != null) TextSpan(text: '$top ', style: style.copyWith(color: item.late ? lateInk(context) : null, fontWeight: FontWeight.w800)),
+                  TextSpan(text: item.title),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
-        )),
-          ],
-        ),
+          if (!event)
+            InkResponse(
+              key: id == null ? null : ValueKey('week-check-$id'),
+              radius: context.px(13),
+              onTap: id == null ? null : () => onToggle(id),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.px(8)),
+                child: AgendaMark(item: item, size: context.px(13)),
+              ),
+            ),
+        ],
       ),
     );
   }

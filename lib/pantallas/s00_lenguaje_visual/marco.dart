@@ -453,6 +453,9 @@ class _ShellScreenState extends State<ShellScreen> {
                       ? (MediaQuery.paddingOf(context).top + context.px(Medidas.altoLuzAgenda)) / MediaQuery.sizeOf(context).height
                       : ShellScreen.bands[index],
                   hold: index == 0 ? .64 : .35,
+                  // En oscuro, la luz de la Agenda se carga hacia el título.
+                  glowX: index == 0 ? .28 : .5,
+                  glowWide: index == 0 ? 2 : 1,
                   rise: index == 2 ? null : active ? _riseColor(context) : StageTone.white.colorFor(context.moody.isDark),
                   riseSoft: !active,
                   child: child!,

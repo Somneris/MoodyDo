@@ -2556,7 +2556,15 @@ void main() {
     final event = all.firstWhere((t) => t.isEvent);
     expect(find.byKey(ValueKey('agenda-mark-${task.id}')), findsOneWidget);
     expect(find.byKey(ValueKey('agenda-mark-${event.id}')), findsNothing);
+    expect(find.byKey(ValueKey('agenda-bar-${event.id}')), findsOneWidget, reason: 'la raya dice la categoría');
+    expect(tester.getCenter(find.byKey(ValueKey('agenda-mark-${task.id}'))).dx, greaterThan(tester.getCenter(find.byKey(ValueKey('agenda-item-${task.id}'))).dx), reason: 'la bolita va a la derecha');
     expect(tester.widget<Text>(find.text(event.title)).maxLines, 2, reason: 'un título largo no ocupa toda la celda');
+    // En la semana la bolita marca la tarea.
+    await tester.tap(find.byKey(const ValueKey('agenda-week')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('week-check-${task.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('feeling-done')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

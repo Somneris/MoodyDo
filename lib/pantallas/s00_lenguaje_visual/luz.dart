@@ -12,6 +12,8 @@
 //   pantallas/s10_cuenta/configuracion_inicial.dart,
 //   pantallas/s10_cuenta/eliminar_cuenta.dart, pantallas/s10_cuenta/tutorial.dart
 // Depende de: pantallas/s00_lenguaje_visual/tema.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'tema.dart';
@@ -41,6 +43,8 @@ class LightStage extends StatelessWidget {
     this.color,
     this.band = .46,
     this.hold = .35,
+    this.glowX = .5,
+    this.glowWide = 1,
     this.rise,
     this.riseSoft = false,
   });
@@ -54,6 +58,11 @@ class LightStage extends StatelessWidget {
 
   /// Parte de la franja que conserva el color pleno antes de desvanecerse.
   final double hold;
+
+  /// En oscuro: dónde se centra el resplandor (fracción del ancho) y cuánto se
+  /// estira a los lados.
+  final double glowX;
+  final double glowWide;
   final Color? rise;
   final bool riseSoft;
 
@@ -64,7 +73,7 @@ class LightStage extends StatelessWidget {
     final top = color ?? (tone ?? StageTone.blue).colorFor(dark);
     final duration = AppMotion.duration(context, const Duration(milliseconds: 800));
     return TweenAnimationBuilder<_StageValues>(
-      tween: _StageTween(end: _StageValues(top, band, hold, rise ?? Colors.transparent, rise == null ? 0 : riseSoft ? .5 : 1)),
+      tween: _StageTween(end: _StageValues(top, band, hold, glowX, glowWide, rise ?? Colors.transparent, rise == null ? 0 : riseSoft ? .5 : 1)),
       duration: duration,
       curve: Curves.easeInOut,
       builder: (context, v, child) => Stack(
@@ -81,11 +90,13 @@ class LightStage extends StatelessWidget {
 }
 
 class _StageValues {
-  const _StageValues(this.top, this.band, this.hold, this.rise, this.riseAmount);
+  const _StageValues(this.top, this.band, this.hold, this.glowX, this.glowWide, this.rise, this.riseAmount);
 
   final Color top;
   final double band;
   final double hold;
+  final double glowX;
+  final double glowWide;
   final Color rise;
   final double riseAmount;
 }
@@ -100,6 +111,8 @@ class _StageTween extends Tween<_StageValues> {
       Color.lerp(a.top, b.top, t)!,
       a.band + (b.band - a.band) * t,
       a.hold + (b.hold - a.hold) * t,
+      a.glowX + (b.glowX - a.glowX) * t,
+      a.glowWide + (b.glowWide - a.glowWide) * t,
       Color.lerp(a.riseAmount == 0 ? b.rise : a.rise, b.riseAmount == 0 ? a.rise : b.rise, t)!,
       a.riseAmount + (b.riseAmount - a.riseAmount) * t,
     );
@@ -131,20 +144,25 @@ class _StagePainter extends CustomPainter {
     if (v.band > 0) {
       final h = size.height * v.band;
       if (dark) {
-        // Resplandor del mismo color sobre negro.
-        final rect = Rect.fromLTWH(-size.width * .2, -h * .06, size.width * 1.4, h * 1.1);
-        // Se pinta en toda la pantalla: limitado a [rect], el resplandor se
-        // cortaba en su borde de abajo.
-        canvas.drawRect(
-          Offset.zero & size,
+        // Resplandor del mismo color sobre negro: una elipse centrada en
+        // [glowX] y estirada [glowWide] a lo ancho. Se pinta en toda la
+        // pantalla para que no se corte en ningún borde.
+        final base = math.min(size.width * 1.4, h * 1.1) * .78;
+        final center = Offset(size.width * v.glowX, h * .314);
+        canvas.save();
+        canvas.clipRect(Offset.zero & size);
+        canvas.translate(center.dx, center.dy);
+        canvas.scale(v.glowWide, 1);
+        canvas.drawCircle(
+          Offset.zero,
+          base,
           Paint()
             ..shader = RadialGradient(
-              center: const Alignment(0, -.32),
-              radius: .78,
               colors: [for (final s in _stops) v.top.withValues(alpha: .62 * (1 - _ease(s)) * (1 - .55 * s))],
               stops: _stops,
-            ).createShader(rect),
+            ).createShader(Rect.fromCircle(center: Offset.zero, radius: base)),
         );
+        canvas.restore();
       } else {
         // Franja de color que se funde con el fondo claro.
         final rect = Rect.fromLTWH(0, 0, size.width, h);
@@ -184,5 +202,5 @@ class _StagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StagePainter old) =>
-      old.v.top != v.top || old.v.band != v.band || old.v.hold != v.hold || old.v.rise != v.rise || old.v.riseAmount != v.riseAmount || old.dark != dark || old.background != background;
+      old.v.top != v.top || old.v.band != v.band || old.v.hold != v.hold || old.v.glowX != v.glowX || old.v.glowWide != v.glowWide || old.v.rise != v.rise || old.v.riseAmount != v.riseAmount || old.dark != dark || old.background != background;
 }
