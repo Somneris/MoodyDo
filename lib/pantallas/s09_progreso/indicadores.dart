@@ -8,6 +8,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../s00_lenguaje_visual/luz.dart';
+
+import '../s08_listas/piezas.dart';
+
 import '../s00_lenguaje_visual/escala.dart';
 
 import '../../models/task.dart';
@@ -59,80 +63,83 @@ class IndicatorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final visible = sections.where((section) => section.$2.isNotEmpty).toList();
-    return Scaffold(
+    // PI1–PI3: la luz de su color, el título grande y la cifra sobre la luz.
+    final tone = title.startsWith('Calidad') ? StageTone.purple : (flame || title.startsWith('Racha') ? StageTone.orange : StageTone.blue);
+    return ListPage(
       key: ValueKey('indicator-page-$title'),
-      backgroundColor: moody.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(title, style: AppText.sectionTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.8))),
-        centerTitle: true,
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-            children: [
-              Center(child: GlowingIcon(icon: icon, color: color, size: 64, flame: flame)),
-              const SizedBox(height: 10),
-              Center(
-                child: GlowingNumber(value: value, color: color, fontSize: context.px(28.9)),
-              ),
-              Center(
-                child: Text(
-                  label.toUpperCase(),
-                  textAlign: TextAlign.center,
-                  style: AppText.caption.copyWith(color: color, fontWeight: FontWeight.w900, letterSpacing: 1.1),
-                ),
-              ),
-              if (explanation != null) ...[
-                const SizedBox(height: 14),
-                Text(
-                  explanation!,
-                  key: const ValueKey('indicator-explanation'),
-                  textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(10.2), height: 1.35),
-                ),
-              ],
-              if (summary != null) ...[const SizedBox(height: 14), summary!],
-              const SizedBox(height: 16),
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(empty, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textSecondary)),
-                ),
-              for (final (name, entries) in visible)
-                if (collapsed)
-                  Theme(
-                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      key: ValueKey('section-$name'),
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-                      childrenPadding: EdgeInsets.zero,
-                      title: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
-                      trailing: Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
-                      children: [for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen)],
-                    ),
-                  )
-                else ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 6),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(name, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8)))),
-                        Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
-                      ],
-                    ),
-                  ),
-                  for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen),
-                ],
-              if (trailing != null) ...[const SizedBox(height: 8), Center(child: trailing!(context))],
-            ],
+      title: title,
+      tone: tone,
+      band: .55,
+      children: [
+        Center(
+          child: GlowingIcon(icon: icon, color: Colors.white, size: context.px(46), flame: flame),
+        ),
+        SizedBox(height: context.px(6)),
+        Center(
+          child: GlowingNumber(value: value, color: Colors.white, fontSize: context.px(30)),
+        ),
+        Center(
+          child: Text(
+            label.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontWeight: FontWeight.w900, letterSpacing: context.px(.8), fontSize: context.px(9.5)),
           ),
         ),
-      ),
+        if (explanation != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            explanation!,
+            key: const ValueKey('indicator-explanation'),
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(11), height: 1.35),
+          ),
+        ],
+        if (summary != null) ...[const SizedBox(height: 14), summary!],
+        const SizedBox(height: 16),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              empty,
+              textAlign: TextAlign.center,
+              style: AppText.body.copyWith(color: moody.textSecondary),
+            ),
+          ),
+        for (final (name, entries) in visible)
+          if (collapsed)
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: ValueKey('section-$name'),
+                tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                childrenPadding: EdgeInsets.zero,
+                title: Text(
+                  name,
+                  style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8)),
+                ),
+                trailing: Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
+                children: [for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen)],
+              ),
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8)),
+                    ),
+                  ),
+                  Text('${entries.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
+                ],
+              ),
+            ),
+            for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen),
+          ],
+        if (trailing != null) ...[const SizedBox(height: 8), Center(child: trailing!(context))],
+      ],
     );
   }
 }
@@ -176,7 +183,10 @@ class _EntryTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.2)),
                       ),
-                      Text(entry.detail, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
+                      Text(
+                        entry.detail,
+                        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9)),
+                      ),
                     ],
                   ),
                 ),
@@ -287,7 +297,11 @@ class _HaloPainter extends CustomPainter {
       radius,
       Paint()
         ..shader = RadialGradient(
-          colors: [halo.withValues(alpha: 0.42 * glow), halo.withValues(alpha: 0.12 * glow), halo.withValues(alpha: 0)],
+          colors: [
+            halo.withValues(alpha: 0.42 * glow),
+            halo.withValues(alpha: 0.12 * glow),
+            halo.withValues(alpha: 0),
+          ],
           stops: const [0, 0.55, 1],
         ).createShader(Rect.fromCircle(center: center, radius: radius)),
     );
@@ -319,19 +333,14 @@ class GlowingNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = dim ? context.moody.textMuted : color;
-    final style = AppText.metric.copyWith(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w900,
-      color: Colors.white,
-    );
+    final style = AppText.metric.copyWith(fontSize: fontSize, fontWeight: FontWeight.w900, color: Colors.white);
     return ShaderMask(
       blendMode: BlendMode.srcIn,
-      shaderCallback: (rect) => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color.lerp(base, Colors.white, 0.35)!, base],
-      ).createShader(rect),
-      child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, maxLines: 1, style: style)),
+      shaderCallback: (rect) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(base, Colors.white, 0.35)!, base]).createShader(rect),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(value, maxLines: 1, style: style),
+      ),
     );
   }
 }

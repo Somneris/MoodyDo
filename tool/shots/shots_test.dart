@@ -111,6 +111,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
     await shot(tester, '06-progreso');
+    await tester.tap(find.byKey(const ValueKey('indicator-quality')));
+    await shot(tester, '06e-calidad');
+    await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
     await tester.drag(find.byKey(const ValueKey('profile-scroll')), const Offset(0, -500));
     await shot(tester, '06b-progreso-abajo');
     await tester.tap(find.byKey(const ValueKey('header-account')));

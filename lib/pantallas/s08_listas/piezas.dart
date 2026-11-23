@@ -44,9 +44,11 @@ class ListPage extends StatelessWidget {
         child: SafeArea(
           child: Column(
             children: [
-              Expanded(
-                child: ListView(
-                  padding: context.pad(10, 2, 10, 24),
+              // `lTop`: ‹ y el título quedan fijos arriba.
+              Padding(
+                padding: context.pad(10, 2, 10, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
@@ -59,7 +61,7 @@ class ListPage extends StatelessWidget {
                         Expanded(
                           child: Text(
                             title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800),
                           ),
@@ -69,12 +71,16 @@ class ListPage extends StatelessWidget {
                     if (subtitle != null)
                       Padding(
                         padding: EdgeInsets.only(left: context.px(16), bottom: context.px(4)),
-                        child: Text(subtitle!, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(10.5))),
+                        child: Text(
+                          subtitle!,
+                          style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(10.5)),
+                        ),
                       ),
-                    SizedBox(height: context.px(8)),
-                    ...children,
                   ],
                 ),
+              ),
+              Expanded(
+                child: ListView(padding: context.pad(10, 8, 10, 24), children: [...children]),
               ),
               ?bottom,
             ],
@@ -97,12 +103,7 @@ class ListGroupTitle extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(context.px(6), context.px(10), context.px(6), context.px(2)),
     child: Text(
       text.toUpperCase(),
-      style: AppText.caption.copyWith(
-        color: warn ? AppColors.amber : context.moody.textMuted,
-        fontWeight: FontWeight.w800,
-        letterSpacing: context.px(.7),
-        fontSize: context.px(9),
-      ),
+      style: AppText.caption.copyWith(color: warn ? AppColors.amber : context.moody.textMuted, fontWeight: FontWeight.w800, letterSpacing: context.px(.7), fontSize: context.px(9)),
     ),
   );
 }
@@ -127,7 +128,9 @@ class ListRow extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: context.pad(6, 7, 6, 7),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08)))),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08))),
+        ),
         child: Row(
           children: [
             Container(
@@ -144,12 +147,25 @@ class ListRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(task.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5))),
-                  Text(line, key: lineKey, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10))),
+                  Text(
+                    task.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)),
+                  ),
+                  Text(
+                    line,
+                    key: lineKey,
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10)),
+                  ),
                 ],
               ),
             ),
-            if (trailing != null) Text(trailing!, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10))),
+            if (trailing != null)
+              Text(
+                trailing!,
+                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10)),
+              ),
           ],
         ),
       ),
@@ -169,9 +185,17 @@ class ListEmpty extends StatelessWidget {
     padding: context.pad(30, 60, 30, 20),
     child: Column(
       children: [
-        Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: context.moody.textPrimary, fontSize: context.px(14))),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: AppText.headline.copyWith(color: context.moody.textPrimary, fontSize: context.px(14)),
+        ),
         SizedBox(height: context.px(6)),
-        Text(message, textAlign: TextAlign.center, style: AppText.body.copyWith(color: context.moody.textSecondary, fontSize: context.px(11))),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: context.moody.textSecondary, fontSize: context.px(11)),
+        ),
       ],
     ),
   );

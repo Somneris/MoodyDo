@@ -187,6 +187,17 @@ Future<void> _type(WidgetTester tester, String text) async {
   }
 }
 
+/// Vuelve atrás: con el ‹ propio de las páginas del artifact o el estándar.
+Future<void> _back(WidgetTester tester) async {
+  final own = find.byKey(const ValueKey('list-back'));
+  if (own.evaluate().isNotEmpty) {
+    await tester.tap(own.last);
+  } else {
+    await tester.pageBack();
+  }
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tapKey(WidgetTester tester, String key) async {
   final finder = find.byKey(ValueKey(key));
   await tester.ensureVisible(finder);
@@ -560,7 +571,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('appearance-close')));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await _back(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
       await tester.pumpAndSettle();
@@ -1344,7 +1355,7 @@ void main() {
       await tester.tap(sounds);
       await tester.pumpAndSettle();
       expect(Sounds.enabled, isFalse);
-      await tester.pageBack();
+      await _back(tester);
       await tester.pumpAndSettle();
       await _completeToday(tester, 'Escribir informe');
       expect(played, isEmpty);
@@ -1584,9 +1595,9 @@ void main() {
     expect(saved.name, 'Taller');
     expect(saved.timeRange.weekdays, contains(Weekday.friday));
 
-    await tester.pageBack();
+    await _back(tester);
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await _back(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
     await tester.pumpAndSettle();
@@ -1904,7 +1915,7 @@ void main() {
       await tester.scrollUntilVisible(find.textContaining('Se movió 1 vez'), -150, scrollable: page);
       await tester.scrollUntilVisible(find.text('No hecha'), 150, scrollable: page);
       await tester.scrollUntilVisible(find.text('Cita cancelada'), 150, scrollable: page);
-      await tester.pageBack();
+      await _back(tester);
       await tester.pumpAndSettle();
       expect(find.byType(IndicatorPage), findsNothing);
 
@@ -2516,6 +2527,8 @@ void main() {
     await tester.pumpAndSettle();
     await _openPreference(tester, 'settings-how');
     expect(find.byKey(const ValueKey('how-moody')), findsOneWidget, reason: 'C&A8: por secciones');
+    await tester.ensureVisible(find.byKey(const ValueKey('how-tour')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('how-tour')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('algorithm-tour')), findsOneWidget);
