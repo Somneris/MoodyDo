@@ -165,11 +165,40 @@ class ModuleCard extends StatelessWidget {
               child: Text(module.text!, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10))),
             ),
           if (module.bars.isNotEmpty)
+            // `.bars`: el puesto, el nombre y una barra con el tiempo dedicado.
             Padding(
               padding: EdgeInsets.only(top: context.px(7)),
-              child: Wrap(
-                spacing: context.px(8),
-                children: [for (final bar in module.bars) Text(bar, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5)))],
+              child: Column(
+                children: [
+                  for (final (place, name, ratio) in module.bars)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: context.px(4)),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: context.px(20),
+                            child: Text(place, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
+                          ),
+                          SizedBox(
+                            width: context.px(78),
+                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(10))),
+                          ),
+                          SizedBox(width: context.px(6)),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: ratio.clamp(0.04, 1.0),
+                                minHeight: context.px(6),
+                                backgroundColor: moody.textPrimary.withValues(alpha: .07),
+                                color: module.good ? AppColors.leaf : AppColors.amber,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
           if (module.tip != null)

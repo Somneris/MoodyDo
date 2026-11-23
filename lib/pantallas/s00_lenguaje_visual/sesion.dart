@@ -486,26 +486,22 @@ class OpcionMoody extends StatelessWidget {
                         ),
                       )
                     else ...[
-                      Flexible(
-                        flex: 3,
+                      // `.opt`: el nombre a la izquierda y el dato a la derecha.
+                      Expanded(
                         child: Text(
                           label,
                           style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(Medidas.opcion)),
                         ),
                       ),
                       SizedBox(width: context.px(8)),
-                      Expanded(
-                        flex: 2,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              detail!,
-                              maxLines: 1,
-                              style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(Medidas.opcionDetalle)),
-                            ),
-                          ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: context.px(132)),
+                        child: Text(
+                          detail!,
+                          maxLines: 2,
+                          textAlign: TextAlign.right,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(Medidas.opcionDetalle)),
                         ),
                       ),
                     ],

@@ -24,10 +24,10 @@ class TimeFormat {
 
   static bool use24Hours = true;
 
-  /// `14:30` o `2:30 p. m.`
+  /// `9:30`, `14:30` o `2:30 p. m.` (sin cero inicial, como en el artifact)
   static String parts(int hour, int minute) {
     final mm = minute.toString().padLeft(2, '0');
-    if (use24Hours) return '${hour.toString().padLeft(2, '0')}:$mm';
+    if (use24Hours) return '$hour:$mm';
     return '${hour12(hour)}:$mm ${isPm(hour) ? 'p. m.' : 'a. m.'}';
   }
 
@@ -50,7 +50,7 @@ class TimeFormat {
   /// Hora en punto corta, para los ejes: `14:00` o `2 p. m.`
   static String hour(int hour) {
     final wrapped = hour % 24;
-    if (use24Hours) return '${wrapped.toString().padLeft(2, '0')}:00';
+    if (use24Hours) return '$wrapped:00';
     return '${hour12(wrapped)} ${isPm(wrapped) ? 'p. m.' : 'a. m.'}';
   }
 

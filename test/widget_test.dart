@@ -366,7 +366,7 @@ void main() {
     final origin = tester.getTopLeft(grid);
     await tester.longPressAt(origin + Offset(120, 9 * DayGrid.hourHeight + 4));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byKey(const ValueKey('field-row')), matching: find.textContaining('09:00')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('field-row')), matching: find.textContaining('9:00')), findsOneWidget);
   });
 
   testWidgets('header and navigation stay in sync while jumping across pages', (tester) async {
@@ -666,7 +666,7 @@ void main() {
       expect(find.text('Comprar un cuaderno'), findsOneWidget);
       final date = tester.widget<Text>(find.byKey(ValueKey('note-date-${note.id}'))).data!;
       expect(date, contains('Creada'));
-      expect(date, contains('08:00'));
+      expect(date, contains('8:00'));
     });
 
     testWidgets('2. a note becomes a planned task through the algorithm', (tester) async {
@@ -855,7 +855,7 @@ void main() {
       expect(find.byKey(const ValueKey('part-date')), findsNothing, reason: 'ya no hay fila de etiquetas: se ve en la píldora');
       // C1: una sola burbuja con el día y la hora, cada uno con su ✕.
       expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mañana')), findsOneWidget, reason: 'la burbuja se llena sola');
-      expect(find.descendant(of: find.byKey(const ValueKey('field-when-time')), matching: find.text('09:00')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when-time')), matching: find.text('9:00')), findsOneWidget);
 
       // La X de la píldora borra el valor y lo escrito a la vez.
       await _tapKey(tester, 'field-when-clear');
@@ -1017,7 +1017,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('plan-done')), findsOneWidget);
-      expect(find.textContaining('Listo: «Repasar apuntes» quedó para mañana a las 09:00'), findsOneWidget);
+      expect(find.textContaining('Listo: «Repasar apuntes» quedó para mañana a las 9:00'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('plan-done')), findsNothing);
     });

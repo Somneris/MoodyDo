@@ -4,7 +4,7 @@
 //   pantallas/s08_listas/lista_rapida.dart, pantallas/s08_listas/notas.dart,
 //   pantallas/s09_progreso/indicadores.dart,
 //   pantallas/s10_cuenta/como_funciona_moody.dart,
-//   pantallas/s10_cuenta/eliminar_cuenta.dart,
+//   pantallas/s10_cuenta/cuenta.dart, pantallas/s10_cuenta/eliminar_cuenta.dart,
 //   pantallas/s10_cuenta/notificaciones.dart,
 //   pantallas/s10_cuenta/preferencias.dart
 // Depende de: models/task.dart, pantallas/s00_lenguaje_visual/escala.dart,
@@ -20,7 +20,10 @@ import '../s00_lenguaje_visual/tema.dart';
 /// la categoría, si es una), ‹ y el título grande, una línea pequeña y el
 /// contenido.
 class ListPage extends StatelessWidget {
-  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band = .22, this.bottom, this.backKey});
+  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band = .22, this.bottom, this.backKey, this.listKey});
+
+  /// Clave de la lista (para desplazarla en las pruebas).
+  final Key? listKey;
 
   final String title;
   final String? subtitle;
@@ -83,7 +86,7 @@ class ListPage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(padding: context.pad(10, 8, 10, 24), children: [...children]),
+                child: ListView(key: listKey, padding: context.pad(10, 8, 10, 24), children: [...children]),
               ),
               ?bottom,
             ],

@@ -54,7 +54,7 @@ void main() {
     final parcial = task('Parcial', hour: 8, minutes: 120, complexity: 5);
     final informe = task('Informe', hour: 12, complexity: 2);
     final result = explain(task('Repaso'), DateTime(2026, 11, 9, 10), [parcial, informe]);
-    expect(texts(result), contains(contains('Antes tienes «Parcial» (08:00–10:00), que es exigente')));
+    expect(texts(result), contains(contains('Antes tienes «Parcial» (8:00–10:00), que es exigente')));
     expect(texts(result), contains(contains('Después tienes «Informe» a las 12:00')));
     expect(result.before?.title, 'Parcial');
     expect(result.after?.title, 'Informe');

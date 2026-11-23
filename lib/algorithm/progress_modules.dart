@@ -68,7 +68,8 @@ class ProgressModule {
   final ModulePair? pair;
 
   /// PM3: el orden real («1.º Estudio»).
-  final List<String> bars;
+  /// Barras (PM3): puesto, nombre y fracción del más alto.
+  final List<(String, String, double)> bars;
   final ModuleAction action;
   final String? actionLabel;
   final ModuleAdvice? advice;
@@ -183,7 +184,8 @@ class ProgressModules {
         final real = minutes.keys.toList()..sort((a, b) => minutes[b]!.compareTo(minutes[a]!));
         final first = order.first;
         final place = real.indexOf(first);
-        final bars = [for (final (i, name) in real.take(3).indexed) '${i + 1}.º $name'];
+        final top = minutes[real.first]!;
+        final bars = [for (final (i, name) in real.take(3).indexed) ('${i + 1}.º', name, top == 0 ? 0.0 : minutes[name]! / top)];
         if (place == 0) {
           modules.add(ProgressModule(code: 'PM3a', good: true, kicker: 'Va bien', title: 'Tus prioridades', big: '$first va primero', text: 'como quieres.', bars: bars));
         } else {

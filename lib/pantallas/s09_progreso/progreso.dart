@@ -234,7 +234,7 @@ class AccountHeader extends StatelessWidget {
       return Container(
         key: const ValueKey('profile-header'),
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-        decoration: BoxDecoration(color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFECEFF4), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Superficie.de(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: Superficie.sombra(context)),
         child: Column(
           children: [
             Row(

@@ -157,7 +157,7 @@ void main() {
     await shot(tester, '06h-eliminar');
     await tester.tap(find.byKey(const ValueKey('delete-back')));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('list-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
     await tester.pumpAndSettle();
