@@ -24,11 +24,13 @@
 //   pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart
+// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart,
+//   servicios/barra_del_navegador.dart
+import '../../servicios/barra_del_navegador.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'escala.dart';
@@ -140,6 +142,7 @@ class LightStage extends StatelessWidget {
             painter: _StagePainter(v, moody.background, dark, riseSoft, scroll, pinned),
           ),
         ),
+        if (kIsWeb) _BrowserBar(values: v, background: moody.background, dark: dark, scroll: scroll, pinned: pinned),
         child!,
       ],
     );
@@ -152,6 +155,83 @@ class LightStage extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// En la web, la barra de estado del teléfono toma el color de la luz que se ve.
+class _BrowserBar extends StatefulWidget {
+  const _BrowserBar({required this.values, required this.background, required this.dark, required this.scroll, required this.pinned});
+
+  final StageValues values;
+  final Color background;
+  final bool dark;
+  final ValueListenable<double>? scroll;
+  final double pinned;
+
+  @override
+  State<_BrowserBar> createState() => _BrowserBarState();
+}
+
+class _BrowserBarState extends State<_BrowserBar> {
+  /// Las luces abiertas: manda la última.
+  static final _open = <_BrowserBarState>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _open.add(this);
+    widget.scroll?.addListener(_paint);
+  }
+
+  @override
+  void didUpdateWidget(_BrowserBar old) {
+    super.didUpdateWidget(old);
+    if (old.scroll != widget.scroll) {
+      old.scroll?.removeListener(_paint);
+      widget.scroll?.addListener(_paint);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scroll?.removeListener(_paint);
+    _open.remove(this);
+    if (_open.isNotEmpty) _open.last._paint();
+    super.dispose();
+  }
+
+  void _paint() {
+    if (!mounted || _open.last != this) return;
+    final size = MediaQuery.sizeOf(context);
+    paintBrowserBar(topColorOf(widget.values, size, background: widget.background, dark: widget.dark, moved: widget.scroll?.value ?? 0, pinned: widget.pinned));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _paint());
+    return const SizedBox.shrink();
+  }
+}
+
+/// El color que se ve en el borde de arriba.
+Color topColorOf(StageValues v, Size size, {required Color background, required bool dark, double moved = 0, double pinned = 0}) {
+  if (v.band <= 0) return background;
+  final gone = math.max(0.0, moved);
+  final h = size.height * v.band;
+  if (pinned > 0 && gone >= 60) return dark ? background : v.top;
+  double ease(double x) {
+    final t = x.clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
+  if (dark) {
+    final base = math.min(size.width * 1.4, h * 1.1) * .78;
+    if (base <= 0) return background;
+    final s = ((h * .314 - gone).abs() / base).clamp(0.0, 1.0);
+    return Color.alphaBlend(v.top.withValues(alpha: .62 * (1 - ease(s)) * (1 - .55 * s)), background);
+  }
+  if (pinned > 0) return v.top;
+  final s = h <= 0 ? 1.0 : (gone / h).clamp(0.0, 1.0);
+  return Color.lerp(background, v.top, v.hold >= 1 ? 1 : 1 - ease((s - v.hold) / (1 - v.hold)))!;
 }
 
 /// Todo lo que define una luz; se puede pasar poco a poco de una a otra.

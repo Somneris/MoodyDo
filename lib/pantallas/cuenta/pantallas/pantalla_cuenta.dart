@@ -14,9 +14,11 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
-//   pantallas/entrada/pantallas/tutorial.dart, paquete provider
+//   pantallas/entrada/pantallas/tutorial.dart,
+//   sincronizacion/contrato_de_la_nube.dart, paquete provider
 // Notas: La contraseña se cambia con un enlace al correo (C&A7): nunca pasa por la
 //   app.
+import '../../../sincronizacion/contrato_de_la_nube.dart' show IdentityException;
 import '../componentes/tarjeta_de_la_cuenta.dart';
 import 'package:flutter/material.dart';
 
@@ -119,6 +121,16 @@ class AccountScreen extends StatelessWidget {
               onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const OnboardingScreen(editing: true))),
             ),
             if (!controller.isGuest && session.email != null)
+              SettingsRow(
+                key: const ValueKey('settings-google'),
+                icon: Icons.link_rounded,
+                color: const Color(0xFF4285F4),
+                title: session.googleLinked ? 'Google' : 'Vincular con Google',
+                value: session.googleLinked ? 'Vinculado' : null,
+                chevron: !session.googleLinked,
+                onTap: session.googleLinked ? () {} : () => _linkGoogle(context, session),
+              ),
+            if (!controller.isGuest && session.email != null && !session.usesGoogle)
               SettingsRow(key: const ValueKey('settings-password'), icon: Icons.key_rounded, color: AppColors.amber, title: 'Cambiar contraseña', onTap: () => _changePassword(context, session)),
             if (!controller.isGuest)
               SettingsRow(key: const ValueKey('profile-sign-out'), icon: Icons.logout_rounded, color: const Color(0xFF64748B), title: 'Cerrar sesión', chevron: false, onTap: () => SyncSection.confirmSignOut(context)),
@@ -147,6 +159,18 @@ class AccountScreen extends StatelessWidget {
   static Future<void> _setHours(DevicePreferences prefs, AppController controller, bool value) async {
     await prefs.setUse24Hours(value);
     await controller.notifications?.refreshTexts(controller.tasks);
+  }
+
+  /// Para entrar también con Google, sin perder la contraseña.
+  static Future<void> _linkGoogle(BuildContext context, SessionController session) async {
+    try {
+      final done = await session.linkGoogle();
+      if (done && context.mounted) showBriefNotice(context, 'Listo: ya puedes entrar también con Google.');
+    } on IdentityException catch (error) {
+      if (context.mounted) showBriefNotice(context, error.message, error: true);
+    } catch (_) {
+      if (context.mounted) showBriefNotice(context, 'No se pudo vincular. Inténtalo más tarde.', error: true);
+    }
   }
 
   /// La contraseña nunca pasa por la app: Firebase envía un enlace al correo

@@ -14,6 +14,9 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'servicios/barra_del_navegador.dart': ('En la web, la barra de estado del teléfono toma el color de la luz de arriba.', 'Elige la versión del navegador o una vacía.'),
+    'servicios/barra_en_navegador.dart': ('La barra de estado en el navegador: color, borde de arriba y cuánto tapa.', None),
+    'servicios/barra_sin_navegador.dart': ('La barra de estado fuera del navegador: no hace nada.', None),
     'pantallas/entrada/pantallas/confirmar_correo.dart': ('13 · Confirmar el correo al crear la cuenta: se toca el enlace y la app sigue sola.', 'Las cuentas de Google no pasan por aquí.'),
     'comun/componentes/sin_conexion.dart': ('El icono de sin conexión junto a las notificaciones: cuánto falta por subir y cuándo ya se sincronizó.', 'Desaparece al sincronizar.'),
     'pantallas/planificar/pantallas/espacio_libre.dart': ('P3 · El espacio que quedó libre: se marca una opción, se confirma abajo y se ve por qué tiene esa nota.', None),

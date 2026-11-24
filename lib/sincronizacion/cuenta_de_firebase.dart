@@ -33,6 +33,7 @@ class FirebaseIdentityService implements IdentityService {
       email: user.email,
       name: user.displayName,
       google: _has(user, 'google.com') && !_has(user, 'password'),
+      googleLinked: _has(user, 'google.com'),
       isNew: isNew,
       needsVerification: !user.emailVerified && !_has(user, 'google.com') && created != null && !created.isBefore(_verifySince),
     );
@@ -40,10 +41,14 @@ class FirebaseIdentityService implements IdentityService {
 
   Future<void>? _googleReady;
 
-  Future<AuthCredential?> _googleCredential() async {
+  Future<AuthCredential?> _googleCredential({String? onlyEmail}) async {
     try {
       await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
       final account = await GoogleSignIn.instance.authenticate();
+      if (onlyEmail != null && account.email.toLowerCase() != onlyEmail.toLowerCase()) {
+        await GoogleSignIn.instance.signOut();
+        throw _otherEmail;
+      }
       final token = account.authentication.idToken;
       if (token == null) throw const IdentityException('Google no respondió. Inténtalo otra vez.', code: 'google-failed');
       return GoogleAuthProvider.credential(idToken: token);
@@ -83,6 +88,39 @@ class FirebaseIdentityService implements IdentityService {
       return _map(result.user, isNew: result.additionalUserInfo?.isNewUser ?? false);
     } on FirebaseAuthException catch (error) {
       throw _error(error);
+    }
+  }
+
+  static const _otherEmail = IdentityException('Elige la cuenta de Google que tiene el mismo correo.', code: 'google-mismatch');
+
+  @override
+  Future<bool> linkGoogle() async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) throw const IdentityException('No hay una sesión abierta. Vuelve a iniciar sesión.', code: 'no-current-user');
+    if (_has(user, 'google.com')) return true;
+    try {
+      if (kIsWeb) {
+        final result = await user.linkWithPopup(GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account', 'login_hint': email}));
+        final linked = result.user?.providerData.where((info) => info.providerId == 'google.com').firstOrNull?.email;
+        if (linked?.toLowerCase() != email.toLowerCase()) {
+          await result.user?.unlink('google.com');
+          throw _otherEmail;
+        }
+      } else {
+        final credential = await _googleCredential(onlyEmail: email);
+        if (credential == null) return false;
+        await user.linkWithCredential(credential);
+      }
+      await user.reload();
+      return true;
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'popup-closed-by-user' || error.code == 'cancelled-popup-request') return false;
+      throw switch (error.code) {
+        'credential-already-in-use' || 'email-already-in-use' => const IdentityException('Esa cuenta de Google ya se usa en otra cuenta de MoodyDo.', code: 'google-in-use'),
+        'popup-blocked' => const IdentityException('El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo otra vez.', code: 'google-failed'),
+        _ => _error(error),
+      };
     }
   }
 

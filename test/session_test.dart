@@ -189,6 +189,17 @@ void main() {
       again.dispose();
     });
 
+    test('an email account links Google and keeps its password and data', () async {
+      final session = await open(FakeIdentity());
+      await session.register('l@prueba.co', 'secreto1');
+      final uid = session.uid;
+      expect(session.googleLinked, isFalse);
+      expect(await session.linkGoogle(), isTrue);
+      expect(session.googleLinked, isTrue);
+      expect(session.usesGoogle, isFalse, reason: 'sigue teniendo contraseña');
+      expect(session.uid, uid);
+    });
+
     test('after signing in on a new phone the information is announced', () async {
       final remote = FakeRemote();
       final identity = FakeIdentity();

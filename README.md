@@ -68,6 +68,8 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 
 Al confirmar el correo de una cuenta que ya tenía datos, primero se descargan y después se decide si falta la configuración (474 pruebas en verde).
 
+En iPhone, la barra de estado toma el color de la luz de arriba (`servicios/barra_del_navegador.dart`). En Tu cuenta se puede vincular Google a una cuenta de correo, con el mismo correo (477 pruebas en verde).
+
 ## Versión para PC (Windows)
 
 La misma app, compilada para web y servida desde el propio equipo (`tool/pc_launcher.dart`) en `http://localhost:8642`. Sin recordatorios del sistema ni vibración.

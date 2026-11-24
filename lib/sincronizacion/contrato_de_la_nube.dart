@@ -3,6 +3,7 @@
 // Usado por: demostracion/cargar_datos_de_prueba.dart,
 //   estado/controlador_de_sesion.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
+//   pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   sincronizacion/cuenta_de_firebase.dart,
@@ -74,7 +75,7 @@ class RemoteDailyLog {
 
 /// Usuario autenticado.
 class AuthUser {
-  const AuthUser({required this.uid, this.email, this.name, this.google = false, this.isNew = false, this.needsVerification = false});
+  const AuthUser({required this.uid, this.email, this.name, this.google = false, this.googleLinked = false, this.isNew = false, this.needsVerification = false});
 
   final String uid;
   final String? email;
@@ -82,6 +83,9 @@ class AuthUser {
 
   /// Entra solo con Google: aquí no tiene contraseña.
   final bool google;
+
+  /// Puede entrar con Google (y quizá también con contraseña).
+  final bool googleLinked;
 
   /// Se acaba de crear.
   final bool isNew;
@@ -103,6 +107,10 @@ abstract interface class IdentityService {
 
   /// Abre la ventana de cuentas de Google. `null` si se cierra sin elegir.
   Future<AuthUser?> signInWithGoogle();
+
+  /// Añade Google a la sesión abierta, con el mismo correo; la contraseña sigue
+  /// sirviendo. `false` si se cierra sin elegir.
+  Future<bool> linkGoogle();
 
   /// Vuelve a enviar el enlace para confirmar el correo.
   Future<void> sendVerification();

@@ -170,6 +170,13 @@ class FakeIdentity implements IdentityService {
   @override
   Future<AuthUser?> signInWithGoogle() async => googleAccount == null ? null : _current = googleAccount;
 
+  @override
+  Future<bool> linkGoogle() async {
+    final current = _current!;
+    _current = AuthUser(uid: current.uid, email: current.email, name: current.name, googleLinked: true);
+    return true;
+  }
+
   final List<String> resetRequests = [];
 
   @override

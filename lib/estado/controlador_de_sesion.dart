@@ -170,13 +170,24 @@ class SessionController extends ChangeNotifier {
     _justRegistered = user.isNew;
     _justSignedIn = !user.isNew;
     if (user.isNew) _pendingName = user.name?.trim();
-    if (user.email case final email?) await _rememberGoogle(email);
+    // Con contraseña propia sí se puede restablecer aquí.
+    if (user.email case final email?) await (user.google ? _rememberGoogle(email) : _forgetGoogle(email));
     await _activateUser(user);
     return user.isNew;
   }
 
   /// La sesión abierta entró con Google: aquí no tiene contraseña.
   bool get usesGoogle => backend?.identity.currentUser?.google ?? false;
+
+  /// Ya puede entrar con Google.
+  bool get googleLinked => backend?.identity.currentUser?.googleLinked ?? false;
+
+  /// Añade Google a esta cuenta; la contraseña sigue sirviendo.
+  Future<bool> linkGoogle() async {
+    final done = await _requireIdentity().linkGoogle();
+    if (done) notifyListeners();
+    return done;
+  }
 
   Future<Set<String>> _googleEmails() async {
     try {

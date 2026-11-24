@@ -6,12 +6,13 @@
 //   demostracion/modo_demostracion.dart, estado/controlador_de_la_app.dart,
 //   estado/controlador_de_sesion.dart, estado/preferencias_del_dispositivo.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart,
-//   servicios/almacenamiento_en_memoria.dart, servicios/cerrar_teclado.dart,
-//   servicios/estilo_de_categorias.dart, servicios/formato_de_hora.dart,
-//   servicios/guardar_actividades.dart, servicios/notificaciones_del_sistema.dart,
-//   servicios/sonidos.dart, servicios/vibracion.dart,
-//   sincronizacion/iniciar_firebase.dart, paquete connectivity_plus, paquete
-//   provider
+//   servicios/almacenamiento_en_memoria.dart, servicios/barra_del_navegador.dart,
+//   servicios/cerrar_teclado.dart, servicios/estilo_de_categorias.dart,
+//   servicios/formato_de_hora.dart, servicios/guardar_actividades.dart,
+//   servicios/notificaciones_del_sistema.dart, servicios/sonidos.dart,
+//   servicios/vibracion.dart, sincronizacion/iniciar_firebase.dart, paquete
+//   connectivity_plus, paquete provider
+import 'servicios/barra_del_navegador.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'servicios/estilo_de_categorias.dart';
@@ -58,6 +59,10 @@ Future<void> main() async {
       controller: createDemoController(),
     ));
     return;
+  }
+  if (kIsWeb) {
+    prepareBrowserPage();
+    WidgetsBinding.instance.addPostFrameCallback((_) => prepareBrowserPage());
   }
   final device = SharedPreferencesTaskStorage();
   final prefs = DevicePreferences(device);
@@ -118,6 +123,25 @@ class _AboveButtons extends StatelessWidget {
           child: child,
         ),
       ),
+    );
+  }
+}
+
+/// En la web, Flutter no sabe cuánto tapa la barra de estado del iPhone.
+class _BelowStatusBar extends StatelessWidget {
+  const _BelowStatusBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kIsWeb) return child;
+    final media = MediaQuery.of(context);
+    final inset = browserTopInset();
+    final top = inset > media.padding.top ? inset : media.padding.top;
+    return MediaQuery(
+      data: media.copyWith(padding: media.padding.copyWith(top: top), viewPadding: media.viewPadding.copyWith(top: top)),
+      child: child,
     );
   }
 }
@@ -212,7 +236,7 @@ class MoodyDo extends StatelessWidget {
                   ),
                   child: MediaQuery(
                     data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: prefs.use24Hours),
-                    child: _AboveButtons(child: child ?? const SizedBox.shrink()),
+                    child: _BelowStatusBar(child: _AboveButtons(child: child ?? const SizedBox.shrink())),
                   ),
                 );
                 final demo = controller;
