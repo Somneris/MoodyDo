@@ -681,25 +681,48 @@ p.small { font-size: .86rem; color: var(--ink-3) }
 .sounds button b { font-family: var(--display) } .sounds button span { font-size: .84rem; color: var(--ink-2) }
 .sounds button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
 .sounds button:active { transform: scale(.98) }
+
+/* ---------- Capturas y visor ---------- */
+.shots { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding: 8px 2px 12px; margin: 12px 0 8px; min-width: 0; scroll-snap-type: x proximity }
+.shots button { font: inherit; border: 0; background: none; padding: 0; color: inherit; cursor: zoom-in; display: grid; gap: 6px; align-content: start; scroll-snap-align: start; border-radius: 18px }
+.shots img { width: 148px; aspect-ratio: 1170 / 2532; object-fit: cover; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); display: block }
+.shots span { font-size: .8rem; line-height: 1.3; color: var(--ink-2); text-align: center }
+.shots button:focus-visible, .flowbar button:focus-visible, .viewer button:focus-visible, .mockzoom:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+.flowbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 8px }
+.flowbar button, .viewer .tools button { font: inherit; font-size: .82rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer }
+.flowbox .mermaid-diagram { cursor: zoom-in }
+.mockzoom { font: inherit; font-size: .76rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer }
+.viewer { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px) }
+.viewer .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line) }
+.viewer .tools b { font-family: var(--display); font-size: .95rem; flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.viewer .tools output { font-size: .8rem; color: var(--ink-3); font-variant-numeric: tabular-nums; min-width: 44px; text-align: center }
+.viewer .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab }
+.viewer .stage.drag { cursor: grabbing }
+.viewer .pan { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: max-content }
+.viewer .pan > * { display: block }
+.viewer .pan svg { max-width: none !important }
+.viewer .pan img { max-width: none; border-radius: 22px }
+.viewer .msg { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: .84rem; font-weight: 700 }
+.flowbox foreignObject, .viewer foreignObject { overflow: visible }
 </style>
 
 <div class="wrap">
   <header class="hero">
-    <div class="eyebrow">Propuesta de diseño · versión 8</div>
-    <h1>MoodyDo, pantalla por pantalla</h1>
-    <p class="lede">Aquí está cada pantalla de la app y cada una de sus variaciones. Cada maqueta tiene un código para que puedas comentarla. Usa la barra de arriba para saltar entre secciones; el botón ↑ te devuelve al inicio. Las pantallas tienen su propio interruptor de tema claro y oscuro. Al final, en «Para ti», están mis respuestas, mis recomendaciones y lo que tienes que aprobar.</p>
+    <div class="eyebrow">Manual de desarrollo · versión 9 · 24 de noviembre de 2026</div>
+    <h1>El manual de MoodyDo</h1>
+    <p class="lede">Todo lo que hace la app y por qué. La primera parte (A a G) explica el sistema: subsistemas, momentos en que Moody recomienda, rutinas, energía, datos y cuentas. La segunda (0 a 13) recorre cada sección, con capturas reales y maquetas. <b>Toca cualquier flujo, captura o maqueta para abrirla sola</b>: ahí puedes acercar, mover y descargarla como imagen.</p>
   </header>
 </div>
 
 <nav class="secnav" aria-label="Secciones"><div class="in"><div class="links" id="seclinks">
-  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Para ti</a>
+  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#sistema">A · Sistema</a><a href="#momentos">B · Cuándo actúa</a><a href="#rutinas">C · Rutinas</a><a href="#energia">D · Energía</a><a href="#datos">E · Datos</a><a href="#cuentas">F · Cuentas</a><a href="#versiones">G · Versiones</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Decisiones</a>
 </div><div class="toggle" role="group" aria-label="Tema de las maquetas"><button type="button" id="t-light">Claro</button><button type="button" id="t-dark">Oscuro</button></div></div></nav>
 <button class="totop" type="button" aria-label="Volver al inicio" onclick="window.scrollTo({top:0})">↑</button>
 
 <div class="wrap">
   <h2 id="inicio">Cómo leer los códigos</h2>
   <p>Cada código empieza con unas letras que dicen a qué parte pertenece. <b>Los códigos del texto son botones:</b> al tocar uno, la página salta a esa pantalla y la resalta.</p>
-  <div class="note"><p><b>En el código de la app</b>, cada sección vive en su carpeta: <code>lib/pantallas/s00_lenguaje_visual</code>, <code>s01_reposo</code>, <code>s02_escribir</code>, <code>s03_planificar</code> y así hasta <code>s12_identidad</code>. El archivo <code>lib/pantallas/MAPA.md</code> dice en qué archivo está cada código, y cada archivo nombra sus códigos en el encabezado. Las medidas de estas maquetas (en px de un teléfono de 256 × 554) se usan tal cual en la app, multiplicadas por la escala de la pantalla (<code>context.px</code>).</p></div>
+  <div class="note"><p><b>Qué manda.</b> Las <b>capturas</b> salen de la app tal como está hoy. Las <b>maquetas</b>, con su código, son el diseño del que se partió; donde no coincidan, manda la captura.</p><p><b>En el código,</b> cada sección vive en <code>lib/pantallas/&lt;sección&gt;</code>, con <code>pantallas/</code> (páginas) y <code>componentes/</code> (piezas). <code>lib/MAPA.md</code> dice en qué archivo está cada código de esta página.</p></div>
   <div class="legend">
     <div><span class="code">VS</span>Lenguaje visual</div>
     <div><span class="code">OR</span>Estados de la esfera de Moody</div>
@@ -732,75 +755,502 @@ p.small { font-size: .86rem; color: var(--ink-3) }
     <div><span class="code">ID</span>Identidad: icono</div>
   </div>
 
-  <h3>Qué cambió en la versión 7</h3>
+  <h3>Qué cambió en la versión 9</h3>
   <ul class="plain">
-    <li><b>Encabezado:</b> energía y racha juntas a la izquierda (VS6). La esfera del encabezado de una sesión pasa de 34 a 58 px.</li>
-    <li><b>Referencias:</b> vuelve el azul crema en los títulos, días y horas.</li>
-    <li><b>Barra:</b> el tipo se elige con tres botones pegados a la barra y luego queda a la izquierda, como hoy. La vista previa es pequeña: una sola burbuja con día, hora y duración, y las variables solo con iconos.</li>
-    <li><b>Reposo:</b> los avisos van abajo, cerca del pulgar. El saludo sale cada vez que abres la app, con nuevas horas, y en R1 la barra queda bloqueada hasta responder.</li>
-    <li><b>Algoritmo:</b>
-      <ul class="plain">
-        <li>los rangos de energía del puntaje;</li>
-        <li>por qué vale cada punto;</li>
-        <li>qué muestra «Ver por qué» en cada pantalla;</li>
-        <li>cuándo revisa Moody si hay un lugar mejor;</li>
-        <li>la regla completa de los cruces;</li>
-        <li>las duraciones, sin datos inventados.</li>
-      </ul>
-    </li>
-    <li><b>Progreso:</b> indicadores con palabra grande, brillo y partículas, y una tarjeta de logros. Se conservan 60 días de datos.</li>
-    <li><b>Nuevo:</b> la sección 12 trae el nombre, el icono y los sonidos.</li>
-    <li><b>Se quitó, para no complicar la app:</b>
-      <ul class="plain">
-        <li>las excepciones de rutina;</li>
-        <li>«Últimas 8 semanas»;</li>
-        <li>«Te recomiendo esta» donde no había nada que comparar;</li>
-        <li>«Hacerla hoy» en AT2;</li>
-        <li>la página de Apariencia.</li>
-      </ul>
-    </li>
+    <li><b>Rutinas</b> como tareas y eventos que se repiten, con choques por patrón (sección C).</li>
+    <li><b>Energía:</b> agotada, descansos sin tope diario, horario de sueño, «Irme a dormir» con pendientes y cambios uno por uno (sección D).</li>
+    <li><b>Cuentas:</b> Google, confirmar el correo, cargar la información y eliminar la cuenta (sección F).</li>
+    <li><b>Sin conexión:</b> el icono junto a la campana y la sincronización al volver la red (sección E).</li>
+    <li><b>Espacio que queda libre:</b> se marca una opción, se ve por qué y se confirma (sección 5).</li>
+    <li><b>Progreso:</b> semana o 30 días, con la comparación con el período anterior (sección 9).</li>
+    <li><b>Ver por qué:</b> muestra también el dato de la otra opción.</li>
+    <li><b>Estilo:</b> botones con degradado suave; el relieve queda para celebrar. «No muy bien» en rojo.</li>
+    <li><b>Versión para PC</b> con Windows (sección G).</li>
   </ul>
 
   <h2 id="mapa">El mapa completo de la app</h2>
   <p>Este es el recorrido de toda la app. El detalle de «Planificar una tarea» está en la sección 3.</p>
-  <div class="flowbox"><pre class="mermaid">
+  <div class="flowbox" data-name="mapa-completo"><pre class="mermaid">
 flowchart TD
-  O(["Abrir la app"]) --> G{"¿Primera vez hoy?"}
-  G -->|Sí| R1["R1 · ¿Qué tal dormiste? · barra bloqueada"] --> R2["R2 · Energía de inicio"] --> R["Reposo · R3–R9 con avisos AV abajo"]
-  G -->|No| R0["R0 · Saludo durante 10 s"] --> R
-  R -->|"Ver"| AG["Agenda · AG5 resaltada"]
+  O(["Abrir la app"]) --> G0{"¿Hay sesión?"}
+  G0 -->|No| BI["Bienvenida · F"] --> CI["Configuración y tutorial · 13"] --> G
+  G0 -->|"Acaba de entrar"| CA["Cargando tu información"] --> G
+  G0 -->|Sí| G{"¿Qué hora y qué día es?"}
+  G -->|"Horario de sueño"| SU["Deberías estar durmiendo"] --> R
+  G -->|"Primera vez hoy"| R1["R1 · ¿Qué tal dormiste?"] --> R2["R2 · Energía de inicio"] --> R
+  G -->|"Ya respondió"| R0["R0 · Saludo"] --> R
+  R["Moody en reposo · texto grande y avisos"]
   R -->|"Tocar la barra"| C0["C0 · Tarea, evento o nota"]
-  R -->|"AV1 · Resolver atrasadas"| AT["AT1–AT4 · Atrasadas"]
-  R -->|"AV2 · Marcar"| MK["MK1–MK2 · ¿La hiciste?"]
-  R -->|"AV3 · Cansado"| EN["EN1–EN2 · Poca energía"]
-  R -->|"AV4 · Ver la recomendación"| H1["H1 · ¿A qué hora?"]
-  R -->|"AV5 · Ver mis notas"| LIS3["LIS3 · Notas"]
-  R -->|"AV6 · Revisar mi sueño"| CA3["C&A3 · Sueño"]
-  R -->|"AV7 · Ver mañana"| AG
-  C0 -->|Tarea| CT["C1–C3 · Escribir la tarea"] --> PT["Planificar · S0 → … → L1"]
-  C0 -->|Evento| CE["C5 · Escribir el evento"] --> PE["Revisar el rango · EV1 o V3–V5 · EV4 si es todo el día"]
-  C0 -->|Nota| CN["C4 · Nota"] --> LN["C6 · Se guarda en Notas"]
+  R -->|"AV1 · atrasadas"| AT["AT1–AT4 · una por una"]
+  R -->|"AV2 · marcar"| MK["MK1–MK2 · ¿La hiciste?"]
+  R -->|"AV3 · cansado, o energía agotada"| EN["D · Revisar mis pendientes"]
+  R -->|"AV4 · un lugar mejor"| H1["Aceptar o mantener"]
+  R -->|"AV5"| LIS3["Notas"]
+  R -->|"AV6"| CA3["Sueño"]
+  R -->|"AV7 o Ver"| AG["Agenda"]
+  C0 -->|Tarea| PT["3 · Planificar"]
+  C0 -->|Evento| PE["4 · Revisar el rango"]
+  C0 -->|"Se repite"| RU["C · Rutina y sus choques"]
+  C0 -->|Nota| LN["Se guarda en Notas"]
   PT --> R
   PE --> R
-  H1 --> R
-  AG -->|"Tocar una actividad"| DET["AG7 · Detalle"]
-  DET -->|"Completar · Asistí"| AG6["AG6 · Carita, hora y tiempo"]
-  DET -->|"No asistí"| EV5["EV5 · ¿Qué pasó?"]
-  DET -->|"Reprogramar una tarea"| P["P1–P3 · Reprogramar"] --> H1
-  DET -->|"Reprogramar un evento"| EV2["EV2 · ¿Para qué día? → EV3 · Inicio y fin"] --> PE
-  AG -->|Listas| LIS["LIS1–LIS4"]
-  PR(["Progreso · PR1"]) --> PI["PI1–PI3 · Indicadores"]
-  PR --> PM["PM · Lo que encontré"] --> RE["RE1–RE6 · Ver qué hacer"]
-  RE --> CA["C&A · Franjas, sueño, prioridades"]
-  AVA(["Avatar"]) --> CA
-  BELL(["Campana"]) --> N1["N1 · Notificaciones"]
-  N1 -->|"Por hacer"| DET
-  N1 -->|"Ideas de Moody"| RE
-  </pre></div>
+  RU --> R
+  AG -->|"Tocar una"| DET["AG7 · Detalle"]
+  DET -->|"Completar o Asistí"| AG6["Carita y tiempo · energía, racha y logros"] --> R
+  DET -->|"No asistí"| EV5["¿Qué pasó?"]
+  DET -->|"Reprogramar"| P["5 · Reprogramar"] --> LIB["¿El espacio libre le sirve a otra?"] --> R
+  DET -->|"Rutina: guardar o eliminar"| RUE["¿Solo esta o las que siguen?"]
+  AG -->|Listas| LIS["8 · Todas, notas, rutinas, importantes, reprogramadas y categorías"]
+  EN -->|"Irme a dormir"| DO["¿Qué hago con lo pendiente?"]
+  PR(["Progreso"]) --> PI["Calidad, racha y cumplimiento"]
+  PR --> PM["Lo que encontré"] --> RE["Ver qué hacer"] --> AJ
+  AV(["Avatar"]) --> AJ["10 · Cuenta y ajustes"]
+  BELL(["Campana"]) --> N1["11 · Notificaciones"] --> DET
+  NU(["Nube tachada"]) --> NU1["Cambios por subir"]
+</pre></div>
 </div>
 
 <div class="wrap">
+  <h2 id="sistema">A. El sistema y sus subsistemas</h2>
+  <p>MoodyDo guarda todo primero en el teléfono, decide en el teléfono y, si hay cuenta, sincroniza con la nube. Moody recomienda; la persona decide.</p>
+  <div class="flowbox" data-name="arquitectura"><pre class="mermaid">
+flowchart TD
+  subgraph IN["Lo que se ve"]
+    PA["Pantallas · una carpeta por sección"]
+    CO["Componentes comunes y navegación"]
+  end
+  subgraph ES["Estado"]
+    SE["Sesión · invitado o cuenta"]
+    AP["Controlador de la app · actividades, perfil, energía y racha"]
+    PD["Preferencias del teléfono"]
+  end
+  subgraph AL["Algoritmo · sin interfaz"]
+    IT["Interpretar el texto"]
+    EL["Espacios libres"]
+    NP["Nota de 0 a 10"]
+    RL["Recomendar lugar"]
+    RG["Reglas: cruces, espacio libre, poca energía"]
+    CR["Choques de rutinas"]
+    CE["Curva de energía"]
+    ME["Memoria por categoría"]
+    IP["Progreso, racha y logros"]
+  end
+  subgraph DA["Datos"]
+    LO["Guardado en el teléfono"]
+    SY["Sincronización · cola"]
+    FB["Firebase · cuentas y Firestore"]
+    NO["Alarmas del teléfono"]
+  end
+  PA --> CO --> AP
+  SE --> AP
+  PD --> PA
+  AP --> AL
+  IT --> RL
+  EL --> RL
+  NP --> RL
+  CE --> NP
+  ME --> NP
+  RL --> RG
+  AP --> LO --> SY --> FB
+  AP --> NO
+</pre></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Subsistema</th><th>Qué hace</th><th>Dónde está</th></tr></thead>
+    <tbody>
+      <tr><td><b>Intérprete</b></td><td>Saca del texto la fecha, la hora, el rango, la duración, el límite y cada cuánto se repite. No adivina la categoría.</td><td><code>servicios/interprete_de_texto.dart</code></td></tr>
+      <tr><td><b>Espacios libres</b></td><td>Resta de las horas despierto todo lo ocupado.</td><td><code>algoritmo/espacios_libres.dart</code></td></tr>
+      <tr><td><b>Nota por pilares</b></td><td>Califica cada hueco de 0 a 10.</td><td><code>algoritmo/nota_por_pilares.dart</code></td></tr>
+      <tr><td><b>Recomendar lugar</b></td><td>Ordena los huecos y propone hasta 3.</td><td><code>algoritmo/recomendar_lugar.dart</code></td></tr>
+      <tr><td><b>Reglas</b></td><td>Cruces, espacio que queda libre y poca energía.</td><td><code>algoritmo/reglas_por_pilares.dart</code></td></tr>
+      <tr><td><b>Rutinas</b></td><td>Prepara las repeticiones y detecta sus choques.</td><td><code>modelos/rutina.dart</code>, <code>algoritmo/choques_de_rutinas.dart</code></td></tr>
+      <tr><td><b>Energía</b></td><td>La curva del día, el gasto y los descansos.</td><td><code>algoritmo/curva_de_energia.dart</code></td></tr>
+      <tr><td><b>Memoria</b></td><td>Aprende por categoría: tiempos, gasto y cumplimiento.</td><td><code>algoritmo/memoria_por_categoria.dart</code></td></tr>
+      <tr><td><b>Progreso</b></td><td>Calidad, cumplimiento, módulos, racha y logros.</td><td><code>algoritmo/indicadores_de_progreso.dart</code>, <code>lo_que_encontre.dart</code>, <code>racha_y_logros.dart</code></td></tr>
+      <tr><td><b>Notificaciones</b></td><td>Alarmas exactas y el panel.</td><td><code>servicios/notificaciones_del_sistema.dart</code></td></tr>
+      <tr><td><b>Sincronización</b></td><td>Cola de cambios, subida y descarga.</td><td><code>sincronizacion/sincronizar.dart</code></td></tr>
+      <tr><td><b>Sesión</b></td><td>Invitado, correo o Google; separa los datos de cada quien.</td><td><code>estado/controlador_de_sesion.dart</code></td></tr>
+    </tbody>
+  </table></div>
+  <h3>La vida de una actividad</h3>
+  <div class="flowbox" data-name="vida-de-una-actividad"><pre class="mermaid">
+flowchart TD
+  N["Nota · sin fecha"] -->|Planificar| P
+  P["Pendiente · con día"] -->|"Reprogramar"| P
+  P -->|"Marcar a tiempo"| C["Completada o asistida"]
+  P -->|"1 h después de terminar"| S["Sin marcar"]
+  S -->|"La hice"| CT["Completada · marcada tarde"]
+  S -->|"A las 00:00"| A["Atrasada"]
+  P -->|"Sin hora, a las 00:00"| A
+  A -->|"Sí, la hice"| CT
+  A -->|"Reagendar"| P
+  A -->|"Ya no la necesito"| X["Cancelada · no cuenta"]
+  P -->|"No asistí · se canceló"| X
+  P -->|"No asistí · no pude u olvidé"| NR["No realizada · cuenta"]
+  C -->|Reabrir| P
+  NR -->|Reabrir| P
+  C -->|"60 días"| L["Se borra; queda lo aprendido y la racha"]
+</pre></div>
+</div>
+
+<div class="wrap">
+  <h2 id="momentos">B. Cuándo actúa Moody</h2>
+  <p>Cada acción guarda, recalcula y vuelve a dibujar. Nada queda corriendo por detrás: las recomendaciones salen del estado de ese momento, así que siempre usan la agenda al día.</p>
+  <div class="flowbox" data-name="despues-de-cada-accion"><pre class="mermaid">
+flowchart TD
+  A["Una acción: crear, completar, mover, eliminar, descansar o cambiar un ajuste"] --> G["Se guarda en el teléfono"]
+  G --> Q["Entra a la cola de la nube"]
+  G --> R["Se recalcula"]
+  R --> E["Energía de ahora"]
+  R --> M["Memoria de la categoría"]
+  R --> T["Racha y logros"]
+  R --> V["¿Hay un lugar mejor? · AV4"]
+  R --> W["Texto grande y avisos"]
+  R --> N["Alarmas del teléfono"]
+  G --> F{"¿Se movió algo?"}
+  F -->|Sí| L["¿El espacio libre le sirve a otra?"]
+  G --> H{"¿Se completó algo?"}
+  H -->|Sí| I["Energía animada, luego racha, luego logros"] --> J{"¿Quedó agotada?"}
+  J -->|Sí| K["¿Qué vas a hacer?"]
+  J -->|No| O["¿Poca energía cerca de dormir?"]
+</pre></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Momento</th><th>Qué hace Moody</th><th>Qué compara</th></tr></thead>
+    <tbody>
+      <tr><td>Al enviar una tarea</td><td>Pregunta lo que falta y recomienda lugar</td><td>Los huecos de los días y la jornada pedidos</td></tr>
+      <tr><td>Al enviar con hora, o un evento</td><td>Revisa esa hora o ese rango</td><td>Tu hora frente al mejor lugar del día; cruces, rutina y sueño</td></tr>
+      <tr><td>Al guardar una rutina</td><td>Busca choques</td><td>Su regla frente a las demás y a lo suelto</td></tr>
+      <tr><td>Al reprogramar</td><td>Recomienda otro lugar</td><td>Los próximos 7 días, sin el lugar actual</td></tr>
+      <tr><td>Después de mover algo</td><td>Ofrece el espacio que quedó libre, una vez</td><td>Las tareas que caben y ganan con el cambio</td></tr>
+      <tr><td>Después de cada cambio</td><td>AV4, si hay un lugar 1 punto mejor</td><td>Tu hora frente al mismo día</td></tr>
+      <tr><td>Al completar</td><td>Resta energía, aprende y celebra</td><td>La carita y el tiempo frente a lo esperado</td></tr>
+      <tr><td>Con 5 % o menos</td><td>Sugiere terminar por hoy</td><td>Ver la sección D</td></tr>
+      <tr><td>Menos de 25 % y 3 h o menos para dormir</td><td>Pregunta una vez al día cómo estás</td><td>Hoy frente a los próximos 3 días</td></tr>
+      <tr><td>1 h después de terminar</td><td>«¿La hiciste?»</td><td>Nada: solo tú lo sabes</td></tr>
+      <tr><td>Al día siguiente</td><td>Atrasadas, una por una</td><td>Si reagendas, desde hoy hasta 7 días</td></tr>
+      <tr><td>En Progreso</td><td>Lo que encontré y qué hacer</td><td>Lo planeado frente a lo que pasó</td></tr>
+      <tr><td>Domingo 19:00</td><td>Una idea de la semana</td><td>Lo que más conviene mejorar</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Nunca</b> mueve nada sin que lo confirmes, ni recomienda tu horario de sueño.</p>
+</div>
+
+<div class="wrap">
+  <h2 id="rutinas">C. Rutinas</h2>
+  <div class="shots" data-shots="07r-rutina|Escribirla;07r-rutina-dias|Días de la semana;07r-rutina-mes|Días del mes;07r-rutina-duda|Un día y se repite;67-choque-rutinas|Dos rutinas;06f-rutinas|La página;66-rutina-detalle|Una repetición;66-rutina-detalle-dias|Cambiar los días"></div>
+  <p>Una rutina es una <b>tarea o un evento que se repite</b>. Se guarda como una plantilla con su regla, y prepara actividades normales que se marcan, gastan energía, cuentan en la racha y quedan atrasadas como las demás.</p>
+  <h3>Crear una rutina</h3>
+  <div class="flowbox" data-name="crear-rutina"><pre class="mermaid">
+flowchart TD
+  A["Escribir: gimnasio cada martes a las 6 pm"] --> B{"¿Qué dice?"}
+  B -->|"cada · todos los · entre semana"| C["Rutinario · tarea o evento"]
+  B -->|"También un día suelto"| D{"¿Cuál vale?"}
+  D -->|"Se repite"| C
+  D -->|"Solo ese día"| Z["Planificar normal"]
+  E["O elegir Rutinario en el día"] --> C
+  C --> F["Días de la semana, del mes o ambos"]
+  F --> G{"¿Choca con otra rutina?"}
+  G -->|Sí| H["Se decide una vez por patrón"] --> G
+  G -->|No| I["Guardar y avisar"]
+  I --> J["Se preparan 28 días, o 92 si es por día del mes"]
+  J --> K{"¿Choca con actividades sueltas?"}
+  K -->|No| L["Listo"]
+  K -->|Sí| M["Lista, una por una"]
+  M --> N["Mover la actividad · no hacer la rutina ese día · dejarlas juntas"] --> K
+  M -->|"Cerrar"| O["Avisa lo que queda sin revisar"]
+</pre></div>
+  <h3>Cuando chocan dos rutinas</h3>
+  <div class="flowbox" data-name="choque-de-rutinas"><pre class="mermaid">
+flowchart TD
+  A["Chocan cada martes, o 3 veces en 3 meses"] --> B{"¿Hay una hora libre en todos sus días?"}
+  B -->|Sí| C["Recomienda la más cercana"]
+  B -->|No| D["Recomienda mover la otra, si cabe"]
+  A --> E["No hacerla esos días · o saltarlos"]
+  A --> F["Dejarlas juntas"]
+  A --> G["Cerrar · no se guarda"]
+</pre></div>
+  <h3>Cambiar o quitar</h3>
+  <div class="flowbox" data-name="cambiar-rutina"><pre class="mermaid">
+flowchart TD
+  A["Detalle de una repetición"] --> B["Reprogramar solo esta"]
+  A --> C["Cambiar un dato y Guardar"]
+  A --> D["Eliminar"]
+  C --> E{"¿Cambiaron los días?"}
+  E -->|Sí| G["Todas las que siguen"]
+  E -->|No| F{"¿Solo esta o las que siguen?"}
+  F -->|"Solo esta"| H["Cambia esa · otra hora pasa por Moody"]
+  F -->|"Las que siguen"| G
+  D --> I{"¿Solo esta o las que siguen?"}
+  I -->|"Solo esta"| J["Ese día se salta"]
+  I -->|"Las que siguen"| K["Se quita la rutina"]
+  G --> L["Guardando… aviso, cerrar y revisar choques"]
+</pre></div>
+  <ul class="plain">
+    <li><b>Lo pasado no cambia</b>, ni lo que ya moviste o marcaste.</li>
+    <li><b>Los días 29, 30 y 31</b> pasan al último día en los meses que no los tienen.</li>
+    <li><b>Si la hora de hoy ya pasó</b>, empieza mañana.</li>
+    <li><b>Dos teléfonos no la duplican:</b> cada repetición tiene un identificador fijo por rutina y día.</li>
+    <li><b>Dónde se ven:</b> en la Agenda, todas; en las listas, lo atrasado, lo de hoy y la siguiente.</li>
+  </ul>
+</div>
+
+<div class="wrap">
+  <h2 id="energia">D. Energía</h2>
+  <div class="shots" data-shots="01d-energia|Tu energía;01e-energia-abajo|Descansar;65-agotada|Agotada;73-energia|Revisar pendientes;74-energia-confirmar|Confirmar;75-energia-decidir|Decidir una"></div>
+  <p>No se pregunta durante el día: sigue reglas fijas que se pueden comprobar.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Regla</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Al despertar</td><td>Superbién 100 %, normal 85 %, cansado 70 %; sin respuesta, 100 %</td></tr>
+      <tr><td>Durante el día</td><td>Baja en línea recta hasta 5 % a tu hora de dormir</td></tr>
+      <tr><td>En tus franjas productivas</td><td>Baja a la mitad de velocidad</td></tr>
+      <tr><td>Completar una tarea</td><td>−3 %</td></tr>
+      <tr><td>Asistir a un evento</td><td>−6 % y −2 % por hora, hasta −16 %</td></tr>
+      <tr><td>Cómo te fue</td><td>Superbién ×1; normal ×1,25; me costó ×1,5</td></tr>
+      <tr><td>Descansar</td><td>+8 % cada 30 min, hasta 100 %</td></tr>
+      <tr><td>Otro descanso</td><td>Al gastar 15 % o a las 3 h; cerca de dormir (3 h o menos), máximo 1 h; nunca en horario de sueño</td></tr>
+    </tbody>
+  </table></div>
+  <div class="flowbox" data-name="energia-del-dia"><pre class="mermaid">
+flowchart TD
+  A["¿Qué tal dormiste?"] --> B["Energía de inicio"]
+  B --> C["Baja con las horas"]
+  C --> D["Baja al completar"]
+  D --> E["Sube al descansar"]
+  E --> C
+  C --> F["Anillo del encabezado y Tu energía"]
+  C --> G["Pilar 5 de la nota: lo que quedaría después del gasto esperado"]
+  D --> H["Gasto real a la memoria de la categoría"] --> G
+  C --> I{"¿5 % o menos?"}
+  I -->|Sí| J["Trata de terminar por hoy"]
+  C --> K{"¿Menos de 25 % y 3 h o menos para dormir?"}
+  K -->|Sí| L["AV3 · una vez al día"]
+  C --> M{"¿Horario de sueño?"}
+  M -->|Sí| N["Deberías estar durmiendo"]
+</pre></div>
+  <h3>Agotada, cansado o hora de dormir</h3>
+  <div class="flowbox" data-name="agotada-y-dormir"><pre class="mermaid">
+flowchart TD
+  A["¿Qué vas a hacer?"] --> B["Revisar mis pendientes con Moody"]
+  A --> C["Tomar un descanso"]
+  A --> D["Irme a dormir · desde 4 h antes"]
+  A --> E["Continuar · o ya me desperté"]
+  B --> F["Cada actividad de hoy: hacerla o a dónde moverla, y por qué"]
+  F --> G["Aceptar todos los cambios"] --> H["¿Confirmas?"]
+  F -->|"Tocar una"| I["Aceptar · dejarla hoy · elegir yo"]
+  H -->|"Tocar una"| I
+  I --> F
+  H -->|Confirmar| K["Se mueven"]
+  D --> L{"¿Queda algo de hoy?"}
+  L -->|No| N["Descansa, mañana seguimos"]
+  L -->|Sí| M{"Te quedan 2 pendientes"}
+  M -->|"Revisar con Moody"| F
+  M -->|"Dejarlas así"| O["Mañana aparecen como atrasadas"] --> N
+  M -->|Cancelar| A
+</pre></div>
+  <ul class="plain">
+    <li>Al decidir una, se aplica en el momento. Al volver a «¿Confirmas?», ya no está en la lista.</li>
+    <li>Después de medianoche, lo del día que empieza no cuenta como pendiente.</li>
+    <li>Lo fijo no se mueve.</li>
+  </ul>
+  <h3>Al completar</h3>
+  <div class="flowbox" data-name="al-completar"><pre class="mermaid">
+flowchart TD
+  A["Completar o Asistí"] --> B["Se marca al instante"]
+  B --> C["¿Cómo te fue? · carita"]
+  C --> D{"¿Es una tarea?"}
+  D -->|Sí| E["Cuánto tardaste · o No sé"]
+  D -->|"No · ya tiene inicio y fin"| F
+  E --> F["Terminada"]
+  F --> G["El gasto vuela al anillo y la energía baja"]
+  G --> H["Racha del día · si es la primera"]
+  H --> I["Logros · uno tras otro"]
+  F --> J["Memoria: carita, tiempo, gasto y jornada"]
+</pre></div>
+</div>
+
+<div class="wrap">
+  <h2 id="datos">E. Datos, memoria y sincronización</h2>
+  <div class="shots" data-shots="82-sin-conexion|Sin conexión;83-sincronizado|Sincronizado"></div>
+  <div class="flowbox" data-name="modelo-de-datos"><pre class="mermaid">
+erDiagram
+  USUARIO ||--|| PERFIL : tiene
+  USUARIO ||--o{ ACTIVIDAD : tiene
+  USUARIO ||--o{ REGISTRO_DIARIO : tiene
+  PERFIL ||--o{ CATEGORIA : ordena
+  PERFIL ||--o{ RUTINA : guarda
+  PERFIL ||--|| MEMORIA : aprende
+  RUTINA ||--o{ ACTIVIDAD : prepara
+  CATEGORIA ||--o{ ACTIVIDAD : agrupa
+  ACTIVIDAD {
+    string id
+    string titulo
+    string tipo
+    date dia
+    int hora
+    int duracion
+    date limite
+    int importancia
+    int satisfaccion
+    string flexibilidad
+    string resultado
+    int veces_movida
+    string rutina
+  }
+  RUTINA {
+    string id
+    string plantilla
+    string dias
+    date desde
+    string saltados
+  }
+  PERFIL {
+    string nombre
+    string sueno
+    string franjas
+  }
+  MEMORIA {
+    string categoria
+    int tiempos
+    int gasto
+    int cumplimiento
+    string logros
+  }
+  REGISTRO_DIARIO {
+    string dia
+    int energia
+    string animo
+    int descanso
+  }
+</pre></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Dato</th><th>Dónde vive</th><th>Cuánto dura</th></tr></thead>
+    <tbody>
+      <tr><td>Actividades</td><td>Teléfono y <code>users/{uid}/tasks</code></td><td>Cerradas, 60 días; lo pendiente y lo no realizado no se borran</td></tr>
+      <tr><td>Perfil, rutinas, categorías, memoria, logros</td><td>Teléfono y <code>users/{uid}</code></td><td>Siempre</td></tr>
+      <tr><td>Energía del día</td><td>Teléfono y <code>users/{uid}/dailyLogs</code></td><td>Siempre; los minutos de descanso, solo en el teléfono</td></tr>
+      <tr><td>Tema, sonidos, formato de hora</td><td>Teléfono</td><td>Siempre</td></tr>
+      <tr><td>Contraseña</td><td>Solo Firebase Authentication</td><td>MoodyDo nunca la guarda</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Sincronizar</h3>
+  <div class="flowbox" data-name="sincronizacion"><pre class="mermaid">
+flowchart TD
+  A["Un cambio"] --> B["Se guarda en el teléfono"]
+  B --> C{"¿Hay cuenta?"}
+  C -->|No| Z["Solo en este teléfono"]
+  C -->|Sí| D["Cola · una por dato, la última gana"]
+  D --> E{"¿Hay red?"}
+  E -->|No| F["Nube tachada · cuántos cambios faltan"]
+  F -->|"Vuelve la red"| G
+  E -->|Sí| G["Subir"]
+  G --> H{"¿La copia de la nube es más nueva?"}
+  H -->|Sí| I["Gana la de la nube"]
+  H -->|No| J["Se guarda la tuya"]
+  I --> K["Bajar lo que cambió desde la última vez"]
+  J --> K
+  K --> L["Nube con visto · desaparece"]
+  G -->|"Falla"| M["Reintento a los 2 s, 4 s… hasta 5 min"] --> G
+</pre></div>
+  <ul class="plain">
+    <li>Las descargas leen siempre del servidor, nunca de la copia guardada: sin red no se da por sincronizado.</li>
+    <li>Lo tuyo sin subir gana hasta que se sube.</li>
+    <li>Cada persona solo puede leer y escribir lo suyo (reglas de Firestore).</li>
+    <li>Cada cuenta y el invitado tienen su propio espacio en el teléfono: no se mezclan.</li>
+  </ul>
+  <h3>Qué aprende</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Aprende</th><th>Desde</th><th>Para qué</th></tr></thead>
+    <tbody>
+      <tr><td>Cuánto tardas de verdad</td><td>3 tiempos reales</td><td>Dejar margen al buscar huecos</td></tr>
+      <tr><td>Cuánta energía gastas</td><td>3 actividades</td><td>El gasto esperado del pilar 5</td></tr>
+      <tr><td>Cuánto cumples en cada jornada</td><td>5 registros</td><td>El pilar 8</td></tr>
+      <tr><td>Cuánto mueves</td><td>5 registros y 40 %</td><td>Avisarlo en Progreso</td></tr>
+    </tbody>
+  </table></div>
+</div>
+
+<div class="wrap">
+  <h2 id="cuentas">F. Cuentas</h2>
+  <div class="shots" data-shots="30-bienvenida|Bienvenida;80-crear-cuenta|Crear cuenta;32-iniciar-sesion|Iniciar sesión;81-confirmar-correo|Confirmar el correo;06c-cuenta|Tu cuenta;06h-eliminar|Eliminar"></div>
+  <div class="flowbox" data-name="entrar"><pre class="mermaid">
+flowchart TD
+  A["Bienvenida"] --> B["Crear cuenta"]
+  A --> C["Ya tengo cuenta"]
+  A --> D["Probar sin cuenta · solo en este teléfono"]
+  B --> E["Correo y contraseña"] --> F["Confirma tu correo · enlace"]
+  F -->|"Toca el enlace"| N["Cuenta nueva"]
+  F -->|"Enviar otra vez"| F
+  F -->|"Usar otro correo"| A
+  B --> G["Continuar con Google"]
+  C --> G
+  G --> H{"¿Ya existe en MoodyDo?"}
+  H -->|Sí| L["Entrar"]
+  H -->|"No, desde Crear cuenta"| N
+  H -->|"No, desde Iniciar sesión"| I{"¿Quieres crearla?"}
+  I -->|Sí| N
+  I -->|No| C
+  C --> J["Correo y contraseña"] --> K{"¿Falta confirmar el correo?"}
+  K -->|Sí| F
+  K -->|No| L
+  L --> M["Estoy cargando tu información"] --> O["Datos cargados"] --> R["Moody en reposo"]
+  M -->|"Sin red"| P["Conéctate y la traigo"]
+  N --> Q["Configuración inicial"] --> R
+  D --> Q
+</pre></div>
+  <h3>Contraseña</h3>
+  <div class="flowbox" data-name="contrasena"><pre class="mermaid">
+flowchart TD
+  A["¿Olvidaste tu contraseña?"] --> B{"¿Ese correo entró con Google en este teléfono?"}
+  B -->|Sí| C["Esta cuenta entra con Google · se cambia en Google"]
+  B -->|No| D["Se envía un enlace"]
+  D --> E["Si tiene cuenta, llega · y se explica qué hacer con Google"]
+</pre></div>
+  <ul class="plain">
+    <li><b>Google nunca entrega tu contraseña.</b> Le confirma a Firebase que eres tú. Si la cambias en Google, sigues entrando igual.</li>
+    <li><b>Con una cuenta de Google</b> se entra solo con su botón, salvo que crees una contraseña de MoodyDo con el enlace.</li>
+    <li><b>Mismo correo, con contraseña y luego con Google:</b> es la misma cuenta. Si el correo no estaba confirmado, Firebase quita la contraseña.</li>
+    <li><b>Se pide confirmar</b> a las cuentas creadas con correo desde el 24 de noviembre de 2026.</li>
+  </ul>
+  <h3>De invitado a cuenta, cerrar sesión y eliminar</h3>
+  <div class="flowbox" data-name="cerrar-y-eliminar"><pre class="mermaid">
+flowchart TD
+  A["Invitado crea una cuenta"] --> B{"¿Llevar tus datos?"}
+  B -->|Sí| C["Se copian, se suben y se comprueba"]
+  B -->|No| D["Siguen en este teléfono"]
+  E["Cerrar sesión"] --> F["Sube lo que falta"] --> G["Los datos quedan guardados para cuando vuelvas"]
+  H["Eliminar la cuenta"] --> I["Lo que vas a perder, con tus cifras"]
+  I --> J["Entiendo y confirmar: contraseña, o elegir la cuenta de Google"]
+  J --> K["Se borra la nube"] --> L["Se borra el usuario"] --> M["Se borra este teléfono"]
+  M --> O["Volver con la misma cuenta empieza de cero"]
+  J -->|"No coincide"| P["No se borra nada"]
+</pre></div>
+</div>
+
+<div class="wrap">
+  <h2 id="versiones">G. Versiones y límites</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Android (APK)</th><th>PC con Windows</th></tr></thead>
+    <tbody>
+      <tr><td>Qué es</td><td>La app completa</td><td>La misma app en su propia ventana</td></tr>
+      <tr><td>Cómo se entrega</td><td><code>app-release.apk</code></td><td><code>MoodyDo-PC.zip</code>: se descomprime y se abre <code>MoodyDo.exe</code></td></tr>
+      <tr><td>Cuenta y sincronización</td><td>Sí</td><td>Sí, con la misma cuenta</td></tr>
+      <tr><td>Google</td><td>Ventana del teléfono</td><td>Ventana del navegador</td></tr>
+      <tr><td>Recordatorios y vibración</td><td>Sí</td><td>No</td></tr>
+      <tr><td>Sin internet</td><td>Sí</td><td>Con cuenta, necesita internet al abrir</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="plain">
+    <li><b>La firma del APK:</b> Google solo acepta la huella registrada en Firebase. Compilar en otro equipo exige registrar la suya.</li>
+    <li><b>El algoritmo es heurístico:</b> reglas explicables, sin modelos entrenados.</li>
+    <li><b>Sin probar todavía en teléfono:</b> el correo real, la ventana de Google y perder la conexión.</li>
+  </ul>
+</div>
+
+<div class="wrap"><p class="eyebrow" style="margin-top:64px">Segunda parte · sección por sección</p></div>
+
+<div class="wrap">
   <h2 id="visual">0. Lenguaje visual</h2>
+  <div class="shots" data-shots="62-calendario|Elegir día;63-categoria|Editar categoría;64-aviso|Aviso breve;60-racha-ventana|Celebrar la racha"></div>
   <h3>La esfera de Moody</h3>
   <p>Moody es una esfera de partículas que se juntan en ondas y giran en 3D alrededor de una hoja que flota, con una luz que la recorre. Algunas partículas pasan por delante de la hoja y otras por detrás. Mide:</p>
   <ul class="plain">
@@ -852,7 +1302,7 @@ flowchart TD
   <ul class="plain">
     <li><b>Encabezado:</b> a la izquierda, juntas, la energía (el anillo con el número dentro, sin rayo) y la racha; en el centro, el título; a la derecha, la campana y el perfil.
       <ul class="plain">
-        <li>Para la racha propongo <b>la llama con el número al lado</b>, en una píldora que brilla y con la llama que se mueve (VS6, opción A).</li>
+        <li>Para la racha, <b>la llama con el número al lado</b>, en una píldora que brilla y con la llama que se mueve (VS6, opción A).</li>
         <li>Se lee de un vistazo y tiene la misma altura que el anillo.</li>
         <li>La opción B, con la llama arriba y el número abajo, queda más apretada.</li>
         <li>Si la racha está en 0, la llama se ve gris y quieta.</li>
@@ -870,8 +1320,9 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="reposo">1. Moody en reposo</h2>
+  <div class="shots" data-shots="01-reposo|Reposo;08-dormiste|Primera apertura;01b-notificaciones|Notificaciones"></div>
   <h3>El saludo</h3>
-  <p><b>Aparece cada vez que abres la app</b>, venga cerrada o desde el fondo, sin importar cuánto tiempo pasó. Sale arriba del texto grande, dura 10 segundos, se contrae y desaparece.</p>
+  <p><b>Aparece cada vez que abres la app</b>, venga cerrada o desde el fondo, sin importar cuánto tiempo pasó. Sale arriba del texto grande, dura 3 segundos, se contrae y desaparece.</p>
   <div class="tbl"><table>
     <thead><tr><th>Hora</th><th>Saludo</th></tr></thead>
     <tbody><tr><td>3:00 a 11:59</td><td>Buenos días, Santiago</td></tr><tr><td>12:00 a 18:59</td><td>Buenas tardes, Santiago</td></tr><tr><td>19:00 a 2:59</td><td>Buenas noches, Santiago</td></tr></tbody>
@@ -917,14 +1368,10 @@ flowchart TD
       <tr><td><span class="code">AV7</span></td><td>Mañana</td><td>El día está libre o ya terminaste</td><td>Informativo</td><td>A medianoche</td></tr>
     </tbody>
   </table></div>
-  <h3>Cuándo revisa Moody si hay un lugar mejor (AV4) <span class="tag alg">Regla nueva</span></h3>
-  <p>No reevalúa todo cada vez que haces algo. Revisa solo las tareas pendientes de los próximos 7 días <b>a las que tú les pusiste la hora</b>. Las que ubicó Moody ya eran la mejor opción cuando las planificaste. Lo hace en tres momentos:</p>
-  <ul class="plain">
-    <li><b>Al guardar una hora tuya:</b> ahí mismo te lo dice con V1 o V2, no con un aviso.</li>
-    <li><b>Después de cada cambio en la agenda</b> (crear, completar, reprogramar o eliminar), solo en los días que cambiaron, porque es lo único que puede abrir un lugar mejor.</li>
-    <li><b>Al abrir la app por primera vez en el día</b>, porque cambió tu energía de inicio.</li>
-  </ul>
-  <p>Si encuentra un lugar al menos 1 punto mejor, muestra AV4. Cada tarea lo muestra una sola vez: si respondes «Mantener», no vuelve a preguntar por ella. Usa el mismo puntaje de siempre y son pocas tareas, así que no pesa en el teléfono.</p>
+  <h3>Cuándo revisa Moody si hay un lugar mejor (AV4)</h3>
+  <p>Solo mira las tareas <b>a las que tú les pusiste la hora</b> y busca dentro de <b>ese mismo día</b>. Nunca mira eventos, lo fijo ni las rutinas. Se recalcula con cada cambio en la agenda y aparece si hay un lugar al menos 1 punto mejor. «Mantener» hace que esa hora no se vuelva a proponer.</p>
+  <h3>El texto grande, hoy</h3>
+  <p>Antes de la tabla anterior van, en orden: cargando tu información, no se pudo cargar, datos cargados, horario de sueño (si nada está ocurriendo), «¿Qué tal dormiste?» y la energía de inicio. Después de «Ahora tienes…» van «Descansa, mañana seguimos» y la energía agotada. La franja productiva ya no se dice aquí: solo en el anillo y en Tu energía.</p>
 </div>
 <div class="wide"><div class="gallery mock" id="g-reposo"></div></div>
 <div class="wrap"><h3>Cada aviso y su respuesta</h3></div>
@@ -932,6 +1379,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="crear">2. Escribir: la barra</h2>
+  <div class="shots" data-shots="07-escribir|Escribir;07b-tarea|Tarea;07c-evento|Evento;07d-dia|Día;07d-categoria|Categoría;07d-importancia|Importancia;07d-satisfaccion|Satisfacción;07e-lista|Lista para enviar"></div>
   <p>La barra sigue como en el código actual. Solo cambia el primer toque:</p>
   <ol class="plain">
     <li><b>Primer toque:</b> encima de la barra aparecen tres botones juntos, para elegir rápido con el pulgar: Tarea, Evento o Nota (C0). Nada viene elegido.</li>
@@ -953,7 +1401,10 @@ flowchart TD
   </ul>
   <p>Estas reglas siguen igual:</p>
   <ul class="plain">
-    <li>Categoría, importancia y satisfacción son obligatorias en tareas y eventos, y la importancia no viene en «Media». La duración es opcional.</li>
+    <li>Categoría, importancia y satisfacción son obligatorias en tareas y eventos, y la importancia no viene en «Media». La duración de una tarea es opcional.</li>
+    <li><b>Si lo escrito se repite</b> («cada martes»), pasa a ser una rutina (sección C). También se elige «Rutinario» en el día.</li>
+    <li><b>Lo último que dices manda:</b> lo escrito sobre lo elegido; y elegir el día a mano conserva la hora escrita.</li>
+    <li><b>También se puede registrar algo de un día pasado.</b></li>
     <li>La fecha de una tarea puede ser «un día», «antes de» o «después de».</li>
     <li>Con inicio y fin, la duración se calcula sola. Si cambias la duración, el fin se mueve con ella.</li>
     <li>«después de las 10» se entiende como hoy. Si esa hora ya pasó, la barra lo dice (C3).</li>
@@ -965,6 +1416,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="planificar">3. Planificar una tarea</h2>
+  <div class="shots" data-shots="09-sesion-dia|¿Para cuándo?;11-sesion-lugares|Lugares;12-ver-por-que|Ver por qué;12b-hora|La hora;15-revisar-libre|Libre;15b-revisar-buena|Tu hora es buena;16-revisar-cruce|Se cruza;17-revisar-rutina|Choca con una rutina;18-revisar-sueno|Horario de sueño;19-dia-termina|El día casi termina;22-mover-cual|¿Cuál mover?;23-mover-donde|¿A dónde?;24-mover-confirmar|Confirmar las dos"></div>
   <p>El orden de las preguntas es el de hoy. Nada viene elegido, todas las opciones se leen igual de bien y se elige con dos toques.</p>
 
   <h3>«Te recomiendo esta», «Ver por qué» y «¿Cómo decido?»</h3>
@@ -1016,7 +1468,7 @@ flowchart TD
     <li>Cuando tú das una hora exacta (V1, V2), se calcula la nota de esa hora, con lo que hay justo antes y después.</li>
   </ul>
 
-  <div class="flowbox"><pre class="mermaid">
+  <div class="flowbox" data-name="que-se-puntua-el-dia-la-jornada-o-la-hora"><pre class="mermaid">
 flowchart TD
   C1["C1 · Barra"] -->|Enviar| S0["S0 · Revisando tu agenda"]
   S0 -->|"Sin día"| D1["D1 · ¿Para cuándo?"]
@@ -1073,7 +1525,7 @@ flowchart TD
   V5 -->|"Guardar igual, se anota"| L1
   </pre></div>
 
-  <h3 id="cruces">Cuándo recomienda qué en un cruce (H2, V3, V4) <span class="tag alg">Regla nueva</span></h3>
+  <h3 id="cruces">Cuándo recomienda qué en un cruce (H2, V3, V4)</h3>
   <p>Las salidas son siempre tres: buscar otro momento, mover la otra o guardar las dos a la vez. Moody revisa estas reglas en orden y recomienda la primera que se cumpla:</p>
   <ol class="plain">
     <li><b>Lo que choca es fijo</b> (un evento fijo o una rutina) <b>y ese día hay otro hueco</b> → <b>buscar otro momento</b>, y dice cuál (H2, V4).</li>
@@ -1084,7 +1536,7 @@ flowchart TD
   </ol>
   <p>Quité las excepciones de rutina por día, como pediste. Complicaban la app y no cambiaban lo que decide el algoritmo. Si una rutina no ocurre un día, basta con «Guardar de todas formas».</p>
 
-  <h3 id="puntaje">El puntaje: de 0 a 10 <span class="tag alg">Cambio en el algoritmo</span></h3>
+  <h3 id="puntaje">El puntaje: de 0 a 10</h3>
   <ul class="plain">
     <li>Cada pilar da puntos fijos según esta tabla.</li>
     <li>El pilar 1 filtra; los demás suman hasta 10.</li>
@@ -1186,6 +1638,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="eventos">4. Eventos</h2>
+  <div class="shots" data-shots="21-evento-libre|Evento libre;13b-no-asisti|No asistí;40-reprogramar-evento|Reprogramar un evento"></div>
   <p>Un evento llega con día, inicio y fin, así que va directo a revisar su rango con los estados V. Las preguntas de día y horas solo aparecen al reprogramarlo. En EV3, las horas se eligen con ruedas que se deslizan, como las del reloj del teléfono.</p>
   <p>Un evento que ya pasó se marca con <b>Asistí</b> o <b>No asistí</b>, o se elimina si nunca ocurrió. «No asistí» hace una sola pregunta de un toque (EV5):</p>
   <div class="tbl"><table>
@@ -1205,23 +1658,36 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="reprogramar">5. Reprogramar</h2>
+  <div class="shots" data-shots="41-reprogramar-tarea|Reprogramar;42-fija|Es fija;70-espacio|Espacio libre;71-espacio-elegida|Marcada;72-espacio-por-que|Por qué"></div>
   <p>Reprogramar usa el mismo puntaje que planificar. Cambian dos cosas, y así lo dice «¿Cómo decido?» en esta pantalla:</p>
   <ul class="plain">
     <li><b>Busca en los próximos 7 días</b>, desde ahora.</li>
     <li><b>Nunca propone el lugar actual</b>, porque es justo el que quieres cambiar.</li>
   </ul>
   <p>La primera opción es la recomendación. Si la eliges, pasas a H1 con la rueda en la hora sugerida y guardas con un toque (P2).</p>
-  <p>Si el espacio que quedó libre le sirve a otras tareas, Moody las propone (P3, P3b):</p>
+  <h3>El espacio que queda libre</h3>
+  <div class="flowbox" data-name="espacio-libre"><pre class="mermaid">
+flowchart TD
+  A["Se movió algo"] --> B{"¿Alguna tarea cabe en el espacio y gana o queda igual?"}
+  B -->|No| Z["Listo"]
+  B -->|Sí| C["Aprovecha este espacio libre · hasta 3, con su nota"]
+  C --> D["Tocar una la marca"]
+  D --> E["Ver por qué: puntos de cada pilar y cuánto cambian"]
+  E --> D
+  D --> F["Confirmar"] --> G["Se pone ahí · no se vuelve a ofrecer"]
+  C --> H["Ahora no"] --> Z
+</pre></div>
   <ul class="plain">
-    <li>si una es mejor, la recomienda;</li>
-    <li>si están a menos de 1 punto, dice «cualquiera de estas»;</li>
-    <li>si caben dos juntas, también lo ofrece.</li>
+    <li>Se califican las que no tienen hora y las que están más tarde en los próximos 7 días.</li>
+    <li>Si una es 1 punto mejor o más, va recomendada. Si caben dos juntas, también se ofrece.</li>
+    <li>En una repetición de rutina, el botón dice «Reprogramar solo esta».</li>
   </ul>
 </div>
 <div class="wide"><div class="gallery mock" id="g-rep"></div></div>
 
 <div class="wrap">
-  <h2 id="atrasadas">6. Marcar, sin marcar y atrasadas <span class="tag alg">Cambio de regla</span></h2>
+  <h2 id="atrasadas">6. Marcar, sin marcar y atrasadas</h2>
+  <div class="shots" data-shots="01c-atrasadas|Atrasadas;14-completar|¿Cómo te fue?"></div>
   <p>Lo que se quiere es que marques <b>cuando terminas</b>, para que la carita y el tiempo sean reales. Por eso hay tres momentos:</p>
   <div class="tbl"><table>
     <thead><tr><th>Momento</th><th>Tareas con hora y eventos</th><th>Tareas sin hora</th><th>Qué pide al marcar</th></tr></thead>
@@ -1235,7 +1701,7 @@ flowchart TD
     <li><b>MK1 y AT2 no recomiendan nada:</b> preguntan algo que solo sabes tú.</li>
     <li><b>Las marcadas tarde</b> igual restan energía y cuentan como cumplidas. Se llevan aparte para el módulo «Marcar a tiempo».</li>
   </ul>
-  <h3>Recordatorio para marcar (temporal) <span class="tag alg">Regla nueva</span></h3>
+  <h3>Recordatorio para marcar (temporal)</h3>
   <ul class="plain">
     <li><b>Se activa</b> si olvidas marcar el 30 % o más en 14 días (por ejemplo, 6 de 20).</li>
     <li><b>Qué hace:</b> te avisa 10 min después de que termine cada actividad que siga sin marcar.</li>
@@ -1243,17 +1709,13 @@ flowchart TD
     <li><b>Se apaga solo</b> cuando marcas a tiempo el 85 % o más durante 7 días. No es una opción que haya que activar.</li>
   </ul>
   <h3>Poca energía</h3>
-  <p>Si respondes «Cansado», Moody decide para cada actividad si conviene hacerla hoy o moverla:</p>
-  <ul class="plain">
-    <li><b>Hoy</b> si vence hoy o mañana, o si es alta y no hay un lugar mejor antes de su límite.</li>
-    <li><b>Mover</b> si es baja o media y existe un lugar al menos 1 punto mejor en los próximos 3 días.</li>
-  </ul>
-  <p>Las razones de EN1 salen de esa regla y del puntaje, no del título. Moody no sabe que «Repasar parcial» tiene que ver con un parcial. Sabe que es alta, que vence mañana y qué nota tiene cada lugar.</p>
+  <p>El recorrido completo, con la energía agotada y «Irme a dormir», está en la <a href="#energia">sección D</a>. La regla para cada actividad de hoy: se hace hoy si vence hoy o mañana, o si es alta y no hay un lugar mejor antes de su límite; se propone moverla si hay un lugar al menos 1 punto mejor en los próximos 3 días.</p>
 </div>
 <div class="wide"><div class="gallery mock" id="g-atr"></div></div>
 
 <div class="wrap">
   <h2 id="agenda">7. Agenda</h2>
+  <div class="shots" data-shots="02-agenda-mes|Mes;03-agenda-semana|Semana;04-agenda-hoy|Día;13-detalle|Detalle"></div>
   <ul class="plain">
     <li><b>Mes:</b> se abre aquí, con celdas altas donde se leen los títulos y la hora de inicio.</li>
     <li><b>Arriba:</b> al lado va Semana, más el botón grande «Hoy», la flecha ‹ para volver y el botón «Listas» con su nombre.</li>
@@ -1272,8 +1734,11 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="listas">8. Listas</h2>
+  <div class="shots" data-shots="05-listas|Listas;05d-todas|Todas;05b-notas|Notas;05e-reprogramadas|Reprogramadas;05c-categoria|Una categoría;05f-categoria-abajo|Cómo vas en ella"></div>
   <ul class="plain">
     <li><b>Notas:</b> «Sin fecha» y «Notas» se juntan en una sola lista, «Notas» (cosas sin fecha), que reúne lo que no tiene fecha ni hora. Cada nota puede planificarse, porque pasa por Moody, o completarse diciendo cuándo se hizo.</li>
+    <li><b>Rutinas:</b> la misma página de Cuenta, con las tarjetas «Cada lun, mar, mié».</li>
+    <li><b>De una rutina</b> se ve lo atrasado, lo de hoy y la siguiente.</li>
     <li><b>Categorías:</b> al entrar a una, la luz de arriba toma su color (LIS2, LIS2b).</li>
   </ul>
 </div>
@@ -1281,6 +1746,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="progreso">9. Progreso</h2>
+  <div class="shots" data-shots="06-progreso|Progreso;06b-progreso-abajo|Lo que encontré;77-calidad|Calidad;78-calidad-abajo|Comparación;01f-racha|Tu racha;01g-racha-abajo|Logros;43-consejo-0|Un consejo"></div>
   <p><b>El triángulo:</b></p>
   <ul class="plain">
     <li><b>Arriba:</b> la carita animada y la palabra de Calidad de planificación; debajo, su nombre en pequeño y el veredicto.</li>
@@ -1293,16 +1759,26 @@ flowchart TD
     <li>Lo que va bien es una <b>tarjeta de logros</b>: felicita («¡Vas muy bien en esto! Sigue así») y nombra cada logro con su dato.</li>
     <li>El registro detallado queda plegado.</li>
   </ul>
-  <p><b>Los 30 días</b> <span class="tag alg">Cambio en los datos</span></p>
-  <ul class="plain">
-    <li>Hoy la app borra los registros individuales a los 30 días (<code>RetentionService.keptDays = 30</code>).</li>
-    <li>Para comparar 30 días con los 30 anteriores hacen falta 60, así que propongo conservar <b>60 días</b>.</li>
-    <li>Lo más antiguo se sigue borrando, pero su efecto queda en el historial por categoría y en la racha, como hoy.</li>
-  </ul>
+  <p><b>La comparación:</b> se mide lo completado de lo planificado en el mismo tramo de la semana pasada, o de los 30 días anteriores, hasta ayer. Con menos de 3 actividades en alguno, dice que faltan datos. Por eso se conservan <b>60 días</b>.</p>
+  <div class="flowbox" data-name="progreso"><pre class="mermaid">
+flowchart TD
+  A["Actividades cerradas"] --> B{"¿2 días de uso y 5 resueltas?"}
+  B -->|No| C["Conociéndote: cuánto falta"]
+  B -->|Sí| D["Calidad · como se planeó, de lo planificado"]
+  B -->|Sí| E["Cumplimiento · completado, de lo planificado"]
+  B -->|Sí| F["Lo que encontré · 9 módulos"]
+  A --> G["Racha · un día cuenta con 1 completada"] --> H["13 logros"]
+  D --> P{"Semana o 30 días"}
+  E --> P
+  P --> Q["Comparación con el período anterior"]
+  F --> M["Se puede mejorar"] --> R["Ver qué hacer"] --> S["Franjas, sueño, prioridades, recordatorio"]
+  F --> L["Va bien"]
+</pre></div>
   <p><b>Las páginas:</b></p>
   <ul class="plain">
-    <li>PI1 ya no tiene «Últimas 8 semanas»: sobraba, y la tendencia de 30 días ya da ese dato.</li>
-    <li>PI3 dice cuál fue tu mejor día de la semana y, en 30 días, qué día sueles cumplir más.</li>
+    <li><b>Calidad de planificación</b> tiene su selector de semana o 30 días, la comparación arriba y el detalle al final.</li>
+    <li><b>Tu racha</b> muestra la mejor racha, los logros y las semanas.</li>
+    <li><b>Colores:</b> muy bien, verde; bien, azul; mejorable y regular, naranja; no muy bien, rojo.</li>
   </ul>
 </div>
 <div class="wide"><div class="gallery mock" id="g-prog"></div></div>
@@ -1320,11 +1796,13 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="cuenta">10. Cuenta y ajustes</h2>
+  <div class="shots" data-shots="06c-cuenta|Tu cuenta;06d-apariencia|Apariencia;06g-sueno|Sueño;06f-rutinas|Rutinas;06h-eliminar|Eliminar"></div>
   <ul class="plain">
-    <li><b>Cuenta (C&amp;A1):</b> se abre desde el avatar. Junto a la última sincronización hay un botón pequeño para sincronizar ahora. Se agregan «Cambiar contraseña» y «Ver el tutorial».</li>
+    <li><b>Cuenta (C&amp;A1):</b> se abre desde el avatar, a pantalla completa y sin el menú. Junto a la última sincronización hay un botón pequeño para sincronizar ahora. Se agregan «Cambiar contraseña» y «Ver el tutorial».</li>
     <li><b>Categorías (C&amp;A2):</b> se ordenan arrastrando. Se pueden crear y editar eligiendo icono y color, como hoy (C&amp;A2b).</li>
     <li><b>Sueño (C&amp;A3):</b> los márgenes van en grande y centrados.</li>
-    <li><b>Rutinas (C&amp;A4):</b> sin excepciones por día.</li>
+    <li><b>Rutinas (C&amp;A4):</b> tareas y eventos que se repiten (sección C). También en Listas.</li>
+    <li><b>Franjas:</b> madrugada 3–6, mañana 6–12, tarde 12–19, noche 19–24 y trasnochando 0–3; hasta 3.</li>
     <li><b>Notificaciones (C&amp;A5):</b>
       <ul class="plain">
         <li>arriba, «Recordatorio para marcar», con la etiqueta «Temporal» cuando Moody lo activó;</li>
@@ -1339,6 +1817,7 @@ flowchart TD
 <div class="wide"><div class="gallery mock" id="g-cuenta"></div></div>
 <div class="wrap">
   <h2 id="como">10b. ¿Cómo funciona Moody? (el texto de C&amp;A8)</h2>
+  <div class="shots" data-shots="57-como-funciona|¿Cómo funciona Moody?;58-pilares|Los pilares;59-planificas|Cuando planificas"></div>
   <p>Este es el contenido que verá la persona en «¿Cómo funciona Moody?», una sección por cada parte de la app. Está escrito para ella, de tú, y cada sección se puede abrir desde el «¿Cómo decido?» de su pantalla.</p>
   <div class="howto">
 
@@ -1380,7 +1859,7 @@ flowchart TD
 
     <details><summary>Cuando planificas</summary>
       <p>Moody hace lo que haría una secretaria: mira tu agenda, te pregunta solo lo que falta y te propone <b>dónde</b>. La hora la confirmas tú.</p>
-      <div class="flowbox"><pre class="mermaid">
+      <div class="flowbox" data-name="cuando-planificas"><pre class="mermaid">
 flowchart TD
   A["Escribes la tarea"] --> B{"¿Tiene día?"}
   B -->|No| C["¿Para cuándo? · hoy, mañana, esta semana, elegir día o sin fecha"]
@@ -1407,13 +1886,17 @@ flowchart TD
       </ul>
     </details>
 
+    <details><summary>Cuando algo se repite (rutinas)</summary>
+      <p>Una rutina es una tarea o un evento que se repite. Reviso un mes (o tres, si es por día del mes). Si choca con otra rutina, decides una sola vez y te recomiendo la hora más cercana libre en todos sus días. Si choca con algo suelto, lo revisas uno por uno. Ver la <a href="#rutinas">sección C</a>.</p>
+    </details>
+
     <details><summary>Cuando reprogramas</summary>
       <p>Usa el mismo puntaje que al planificar, con dos diferencias:</p>
       <ul class="plain">
         <li>Busca en los <b>próximos 7 días</b>, desde ahora.</li>
         <li><b>Nunca te propone el lugar actual</b>, porque es el que quieres cambiar.</li>
       </ul>
-      <div class="flowbox"><pre class="mermaid">
+      <div class="flowbox" data-name="cuando-reprogramas"><pre class="mermaid">
 flowchart TD
   A["Reprogramar"] --> EVQ{"¿Es un evento?"}
   EVQ -->|Sí| EV["EV2 · ¿Para qué día? → EV3 · Inicio y fin → reviso el rango"]
@@ -1436,7 +1919,7 @@ flowchart TD
         <li><b>Sin marcar:</b> desde esa hora hasta la medianoche. Te pregunto «¿La hiciste?».</li>
         <li><b>Atrasada:</b> desde las 00:00 del día siguiente.</li>
       </ul>
-      <div class="flowbox"><pre class="mermaid">
+      <div class="flowbox" data-name="con-las-atrasadas"><pre class="mermaid">
 flowchart TD
   A["Atrasada"] --> B{"¿La hiciste?"}
   B -->|"Sí"| C["Carita, tiempo y hora aproximada · queda como marcada tarde"]
@@ -1450,7 +1933,7 @@ flowchart TD
 
     <details><summary>Cuando algo se cruza</summary>
       <p>Tienes tres salidas: buscar otro momento, mover lo otro o guardar las dos a la vez. Reviso estas reglas en orden y te recomiendo la primera que se cumpla:</p>
-      <div class="flowbox"><pre class="mermaid">
+      <div class="flowbox" data-name="cuando-algo-se-cruza"><pre class="mermaid">
 flowchart TD
   A["Tu hora choca con algo"] --> R1{"¿Lo otro es fijo y ese día hay otro hueco?"}
   R1 -->|Sí| O1["Buscar otro momento, y te digo cuál"]
@@ -1471,9 +1954,11 @@ flowchart TD
         <li>Empiezas el día según cómo dormiste.</li>
         <li>Baja con las horas hasta llegar a 5 % a tu hora de dormir, a la mitad de velocidad en tus franjas productivas.</li>
         <li>Cada tarea completada resta 3 % y cada evento 6 %, más 2 % por hora. Lo aburrido resta más.</li>
+        <li>Descansar suma 8 % por cada media hora.</li>
+        <li>Con 5 % o menos te sugiero terminar por hoy.</li>
       </ul>
       <p>Si quedan 3 h o menos para dormir, tu energía es menor que 25 % y aún tienes cosas, te pregunto cómo estás. Si respondes «Cansado»:</p>
-      <div class="flowbox"><pre class="mermaid">
+      <div class="flowbox" data-name="con-poca-energia"><pre class="mermaid">
 flowchart TD
   A["Cansado"] --> B["Reviso cada actividad que te queda hoy"]
   B --> C{"¿Vence hoy o mañana?"}
@@ -1504,7 +1989,7 @@ flowchart TD
             <li>tus duraciones.</li>
           </ul>
         </li>
-        <li><b>No invento conclusiones:</b> necesito al menos 7 días de uso y 10 actividades resueltas. Antes te digo cuánto falta.</li>
+        <li><b>No invento conclusiones:</b> necesito al menos 2 días de uso y 5 actividades resueltas. Antes te digo cuánto falta.</li>
       </ul>
     </details>
 
@@ -1531,6 +2016,24 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="notificaciones">11. Notificaciones</h2>
+  <div class="shots" data-shots="01b-notificaciones|El panel"></div>
+  <div class="flowbox" data-name="notificaciones"><pre class="mermaid">
+flowchart TD
+  A["Cambia una actividad"] --> B["Se reprograman las alarmas del teléfono"]
+  B --> C["A la hora · siempre"]
+  B --> D["Hasta 2 avisos antes · si los eliges"]
+  B --> E["Sin hora: al despertar · más de 3, una sola"]
+  B --> F["Rutinas: las próximas 2 semanas"]
+  G["Olvidas marcar 30 % en 14 días"] --> H["Recordatorio temporal · 10 min después de terminar"]
+  H --> I["Se apaga al marcar a tiempo 85 % en 7 días"]
+  J["Domingo 19:00"] --> K["Una idea de la semana"]
+  C --> N["Panel de la campana"]
+  D --> N
+  E --> N
+  H --> N
+  K --> N
+  N -->|"Tocar"| O["Se abre la actividad"]
+</pre></div>
   <ul class="plain">
     <li><b>Formato del recordatorio:</b> solo el título y, debajo, la hora de inicio y fin. Ya no dice «Tarea» ni «Evento».</li>
     <li><b>Cuándo avisa:</b>
@@ -1561,7 +2064,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="identidad">12. Identidad: nombre, icono y sonidos</h2>
-  <p><b>Nombre.</b> La app se instalará como <b>MoodyDo</b>, con la M y la D en mayúscula y todo junto. Hoy el APK no tiene ese nombre.</p>
+  <p><b>Nombre.</b> La app se instala como <b>MoodyDo</b>, con la M y la D en mayúscula y todo junto.</p>
   <p><b>Icono.</b> Es un recorte de la esfera en azul, porque destaca más que la verde:</p>
   <ul class="plain">
     <li>sobre blanco para el tema claro (ID1);</li>
@@ -1576,7 +2079,8 @@ flowchart TD
 </div>
 <div class="wide"><div class="idg" id="g-id"></div></div>
 <div class="wrap">
-  <h2 id="entrada">13. Entrada y primeros pasos <span class="tag new">Nuevo</span></h2>
+  <h2 id="entrada">13. Entrada y primeros pasos</h2>
+  <div class="shots" data-shots="44-inicial-0|Nombre;44-inicial-1|Prioridades;44-inicial-2|Descanso;44-inicial-3|Franjas;44-inicial-4|Rutinas;44-preparando|Preparando;50a-tutorial-inicio|Tutorial;50-tutorial-escribir|Práctica: escribir;53-tutorial-hora|Práctica: la hora;56-tutorial-fin|Fin"></div>
   <p>Lo primero que ve una persona nueva. Tiene que explicar en una frase qué hace Moody y dejar entrar en pocos toques, sin ventanas emergentes: cada paso es una pantalla completa con la luz y la esfera, como las sesiones.</p>
   <h3>Crear cuenta e iniciar sesión</h3>
   <ul class="plain">
@@ -1604,22 +2108,23 @@ flowchart TD
 <div class="wide"><div class="gallery mock" id="g-entrada"></div></div>
 <div class="wrap">
   <h3>Sonidos</h3>
-  <p>Propongo sonidos sintetizados, entre synthwave y etéreos: notas suaves con eco largo, que se sientan como un logro. Toca cada uno para oírlo. Aquí se generan en el navegador; en la app irán como archivos cortos.</p>
+  <p>Son sonidos sintetizados, entre synthwave y etéreos: notas suaves con eco largo, que se sientan como un logro. Toca cada uno para oírlo. Aquí se generan en el navegador; en la app son archivos cortos.</p>
   <div class="sounds">
     <button type="button" data-snd="crear"><b>Guardar</b><span>Al crear o planificar algo. Dos notas que suben.</span></button>
     <button type="button" data-snd="completar"><b>Completar</b><span>Al marcar «Terminada». Un arpegio brillante con un poco del acorde de la racha.</span></button>
     <button type="button" data-snd="racha"><b>Racha y logros</b><span>Al subir la racha o lograr algo. Largo y progresivo: el acorde se abre por capas durante unos 4 segundos.</span></button>
-    <button type="button" data-snd="listo"><b>Listo</b><span>Al cerrar una sesión de Moody (L1). Un colchón suave.</span></button>
+    <button type="button" data-snd="listo"><b>Listo</b><span>Al cerrar una sesión de Moody (L1) y en cada aviso verde. Un colchón suave.</span></button>
     <button type="button" data-snd="aviso"><b>Aviso</b><span>Cuando llega algo importante. Dos notas que bajan, sin alarma.</span></button>
   </div>
 </div>
 
 <div class="wrap">
-  <h2 id="parati">Para ti: respuestas y lo que hay que aprobar</h2>
+  <h2 id="parati">Decisiones y sus razones</h2>
+  <p>Las preguntas que surgieron en el diseño y por qué quedó así. Sirve de apoyo para el informe.</p>
 
-  <h3>Respuestas a tus preguntas</h3>
+  <h3>Preguntas sobre el algoritmo</h3>
   <ul class="plain">
-    <li><b>¿Cuándo revisa el algoritmo si hay un lugar mejor (AV4)?</b> Solo para las tareas a las que tú les pusiste la hora, en tres momentos: al guardar, después de cada cambio en los días que cambiaron y al abrir la app por primera vez en el día. Lo explico en la sección 1.</li>
+    <li><b>¿Cuándo revisa el algoritmo si hay un lugar mejor (AV4)?</b> Solo para las tareas a las que tú les pusiste la hora, dentro de ese día. Está en las secciones B y 1.</li>
     <li><b>¿El puntaje es para la jornada, la hora o el día?</b> Es para un hueco libre de una jornada de un día. Si tú das la hora, es para esa hora.</li>
     <li><b>¿Recomienda hora o jornada?</b> Recomienda un lugar (día, jornada y hueco), y la rueda de la hora ya viene en la hora que sugiere. Tú confirmas o la mueves.</li>
     <li><b>¿Qué cambia al tocar «Ver por qué» en cada pantalla?</b> El cálculo no cambia: siempre es la nota de 0 a 10 con los 9 pilares. Cambia qué se compara; está en la tabla de la sección 3.</li>
@@ -1644,7 +2149,7 @@ flowchart TD
     <li><b>¿Qué pasa con los 30 días si se borran los datos?</b> Se conservan 60 días. Está en la sección 9.</li>
   </ul>
 
-  <h3>Las duraciones: sin inventar datos <span class="tag alg">Cambio en el algoritmo</span></h3>
+  <h3>Las duraciones: sin inventar datos</h3>
   <p>Tienes razón: el promedio de la categoría y los 30 min eran datos inventados. Quito esa cadena. La regla queda en <b>«ponerlo suma, no ponerlo no resta»</b>:</p>
   <ul class="plain">
     <li><b>Al planificar:</b> con duración, Moody busca un hueco de ese tamaño (en tu ejemplo, de 9:00 a 9:50). Sin duración, la tarea es un punto en la agenda: solo pide que esa hora esté libre y no le quita espacio a nada.</li>
@@ -1664,7 +2169,7 @@ flowchart TD
     <li><b>El objetivo es un orden de prioridad</b> (1.º, 2.º, 3.º, 4.º) que se arma arrastrando las categorías, no porcentajes.</li>
     <li><b>El módulo</b> (PM3) compara posiciones: «Tu prioridad n.º 1 es Estudio, pero esta semana fue la 3.ª». Mide horas reales y, si faltan, cuántas completaste, como dice el punto anterior.</li>
   </ul>
-  <p><span class="tag alg">Cambio en los datos</span> Cambia la configuración inicial: las prioridades pasan de porcentajes a un orden.</p>
+  <p>Las prioridades son un orden, no porcentajes.</p>
 
   <h3>¿Estamos complicando la app?</h3>
   <p>Un poco, sí. En esta versión quité lo que no le aporta al algoritmo:</p>
@@ -1694,33 +2199,21 @@ flowchart TD
     </li>
   </ul>
 
-  <h3>Lo que hay que aprobar porque cambia el algoritmo o los datos</h3>
+  <h3>Decisiones recientes</h3>
   <div class="tbl"><table>
-    <thead><tr><th>Cambio</th><th>Dónde se ve</th></tr></thead>
+    <thead><tr><th>Decisión</th><th>Por qué</th></tr></thead>
     <tbody>
-      <tr><td>Puntaje de 0 a 10 con tabla fija: rangos de energía, pilar 6 «no juntar lo exigente», pilar 9 «variedad del día», umbral de 1 punto y empate a favor de la más temprana</td><td>U, CD, V1, V2, AV4, M2, P2, P3</td></tr>
-      <tr><td>Cuándo revisa Moody si hay un lugar mejor</td><td>AV4</td></tr>
-      <tr><td>Regla de los cruces en 5 pasos; las rutinas, sin excepciones</td><td>H2, V3, V3b, V4, V4b, CD4</td></tr>
-      <tr><td>Regla de hacer hoy o mover con poca energía</td><td>EN1</td></tr>
-      <tr><td>Tres momentos para marcar; «marcada tarde»; hora aproximada con hora y minutos</td><td>AV2, MK, AG6b, AT</td></tr>
-      <tr><td>Recordatorio temporal para marcar</td><td>PM7b, RE5, C&amp;A5, N3</td></tr>
-      <tr><td>Notas = cosas sin fecha (se junta con «Sin fecha»)</td><td>C4, LIS, AV5</td></tr>
-      <tr><td>«No asistí» con su motivo y cómo cuenta</td><td>EV5, AG7</td></tr>
-      <tr><td>Fecha «antes de» y «después de»; hora que ya pasó; duración ligada a inicio y fin</td><td>C1–C3</td></tr>
-      <tr><td>Duraciones sin datos inventados; prioridad de categorías por orden</td><td>PM3, PM8, RE6, C&amp;A2</td></tr>
-      <tr><td>Conservar 60 días de registros en lugar de 30</td><td>PR6, PI3</td></tr>
-      <tr><td>Registro de sueño, actividades juntas y olvidos</td><td>AV6, PM5, PM6, PM7</td></tr>
-      <tr><td>Recordatorios configurables (ninguno por defecto) y agrupados</td><td>N, C&amp;A5</td></tr>
+      <tr><td>Las rutinas son actividades normales</td><td>Así gastan energía, se marcan y se aprende de ellas, sin otro tipo de dato</td></tr>
+      <tr><td>Los choques de rutinas se deciden por patrón</td><td>Preguntar semana por semana sería agotador</td></tr>
+      <tr><td>Descanso sin tope diario, pero con espera</td><td>Quien durmió toda la tarde sí recupera; la espera evita registrarlo muchas veces seguidas</td></tr>
+      <tr><td>«Irme a dormir» pregunta por lo pendiente</td><td>Antes quedaba atrasado sin avisar</td></tr>
+      <tr><td>Nada se aplica con un solo toque</td><td>Se marca, se ve por qué y se confirma</td></tr>
+      <tr><td>Enlace para confirmar el correo</td><td>Es gratis y no necesita un servidor propio</td></tr>
+      <tr><td>Google pregunta antes de crear la cuenta</td><td>Iniciar sesión no debe crear nada sin avisar</td></tr>
+      <tr><td>Sin conexión se ve en un icono pequeño</td><td>Puede durar toda la tarde: informa sin estorbar</td></tr>
+      <tr><td>La franja productiva no se dice en el reposo</td><td>Si dura toda la tarde, el mensaje molesta</td></tr>
     </tbody>
   </table></div>
-  <div class="note">
-    <p>Todo lo demás es presentación y no cambia cómo decide el algoritmo. Revisa por código lo que quieras ajustar. Cuando lo apruebes:</p>
-    <ol class="plain">
-      <li>actualizo <code>docs/ALGORITMO.md</code> con el nuevo puntaje, para que la tesis y la app digan lo mismo;</li>
-      <li>después paso el diseño al código por fases;</li>
-      <li>al final, el nombre MoodyDo, el icono y los sonidos.</li>
-    </ol>
-  </div>
 </div>
 
 <script>
@@ -2404,4 +2897,187 @@ flowchart TD
   };
   document.querySelectorAll('.sounds button').forEach(b => b.addEventListener('click', () => { try { const c = audio(); if (c) SOUNDS[b.dataset.snd](c, c.currentTime + .03); } catch (err) {} }));
 })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script>
+(() => {
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  let downloads = null;
+  const ready = (window.claude && window.claude.use ? window.claude.use('downloads') : Promise.resolve(null)).then(d => { downloads = d; document.querySelectorAll('.needs-dl').forEach(b => { b.hidden = !d; }); }).catch(() => {});
+  const isDark = () => { const d = document.getElementById('t-dark'); return !!d && d.getAttribute('aria-pressed') === 'true'; };
+
+  /* ---------- Capturas ---------- */
+  document.querySelectorAll('.shots').forEach(box => {
+    box.dataset.shots.split(';').forEach(item => {
+      const [file, name] = item.split('|');
+      const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', 'Ampliar: ' + name);
+      const img = el('img'); img.loading = 'lazy'; img.alt = name; img.dataset.file = file; img.width = 148; img.height = 320;
+      b.append(img, el('span', '', name));
+      b.addEventListener('click', () => openImage(img, name));
+      box.append(b);
+    });
+  });
+  const packs = {};
+  const pack = theme => packs[theme] || (packs[theme] = fetch('shots-' + theme + '.json').then(r => r.json()).catch(() => { delete packs[theme]; return {}; }));
+  const paint = async () => {
+    const theme = isDark() ? 'dark' : 'light', all = await pack(theme);
+    if (theme !== (isDark() ? 'dark' : 'light')) return;
+    document.querySelectorAll('.shots img[data-file]').forEach(i => { const src = all[i.dataset.file]; if (src) i.src = src; });
+  };
+  paint();
+  ['t-dark', 't-light'].forEach(id => { const b = document.getElementById(id); if (b) b.addEventListener('click', () => setTimeout(paint)); });
+
+  /* ---------- SVG propio: el texto de cada flujo pasa a texto de SVG ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const exportSvg = (live) => {
+    const box = live.viewBox.baseVal, w = box && box.width ? box.width : live.getBoundingClientRect().width, h = box && box.height ? box.height : live.getBoundingClientRect().height;
+    const x0 = box ? box.x : 0, y0 = box ? box.y : 0;
+    const copy = live.cloneNode(true);
+    const inv = live.getScreenCTM().inverse();
+    const at = (x, y) => { const p = live.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv); };
+    const layer = document.createElementNS(NS, 'g');
+    live.querySelectorAll('foreignObject').forEach(fo => {
+      const tw = document.createTreeWalker(fo, NodeFilter.SHOW_TEXT); const r = document.createRange();
+      while (tw.nextNode()) {
+        const n = tw.currentNode, t = n.nodeValue; if (!t.trim()) continue;
+        const cs = getComputedStyle(n.parentElement); let line = '', rect = null;
+        const flush = () => {
+          if (!line.trim()) return;
+          const a = at(rect.left, rect.top), b = at(rect.right, rect.bottom);
+          const tx = document.createElementNS(NS, 'text');
+          tx.setAttribute('x', a.x); tx.setAttribute('y', a.y + (b.y - a.y) * .78); tx.setAttribute('textLength', Math.max(1, b.x - a.x)); tx.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+          tx.setAttribute('font-size', cs.fontSize); tx.setAttribute('font-weight', cs.fontWeight); tx.setAttribute('font-family', 'Manrope, Segoe UI, Arial, sans-serif'); tx.setAttribute('fill', cs.color); tx.style.fill = cs.color; tx.style.textAnchor = 'start';
+          tx.textContent = line.trim(); layer.append(tx);
+        };
+        const re = /\S+\s*/g; let m;
+        while ((m = re.exec(t))) {
+          const word = m[0].replace(/\s+$/, ''); r.setStart(n, m.index); r.setEnd(n, m.index + word.length);
+          const q = r.getBoundingClientRect(); if (!q.width) continue;
+          if (rect && Math.abs(q.top - rect.top) < q.height / 2) { line += ' ' + word; rect = { left: rect.left, top: rect.top, right: q.right, bottom: rect.bottom }; }
+          else { flush(); line = word; rect = { left: q.left, top: q.top, right: q.right, bottom: q.bottom }; }
+        }
+        flush();
+      }
+    });
+    copy.querySelectorAll('foreignObject').forEach(f => f.remove());
+    const bg = document.createElementNS(NS, 'rect');
+    [['x', x0 - 16], ['y', y0 - 16], ['width', w + 32], ['height', h + 32]].forEach(([k, v]) => bg.setAttribute(k, v));
+    bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor); bg.style.fill = getComputedStyle(document.body).backgroundColor;
+    copy.insertBefore(bg, copy.firstChild); copy.append(layer);
+    copy.setAttribute('xmlns', NS); copy.setAttribute('viewBox', [x0 - 16, y0 - 16, w + 32, h + 32].join(' ')); copy.setAttribute('width', w + 32); copy.setAttribute('height', h + 32); copy.removeAttribute('style');
+    return { text: new XMLSerializer().serializeToString(copy), w: w + 32, h: h + 32 };
+  };
+  const toPng = (svg) => new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(3, Math.sqrt(60e6 / (svg.w * svg.h)), 12000 / Math.max(svg.w, svg.h));
+      const c = document.createElement('canvas'); c.width = Math.round(svg.w * k); c.height = Math.round(svg.h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try { c.toBlob(b => b ? ok(b) : no(new Error('png')), 'image/png'); } catch (e) { no(e); }
+    };
+    img.onerror = no;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.text);
+  });
+  const save = async (filename, data, say) => {
+    await ready;
+    if (!downloads) return say('Aquí no se puede descargar. Abre la página en claude.ai.');
+    try { await downloads.save({ filename, data }); say('Guardado'); }
+    catch (e) { say(e && e.code === 'declined' ? 'No se guardó' : e && e.code === 'rate_limited' ? 'Espera un momento e inténtalo otra vez' : 'No se pudo guardar'); }
+  };
+
+  /* ---------- Visor: acercar, mover y descargar ---------- */
+  let opener = null;
+  const openViewer = (title, node, actions) => {
+    opener = document.activeElement;
+    const v = el('div', 'viewer'); v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', title);
+    const tools = el('div', 'tools'), stage = el('div', 'stage'), pan = el('div', 'pan'), out = el('output');
+    const btn = (txt, label, fn) => { const b = el('button', '', txt); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); tools.append(b); return b; };
+    tools.append(el('b', '', title));
+    let k = 1, x = 0, y = 0;
+    const draw = () => { pan.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')'; out.textContent = Math.round(k * 100) + ' %'; };
+    const zoom = (f, cx, cy) => { const n = Math.min(8, Math.max(.05, k * f)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; draw(); };
+    const mid = () => [stage.clientWidth / 2, stage.clientHeight / 2];
+    const fit = () => { const w = pan.offsetWidth, h = pan.offsetHeight; if (!w || !h) return; k = Math.min((stage.clientWidth - 32) / w, (stage.clientHeight - 32) / h, 3); x = (stage.clientWidth - w * k) / 2; y = (stage.clientHeight - h * k) / 2; draw(); };
+    const close = () => { v.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', fit); document.documentElement.style.overflow = ''; if (opener && opener.focus) opener.focus(); };
+    const onKey = e => { if (e.key === 'Escape') close(); else if (e.key === '+') zoom(1.25, ...mid()); else if (e.key === '-') zoom(.8, ...mid()); else if (e.key === '0') fit(); };
+    btn('−', 'Alejar', () => zoom(.8, ...mid())); tools.append(out); btn('+', 'Acercar', () => zoom(1.25, ...mid())); btn('Ajustar', '', fit); btn('100 %', 'Tamaño real', () => zoom(1 / k, ...mid()));
+    let msg = null, timer = 0;
+    const say = t => { if (!msg) { msg = el('div', 'msg'); msg.setAttribute('role', 'status'); stage.append(msg); } msg.textContent = t; clearTimeout(timer); timer = setTimeout(() => { msg.remove(); msg = null; }, 2600); };
+    (actions || []).forEach(([txt, fn]) => { const b = btn(txt, '', () => fn(say)); b.classList.add('needs-dl'); b.hidden = !downloads; });
+    const cb = btn('Cerrar', '', close);
+    pan.append(node); stage.append(pan); v.append(tools, stage); document.body.append(v);
+    document.documentElement.style.overflow = 'hidden';
+    const pts = new Map(); let last = 0;
+    stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); stage.classList.add('drag'); last = 0; });
+    stage.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      const now = [e.clientX, e.clientY];
+      if (pts.size === 1) { x += now[0] - p[0]; y += now[1] - p[1]; draw(); }
+      pts.set(e.pointerId, now);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = stage.getBoundingClientRect();
+        if (last) zoom(d / last, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+        last = d;
+      }
+    });
+    const up = e => { pts.delete(e.pointerId); last = 0; if (!pts.size) stage.classList.remove('drag'); };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    stage.addEventListener('dblclick', e => { const r = stage.getBoundingClientRect(); zoom(1.8, e.clientX - r.left, e.clientY - r.top); });
+    document.addEventListener('keydown', onKey); window.addEventListener('resize', fit);
+    fit(); requestAnimationFrame(fit); cb.focus();
+    return { fit, say };
+  };
+
+  const openImage = (img, name) => {
+    const big = el('img'); big.alt = name; big.width = 390; big.height = 844; big.src = img.src;
+    openViewer(name, big, [['Descargar PNG', async say => {
+      const c = document.createElement('canvas'); c.width = big.naturalWidth; c.height = big.naturalHeight; c.getContext('2d').drawImage(big, 0, 0);
+      c.toBlob(b => b ? save('moodydo-' + img.dataset.file + '.png', b, say) : say('No se pudo guardar'), 'image/png');
+    }]]);
+  };
+
+  const titleOf = box => {
+    let best = 'Flujo';
+    document.querySelectorAll('h2, h3, summary').forEach(h => { if (h.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) best = h.textContent; });
+    return best.trim();
+  };
+  document.querySelectorAll('.flowbox').forEach(box => {
+    const live = () => box.querySelector('.mermaid-diagram svg, svg');
+    const name = box.dataset.name || 'flujo', title = titleOf(box);
+    const png = async (svg, say) => { try { await save('moodydo-' + name + '.png', await toPng(exportSvg(svg)), say); } catch (e) { say('Este navegador no pudo hacer el PNG. Prueba con SVG.'); } };
+    const svgFile = (svg, say) => save('moodydo-' + name + '.svg', new Blob([exportSvg(svg).text], { type: 'image/svg+xml' }), say);
+    const open = () => {
+      const s = live(); if (!s) return;
+      const c = s.cloneNode(true), vb = s.viewBox.baseVal, r = s.getBoundingClientRect();
+      const w = vb && vb.width ? vb.width : r.width, h = vb && vb.height ? vb.height : r.height;
+      c.setAttribute('width', w); c.setAttribute('height', h); c.style.maxWidth = 'none'; c.style.width = w + 'px'; c.style.height = h + 'px';
+      // El original sale de la página mientras tanto: los estilos del flujo van por su id.
+      openViewer(title, c, [['Descargar PNG', say => png(live(), say)], ['Descargar SVG', say => svgFile(live(), say)]]);
+    };
+    const bar = el('div', 'flowbar'), b1 = el('button', '', 'Ampliar'), b2 = el('button', 'needs-dl', 'Descargar PNG');
+    b1.type = b2.type = 'button'; b2.hidden = !downloads;
+    b1.addEventListener('click', open);
+    b2.addEventListener('click', () => { const s = live(); if (s) png(s, t => { b2.textContent = t; setTimeout(() => { b2.textContent = 'Descargar PNG'; }, 2400); }); });
+    bar.append(b1, b2); box.after(bar);
+    box.addEventListener('click', e => { if (e.target.closest('.mermaid-diagram')) open(); });
+  });
+
+  /* ---------- Maquetas ---------- */
+  document.querySelectorAll('figure[data-code]').forEach(f => {
+    const phone = f.querySelector('.phone'); if (!phone) return;
+    const b = el('button', 'mockzoom', 'Ampliar'); b.type = 'button'; b.setAttribute('aria-label', 'Ampliar ' + f.dataset.code);
+    b.addEventListener('click', () => {
+      const wrap = el('div', 'mock' + (phone.closest('.mock.dark') ? ' dark' : '')), c = phone.cloneNode(true);
+      const from = phone.querySelectorAll('canvas'), to = c.querySelectorAll('canvas');
+      from.forEach((cv, i) => { to[i].width = cv.width; to[i].height = cv.height; to[i].getContext('2d').drawImage(cv, 0, 0); });
+      wrap.append(c);
+      openViewer(f.dataset.code, wrap, window.htmlToImage ? [['Descargar PNG', async say => {
+        try { save('moodydo-' + f.dataset.code.replace(/[^A-Za-z0-9]/g, '') + '.png', await window.htmlToImage.toBlob(c, { pixelRatio: 3, skipFonts: true }), say); } catch (e) { say('No se pudo hacer la imagen'); }
+      }]] : []);
+    });
+    f.append(b);
+  });
+})();
+
 </script>

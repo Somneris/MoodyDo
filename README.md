@@ -62,6 +62,16 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Versión para PC (Windows)
+
+La misma app, compilada para web y servida desde el propio equipo (`tool/pc_launcher.dart`) en `http://localhost:8642`. Sin recordatorios del sistema ni vibración.
+
+```powershell
+flutter build web --release --no-web-resources-cdn --pwa-strategy=none
+# copiar build/web a build/pc/MoodyDo/app y, junto a esa carpeta:
+dart compile exe tool/pc_launcher.dart -o build/pc/MoodyDo/MoodyDo.exe
+```
+
 ## Reporte: correo confirmado, Google y sin conexión (24-nov-2026)
 
 La suite queda en verde (473 pruebas). El correo real y la ventana de Google todavía no se probaron en un teléfono.

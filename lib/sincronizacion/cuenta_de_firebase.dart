@@ -4,6 +4,7 @@
 // Depende de: sincronizacion/contrato_de_la_nube.dart, paquete firebase_auth,
 //   paquete google_sign_in
 // Notas: Las contraseñas nunca se guardan fuera de Firebase Authentication.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -59,8 +60,22 @@ class FirebaseIdentityService implements IdentityService {
     }
   }
 
+  static GoogleAuthProvider get _webGoogle => GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
+
+  /// En el navegador (la versión para PC), la ventana de Google es de Firebase.
+  Future<AuthUser?> _googlePopup() async {
+    try {
+      final result = await _auth.signInWithPopup(_webGoogle);
+      return _map(result.user, isNew: result.additionalUserInfo?.isNewUser ?? false);
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'popup-closed-by-user' || error.code == 'cancelled-popup-request') return null;
+      throw error.code == 'popup-blocked' ? const IdentityException('El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo otra vez.', code: 'google-failed') : _error(error);
+    }
+  }
+
   @override
   Future<AuthUser?> signInWithGoogle() async {
+    if (kIsWeb) return _googlePopup();
     final credential = await _googleCredential();
     if (credential == null) return null;
     try {
@@ -143,6 +158,7 @@ class FirebaseIdentityService implements IdentityService {
 
   /// También de Google, para que la próxima vez deje elegir la cuenta.
   Future<void> _leaveGoogle() async {
+    if (kIsWeb) return;
     try {
       await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
       await GoogleSignIn.instance.signOut();
@@ -155,6 +171,18 @@ class FirebaseIdentityService implements IdentityService {
     final email = user?.email;
     if (user == null || email == null) {
       throw const IdentityException('No hay una sesión abierta. Vuelve a iniciar sesión.', code: 'no-current-user');
+    }
+    if (kIsWeb && _map(user)!.google) {
+      try {
+        await user.reauthenticateWithPopup(_webGoogle);
+      } on FirebaseAuthException catch (error) {
+        throw switch (error.code) {
+          'popup-closed-by-user' || 'cancelled-popup-request' => const IdentityException('No elegiste la cuenta. No se borró nada.', code: 'google-cancelled'),
+          'user-mismatch' => const IdentityException('Elige la misma cuenta de Google con la que entraste.', code: 'google-mismatch'),
+          _ => _error(error),
+        };
+      }
+      return;
     }
     if (_map(user)!.google) {
       final credential = await _googleCredential();
