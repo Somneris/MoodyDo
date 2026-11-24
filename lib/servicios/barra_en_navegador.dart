@@ -8,43 +8,33 @@ import 'package:web/web.dart' as web;
 
 String? _painted;
 
-/// La página llega hasta el borde de arriba (iPhone).
-void prepareBrowserPage() {
-  final head = web.document.head;
-  if (head == null) return;
-  var meta = web.document.querySelector('meta[name="viewport"]');
-  if (meta == null) {
-    meta = web.document.createElement('meta')..setAttribute('name', 'viewport');
-    head.append(meta);
-  }
-  const content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
-  if (meta.getAttribute('content') != content) meta.setAttribute('content', content);
+String hexOf(Color color) {
+  String part(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+  return '#${part(color.r)}${part(color.g)}${part(color.b)}';
 }
 
 /// La barra de estado toma el color de lo que hay arriba de la página.
-void paintBrowserBar(Color color) {
-  String hex(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
-  final value = '#${hex(color.r)}${hex(color.g)}${hex(color.b)}';
+void paintBrowserBar(Color color, Color below) {
+  final value = hexOf(color);
   var meta = web.document.querySelector('meta[name="theme-color"]');
-  if (_painted == value && meta?.getAttribute('content') == value) return;
-  _painted = value;
+  if (_painted == '$value${hexOf(below)}' && meta?.getAttribute('content') == value) return;
+  _painted = '$value${hexOf(below)}';
   if (meta == null) {
     meta = web.document.createElement('meta')..setAttribute('name', 'theme-color');
     web.document.head?.append(meta);
   }
   meta.setAttribute('content', value);
-  (web.document.documentElement as web.HTMLElement?)?.style.backgroundColor = value;
-  web.document.body?.style.backgroundColor = value;
+  // El color es lo que el iPhone usa arriba; la imagen, lo que se vería abajo.
+  final style = web.document.body?.style;
+  if (style == null) return;
+  style.backgroundColor = value;
+  style.backgroundImage = 'linear-gradient(to bottom, $value 50%, ${hexOf(below)} 50%)';
 }
 
-/// Lo que tapa la barra de estado del teléfono.
+/// Desde la pantalla de inicio, el iPhone desenfoca los primeros puntos de la
+/// página: el encabezado empieza debajo. No se toca el tamaño de la página,
+/// porque entonces los toques caen en otro sitio.
 double browserTopInset() {
-  final body = web.document.body;
-  if (body == null) return 0;
-  final probe = web.document.createElement('div') as web.HTMLElement;
-  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px)';
-  body.append(probe);
-  final top = double.tryParse(web.window.getComputedStyle(probe).paddingTop.replaceAll('px', '')) ?? 0;
-  probe.remove();
-  return top;
+  final phone = RegExp('iPhone|iPod').hasMatch(web.window.navigator.userAgent);
+  return phone && web.window.matchMedia('(display-mode: standalone)').matches ? 16 : 0;
 }

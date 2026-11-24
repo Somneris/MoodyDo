@@ -3,9 +3,7 @@
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 import 'dart:ui';
 
-void prepareBrowserPage() {}
+void paintBrowserBar(Color color, Color below) {}
 
-void paintBrowserBar(Color color) {}
-
-/// Lo que tapa la barra de estado del teléfono.
+/// Lo que tapa la barra de estado del teléfono (solo en la web).
 double browserTopInset() => 0;

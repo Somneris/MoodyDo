@@ -60,10 +60,6 @@ Future<void> main() async {
     ));
     return;
   }
-  if (kIsWeb) {
-    prepareBrowserPage();
-    WidgetsBinding.instance.addPostFrameCallback((_) => prepareBrowserPage());
-  }
   final device = SharedPreferencesTaskStorage();
   final prefs = DevicePreferences(device);
   await prefs.load();

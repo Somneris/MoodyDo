@@ -202,7 +202,7 @@ class _BrowserBarState extends State<_BrowserBar> {
   void _paint() {
     if (!mounted || _open.last != this) return;
     final size = MediaQuery.sizeOf(context);
-    paintBrowserBar(topColorOf(widget.values, size, background: widget.background, dark: widget.dark, moved: widget.scroll?.value ?? 0, pinned: widget.pinned));
+    paintBrowserBar(topColorOf(widget.values, size, background: widget.background, dark: widget.dark, moved: widget.scroll?.value ?? 0, pinned: widget.pinned), widget.background);
   }
 
   @override
