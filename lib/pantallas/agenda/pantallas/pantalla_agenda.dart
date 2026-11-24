@@ -201,7 +201,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         // `.plus`: en el día, ya viene con ese día.
         if (add != null)
           Positioned(
-            right: context.px(16),
+            right: context.columnSide + context.px(16),
             bottom: context.px(6) + MediaQuery.paddingOf(context).bottom,
             child: AddButton(onTap: () => add(day)),
           ),
@@ -210,20 +210,20 @@ class _AgendaScreenState extends State<AgendaScreen> {
   }
 
   Widget _views(BuildContext context, AppController controller, DateTime? day) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: AnimatedSwitcher(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => _zoom(child, animation, closer: child.key != const ValueKey('calendar-overview')),
-          child: day == null ? KeyedSubtree(key: const ValueKey('calendar-overview'), child: _overview(context, controller)) : KeyedSubtree(key: ValueKey('calendar-day-$day'), child: _dayView(context, controller, day)),
-        ),
-      ),
+    return AnimatedSwitcher(
+      duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => _zoom(child, animation, closer: child.key != const ValueKey('calendar-overview')),
+      child: day == null ? KeyedSubtree(key: const ValueKey('calendar-overview'), child: _overview(context, controller)) : KeyedSubtree(key: ValueKey('calendar-day-$day'), child: _column(_dayView(context, controller, day))),
     );
   }
+
+  /// Todo va en una columna al centro, menos el mes, que ocupa la pantalla.
+  static Widget _column(Widget child) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: DesignScale.columnWidth), child: child),
+  );
 
   /// Abre lo que se tocó en el mes o la semana.
   void _openItem(AppController controller, AgendaItem item) {
@@ -255,20 +255,20 @@ class _AgendaScreenState extends State<AgendaScreen> {
     );
     return Column(
       children: [
-        SizedBox(
+        Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: DesignScale.columnWidth), child: SizedBox(
           height: math.max(52, context.px(34)),
           child: RollingSwitcher(
             alignment: Alignment.centerLeft,
             child: _week ? KeyedSubtree(key: const ValueKey('week-header'), child: _weekHeader(context)) : KeyedSubtree(key: const ValueKey('month-header'), child: _monthHeader(context, today)),
           ),
-        ),
-        _controls(controller),
+        ))),
+        Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: DesignScale.columnWidth), child: _controls(controller))),
         Expanded(
           child: swap(
             _week
                 ? KeyedSubtree(
                     key: const ValueKey('calendar-week'),
-                    child: WeekView(
+                    child: _column(WeekView(
                       today: today,
                       start: _weekStart,
                       itemsFor: (date) => _itemsFor(controller, date),
@@ -278,7 +278,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                         final task = controller.taskById(id);
                         if (task != null) AppFlows.toggleComplete(context, task);
                       },
-                    ),
+                    )),
                   )
                 : KeyedSubtree(
                     key: const ValueKey('calendar-month'),

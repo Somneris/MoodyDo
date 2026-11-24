@@ -105,6 +105,12 @@ extension DesignScale on BuildContext {
   /// Una medida del artifact, en la pantalla real.
   double px(double artifactPx) => artifactPx * designScale;
 
+  /// En pantallas anchas, lo que se lee va en una columna al centro.
+  static const double columnWidth = 720;
+
+  /// Lo que sobra a cada lado de la columna.
+  double get columnSide => math.max(0, (MediaQuery.sizeOf(this).width - columnWidth) / 2);
+
   /// Márgenes del artifact, en la pantalla real.
   EdgeInsets pad(double left, double top, double right, double bottom) => EdgeInsets.fromLTRB(px(left), px(top), px(right), px(bottom));
 }

@@ -198,10 +198,19 @@ class _ListPageState extends State<ListPage> {
     );
     final body = Stack(
       children: [
-        Positioned.fill(child: SafeArea(top: inside == null, bottom: false, child: content)),
+        Positioned.fill(
+          child: SafeArea(
+            top: inside == null,
+            bottom: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: DesignScale.columnWidth), child: content),
+            ),
+          ),
+        ),
         if (widget.canAdd && inside != null)
           Positioned(
-            right: context.px(16),
+            right: context.columnSide + context.px(16),
             bottom: context.px(6) + space,
             child: AddButton(onTap: () => inside.onAdd(category: widget.addCategory, note: widget.addNote)),
           ),

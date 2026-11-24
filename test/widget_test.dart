@@ -1,5 +1,6 @@
 // Cubre: la interfaz: captura, planificación con la esfera, completar, energía,
 // perfil y calendario (casos 1-9, 18-20, 25, 29-30, 35).
+import 'package:moodydo/pantallas/agenda/componentes/controles_de_agenda.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 import 'package:moodydo/estado/controlador_de_la_app.dart';
@@ -2020,6 +2021,25 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mar, día 15')), findsOneWidget);
     await _tapKey(tester, 'routine-toggle');
     expect(find.text('Tarea rutinaria'), findsNothing, reason: 'deja de repetirse');
+  });
+
+  testWidgets('on a wide screen the lists stay centered and only the month fills it', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('month-agenda'))).width, greaterThan(1400));
+    await tester.tap(find.byKey(const ValueKey('agenda-lists')));
+    await tester.pumpAndSettle();
+    final row = tester.getRect(find.byKey(const ValueKey('lists-all')));
+    expect(row.width, lessThanOrEqualTo(720));
+    expect(row.center.dx, closeTo(800, 2));
+    expect(tester.getCenter(find.byType(AddButton).last).dx, lessThan(1160));
   });
 
   testWidgets('small phones with large text do not overflow', (tester) async {

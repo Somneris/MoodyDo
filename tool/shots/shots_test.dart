@@ -99,8 +99,9 @@ void main() {
   Sounds.player = (_) async {};
   final dark = Platform.environment['SHOTS_DARK'] == '1';
   final small = Platform.environment['SHOTS_SMALL'] == '1';
-  final suffix = '${dark ? 'dark' : 'light'}${small ? '-small' : ''}';
-  final phone = small ? const Size(360, 640) : const Size(390, 844);
+  final suffix = '${dark ? 'dark' : 'light'}${small ? '-small' : ''}${Platform.environment['SHOTS_WIDE'] == '1' ? '-wide' : ''}';
+  final wide = Platform.environment['SHOTS_WIDE'] == '1';
+  final phone = wide ? const Size(1440, 900) : small ? const Size(360, 640) : const Size(390, 844);
 
   Future<void> pump(WidgetTester tester, AppController controller) async {
     tester.view.physicalSize = phone * 3;
