@@ -139,7 +139,7 @@ class DayLane extends StatelessWidget {
     final from = wake;
     final to = bed > wake ? bed : 24 * 60;
     double at(DateTime t) => ((t.difference(day).inMinutes - from) / (to - from)).clamp(0.0, 1.0);
-    final marks = {from, if (from < 11 * 60) 12 * 60, if (to > 19 * 60) 18 * 60, to};
+    final marks = {from, if (from < 11 * 60) 12 * 60, if (to > 20 * 60) 19 * 60, to};
     String label(int minutes) => TimeFormat.clock(day.add(Duration(minutes: minutes)));
     // Dos filas solo si una cosa queda encima de otra.
     final stacked = busy.any((t) => t.scheduledStart!.isBefore(mine.$2) && t.scheduledEnd!.isAfter(mine.$1));

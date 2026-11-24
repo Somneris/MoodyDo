@@ -42,7 +42,7 @@ void main() {
       final parts = advisor.dayParts(DateTime(2026, 11, 9), profile, now);
       expect(parts.map((p) => p.part), [DayPart.afternoon, DayPart.night]);
       expect(parts.first.start, now, reason: 'la tarde empieza ahora');
-      expect(parts.first.rangeLabel(now), 'Ahora–18:00');
+      expect(parts.first.rangeLabel(now), 'Ahora–19:00');
       expect(parts.last.end, DateTime(2026, 11, 9, 23), reason: 'la noche termina al acostarse');
     });
 

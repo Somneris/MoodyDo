@@ -206,7 +206,7 @@ Por eso Moody no impone ninguno de los dos órdenes ni lo pregunta.
 
 **Qué cambió y por qué.** Antes el asesor proponía horas exactas (9:15, 10:00…) que casi nunca coincidían con lo que la persona quería, y mostraba tres opciones de golpe con mucho texto. Ahora funciona como una secretaria: revisa la agenda, pregunta solo lo necesario y **recomienda dónde** ubicar la actividad (el día, la jornada y antes o después de qué). **La hora la elige la persona** con una rueda.
 
-**Las jornadas** se ajustan a las horas despierta de cada persona: la mañana va desde que se levanta hasta las 12:00, la tarde de 12:00 a 6:00 p. m. y la noche desde las 6:00 p. m. hasta la hora de dormir.
+**Las jornadas** se ajustan a las horas despierta de cada persona: la mañana va desde que se levanta hasta las 12:00, la tarde de 12:00 a 7:00 p. m. y la noche desde las 7:00 p. m. hasta la hora de dormir.
 
 #### El orden de los pilares
 
@@ -335,7 +335,7 @@ Si una tarea se desmarca, lo que aportó a la memoria se resta. Así no quedan c
 | Completar una tarea | **−3 %** |
 | Asistir a un evento | **−6 %** más **−2 % por hora** (máximo −16 %) |
 | Cómo terminó | Superfeliz ×1; normal ×1,25; aburrida ×1,5 sobre el gasto |
-| Descansar | **+8 %** cada 30 minutos, sin tope diario (hasta llegar a 100 %) |
+| Descansar | **+8 %** cada 30 minutos, sin tope diario (hasta llegar a 100 %); otro descanso, al gastar 15 % o a las 3 horas, y máximo 1 hora si faltan 3 o menos para dormir |
 
 La pendiente se calcula para que, con el modo Focus incluido, llegue justo a 5 % a la hora de dormir.
 
@@ -594,7 +594,7 @@ Los nombres cortos enlazan los árboles entre sí: **T0–T3** (preguntas de una
 
 - **Nada se guarda** hasta el último paso. La **X** de la conversación la cierra y la barra conserva el texto y los círculos tal como estaban.
 - **Atrás** vuelve a la pregunta anterior, con la respuesta que se había dado.
-- **Las jornadas** dependen del sueño de la persona: mañana desde que se levanta hasta las 12:00, tarde de 12:00 a 6:00 p. m., noche de 6:00 p. m. hasta que se acuesta. Solo se ofrecen las que **aún no han pasado** y en las que quedan al menos 15 minutos.
+- **Las jornadas** dependen del sueño de la persona: mañana desde que se levanta hasta las 12:00, tarde de 12:00 a 7:00 p. m., noche de 7:00 p. m. hasta que se acuesta. Solo se ofrecen las que **aún no han pasado** y en las que quedan al menos 15 minutos.
 - **Un hueco** sirve si cabe la actividad: con su duración, o con un tamaño nominal si no la tiene (el promedio real de la categoría con 3 o más muestras, o 30 minutos). El tamaño nominal solo sirve para buscar; la tarea se guarda sin duración.
 - **Se busca como máximo 14 días** hacia adelante.
 

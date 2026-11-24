@@ -34,10 +34,16 @@ class AppSettings {
     this.markReminderOffOn,
     this.durationReminders = const {},
     this.keptTimes = const [],
+    this.restedAt,
+    this.restedEnergy,
     this.sleepingOn,
     this.awakeOn,
     this.adviceFollowed = false,
   });
+
+  /// El último descanso: cuándo y con cuánta energía quedó.
+  final String? restedAt;
+  final double? restedEnergy;
 
   /// La noche en que dijo que se iba a dormir y el día en que dijo que ya se
   /// despertó (aaaa-mm-dd).
@@ -112,7 +118,11 @@ class AppSettings {
     String? sleepingOn,
     String? awakeOn,
     bool? adviceFollowed,
+    String? restedAt,
+    double? restedEnergy,
   }) => AppSettings(
+    restedAt: restedAt ?? this.restedAt,
+    restedEnergy: restedEnergy ?? this.restedEnergy,
     sleepingOn: sleepingOn ?? this.sleepingOn,
     awakeOn: awakeOn ?? this.awakeOn,
     adviceFollowed: adviceFollowed ?? this.adviceFollowed,
@@ -152,6 +162,8 @@ class AppSettings {
     'durationReminders': durationReminders,
     'keptTimes': keptTimes,
     'sleepingOn': sleepingOn,
+    'restedAt': restedAt,
+    'restedEnergy': restedEnergy,
     'awakeOn': awakeOn,
     'adviceFollowed': adviceFollowed,
   };
@@ -173,6 +185,8 @@ class AppSettings {
     sleepNoticeDismissedOn: json['sleepNoticeDismissedOn'] as String?,
     importantNotices: json['importantNotices'] as bool? ?? true,
     moodyIdeas: json['moodyIdeas'] as bool? ?? true,
+    restedAt: json['restedAt'] as String?,
+    restedEnergy: (json['restedEnergy'] as num?)?.toDouble(),
     sleepingOn: json['sleepingOn'] as String?,
     awakeOn: json['awakeOn'] as String?,
     adviceFollowed: json['adviceFollowed'] as bool? ?? false,

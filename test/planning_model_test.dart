@@ -184,9 +184,14 @@ void main() {
       expect(copy.needsPlanningPreferences, isFalse);
     });
 
+    test('las franjas de antes pasan a la que las contiene', () {
+      final profile = UserProfile.fromJson({'productivePeriods': ['earlyMorning', 'afterNoon']});
+      expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.afternoon});
+    });
+
     test('la franja productiva se obtiene de la hora', () {
-      expect(ProductivePeriod.ofHour(6), ProductivePeriod.earlyMorning);
-      expect(ProductivePeriod.ofHour(13), ProductivePeriod.afterNoon);
+      expect(ProductivePeriod.ofHour(4), ProductivePeriod.dawn);
+      expect(ProductivePeriod.ofHour(13), ProductivePeriod.afternoon);
       expect(ProductivePeriod.ofHour(23), ProductivePeriod.night);
       expect(ProductivePeriod.ofHour(2), ProductivePeriod.lateNight);
     });

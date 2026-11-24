@@ -144,8 +144,10 @@ Future<({List<CategoryPreference> categories, String? name})?> editCategory(
     next = added;
   } else {
     final wanted = result.name.trim();
-    if (wanted.isNotEmpty && wanted != category.name && rename != null) {
-      final renamed = await rename(category.name, wanted);
+    if (wanted.isNotEmpty && wanted != category.name) {
+      // Al configurar aún no hay actividades: basta con que no se repita.
+      final taken = categories.any((c) => c.name != category.name && c.name.trim().toLowerCase() == wanted.toLowerCase());
+      final renamed = rename == null ? (taken ? const ActionResult.error('Ya tienes una categoría con ese nombre.') : const ActionResult('')) : await rename(category.name, wanted);
       if (!renamed.ok) {
         if (context.mounted) showBriefNotice(context, renamed.message, error: true);
         return null;

@@ -62,6 +62,14 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: configuración inicial y descansos (24-nov-2026)
+
+La suite queda en verde (453 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.
+
+- **Configuración inicial:** cambiar el nombre de una categoría por defecto ahora se guarda; las ruedas de sueño son independientes y, si el margen no cuadra, lo dice; «Preparando tu perfil» va al centro con una tarjeta a la vez.
+- **Franjas:** madrugada (3–6), mañana (6–12), tarde (12–19), noche (19–24) y trasnochando (0–3); hasta 3. Las guardadas antes pasan a la que las contiene. La jornada de la tarde del algoritmo también va hasta las 19.
+- **Descanso:** con ruedas. Otro se puede registrar al gastar 15 % o a las 3 horas; a 3 horas de dormir, dura máximo 1 hora.
+
 ## Reporte: descanso, sueño, logros y comparación (24-nov-2026)
 
 La suite queda en verde (452 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.

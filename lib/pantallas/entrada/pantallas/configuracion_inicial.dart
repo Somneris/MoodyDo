@@ -3,7 +3,8 @@
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart
 // Depende de: algoritmo/reglas_de_categorias.dart,
-//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
@@ -14,6 +15,7 @@
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/entrada/pantallas/tutorial.dart, servicios/formato_de_hora.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../comun/componentes/cambio_rodante.dart';
 import '../../../comun/componentes/medir_alto.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../cuenta/componentes/editor_de_rutina.dart';
@@ -96,7 +98,7 @@ class OnboardingAnswers {
         FixedRoutine(name: routine.name.trim().isEmpty ? 'Rutina' : routine.name.trim(), timeRange: routine.toRange(), icon: routine.icon),
     ],
     questionnaire: {
-      'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
+      'categorias': CategoryRules.active(categories).map((c) => c.name).join(', '),
       'acuesta': '${TimeFormat.clockMinutes(sleep.bedtimeEarliest)}–${TimeFormat.clockMinutes(sleep.bedtimeLatest)}',
       'levanta': '${TimeFormat.clockMinutes(sleep.wakeEarliest)}–${TimeFormat.clockMinutes(sleep.wakeLatest)}',
       'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
@@ -109,8 +111,7 @@ class OnboardingAnswers {
   String? get validationError {
     final categoryError = CategoryRules.validate(categories);
     if (categoryError != null) return categoryError;
-    if (sleepHours < 3 || sleepHours > 14) return 'Revisa tus horas de sueño: deben dejar entre 3 y 14 horas de descanso.';
-    return null;
+    return SleepTimesEditor.problemOf(sleep);
   }
 }
 
@@ -170,7 +171,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<(IconData, String, String)> _savedItems() {
     final a = _answers;
     return [
-      (Icons.donut_large_rounded, 'Tus categorías', CategoryRules.active(a.categories).map((c) => '${c.name} ${c.sharePercent} %').join(' · ')),
+      (Icons.donut_large_rounded, 'Tus categorías', CategoryRules.active(a.categories).map((c) => c.name).join(' · ')),
       (
         Icons.bedtime_rounded,
         'Tu descanso y tu energía',
@@ -179,6 +180,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       (Icons.insights_rounded, 'Cuándo rindes más', a.productive.isEmpty ? 'Lo iré viendo contigo' : a.productive.map((p) => p.label).join(' · ')),
       (Icons.repeat_rounded, 'Tus rutinas', a.routines.isEmpty ? 'Ninguna por ahora' : a.routines.map((r) => r.name).join(' · ')),
     ];
+  }
+
+  /// Los cambios de nombre, que se aplican al guardar.
+  final _renamed = <(String, String)>[];
+
+  Future<ActionResult> _rename(String from, String to) async {
+    if (_answers.categories.any((c) => c.name != from && c.name.trim().toLowerCase() == to.trim().toLowerCase())) return const ActionResult.error('Ya tienes una categoría con ese nombre.');
+    _renamed.add((from, to));
+    return const ActionResult('');
   }
 
   Future<void> _prepare() async {
@@ -196,9 +206,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _prepError = null;
     });
     // Se guarda primero: lo que aparece después ya está guardado de verdad.
-    controller.beginOnboardingFinish();
+    if (!widget.editing) controller.beginOnboardingFinish();
     final name = _nameField.text.trim();
     if (name.isNotEmpty && name != controller.displayName) await controller.setDisplayName(name);
+    for (final (from, to) in _renamed) {
+      await controller.renameCategory(from, to);
+    }
+    _renamed.clear();
     final result = await controller.completeOnboarding(_answers.toProfile(controller.profile));
     if (!mounted) return;
     if (!result.ok) {
@@ -213,20 +227,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     Future<void> wait(int milliseconds) => animate ? Future<void>.delayed(Duration(milliseconds: milliseconds)) : Future<void>.value();
     setState(() => _saved = true);
     for (var i = 1; i <= _savedItems().length; i++) {
-      await wait(520);
+      await wait(i == 1 ? 900 : 1500);
       if (!mounted) return;
       Haptics.selection();
       setState(() {
         _revealed = i;
       });
     }
-    await wait(500);
+    await wait(1500);
     if (!mounted) return;
     Haptics.success();
     setState(() {
       _configured = true;
     });
-    await wait(900);
+    await wait(1700);
     if (!mounted) return;
     if (widget.editing) {
       controller.endOnboardingFinish();
@@ -281,13 +295,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(width: 48),
                         // Q1–Q5: «1 de 5» y la esfera preguntando, como las sesiones.
                         Expanded(
-                          child: Center(
-                            child: MoodyOrb(
-                              mood: _configured ? OrbMood.done : (_preparing ? OrbMood.think : OrbMood.ask),
-                              size: context.px(_preparing ? 90 : 58),
-                              onBand: !moody.isDark,
-                            ),
-                          ),
+                          child: _preparing ? const SizedBox.shrink() : Center(child: MoodyOrb(mood: OrbMood.ask, size: context.px(58), onBand: !moody.isDark)),
                         ),
                         const SizedBox(width: 48),
                       ],
@@ -375,6 +383,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           CategoryOrderEditor(
             allowBelow: true,
+            // Al repetir la configuración, el nombre cambia también en lo ya creado.
+            onRename: widget.editing ? _rename : null,
             categories: a.categories,
             onChanged: (next) => update(() => a.categories = next),
           ),
@@ -384,7 +394,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onHead: _measure,
         title: '¿Cómo es tu descanso?',
         why: 'Planifico solo cuando estás despierto.',
-        onPrimary: a.sleepHours < 3 || a.sleepHours > 14 ? null : () => _go(3),
+        onPrimary: SleepTimesEditor.problemOf(a.sleep) == null ? () => _go(3) : null,
         children: [
           SleepTimesEditor(
             sleep: a.sleep,
@@ -407,7 +417,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _ => _Question(
         onHead: _measure,
         title: '¿Tienes actividades fijas?',
-        why: 'Clases, trabajo, almuerzo… Nunca recomendaré nada encima de ellas.',
+        why: 'Clases, trabajo, oficios… Nunca recomendaré nada encima de ellas, y puedes modificarlas cuando quieras.',
         primaryLabel: a.routines.isEmpty ? 'Omitir y preparar' : 'Preparar mi perfil',
         onPrimary: _prepare,
         secondary: MoodyButton.secondary(
@@ -427,128 +437,118 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             emptyLabel: 'Aún no hay ninguna.',
             onChanged: () => update(() {}),
           ),
-          SizedBox(height: context.px(10)),
-          Container(
-            key: const ValueKey('routines-note'),
-            padding: context.pad(12, 10, 12, 10),
-            decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
-            child: Text(
-              'Por ejemplo: almuerzo, clases, trabajo, gimnasio o el tiempo en el bus. Puedes cambiarlas cuando quieras en Tu cuenta › Rutinas.',
-              textAlign: TextAlign.center,
-              style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11), height: 1.4),
-            ),
-          ),
         ],
       ),
     };
   }
 
-  /// Cada parte guardada aparece cargando y luego confirmada.
+  /// La esfera y el texto en el centro; debajo, una tarjeta a la vez: cada parte
+  /// guardada llega, se confirma y deja pasar a la siguiente.
   Widget _preparation(BuildContext context, MoodyColors moody) {
     final items = _savedItems();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-      child: Column(
-        children: [
-          AnimatedSwitcher(
-            duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
-            child: Text(
-              _configured ? 'Tu perfil está listo' : 'Preparando tu perfil…',
-              key: ValueKey(_configured),
-              textAlign: TextAlign.center,
-              style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800),
+    final at = _revealed.clamp(0, items.length - 1);
+    final shown = _revealed >= items.length ? items.length - 1 : at;
+    final title = _configured ? 'Listo, comencemos' : 'Preparando tu perfil…';
+    return Center(
+      child: SingleChildScrollView(
+        padding: context.pad(22, 0, 22, 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MoodyOrb(mood: _configured ? OrbMood.done : OrbMood.think, size: context.px(112), onBand: !moody.isDark),
+            SizedBox(height: context.px(16)),
+            RollingSwitcher(
+              child: Text(
+                title,
+                key: ValueKey(_configured ? 'onboarding-configured' : 'onboarding-preparing'),
+                textAlign: TextAlign.center,
+                style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(24), fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
-          SizedBox(height: context.px(16)),
-          for (var i = 0; i < items.length; i++)
-            _LoadingItem(
-              key: ValueKey('saved-$i'),
-              icon: items[i].$1,
-              title: items[i].$2,
-              detail: items[i].$3,
-              done: _saved && i < _revealed,
-              visible: _saved && i <= _revealed,
+            SizedBox(height: context.px(20)),
+            AnimatedOpacity(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 320)),
+              opacity: _saved && !_configured ? 1 : 0,
+              child: SizedBox(
+                height: context.px(134),
+                child: ClipRect(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.duration(context, const Duration(milliseconds: 520)),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      final incoming = child.key == ValueKey('saved-$shown');
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(position: Tween(begin: Offset(incoming ? 1 : -1, 0), end: Offset.zero).animate(animation), child: child),
+                      );
+                    },
+                    child: _saved ? _SavedCard(key: ValueKey('saved-$shown'), item: items[shown]) : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
             ),
-          if (_configured)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
+            SizedBox(height: context.px(12)),
+            AnimatedOpacity(
+              duration: AppMotion.duration(context, const Duration(milliseconds: 320)),
+              opacity: _saved && !_configured ? 1 : 0,
               child: Row(
-                key: ValueKey('onboarding-configured'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle_rounded, color: Colors.white),
-                  SizedBox(width: 6),
-                  Text('Todo configurado', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  for (var i = 0; i < items.length; i++)
+                    AnimatedContainer(
+                      duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+                      margin: EdgeInsets.symmetric(horizontal: context.px(2.5)),
+                      width: context.px(i == shown ? 16 : 5),
+                      height: context.px(5),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: i <= shown ? .95 : .35), borderRadius: BorderRadius.circular(9)),
+                    ),
                 ],
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Parte del perfil que aparece, se carga y queda confirmada.
-class _LoadingItem extends StatelessWidget {
-  const _LoadingItem({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.done,
-    required this.visible,
-  });
+/// Una parte del perfil ya guardada.
+class _SavedCard extends StatelessWidget {
+  const _SavedCard({super.key, required this.item});
 
-  final IconData icon;
-  final String title;
-  final String detail;
-  final bool done;
-  final bool visible;
+  final (IconData, String, String) item;
 
   @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 320));
-    return AnimatedOpacity(
-      duration: duration,
-      opacity: visible ? 1 : 0,
-      child: AnimatedSlide(
-        duration: duration,
-        curve: Curves.easeOutCubic,
-        offset: visible ? Offset.zero : const Offset(0, 0.2),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: AppSurfaces.raised(context, radius: 16, depth: 2),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: AppColors.electricBlue),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 14)),
-                    Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 12)),
-                  ],
-                ),
-              ),
-              AnimatedSwitcher(
-                duration: duration,
-                child: done
-                    ? const Icon(Icons.check_circle_rounded, key: ValueKey('done'), size: 20, color: AppColors.leaf)
-                    : const SizedBox.square(
-                        key: ValueKey('loading'),
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, value: null),
-                      ),
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: double.infinity,
+      padding: context.pad(16, 13, 16, 13),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(context.px(20)),
+        border: Border.all(color: Colors.white.withValues(alpha: .24)),
       ),
-    );
-  }
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(item.$1, size: context.px(22), color: Colors.white),
+          SizedBox(height: context.px(6)),
+          Text(item.$2, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(14))),
+          SizedBox(height: context.px(3)),
+          Flexible(
+            child: Text(
+              item.$3,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .9), fontSize: context.px(10.5)),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Question extends StatelessWidget {

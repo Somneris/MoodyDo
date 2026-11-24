@@ -337,11 +337,13 @@ class _RangeEditorState extends State<_RangeEditor> {
                     )
                   else
                     Icon(Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
-                  SizedBox(width: context.px(9)),
-                  Text(
-                    widget.withName ? (existing ? 'Rutina' : 'Nueva rutina') : (existing ? 'Horario' : 'Nuevo horario'),
-                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9)),
-                  ),
+                  if (!widget.withName) ...[
+                    SizedBox(width: context.px(5)),
+                    Text(
+                      existing ? 'Horario' : 'Nuevo horario',
+                      style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9)),
+                    ),
+                  ],
                 ],
               ),
               if (widget.withName) ...[

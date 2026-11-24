@@ -30,12 +30,11 @@ enum UserContext { student, worker, studentAndWorker, other }
 /// Franjas en las que el usuario suele sentirse más productivo. Es una
 /// preferencia declarada y no equivale a su energía física.
 enum ProductivePeriod {
-  earlyMorning(5, 8, 'Temprano en la mañana'),
-  morning(8, 12, 'Durante la mañana'),
-  afterNoon(12, 15, 'Después del mediodía'),
-  afternoon(15, 19, 'Durante la tarde'),
+  dawn(3, 6, 'De madrugada'),
+  morning(6, 12, 'Durante la mañana'),
+  afternoon(12, 19, 'Durante la tarde'),
   night(19, 24, 'Durante la noche'),
-  lateNight(0, 5, 'De madrugada');
+  lateNight(0, 3, 'Trasnochando');
 
   const ProductivePeriod(this.startHour, this.endHour, this.label);
 
@@ -670,7 +669,7 @@ class UserProfile {
   static const initialMarginMinutes = 10;
 
   /// Máximo de franjas productivas que se pueden declarar.
-  static const maxProductivePeriods = 2;
+  static const maxProductivePeriods = 3;
 
   /// Categorías y su porcentaje deseado (ver `algorithm/category_rules.dart`).
   final List<CategoryPreference> categories;
@@ -845,7 +844,10 @@ class UserProfile {
     sleepWindow: SleepWindow.fromJson(json['sleepWindow']),
     productivePeriods: _enumValues(
       ProductivePeriod.values,
-      json['productivePeriods'],
+      // Las franjas de antes pasan a la que hoy las contiene.
+      json['productivePeriods'] is List
+          ? [for (final name in json['productivePeriods'] as List) switch (name) { 'earlyMorning' => 'morning', 'afterNoon' => 'afternoon', _ => name }]
+          : json['productivePeriods'],
     ),
     graceMinutes: (json['graceMinutes'] as num?)?.toInt() ?? defaultGraceMinutes,
     defaultMarginMinutes:

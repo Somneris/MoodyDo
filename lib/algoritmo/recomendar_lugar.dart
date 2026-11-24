@@ -162,7 +162,7 @@ class PlacementAdvisor {
 
   /// Fin de la mañana y de la tarde.
   static const noonMinute = 12 * 60;
-  static const eveningMinute = 18 * 60;
+  static const eveningMinute = 19 * 60;
 
   /// Hueco mínimo que vale la pena proponer.
   static const minimumGapMinutes = 15;

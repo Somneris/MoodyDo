@@ -4,6 +4,7 @@
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
+//   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/moody/componentes/titular.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,

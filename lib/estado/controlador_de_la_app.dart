@@ -45,11 +45,13 @@
 //   modelos/perfil.dart, modelos/registro_diario.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   servicios/almacenamiento_por_cuenta.dart, servicios/estilo_de_categorias.dart,
-//   servicios/guardar_actividades.dart, servicios/guardar_ajustes.dart,
-//   servicios/guardar_perfil.dart, servicios/guardar_registros_diarios.dart,
+//   servicios/formato_de_hora.dart, servicios/guardar_actividades.dart,
+//   servicios/guardar_ajustes.dart, servicios/guardar_perfil.dart,
+//   servicios/guardar_registros_diarios.dart,
 //   servicios/limpieza_de_lo_antiguo.dart,
 //   servicios/notificaciones_del_sistema.dart, sincronizacion/sincronizar.dart
 // Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
+import '../servicios/formato_de_hora.dart';
 import '../algoritmo/indicadores_de_progreso.dart';
 import 'dart:async';
 
@@ -1645,6 +1647,31 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Después de un descanso, otro tiene sentido cuando ya gastó esta energía o
+  /// pasó este tiempo.
+  static const restAgainEnergy = 15.0;
+  static const restAgainAfter = Duration(hours: 3);
+
+  /// Cerca de dormir, un descanso corto: lo demás es dormir.
+  static const restNearBed = 60;
+
+  /// Por qué todavía no se puede registrar otro descanso; `null` si se puede.
+  String? get restBlocked {
+    if (inSleepTime) return 'Es tu hora de dormir: acuéstate y mañana seguimos.';
+    final at = DateTime.tryParse(_settings.restedAt ?? '');
+    if (at == null || now.difference(at) >= restAgainAfter || now.isBefore(at)) return null;
+    final dropped = (_settings.restedEnergy ?? 0) - (displayedEnergy ?? 0);
+    if (dropped >= restAgainEnergy) return null;
+    return 'Ya descansaste hace poco. Podrás registrar otro cuando gastes un ${(restAgainEnergy - dropped).ceil()} % más o desde las ${TimeFormat.clock(at.add(restAgainAfter))}.';
+  }
+
+  /// Lo máximo que puede durar un descanso ahora, en minutos.
+  int get restMaxMinutes {
+    final left = minutesToBed;
+    if (left <= 180) return restNearBed;
+    return left.clamp(restNearBed, 12 * 60);
+  }
+
   /// Registra un descanso: suma a la energía de hoy y queda en la memoria.
   Future<void> registerRest(RestKind kind, int minutes) async {
     final stats = _restStats(kind);
@@ -1655,6 +1682,8 @@ class AppController extends ChangeNotifier {
     } catch (error) {
       debugPrint('No se pudo guardar el descanso: $error');
     }
+    _settings = _settings.copyWith(restedAt: now.toIso8601String(), restedEnergy: displayedEnergy);
+    await _saveSettingsQuietly();
     final current = stats ?? RestStats(kind: kind);
     final updated = current.copyWith(count: current.count + 1, totalMinutes: current.totalMinutes + minutes);
     try {

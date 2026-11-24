@@ -22,9 +22,8 @@ import '../../../comun/diseno/tema.dart';
 String periodHours(ProductivePeriod period) => '${TimeFormat.clockMinutes(period.startHour * 60)} – ${TimeFormat.clockMinutes((period.endHour % 24) * 60)}';
 
 IconData periodIcon(ProductivePeriod period) => switch (period) {
-  ProductivePeriod.earlyMorning => Icons.wb_twilight_rounded,
+  ProductivePeriod.dawn => Icons.wb_twilight_rounded,
   ProductivePeriod.morning => Icons.light_mode_rounded,
-  ProductivePeriod.afterNoon => Icons.wb_sunny_rounded,
   ProductivePeriod.afternoon => Icons.sunny_snowing,
   ProductivePeriod.night => Icons.nightlight_round,
   ProductivePeriod.lateNight => Icons.bedtime_rounded,
@@ -103,19 +102,23 @@ class SleepTimesEditor extends StatelessWidget {
   SleepWindow _with({int? bedFrom, int? bedTo, int? wakeFrom, int? wakeTo}) =>
       SleepWindow(bedtimeEarliest: bedFrom ?? sleep.bedtimeEarliest, bedtimeLatest: bedTo ?? sleep.bedtimeLatest, wakeEarliest: wakeFrom ?? sleep.wakeEarliest, wakeLatest: wakeTo ?? sleep.wakeLatest);
 
-  /// Al mover un extremo más allá del otro, el otro lo acompaña (un margen
-  /// nunca queda al revés ni mayor de 3 horas).
-  static (int, int) _ordered(int from, int to, {required bool movedFrom}) {
-    final span = (to - from) % (24 * 60);
-    if (span <= 180) return (from, to);
-    return movedFrom ? (from, from) : (to, to);
+  /// El margen va del derecho y no pasa de 4 horas.
+  static bool _margin(int from, int to) => (to - from) % (24 * 60) <= 240;
+
+  /// Qué falta corregir; `null` si todo cuadra.
+  static String? problemOf(SleepWindow sleep) {
+    if (!_margin(sleep.bedtimeEarliest, sleep.bedtimeLatest)) return 'Revisa a qué hora te acuestas: la segunda hora va después de la primera, hasta 4 horas más tarde.';
+    if (!_margin(sleep.wakeEarliest, sleep.wakeLatest)) return 'Revisa a qué hora te levantas: la segunda hora va después de la primera, hasta 4 horas más tarde.';
+    if (sleep.midHours < 3 || sleep.midHours > 14) return 'Revisa tus horas: deben quedar entre 3 y 14 horas de sueño.';
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final hours = sleep.midHours;
-    final valid = hours >= 3 && hours <= 14;
+    final problem = problemOf(sleep);
+    final valid = problem == null;
     String h(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
     Widget range({required String label, required IconData icon, required Color color, required String keyPrefix, required int from, required int to, required void Function(int from, int to) onPick}) {
       // La etiqueta y las ruedas, siempre a la vista: se mueven y ya.
@@ -138,14 +141,8 @@ class SleepTimesEditor extends StatelessWidget {
             SizedBox(height: context.px(8)),
             () {
               Widget wheels(String which, int minute, ValueChanged<int> onMove) => TimeWheels(keyPrefix: '$keyPrefix-$which', minute: minute, compact: true, onChanged: onMove);
-              final first = wheels('from', from, (minute) {
-                final (a, b) = _ordered(minute, to, movedFrom: true);
-                onPick(a, b);
-              });
-              final second = wheels('to', to, (minute) {
-                final (a, b) = _ordered(from, minute, movedFrom: false);
-                onPick(a, b);
-              });
+              final first = wheels('from', from, (minute) => onPick(minute, to));
+              final second = wheels('to', to, (minute) => onPick(from, minute));
               final and = Padding(
                 padding: context.pad(6, 2, 6, 2),
                 child: Text('y', style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(12))),
@@ -194,7 +191,7 @@ class SleepTimesEditor extends StatelessWidget {
           ),
           child: Text(
             !valid
-                ? 'Revisa tus horas: deben quedar entre 3 y 14 horas de sueño.'
+                ? problem
                 : sleep.minHours == sleep.maxHours
                 ? 'Duermes unas ${h(hours)} h.'
                 : 'Duermes entre ${h(sleep.minHours)} y ${h(sleep.maxHours)} h.',

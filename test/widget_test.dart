@@ -1708,13 +1708,12 @@ void main() {
       await tester.pumpAndSettle();
       String value() => tester.widget<Text>(find.byKey(const ValueKey('energy-panel-value'), skipOffstage: false)).textSpan!.toPlainText();
       final before = value();
-      final nap = find.byKey(const ValueKey('rest-30'));
+      final nap = find.byKey(const ValueKey('rest-save'));
       await tester.scrollUntilVisible(nap, 150, scrollable: find.descendant(of: find.byKey(const ValueKey('energy-panel')), matching: find.byType(Scrollable)).first);
-      await tester.pumpAndSettle();
-      await tester.tap(nap);
       await tester.pumpAndSettle();
       expect(find.text('Registrar · +8 %'), findsOneWidget);
       await _tapKey(tester, 'rest-save');
+      expect(find.byKey(const ValueKey('rest-save')), findsNothing, reason: 'otro descanso tiene que esperar');
 
       expect((await harness.logs.loadAll()).single.restMinutes, 30);
       final rest = (await harness.profiles.loadProfile())!.history.restStats.single;
@@ -1943,16 +1942,33 @@ void main() {
     // Categorías: un orden de prioridad que se arma arrastrando (C&A2).
     expect(find.byKey(const ValueKey('category-order')), findsOneWidget);
     expect(find.byKey(const ValueKey('share-total')), findsNothing, reason: 'ya no hay porcentajes');
+    // Cambiar una de las de siempre se ve enseguida.
+    await _tapKey(tester, 'category-row-Trabajo');
+    await tester.enterText(find.byKey(const ValueKey('category-name')), 'Empleo');
+    await tester.pumpAndSettle();
+    await _tapKey(tester, 'icon-money');
+    await _tapKey(tester, 'color-9');
+    await _tapKey(tester, 'style-apply');
+    expect(find.byKey(const ValueKey('category-row-Empleo')), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
     // Sueño: horas concretas.
     expect(find.text('Duermes entre 7 y 9 h.'), findsOneWidget, reason: 'con márgenes de media hora');
+    // Cada rueda va por su lado: mover una no mueve otra.
+    CupertinoPicker sleepWheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
+    final other = sleepWheel('sleep-bed-to-hour').scrollController!.selectedItem;
+    sleepWheel('sleep-bed-from-hour').scrollController!.jumpToItem(12);
+    await tester.pumpAndSettle();
+    expect(sleepWheel('sleep-bed-to-hour').scrollController!.selectedItem, other);
+    expect(find.textContaining('Revisa a qué hora te acuestas'), findsOneWidget);
+    sleepWheel('sleep-bed-from-hour').scrollController!.jumpToItem(22);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
-    // Rendimiento: como máximo dos; si choca con el sueño se pregunta.
-    await tester.tap(find.text('Temprano en la mañana'));
+    // Rendimiento: como máximo tres; si choca con el sueño se pregunta.
+    await tester.tap(find.text('De madrugada'));
     await tester.pump();
     await tester.tap(find.text('Durante la mañana'));
     await tester.pump();
@@ -1963,7 +1979,7 @@ void main() {
     expect(find.byKey(const ValueKey('period-conflict')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('conflict-fix-periods')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Temprano en la mañana'));
+    await tester.tap(find.text('De madrugada'));
     await tester.pump();
     await tester.tap(find.text('Durante la noche'));
     await tester.pump();
@@ -1999,7 +2015,8 @@ void main() {
     for (var i = 0; i < 40 && find.byKey(const ValueKey('onboarding-configured')).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('Todo configurado'), findsOneWidget);
+    expect(find.text('Listo, comencemos'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
@@ -2046,10 +2063,12 @@ void main() {
     expect(lunch.timeRange.weekdays, {Weekday.monday});
     expect(lunch.timeRange.startMinuteOfDay, 12 * 60);
     expect(lunch.timeRange.endMinuteOfDay, 13 * 60);
+    expect(profile.categories.first.name, 'Empleo');
+    expect(profile.categories.first.icon, 'money');
     expect(profile.categories.where((c) => !c.archived), hasLength(greaterThanOrEqualTo(3)), reason: 'el orden por defecto se guarda');
     expect(profile.sleepWindow!.bedMinute, 23 * 60);
     expect(profile.sleepWindow!.wakeMinute, 7 * 60);
-    expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.night}, reason: 'máximo dos');
+    expect(profile.productivePeriods, {ProductivePeriod.morning, ProductivePeriod.afternoon, ProductivePeriod.night}, reason: 'hasta tres');
 
     // Primera apertura del día: registro de energía, que se puede omitir.
     expect(find.text('¿Qué tal dormiste?'), findsOneWidget);
@@ -2300,6 +2319,15 @@ void main() {
       await tester.pumpAndSettle();
       await _openPreference(tester, 'pref-sleep');
       expect(find.text('Duermes entre 7 y 9 h.'), findsOneWidget, reason: 'con márgenes de media hora');
+    // Cada rueda va por su lado: mover una no mueve otra.
+    CupertinoPicker sleepWheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
+    final other = sleepWheel('sleep-bed-to-hour').scrollController!.selectedItem;
+    sleepWheel('sleep-bed-from-hour').scrollController!.jumpToItem(12);
+    await tester.pumpAndSettle();
+    expect(sleepWheel('sleep-bed-to-hour').scrollController!.selectedItem, other);
+    expect(find.textContaining('Revisa a qué hora te acuestas'), findsOneWidget);
+    sleepWheel('sleep-bed-from-hour').scrollController!.jumpToItem(22);
+    await tester.pumpAndSettle();
       expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('pref-save'))).onPressed, isNull, reason: 'sin cambios no se guarda');
       // Las ruedas están a la vista: de 22:30 a 22:00.
       tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(const ValueKey('sleep-bed-from-minute')), matching: find.byType(CupertinoPicker))).scrollController!.jumpToItem(0);

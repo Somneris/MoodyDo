@@ -205,7 +205,6 @@ class _SleepEditorState extends State<_SleepEditor> {
   @override
   Widget build(BuildContext context) {
     final profile = context.read<AppController>().profile;
-    final hours = _sleep.midHours;
     final controller = context.read<AppController>();
     final plans = controller.sleepPlansRecent;
     return _EditorPage(
@@ -215,7 +214,7 @@ class _SleepEditorState extends State<_SleepEditor> {
       why: plans >= 3
           ? 'Planificaste $plans veces en tu horario de sueño estas semanas. Si ahora te acuestas más tarde, ajústalo aquí.'
           : 'Estimo tu energía con él y planifico solo cuando estás despierto.',
-      onSave: !_changed || hours < 3 || hours > 14
+      onSave: !_changed || SleepTimesEditor.problemOf(_sleep) != null
           ? null
           : () async {
               final sleep = _sleep;

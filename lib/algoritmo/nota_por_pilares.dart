@@ -71,7 +71,7 @@ class PillarScorer {
   static DayPart partOf(DateTime at) {
     final minute = at.hour * 60 + at.minute;
     if (minute < 12 * 60) return DayPart.morning;
-    if (minute < 18 * 60) return DayPart.afternoon;
+    if (minute < 19 * 60) return DayPart.afternoon;
     return DayPart.night;
   }
 

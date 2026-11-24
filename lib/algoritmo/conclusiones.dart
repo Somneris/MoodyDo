@@ -222,12 +222,13 @@ class InsightEngine {
   }
 
   static String _periodPhrase(String period) => switch (period) {
+    'dawn' => 'de madrugada',
     'earlyMorning' => 'temprano en la mañana',
     'morning' => 'durante la mañana',
     'afterNoon' => 'después del mediodía',
     'afternoon' => 'durante la tarde',
     'night' => 'durante la noche',
-    'lateNight' => 'de madrugada',
+    'lateNight' => 'trasnochando',
     _ => 'en esa franja',
   };
 }

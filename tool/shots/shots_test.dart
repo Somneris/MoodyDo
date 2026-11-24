@@ -394,8 +394,18 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await shot(tester, '44-inicial-$i');
       final next = find.byKey(const ValueKey('onboarding-primary'));
-      if (next.evaluate().isEmpty || i == 4) break;
+      if (next.evaluate().isEmpty) break;
       await tester.tap(next);
+      if (i == 4) {
+        // La preparación, a mitad de camino.
+        for (var k = 0; k < 16; k++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/44-preparando-$suffix.png'));
+        for (var k = 0; k < 120; k++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
       await tester.pumpAndSettle();
     }
   });
