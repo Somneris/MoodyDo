@@ -3,6 +3,7 @@
 // Usado por: comun/navegacion/flujos.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/pantalla_cuenta.dart,
+//   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/confirmar_correo.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart,
 //   servicios/sonidos.dart

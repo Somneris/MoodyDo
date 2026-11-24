@@ -181,6 +181,7 @@ class FakeIdentity implements IdentityService {
   @override
   Future<void> confirmPassword(String password) async {
     final current = _current;
+    if (current?.google ?? false) return;
     final account = current == null ? null : accounts[current.email];
     if (account == null || account.$2 != password) {
       throw const IdentityException('Correo o contraseña incorrectos.', code: 'invalid-credential');

@@ -137,14 +137,16 @@ class FirebaseIdentityService implements IdentityService {
 
   @override
   Future<void> signOut() async {
-    // También de Google, para que la próxima vez deje elegir la cuenta.
-    if (_auth.currentUser case final user? when _has(user, 'google.com')) {
-      try {
-        await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
-        await GoogleSignIn.instance.signOut();
-      } catch (_) {}
-    }
+    if (_auth.currentUser case final user? when _has(user, 'google.com')) await _leaveGoogle();
     await _auth.signOut();
+  }
+
+  /// También de Google, para que la próxima vez deje elegir la cuenta.
+  Future<void> _leaveGoogle() async {
+    try {
+      await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
   }
 
   @override
@@ -175,8 +177,10 @@ class FirebaseIdentityService implements IdentityService {
   Future<void> deleteUser() async {
     final user = _auth.currentUser;
     if (user == null) return;
+    final google = _has(user, 'google.com');
     try {
       await user.delete();
+      if (google) await _leaveGoogle();
     } on FirebaseAuthException catch (error) {
       throw _error(error);
     }

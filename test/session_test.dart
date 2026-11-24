@@ -127,7 +127,7 @@ void main() {
     test('Google creates the account without confirming and remembers its email', () async {
       final identity = FakeIdentity();
       final session = await open(identity);
-      expect(await session.signInWithGoogle(), isFalse, reason: 'se cerró la ventana');
+      expect(await session.signInWithGoogle(), isNull, reason: 'se cerró la ventana');
       expect(session.phase, SessionPhase.welcome);
       identity.googleAccount = const AuthUser(uid: 'g1', email: 'G@prueba.co', name: 'Gina', google: true, isNew: true);
       expect(await session.signInWithGoogle(), isTrue);
@@ -135,6 +135,22 @@ void main() {
       expect(session.usesGoogle, isTrue);
       expect(await session.isGoogleEmail('g@prueba.co'), isTrue);
       expect(await session.isGoogleEmail('otra@prueba.co'), isFalse);
+
+      // Al eliminarla no queda nada; con la misma cuenta se empieza de cero.
+      final controller = session.buildController();
+      await controller.load();
+      await controller.completeOnboarding(_onboarded());
+      await controller.addTask(Task(id: null, title: 'Vieja'));
+      await session.deleteAccount(sync: controller.sync);
+      controller.dispose();
+      expect(await session.isGoogleEmail('g@prueba.co'), isFalse);
+      identity.googleAccount = const AuthUser(uid: 'g2', email: 'G@prueba.co', google: true, isNew: true);
+      expect(await session.signInWithGoogle(), isTrue, reason: 'la crea otra vez');
+      final again = session.buildController();
+      await again.load();
+      expect(again.tasks, isEmpty);
+      expect(again.needsOnboarding, isTrue);
+      again.dispose();
     });
 
     test('after signing in on a new phone the information is announced', () async {

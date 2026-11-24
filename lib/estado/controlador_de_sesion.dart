@@ -147,19 +147,21 @@ class SessionController extends ChangeNotifier {
   Future<void> signIn(String email, String password) async {
     final user = await _requireIdentity().signIn(email, password);
     _justSignedIn = true;
+    await _forgetGoogle(user.email);
     await _enter(user);
   }
 
-  /// Entra o crea la cuenta con Google. `false` si se cerró sin elegir.
-  Future<bool> signInWithGoogle() async {
+  /// Entra con Google; si no había cuenta, la crea. `true` si la creó, `false`
+  /// si ya existía y `null` si se cerró sin elegir.
+  Future<bool?> signInWithGoogle() async {
     final user = await _requireIdentity().signInWithGoogle();
-    if (user == null) return false;
+    if (user == null) return null;
     _justRegistered = user.isNew;
     _justSignedIn = !user.isNew;
     if (user.isNew) _pendingName = user.name?.trim();
     if (user.email case final email?) await _rememberGoogle(email);
     await _activateUser(user);
-    return true;
+    return user.isNew;
   }
 
   /// La sesión abierta entró con Google: aquí no tiene contraseña.
@@ -175,6 +177,12 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> _rememberGoogle(String email) async => device.write(googleKey, jsonEncode([...{...await _googleEmails(), email.toLowerCase()}]));
+
+  /// Ya no entra solo con Google (se borró o ahora tiene contraseña).
+  Future<void> _forgetGoogle(String? email) async {
+    final saved = await _googleEmails();
+    if (email != null && saved.remove(email.trim().toLowerCase())) await device.write(googleKey, jsonEncode([...saved]));
+  }
 
   /// Ese correo entró con Google en este teléfono: su contraseña es la de
   /// Google.
@@ -219,6 +227,7 @@ class SessionController extends ChangeNotifier {
     final user = await _requireIdentity().register(email, password, name: name);
     _pendingName = name?.trim();
     _justRegistered = true;
+    await _forgetGoogle(user.email);
     await _enter(user);
   }
 
@@ -279,6 +288,7 @@ class SessionController extends ChangeNotifier {
       }
     }
     // Lo de este dispositivo: sus actividades, ajustes, avisos y la cola.
+    await _forgetGoogle(_email);
     await ScopedStorage(device, _scope).wipe();
     await notificationScheduler?.cancelAll();
     await _saveMode('none');
