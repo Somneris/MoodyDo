@@ -49,7 +49,7 @@ Future<bool> showAchievement(BuildContext context, Achievement achievement) asyn
         SizedBox(height: context.px(14)),
         SizedBox(
           width: double.infinity,
-          child: MoodyButton(key: const ValueKey('achievement-close'), label: '¡Genial!', onPressed: () => Navigator.pop(context, false)),
+          child: MoodyButton(key: const ValueKey('achievement-close'), label: '¡Genial!', color: const Color(0xFFF79A12), onPressed: () => Navigator.pop(context, false)),
         ),
         MoodyButton.link(key: const ValueKey('achievement-open'), label: 'Ver mis logros', onPressed: () => Navigator.pop(context, true)),
       ];

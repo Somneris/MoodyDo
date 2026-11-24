@@ -227,7 +227,7 @@ Future<bool> showMoodyConfirm(BuildContext context, {required String title, requ
             SizedBox(height: context.px(5)),
             Text(text, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11))),
             SizedBox(height: context.px(14)),
-            MoodyButton(key: confirmKey, label: confirm, onPressed: () => Navigator.pop(context, true)),
+            MoodyButton(key: confirmKey, label: confirm, color: color == AppColors.electricBlue ? null : color, onPressed: () => Navigator.pop(context, true)),
             MoodyButton.link(label: cancel, onPressed: () => Navigator.pop(context, false)),
           ],
         ),

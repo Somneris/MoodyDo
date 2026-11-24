@@ -1,7 +1,10 @@
 // Qué hace: 0 · El botón con relieve y sus colores: la base de todos los botones.
 // Usado por: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/sesion_con_moody.dart,
 //   pantallas/agenda/componentes/piezas_del_detalle.dart,
+//   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
+//   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/moody/componentes/avisos.dart,
 //   pantallas/moody/componentes/titular.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart,
@@ -88,7 +91,30 @@ class _ReliefButtonState extends State<ReliefButton> {
 /// Los colores de cada clase de botón: cara, borde de abajo, contorno y letra.
 typedef ReliefColors = ({Color face, Color lip, Color? border, Color ink});
 
-/// El verde de la acción principal.
+/// El color de la luz de la pantalla: en claro, el botón principal lo sigue.
+class ButtonTone extends InheritedWidget {
+  const ButtonTone({super.key, required this.color, required super.child});
+
+  final Color color;
+
+  static Color? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ButtonTone>()?.color;
+
+  @override
+  bool updateShouldNotify(ButtonTone old) => old.color != color;
+}
+
+/// Un botón de ese color, con su borde más hondo.
+ReliefColors reliefOf(Color color) => (face: color, lip: Color.lerp(color, Colors.black, .3)!, border: null, ink: Colors.white);
+
+/// La acción principal: blanca sobre negro; en claro, del color de la pantalla
+/// (azul si no tiene uno).
+ReliefColors reliefPrimary(BuildContext context) => context.moody.isDark
+    ? (face: const Color(0xFFF4F7FC), lip: const Color(0xFFA9B6CA), border: null, ink: const Color(0xFF0B111B))
+    : reliefOf(ButtonTone.of(context) ?? reliefBlue);
+
+const reliefBlue = Color(0xFF2D7CFF);
+
+/// El verde: solo para marcar algo como hecho.
 ReliefColors reliefGreen(BuildContext context) => (face: const Color(0xFF12C27E), lip: const Color(0xFF07885A), border: null, ink: Colors.white);
 
 /// Blanco (o casi negro en oscuro), para las demás salidas.
@@ -100,6 +126,11 @@ ReliefColors reliefPlain(BuildContext context) => context.moody.isDark
 ReliefColors reliefSoftGreen(BuildContext context) => context.moody.isDark
     ? (face: const Color(0xFF0D2A22), lip: const Color(0xFF0B7A53), border: const Color(0xFF15A874), ink: context.moody.textPrimary)
     : (face: const Color(0xFFE4F8EF), lip: const Color(0xFF8FDCBB), border: const Color(0xFF12B877), ink: context.moody.textPrimary);
+
+/// Azul suave: ver algo.
+ReliefColors reliefSoftBlue(BuildContext context) => context.moody.isDark
+    ? (face: const Color(0xFF0E1F3F), lip: const Color(0xFF1E4FA8), border: const Color(0xFF3B82F6), ink: const Color(0xFFCFE0FF))
+    : (face: const Color(0xFFE6F0FF), lip: const Color(0xFFA9C9FF), border: const Color(0xFF5C9BFF), ink: const Color(0xFF1450C8));
 
 /// Ámbar suave: lo que quedó atrasado.
 ReliefColors reliefSoftAmber(BuildContext context) => context.moody.isDark

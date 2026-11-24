@@ -83,7 +83,7 @@ La suite queda en verde (447 pruebas). Se revisó con capturas en claro, en oscu
 
 ### Diseño
 
-- Botones con relieve (`boton_con_relieve.dart`) y emojis Fluent de Microsoft (MIT, `assets/emoji/LICENSE.txt`).
+- Botones con relieve (`boton_con_relieve.dart`): blancos en oscuro, del color de la pantalla en claro; verde solo al completar y azul al asistir. Emojis Fluent de Microsoft (MIT, `assets/emoji/LICENSE.txt`).
 - El mismo ámbar en claro y en oscuro; 16 colores de categoría con tono según el fondo; mensajes breves arriba; referencias a actividades en negrita, sin comillas.
 - La línea del día marca las horas y solo usa dos filas si algo se encima. Energía con su color por nivel y marca de franja productiva. Sonidos al bajar y subir la energía.
 - Tutorial con inicio, retroceso y duración. Configuración: mínimo de 2 categorías, se puede borrar por debajo pero no continuar.

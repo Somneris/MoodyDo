@@ -14,7 +14,7 @@ import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/movimiento.dart' show MotionScope;
 import '../../../comun/diseno/superficies.dart';
 
-enum NoticeActionStyle { good, warn, plain, text }
+enum NoticeActionStyle { good, info, warn, plain, text }
 
 class NoticeAction {
   const NoticeAction(this.label, this.style, this.onTap, {this.key});
@@ -216,6 +216,7 @@ class _NoticeButton extends StatelessWidget {
     }
     final colors = switch (action.style) {
       NoticeActionStyle.good => reliefSoftGreen(context),
+      NoticeActionStyle.info => reliefSoftBlue(context),
       NoticeActionStyle.warn => reliefSoftAmber(context),
       _ => reliefPlain(context),
     };

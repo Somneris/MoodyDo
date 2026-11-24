@@ -353,7 +353,8 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                 Expanded(
                   flex: 5,
                   child: () {
-                    final colors = reliefGreen(context);
+                    // Asistir es azul; completar, verde.
+                    final colors = task.isEvent ? reliefOf(reliefBlue) : reliefGreen(context);
                     return ReliefButton(
                       key: const ValueKey('feeling-done'),
                       onPressed: face == null ? null : _finish,

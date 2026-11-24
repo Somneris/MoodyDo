@@ -156,7 +156,7 @@ class _PressableState extends State<Pressable> {
 
 /// Los botones del artifact.
 enum MoodyButtonKind {
-  /// `.primary`: la acción principal, verde.
+  /// `.primary`: la acción principal; su color depende de la pantalla.
   primary,
 
   /// `.secondary`: una salida más; la superficie de las tarjetas.
@@ -171,17 +171,20 @@ enum MoodyButtonKind {
 
 /// Un botón a todo el ancho, con relieve y las medidas del artifact.
 class MoodyButton extends StatelessWidget {
-  const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.loading = false});
+  const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.loading = false, this.color});
 
-  const MoodyButton.secondary({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.secondary;
+  const MoodyButton.secondary({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.secondary, color = null;
 
-  const MoodyButton.recommended({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.recommended;
+  const MoodyButton.recommended({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.recommended, color = null;
 
-  const MoodyButton.link({super.key, required this.label, required this.onPressed, this.icon}) : kind = MoodyButtonKind.link, loading = false;
+  const MoodyButton.link({super.key, required this.label, required this.onPressed, this.icon}) : kind = MoodyButtonKind.link, loading = false, color = null;
 
   final String label;
   final VoidCallback? onPressed;
   final MoodyButtonKind kind;
+
+  /// Un color propio para el botón principal (salir, la racha…).
+  final Color? color;
   final IconData? icon;
   final bool loading;
 
@@ -199,7 +202,7 @@ class MoodyButton extends StatelessWidget {
       );
     }
     final colors = switch (kind) {
-      MoodyButtonKind.primary => reliefGreen(context),
+      MoodyButtonKind.primary => color == null ? reliefPrimary(context) : reliefOf(color!),
       MoodyButtonKind.recommended => reliefSoftGreen(context),
       _ => reliefPlain(context),
     };

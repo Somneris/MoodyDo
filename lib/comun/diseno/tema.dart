@@ -409,12 +409,12 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.leaf,
-          foregroundColor: Colors.white,
+          backgroundColor: moody.isDark ? const Color(0xFFF4F7FC) : AppColors.electricBlue,
+          foregroundColor: moody.isDark ? const Color(0xFF0B111B) : Colors.white,
           textStyle: AppText.pill.copyWith(fontFamily: family),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           elevation: 3,
-          shadowColor: const Color(0xFF07885A),
+          shadowColor: Colors.black,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),

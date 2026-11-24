@@ -2,13 +2,15 @@
 //   cada parte.
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart,
+// Depende de: comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -100,7 +102,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
     final passed = step.practice == null || _done.contains(_page);
     final cheer = passed && step.practice != null;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Scaffold(
+    return ButtonTone(
+      color: step.tone.colorFor(moody.isDark),
+      child: Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: step.tone,
@@ -211,6 +215,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

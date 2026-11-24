@@ -382,7 +382,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
                 _ref(task, onBand: false),
                 TextSpan(text: ' terminó a las ${TimeFormat.clock(_endOf(task))}. Si ya la hiciste, márcala para saber cómo te fue.'),
               ],
-              actions: [NoticeAction('Marcar', NoticeActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark')],
+              actions: [NoticeAction('Marcar', task.isEvent ? NoticeActionStyle.info : NoticeActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark')],
               small: 'Quedan $left min para marcarla a tiempo',
             ),
           );
@@ -396,7 +396,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
                 TextSpan(text: ' sigue sin marcar desde las ${TimeFormat.clock(_endOf(task))}. ¿La hiciste?'),
               ],
               actions: [
-                NoticeAction('Sí, márcala', NoticeActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark'),
+                NoticeAction('Sí, márcala', task.isEvent ? NoticeActionStyle.info : NoticeActionStyle.good, () => AppFlows.complete(context, task), key: 'notice-mark'),
                 NoticeAction('No la hice', NoticeActionStyle.plain, () => AppFlows.reschedule(context, task)),
               ],
             ),
@@ -463,7 +463,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
               TextSpan(text: '. Te recomiendo $day a las ${TimeFormat.clock(slot.start)}${better!.reason.isEmpty ? '' : ': ${better.reason[0].toLowerCase()}${better.reason.substring(1)}'}'),
             ],
             actions: [
-              NoticeAction('Ver la recomendación', NoticeActionStyle.good, () => _showBetter(task, better, '$day a las ${TimeFormat.clock(slot.start)}'), key: 'notice-better'),
+              NoticeAction('Ver la recomendación', NoticeActionStyle.info, () => _showBetter(task, better, '$day a las ${TimeFormat.clock(slot.start)}'), key: 'notice-better'),
               NoticeAction('Mantener', NoticeActionStyle.text, () {
                 unawaited(controller.keepOwnTime(task));
                 _confirm('Mantuviste las ${TimeFormat.clock(task.scheduledStart!)}.', 'AV4-${task.id}');

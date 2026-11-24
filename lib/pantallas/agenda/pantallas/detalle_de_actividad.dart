@@ -2,6 +2,7 @@
 //   variables y acciones.
 // Usado por: comun/navegacion/flujos.dart
 // Depende de: algoritmo/recomendar_al_planificar.dart,
+//   comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
@@ -9,6 +10,7 @@
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   servicios/formato_de_hora.dart, servicios/vibracion.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
 import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import 'package:flutter/material.dart';
 
@@ -231,7 +233,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       actions = [
         Row(
           children: [
-            Expanded(child: SheetButton(key: const ValueKey('detail-complete'), label: 'Asistí', solid: true, onTap: () => _finish(TaskDetailAction.complete))),
+            Expanded(child: SheetButton(key: const ValueKey('detail-complete'), label: 'Asistí', mark: reliefBlue, onTap: () => _finish(TaskDetailAction.complete))),
             const SizedBox(width: 8),
             Expanded(child: SheetButton(key: const ValueKey('detail-not-attended'), label: 'No asistí', onTap: () => _finish(TaskDetailAction.notAttended))),
           ],
@@ -244,7 +246,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
           SheetButton(
             key: const ValueKey('detail-complete'),
             label: task.isEvent ? 'Asistí' : 'Completar',
-            solid: true,
+            mark: task.isEvent ? reliefBlue : AppColors.leaf,
             onTap: () => _finish(TaskDetailAction.complete),
           ),
         SheetButton(key: const ValueKey('detail-reschedule'), label: 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),

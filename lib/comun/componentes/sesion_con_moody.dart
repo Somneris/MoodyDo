@@ -9,7 +9,8 @@
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart,
+// Depende de: comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/medir_alto.dart,
 //   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
@@ -20,6 +21,7 @@
 //   servicios/vibracion.dart
 // Notas: También las preguntas de un toque a pantalla completa
 //   (showSessionQuestion).
+import 'boton_con_relieve.dart';
 import 'dart:async';
 
 import '../../servicios/sonidos.dart';
@@ -161,7 +163,9 @@ class _SessionScaffoldState extends State<SessionScaffold> {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final side = context.px(64);
-    return Scaffold(
+    return ButtonTone(
+      color: widget.tone.colorFor(moody.isDark),
+      child: Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
@@ -307,6 +311,7 @@ class _SessionScaffoldState extends State<SessionScaffold> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

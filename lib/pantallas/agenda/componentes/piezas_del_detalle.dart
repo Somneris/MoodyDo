@@ -14,7 +14,10 @@ import 'datos_de_actividad.dart';
 
 /// Un botón de la hoja: principal (verde) o secundario.
 class SheetButton extends StatelessWidget {
-  const SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.color});
+  const SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.color, this.mark});
+
+  /// Marcar como hecha (verde) o asistido (azul).
+  final Color? mark;
 
   final String label;
   final VoidCallback onTap;
@@ -23,7 +26,7 @@ class SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = color != null ? reliefRed(context) : (solid ? reliefGreen(context) : reliefPlain(context));
+    final colors = color != null ? reliefRed(context) : (mark != null ? reliefOf(mark!) : (solid ? reliefPrimary(context) : reliefPlain(context)));
     return ReliefButton(
       label: label,
       onPressed: onTap,
