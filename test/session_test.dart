@@ -115,6 +115,39 @@ void main() {
       controller.dispose();
     });
 
+    test('an account with data that confirms its email downloads it instead of starting over', () async {
+      final remote = FakeRemote();
+      final identity = FakeIdentity();
+      final first = await open(identity, remote: remote);
+      await first.register('v@prueba.co', 'secreto1');
+      final a = first.buildController();
+      await a.load();
+      await a.completeOnboarding(_onboarded());
+      await a.sync!.flush();
+      a.dispose();
+
+      final other = FakeIdentity()
+        ..accounts.addAll(identity.accounts)
+        ..verifies = true;
+      final second = await open(other, remote: remote);
+      await second.signIn('v@prueba.co', 'secreto1');
+      expect(second.phase, SessionPhase.verify);
+      other.verified = true;
+      expect(await second.checkVerified(), isTrue);
+      final b = second.buildController();
+      final asked = <bool>[];
+      b.addListener(() => asked.add(b.needsOnboarding));
+      await b.load();
+      expect(b.needsOnboarding, isFalse);
+      expect(b.awaitingAccountData, isTrue, reason: 'espera sus datos');
+      for (var i = 0; i < 50 && b.awaitingAccountData; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(b.profile.hasCompletedOnboarding, isTrue);
+      expect(asked, isNot(contains(true)), reason: 'nunca pasa por la configuración');
+      b.dispose();
+    });
+
     test('using another email removes the unconfirmed account', () async {
       final identity = FakeIdentity()..verifies = true;
       final session = await open(identity);

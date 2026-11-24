@@ -62,6 +62,12 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Web publicada (Firebase Hosting)
+
+`https://moodydo-783ef.firebaseapp.com`, en el plan Spark (sin facturación). Para actualizarla: `flutter build web --release --no-web-resources-cdn --pwa-strategy=none` y `firebase deploy --only hosting`. Para quitarla: `firebase hosting:disable`. Sin recordatorios del sistema.
+
+Al confirmar el correo de una cuenta que ya tenía datos, primero se descargan y después se decide si falta la configuración (474 pruebas en verde).
+
 ## Versión para PC (Windows)
 
 La misma app, compilada para web y servida desde el propio equipo (`tool/pc_launcher.dart`) en `http://localhost:8642`. Sin recordatorios del sistema ni vibración.

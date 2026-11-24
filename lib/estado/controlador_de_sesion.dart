@@ -147,6 +147,7 @@ class SessionController extends ChangeNotifier {
   Future<void> signIn(String email, String password) async {
     final user = await _requireIdentity().signIn(email, password);
     _justSignedIn = true;
+    _justRegistered = false;
     await _forgetGoogle(user.email);
     await _enter(user);
   }
@@ -210,9 +211,9 @@ class SessionController extends ChangeNotifier {
   Future<bool> checkVerified() async {
     final user = await _requireIdentity().reload();
     if (user == null || user.needsVerification || _phase != SessionPhase.verify) return false;
-    // Nunca había entrado: no hay nada que descargar.
-    _justRegistered = true;
-    _justSignedIn = false;
+    // Recién creada en este momento, no hay nada que descargar. Si no, puede
+    // tener datos de antes: primero se traen y después se decide.
+    _justSignedIn = !_justRegistered;
     _pendingName ??= user.name?.trim();
     await _activateUser(user);
     return true;

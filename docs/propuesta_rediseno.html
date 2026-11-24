@@ -710,12 +710,12 @@ p.small { font-size: .86rem; color: var(--ink-3) }
   <header class="hero">
     <div class="eyebrow">Manual de desarrollo · versión 9 · 24 de noviembre de 2026</div>
     <h1>El manual de MoodyDo</h1>
-    <p class="lede">Todo lo que hace la app y por qué. La primera parte (A a G) explica el sistema: subsistemas, momentos en que Moody recomienda, rutinas, energía, datos y cuentas. La segunda (0 a 13) recorre cada sección, con capturas reales y maquetas. <b>Toca cualquier flujo, captura o maqueta para abrirla sola</b>: ahí puedes acercar, mover y descargarla como imagen.</p>
+    <p class="lede">Todo lo que hace la app y por qué. La primera parte (A a H) explica el sistema: subsistemas, momentos en que Moody recomienda, rutinas, energía, datos y cuentas. La segunda (0 a 13) recorre cada sección, con capturas reales y maquetas. <b>Toca cualquier flujo, captura o maqueta para abrirla sola</b>: ahí puedes acercar, mover y descargarla como imagen.</p>
   </header>
 </div>
 
 <nav class="secnav" aria-label="Secciones"><div class="in"><div class="links" id="seclinks">
-  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#sistema">A · Sistema</a><a href="#momentos">B · Cuándo actúa</a><a href="#rutinas">C · Rutinas</a><a href="#energia">D · Energía</a><a href="#datos">E · Datos</a><a href="#cuentas">F · Cuentas</a><a href="#versiones">G · Versiones</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Decisiones</a>
+  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#sistema">A · Sistema</a><a href="#momentos">B · Cuándo actúa</a><a href="#rutinas">C · Rutinas</a><a href="#energia">D · Energía</a><a href="#datos">E · Datos</a><a href="#cuentas">F · Cuentas</a><a href="#firebase">G · Firebase</a><a href="#versiones">H · Versiones</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Decisiones</a>
 </div><div class="toggle" role="group" aria-label="Tema de las maquetas"><button type="button" id="t-light">Claro</button><button type="button" id="t-dark">Oscuro</button></div></div></nav>
 <button class="totop" type="button" aria-label="Volver al inicio" onclick="window.scrollTo({top:0})">↑</button>
 
@@ -765,7 +765,7 @@ p.small { font-size: .86rem; color: var(--ink-3) }
     <li><b>Progreso:</b> semana o 30 días, con la comparación con el período anterior (sección 9).</li>
     <li><b>Ver por qué:</b> muestra también el dato de la otra opción.</li>
     <li><b>Estilo:</b> botones con degradado suave; el relieve queda para celebrar. «No muy bien» en rojo.</li>
-    <li><b>Versión para PC</b> con Windows (sección G).</li>
+    <li><b>Firebase y la web publicada</b> (sección G) y la versión para PC (sección H).</li>
   </ul>
 
   <h2 id="mapa">El mapa completo de la app</h2>
@@ -1178,7 +1178,8 @@ flowchart TD
   A --> C["Ya tengo cuenta"]
   A --> D["Probar sin cuenta · solo en este teléfono"]
   B --> E["Correo y contraseña"] --> F["Confirma tu correo · enlace"]
-  F -->|"Toca el enlace"| N["Cuenta nueva"]
+  F -->|"Toca el enlace · recién creada"| N["Cuenta nueva"]
+  F -->|"Toca el enlace · ya tenía datos"| M
   F -->|"Enviar otra vez"| F
   F -->|"Usar otro correo"| A
   B --> G["Continuar con Google"]
@@ -1194,6 +1195,7 @@ flowchart TD
   K -->|No| L
   L --> M["Estoy cargando tu información"] --> O["Datos cargados"] --> R["Moody en reposo"]
   M -->|"Sin red"| P["Conéctate y la traigo"]
+  M -->|"No tiene configuración"| Q
   N --> Q["Configuración inicial"] --> R
   D --> Q
 </pre></div>
@@ -1227,22 +1229,77 @@ flowchart TD
 </div>
 
 <div class="wrap">
-  <h2 id="versiones">G. Versiones y límites</h2>
+  <h2 id="firebase">G. Firebase y la web publicada</h2>
+  <p>Firebase es el servicio de Google que guarda las cuentas y los datos. El proyecto es <code>moodydo-783ef</code>, en el plan gratuito <b>Spark</b>, sin facturación activa (comprobado el 24 de noviembre de 2026).</p>
+  <div class="flowbox" data-name="firebase"><pre class="mermaid">
+flowchart TD
+  subgraph AP["Donde se usa"]
+    A["Android · APK"]
+    W["iPhone, Mac y cualquier navegador · web"]
+    P["Windows · carpeta para PC"]
+  end
+  subgraph FB["Firebase · moodydo-783ef"]
+    AU["Authentication · correo y Google"]
+    FS["Firestore · perfil, actividades y registros"]
+    RU["Reglas · cada quien solo lo suyo"]
+    HO["Hosting · la web"]
+  end
+  A --> AU
+  W --> AU
+  P --> AU
+  HO --> W
+  AU -->|"Identidad"| RU
+  A --> RU
+  W --> RU
+  P --> RU
+  RU --> FS
+  AU --> MA["Correos: confirmar y contraseña"]
+  AU --> GO["Google confirma quién eres"]
+</pre></div>
   <div class="tbl"><table>
-    <thead><tr><th></th><th>Android (APK)</th><th>PC con Windows</th></tr></thead>
+    <thead><tr><th>Servicio</th><th>Para qué</th><th>Cuota gratuita</th></tr></thead>
     <tbody>
-      <tr><td>Qué es</td><td>La app completa</td><td>La misma app en su propia ventana</td></tr>
-      <tr><td>Cómo se entrega</td><td><code>app-release.apk</code></td><td><code>MoodyDo-PC.zip</code>: se descomprime y se abre <code>MoodyDo.exe</code></td></tr>
-      <tr><td>Cuenta y sincronización</td><td>Sí</td><td>Sí, con la misma cuenta</td></tr>
-      <tr><td>Google</td><td>Ventana del teléfono</td><td>Ventana del navegador</td></tr>
-      <tr><td>Recordatorios y vibración</td><td>Sí</td><td>No</td></tr>
-      <tr><td>Sin internet</td><td>Sí</td><td>Con cuenta, necesita internet al abrir</td></tr>
+      <tr><td><b>Authentication</b></td><td>Cuentas con correo o Google, confirmar el correo y restablecer la contraseña</td><td>50.000 usuarios activos al mes</td></tr>
+      <tr><td><b>Firestore</b></td><td>Los datos de cada cuenta</td><td>50.000 lecturas al día</td></tr>
+      <tr><td><b>Hosting</b></td><td>La web</td><td>10 GB guardados y 360 MB de descarga al día: unas 60 personas nuevas</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="plain">
+    <li><b>No cobra:</b> en Spark no hay tarjeta. Si se supera una cuota, ese servicio se apaga hasta que se reinicia.</li>
+    <li><b>Sin límite de personas a la vez:</b> lo que cuenta son las cuotas.</li>
+    <li><b>Los datos son los mismos</b> en el teléfono, la web y la PC, si se entra con la misma cuenta.</li>
+    <li><b>Google en Android</b> necesita la huella del APK registrada en el proyecto.</li>
+    <li><b>Los correos</b> salen a nombre de MoodyDo y en español. Firebase no deja cambiar el asunto ni el cuerpo; el nombre que aparece en el texto es el «nombre público» del proyecto.</li>
+  </ul>
+  <h3>Publicar, actualizar y borrar la web</h3>
+  <div class="flowbox" data-name="publicar-la-web"><pre class="mermaid">
+flowchart TD
+  A["Cambio en el código"] --> B["flutter build web"]
+  B --> C["firebase deploy --only hosting"]
+  C --> D["Se actualiza en el mismo enlace"]
+  D --> E["Las personas la ven al recargar"]
+  F["firebase hosting:disable"] --> G["El enlace deja de abrir · cuentas y datos siguen"]
+</pre></div>
+  <p>El enlace es <b>moodydo-783ef.firebaseapp.com</b>. En iPhone se abre con Safari: Compartir › Agregar a inicio. Cualquiera con el enlace puede abrirla, pero cada quien solo ve sus datos.</p>
+</div>
+
+<div class="wrap">
+  <h2 id="versiones">H. Versiones y límites</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Android (APK)</th><th>Web (iPhone, Mac…)</th><th>PC con Windows</th></tr></thead>
+    <tbody>
+      <tr><td>Qué es</td><td>La app completa</td><td>La misma app en el navegador</td><td>La misma app en su propia ventana</td></tr>
+      <tr><td>Cómo se entrega</td><td><code>app-release.apk</code></td><td>Un enlace</td><td><code>MoodyDo-PC.zip</code>: se descomprime y se abre <code>MoodyDo.exe</code></td></tr>
+      <tr><td>Cuenta y sincronización</td><td>Sí</td><td>Sí, con la misma cuenta</td><td>Sí, con la misma cuenta</td></tr>
+      <tr><td>Google</td><td>Ventana del teléfono</td><td>Ventana del navegador</td><td>Ventana del navegador</td></tr>
+      <tr><td>Recordatorios y vibración</td><td>Sí</td><td>No: haría falta un servidor que los envíe</td><td>No</td></tr>
+      <tr><td>Sin internet</td><td>Sí</td><td>Necesita internet al abrir</td><td>Con cuenta, necesita internet al abrir</td></tr>
     </tbody>
   </table></div>
   <ul class="plain">
     <li><b>La firma del APK:</b> Google solo acepta la huella registrada en Firebase. Compilar en otro equipo exige registrar la suya.</li>
     <li><b>El algoritmo es heurístico:</b> reglas explicables, sin modelos entrenados.</li>
-    <li><b>Sin probar todavía en teléfono:</b> el correo real, la ventana de Google y perder la conexión.</li>
+    <li><b>Sin probar todavía en teléfono:</b> el correo real, la ventana de Google y perder la conexión. La web no se ha probado en un iPhone real.</li>
   </ul>
 </div>
 

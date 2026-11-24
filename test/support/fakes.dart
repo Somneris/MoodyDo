@@ -146,7 +146,7 @@ class FakeIdentity implements IdentityService {
     if (account == null || account.$2 != password) {
       throw const IdentityException('Correo o contraseña incorrectos.', code: 'invalid-credential');
     }
-    return _current = AuthUser(uid: account.$1, email: email);
+    return _current = AuthUser(uid: account.$1, email: email, needsVerification: verifies && !verified);
   }
 
   /// Las cuentas nuevas tienen que confirmar el correo.

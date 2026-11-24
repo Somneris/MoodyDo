@@ -575,9 +575,10 @@ class AppController extends ChangeNotifier {
   /// tarda demasiado se sigue adelante: la descarga terminará por su cuenta.
   Future<void> _startSync(SyncService sync) async {
     try {
-      await sync.start().timeout(const Duration(seconds: 8));
+      await sync.start().timeout(const Duration(seconds: 30));
     } catch (error) {
       debugPrint('La primera sincronización no terminó: $error');
+      _downloadFailed = true;
     }
     if (_disposed) return;
     await reloadFromRepositories();
@@ -1650,7 +1651,7 @@ class AppController extends ChangeNotifier {
 
   /// Se espera la primera descarga antes de decidir qué mostrar.
   bool get awaitingAccountData =>
-      _profileLoaded && !_profile.hasCompletedOnboarding && sync != null && !isNewAccount && !_firstSyncDone;
+      _profileLoaded && !_profile.hasCompletedOnboarding && sync != null && !isNewAccount && !_firstSyncSucceeded && !_downloadFailed;
 
   /// Faltan las preguntas añadidas después de crear este perfil. No se fuerza:
   /// Perfil ofrece completarlas.
