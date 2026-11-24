@@ -36,7 +36,10 @@ Future<void> resolveOverdueList(BuildContext context) async {
 }
 
 class OverdueListSession extends StatefulWidget {
-  const OverdueListSession({super.key, required this.tasks, this.eyebrow = 'Por resolver', this.title, this.done, this.pending, this.onResolve});
+  const OverdueListSession({super.key, required this.tasks, this.eyebrow = 'Por resolver', this.title, this.done, this.pending, this.onResolve, this.leaveText});
+
+  /// Lo que pasa si se sale sin terminar: pide confirmar.
+  final String? leaveText;
 
   /// Para otra revisión uno por uno (los choques de una rutina): sus textos,
   /// qué falta y qué se hace al tocar.
@@ -83,7 +86,9 @@ class _OverdueListSessionState extends State<OverdueListSession> {
       detail: 'Elige una. Al terminar, vuelves aquí.',
       orb: OrbMood.alert,
       tone: StageTone.orange,
-      confirmClose: false,
+      confirmClose: widget.leaveText != null && left > 0,
+      leaveTitle: left == 1 ? 'Queda 1 sin revisar' : 'Quedan $left sin revisar',
+      leaveText: widget.leaveText ?? '',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -14,6 +14,7 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'pantallas/planificar/pantallas/espacio_libre.dart': ('P3 · El espacio que quedó libre: se marca una opción, se confirma abajo y se ve por qué tiene esa nota.', None),
     'modelos/rutina.dart': ('Una rutina: la tarea o el evento que se repite, cada cuánto (días de la semana o del mes) y los días que se saltó.', 'Dart puro. Cada repetición es una actividad normal con un identificador fijo por rutina y día.'),
     'algoritmo/choques_de_rutinas.dart': ('Con qué choca una rutina (otras rutinas, por patrón, y actividades sueltas) y a qué hora cabría todos sus días.', 'Dart puro. Revisa un mes, o tres si se repite por día del mes.'),
     'comun/navegacion/flujo_de_rutinas.dart': ('Crear, cambiar y quitar rutinas: resuelve sus choques y pregunta si el cambio es solo en esta o en las que siguen.', 'Nunca bloquea: siempre se pueden dejar juntas.'),

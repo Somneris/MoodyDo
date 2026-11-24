@@ -35,6 +35,8 @@ class IndicatorPage extends StatelessWidget {
     this.explanation,
     this.summary,
     this.trailing,
+    this.header,
+    this.compare,
     this.collapsed = false,
     this.empty = 'Aún no hay actividades que mostrar.',
     this.flame = false,
@@ -50,6 +52,10 @@ class IndicatorPage extends StatelessWidget {
   final List<(String, List<ActivityEntry>)> sections;
   final void Function(Task task) onOpen;
   final Widget Function(BuildContext context)? trailing;
+
+  /// Arriba (la semana o los 30 días) y bajo la explicación (la comparación).
+  final Widget? header;
+  final Widget? compare;
 
   /// Las listas empiezan plegadas.
   final bool collapsed;
@@ -67,8 +73,9 @@ class IndicatorPage extends StatelessWidget {
       key: ValueKey('indicator-page-$title'),
       title: title,
       color: color,
-      hero: explanation == null ? 118 : 168,
+      hero: (explanation == null ? 118 : 168) + (header == null ? 0 : 40) + (compare == null ? 0 : 30),
       children: [
+        if (header != null) Padding(padding: EdgeInsets.only(bottom: context.px(10)), child: Center(child: header)),
         Center(
           child: MoodyEmoji(icon, color: Colors.white, size: context.px(58)),
         ),
@@ -92,6 +99,7 @@ class IndicatorPage extends StatelessWidget {
             style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(11), height: 1.35),
           ),
         ],
+        if (compare != null) Padding(padding: EdgeInsets.only(top: context.px(8)), child: Center(child: compare)),
         if (summary != null) ...[const SizedBox(height: 14), summary!],
         const SizedBox(height: 16),
         if (visible.isEmpty)
@@ -136,7 +144,7 @@ class IndicatorPage extends StatelessWidget {
             ),
             for (final entry in entries) _EntryTile(entry: entry, onOpen: onOpen),
           ],
-        if (trailing != null) ...[const SizedBox(height: 8), Center(child: trailing!(context))],
+        if (trailing != null) ...[const SizedBox(height: 14), trailing!(context)],
       ],
     );
   }

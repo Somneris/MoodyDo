@@ -2,8 +2,7 @@
 // Usado por: pantallas/notificaciones/pantallas/pantalla_notificaciones.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   pantallas/progreso/pantallas/pagina_de_indicador.dart,
-//   pantallas/progreso/pantallas/pantalla_progreso.dart,
-//   pantallas/progreso/pantallas/tu_racha.dart
+//   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart, modelos/perfil.dart,

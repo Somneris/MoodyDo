@@ -6,6 +6,7 @@
 //   pantallas/cuenta/componentes/cargar_demostracion.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
+//   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart

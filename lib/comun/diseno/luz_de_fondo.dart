@@ -18,6 +18,7 @@
 //   pantallas/moody/componentes/titular.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,

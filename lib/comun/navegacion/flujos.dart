@@ -12,14 +12,12 @@
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
-//   pantallas/progreso/pantallas/pantalla_progreso.dart,
-//   pantallas/progreso/pantallas/tu_racha.dart
+//   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: algoritmo/curva_de_energia.dart, algoritmo/espacios_libres.dart,
-//   algoritmo/nota_por_pilares.dart, algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/reglas_por_pilares.dart, comun/componentes/anillo_de_energia.dart,
-//   comun/componentes/aviso_breve.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/emoji.dart, comun/componentes/esfera_moody.dart,
-//   comun/componentes/hojas_y_ventanas.dart,
+//   algoritmo/recomendar_al_planificar.dart, algoritmo/reglas_por_pilares.dart,
+//   comun/componentes/anillo_de_energia.dart, comun/componentes/aviso_breve.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/emoji.dart,
+//   comun/componentes/esfera_moody.dart, comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/movimiento.dart,
 //   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
@@ -28,23 +26,22 @@
 //   modelos/actividad.dart, pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
-//   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart,
 //   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
 //   servicios/formato_de_hora.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart, paquete provider
 // Notas: Cada flujo decide qué pantalla de cada sección abrir y qué guardar.
+import '../../pantallas/planificar/pantallas/espacio_libre.dart';
 import 'flujo_de_rutinas.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../pantallas/crear/componentes/campos_y_selectores.dart' show formatDuration;
 import '../../pantallas/energia/pantallas/poca_energia.dart';
 
-import '../../algoritmo/nota_por_pilares.dart' show formatScore;
 
 import '../../algoritmo/espacios_libres.dart';
 import '../../algoritmo/reglas_por_pilares.dart';
@@ -143,31 +140,16 @@ class AppFlows {
     final now = controller.now;
     final slot = freed.slot;
     String when(DateTime at) => '${TaskLabels.day(at, today: now).toLowerCase()} ${TimeFormat.clock(at)}';
-    final range = '${TaskLabels.day(slot.start, today: now).toLowerCase()} de ${TimeFormat.clock(slot.start)} a ${TimeFormat.clock(slot.end)}';
+    final range = '${TaskLabels.day(slot.start, today: now).toLowerCase()} de **${TimeFormat.clock(slot.start)}** a **${TimeFormat.clock(slot.end)}**';
     // P3: una es mejor y va recomendada. P3b: quedaron casi iguales.
-    final chosen = await showSessionQuestion<List<FreedOption>>(
+    final chosen = await openMoodySession<List<FreedOption>>(
       context,
-      eyebrow: moved == null || from == null || moved.scheduledStart == null ? 'Espacio libre' : '${moved.title}: ${when(from)} → ${when(moved.scheduledStart!)}',
-      message: freed.anyOf ? 'Cualquiera de estas encaja bien' : 'Te quedó libre $range',
-      detail: freed.anyOf
-          ? 'Quedaron casi iguales (${freed.options.take(2).map((o) => o.score.label).join(' y ')}).'
-          : 'Puedo adelantar algo:',
-      orb: OrbMood.done,
-      tone: StageTone.green,
-      options: [
-        for (final (i, option) in freed.options.indexed)
-          SessionOption(
-            'freed-$i',
-            option.task.title,
-            [option],
-            detail: '${formatScore(option.score.total)} · ${formatDuration(option.minutes)}',
-            icon: Icons.check_circle_outline_rounded,
-            note: _freedReason(option, slot, now),
-            recommended: i == 0 && !freed.anyOf,
-          ),
-        if (freed.both case (final a, final b)) SessionOption('freed-both', 'Las dos', [a, b], detail: 'caben juntas: ${formatDuration(a.minutes + b.minutes)}', icon: Icons.done_all_rounded),
-        const SessionOption('freed-later', 'Ahora no', null, button: MoodyButtonKind.link),
-      ],
+      (_) => FreedSlotSession(
+        freed: freed,
+        eyebrow: moved == null || from == null || moved.scheduledStart == null ? 'Espacio libre' : '${moved.title}: de ${when(from)} a ${when(moved.scheduledStart!)}',
+        detail: 'Quedó libre $range. ${freed.options.length == 1 ? 'Te recomiendo adelantar esta' : 'Estas son mis recomendaciones'}:',
+        notes: [for (final option in freed.options) _freedReason(option, slot, now)],
+      ),
     );
     if (chosen == null || chosen.isEmpty || !context.mounted) return;
     var at = slot.start;
@@ -236,7 +218,7 @@ class AppFlows {
   /// Sin energía o ya de noche: qué va a hacer.
   static Future<void> askExhausted(BuildContext context) async {
     final controller = _controller(context);
-    final pending = controller.movableToday.isNotEmpty;
+    final pending = controller.pendingTonight.isNotEmpty;
     final late = controller.inSleepTime || controller.minutesToBed <= AppController.lateMinutes;
     final choice = await showMoodyDialog<String>(
       context,
@@ -281,6 +263,38 @@ class AppFlows {
           ),
         );
       case 'sleep':
+        final left = controller.pendingTonight.length;
+        if (left > 0) {
+          final review = await showMoodyDialog<bool>(
+            context,
+            maxWidth: 380,
+            builder: (dialog) => SingleChildScrollView(
+              key: const ValueKey('sleep-pending'),
+              padding: dialog.pad(18, 8, 18, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: MoodyEmoji(Icons.bedtime_rounded, size: dialog.px(50))),
+                  SizedBox(height: dialog.px(8)),
+                  Text(left == 1 ? 'Te queda 1 pendiente de hoy' : 'Te quedan $left pendientes de hoy', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: dialog.moody.textPrimary, fontSize: dialog.px(17))),
+                  SizedBox(height: dialog.px(5)),
+                  Text(left == 1 ? 'Si la dejas así, mañana aparecerá como atrasada.' : 'Si las dejas así, mañana aparecerán como atrasadas.', textAlign: TextAlign.center, style: AppText.body.copyWith(color: dialog.moody.textSecondary, fontSize: dialog.px(11))),
+                  SizedBox(height: dialog.px(14)),
+                  MoodyButton(key: const ValueKey('sleep-review'), label: 'Revisar con Moody', onPressed: () => Navigator.pop(dialog, true)),
+                  SizedBox(height: dialog.px(6)),
+                  MoodyButton.secondary(key: const ValueKey('sleep-leave'), label: left == 1 ? 'Dejarla así y dormir' : 'Dejarlas así y dormir', onPressed: () => Navigator.pop(dialog, false)),
+                  MoodyButton.link(label: 'Cancelar', onPressed: () => Navigator.pop(dialog)),
+                ],
+              ),
+            ),
+          );
+          if (review == null || !context.mounted) return;
+          // Si se cierra sin terminar, todavía no se va a dormir.
+          if (review) {
+            if (!await lowEnergyPlan(context)) return;
+          }
+        }
         await controller.goToSleep();
       case 'awake':
         await controller.wakeUp();
@@ -311,39 +325,51 @@ class AppFlows {
 
   /// EN1 y EN2: con poca energía, qué hacer hoy y qué mover, con la regla del
   /// artifact y la nota por pilares. Nada se mueve sin confirmar.
-  static Future<void> lowEnergyPlan(BuildContext context) async {
+  /// Devuelve `true` si todo quedó decidido.
+  static Future<bool> lowEnergyPlan(BuildContext context) async {
     final controller = _controller(context);
-    final decisions = controller.lowEnergyDecisions();
     final (_, bed) = controller.energyCurve.awakeRange;
     final minute = controller.now.hour * 60 + controller.now.minute;
-    final choice = await showLowEnergyPlan(context, decisions: decisions, energy: controller.displayedEnergy ?? 0, minutesToBed: bed - minute);
-    if (!context.mounted) return;
-    switch (choice) {
-      case MoveSuggested(:final moves):
-        ActionResult? result;
-        for (final move in moves) {
-          final place = move.moveTo!;
-          final minutes = PillarRules.minutesOf(move.task);
-          result = await controller.applyPlanOption(
-            move.task,
-            PlanOption(
-              kind: PlanOptionKind.recommended,
-              label: '',
-              reason: move.reason,
-              slot: AvailableSlot(start: place.gap.start, end: place.gap.start.add(Duration(minutes: minutes))),
-            ),
-          );
-          if (!result.ok) break;
-        }
-        // Solo se da por resuelto si se hizo algo: cerrar no quita el aviso.
-        await controller.markLowEnergyOffered();
-        if (context.mounted && result != null) showResult(context, result);
-      case ChooseMyself(:final task):
+    final moves = await showLowEnergyPlan(
+      context,
+      decisions: controller.lowEnergyDecisions(),
+      energy: controller.displayedEnergy ?? 0,
+      minutesToBed: bed - minute,
+      onAccept: (context, move) async {
+        final result = await _applyEnergyMove(controller, move);
+        if (context.mounted) showResult(context, result);
+        if (result.ok) await controller.markLowEnergyOffered();
+        return result.ok;
+      },
+      onChoose: (context, task) async {
         final done = await plan(context, task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes));
         if (done) await controller.markLowEnergyOffered();
-      case null:
-        break;
+        return done;
+      },
+    );
+    if (moves == null) return false;
+    ActionResult? result;
+    for (final move in moves) {
+      result = await _applyEnergyMove(controller, move);
+      if (!result.ok) break;
     }
+    // Solo se da por resuelto si se decidió: cerrar no quita el aviso.
+    await controller.markLowEnergyOffered();
+    if (context.mounted && result != null) showResult(context, result);
+    return result?.ok ?? true;
+  }
+
+  static Future<ActionResult> _applyEnergyMove(AppController controller, EnergyDecision move) {
+    final start = move.moveTo!.gap.start;
+    return controller.applyPlanOption(
+      move.task,
+      PlanOption(
+        kind: PlanOptionKind.recommended,
+        label: '',
+        reason: move.reason,
+        slot: AvailableSlot(start: start, end: start.add(Duration(minutes: PillarRules.minutesOf(move.task)))),
+      ),
+    );
   }
 
   /// Completar (o reabrir) desde el control circular.
@@ -471,6 +497,7 @@ class AppFlows {
   static Future<void> openTask(BuildContext context, Task task, {bool justCreated = false, FlyTargets? targets}) async {
     final controller = _controller(context);
     final routine = controller.routineById(task.routineId);
+    var onlyThis = false;
     final result = await showTaskDetail(
       context,
       controller.taskById(task.id) ?? task,
@@ -481,13 +508,26 @@ class AppFlows {
       better: (task.generatedByAlgorithm || justCreated) ? null : controller.betterSlotFor(controller.taskById(task.id) ?? task),
       // Guardar y reabrir no cierran el detalle.
       onSave: (edited) async {
-        // En una rutina primero se pregunta si es solo esta.
-        if (routine != null) return (null, null);
         final original = controller.taskById(edited.id) ?? task;
         if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return (null, null);
         final saved = await controller.updateTask(edited);
         return saved.ok ? (controller.taskById(edited.id) ?? edited, null) : (null, saved.message);
       },
+      onSaveRoutine: routine == null
+          ? null
+          : (sheet, edited, rule) async {
+              // Cambiar los días es cambiar la rutina.
+              final all = rule != null ? true : await RoutineFlows.askAll(sheet);
+              if (all == null || !sheet.mounted) return false;
+              if (all) return await RoutineFlows.store(sheet, edited, rule ?? routine.rule, existing: routine) != null;
+              onlyThis = true;
+              final original = controller.taskById(edited.id) ?? task;
+              // Otra hora pasa por Moody.
+              if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return null;
+              final saved = await controller.updateTask(edited);
+              if (sheet.mounted) showResult(sheet, saved);
+              return saved.ok;
+            },
       onReopen: (closed) async {
         final opened = await controller.reopenTask(closed);
         if (opened.ok) unawaited(Sounds.play(AppSound.reopen));
@@ -496,7 +536,11 @@ class AppFlows {
     );
     if (result == null || !context.mounted) return;
     var current = controller.taskById(task.id) ?? task;
-    if (routine != null && (result.action == TaskDetailAction.delete || result.action == TaskDetailAction.save)) {
+    if (result.saved) {
+      if (!onlyThis && routine != null) await RoutineFlows.review(context, controller.routineById(routine.id) ?? routine);
+      return;
+    }
+    if (routine != null && (result.action == TaskDetailAction.delete || (result.action == TaskDetailAction.save && !onlyThis))) {
       final delete = result.action == TaskDetailAction.delete;
       // Cambiar los días es cambiar la rutina.
       final all = result.rule != null ? true : await RoutineFlows.askAll(context, delete: delete);

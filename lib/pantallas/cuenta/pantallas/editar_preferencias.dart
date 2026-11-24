@@ -1,6 +1,7 @@
 // Qué hace: 10 · Las preferencias que usa Moody: categorías y prioridades (C&A2),
 //   sueño (C&A3), franjas productivas y rutinas (C&A4).
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
+//   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart
 // Depende de: algoritmo/reglas_de_categorias.dart,
@@ -76,7 +77,7 @@ List<(String, IconData, Color, String, String, VoidCallback)> preferenceEntries(
       const Color(0xFF17A2B8),
       'Rutinas',
       profile.routines.isEmpty ? 'Ninguna' : profile.routines.map((r) => r.template.title).join(' · '),
-      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
+      () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RoutinesScreen())),
     ),
   ];
 }
@@ -264,20 +265,20 @@ class _PeriodsEditorState extends State<_PeriodsEditor> {
   }
 }
 
-class _RoutinesEditor extends StatelessWidget {
-  const _RoutinesEditor();
+/// Las rutinas: desde Cuenta y desde Listas.
+class RoutinesScreen extends StatelessWidget {
+  const RoutinesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final routines = controller.routines;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return ListPage(
       title: 'Rutinas',
       subtitle: 'Tareas y eventos que se repiten. Escribe, por ejemplo: gimnasio cada martes a las 6 pm.',
       backKey: const ValueKey('pref-back'),
       bottom: Padding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 8 + keyboard),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: InputBar(
           key: const ValueKey('routine-bar'),
           categories: controller.activeCategories,
@@ -293,7 +294,8 @@ class _RoutinesEditor extends StatelessWidget {
         RoutineList(
           routines: routines,
           categories: controller.activeCategories,
-          onChanged: (routine, edited, rule) => RoutineFlows.save(context, edited, rule, existing: routine),
+          onSave: (sheet, routine, edited, rule) async => await RoutineFlows.store(sheet, edited, rule, existing: routine) != null,
+          onSaved: (routine) => RoutineFlows.review(context, controller.routineById(routine.id) ?? routine),
           onDelete: (routine) async {
             final result = await controller.deleteRoutine(routine.id);
             if (context.mounted) AppFlows.showResult(context, result);

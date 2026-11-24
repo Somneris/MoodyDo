@@ -60,7 +60,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: controller.now);
+    final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: controller.now, month: _month);
     // PM1–PM9: los módulos de «Lo que encontré», con datos reales.
     final (ready, resolved, usedDays) = ProgressModules.readiness(controller.tasks, controller.now);
     final modules = const ProgressModules().compute(
@@ -92,7 +92,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               PeriodChips(month: _month, onChanged: (month) => setState(() => _month = month)),
-              _Indicators(indicators: indicators, month: _month, ready: ready),
+              _Indicators(indicators: indicators, month: _month, ready: ready, onMonth: (month) => setState(() => _month = month)),
               const SizedBox(height: 18),
               if (!ready)
                 ModulesNeedData(resolved: resolved, days: usedDays)
@@ -116,7 +116,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
 // -----------------------------------------------------------------------------
 
 class _Indicators extends StatelessWidget {
-  const _Indicators({required this.indicators, required this.ready, this.month = false});
+  const _Indicators({required this.indicators, required this.ready, required this.onMonth, this.month = false});
+
+  final ValueChanged<bool> onMonth;
 
   /// Ya hay datos suficientes; si no, Moody todavía está conociendo.
   final bool ready;
@@ -133,58 +135,8 @@ class _Indicators extends StatelessWidget {
     final quality = indicators.quality;
     final weekly = indicators.weekly;
     final streak = controller.streak;
-    void openQuality() => _page(
-      context,
-      title: 'Calidad de planificación',
-      icon: qualityFace(ready ? quality.label : null),
-      color: qualityColor(ready ? quality.label : null, context.moody.isDark),
-      value: ready ? quality.label ?? 'Conociéndote' : 'Conociéndote',
-      label: 'Calidad de planificación',
-      explanation: quality.total == 0
-          ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos.'
-          : 'Cuánto de lo que planificaste en los últimos 30 días ocurrió como estaba previsto.',
-      collapsed: true,
-      summary: QualitySummary(quality: quality),
-      onOpen: (task) => _open(context, task),
-      empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
-      sections: [
-        (
-          'Según lo planificado',
-          [for (final task in quality.onPlan) ActivityEntry.task(task, detail: 'Completada ${shortMoment(task.completedAt!, today: today).toLowerCase()}')],
-        ),
-        ('Reprogramadas', [for (final task in quality.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
-        ('No realizadas', [for (final task in quality.notDone) ActivityEntry.task(task, detail: 'Planificada ${_plannedLabel(task, today)}')]),
-        (
-          'Eliminadas',
-          [
-            for (final record in quality.deleted.reversed)
-              ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
-          ],
-        ),
-      ],
-    );
+    void openQuality() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QualityPage(month: month, onMonth: onMonth)));
     void openStreak() => openStreakPage(context);
-    void openWeek() => _page(
-      context,
-      title: 'Esta semana',
-      icon: Icons.calendar_month_rounded,
-      color: qualityColor(ready ? rateWord(weekly.rate) : null, context.moody.isDark),
-      value: _percent(weekly.rate),
-      label: 'Cumplimiento semanal',
-      explanation: weekly.total == 0
-          ? 'Aún no hay actividades esta semana.'
-          : 'Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
-      onOpen: (task) => _open(context, task),
-      empty: 'Aún no hay actividades esta semana.',
-      sections: [
-        for (final entry in weekly.byDay.entries)
-          (
-            '${_weekdayNames[entry.key.weekday - 1]} ${entry.key.day}',
-            [for (final task in entry.value) ActivityEntry.task(task, detail: 'Completada a las ${TimeFormat.clock(task.completedAt!)}')],
-          ),
-        ('Pendientes', [for (final task in weekly.pending) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
-      ],
-    );
     // Últimos 30 días: lo completado de lo planificado.
     final since = today.subtract(const Duration(days: 30));
     final planned = controller.tasks
@@ -199,12 +151,40 @@ class _Indicators extends StatelessWidget {
         .toList();
     final monthDone = planned.where((t) => t.isCompleted).length;
     final monthRate = planned.isEmpty ? null : monthDone / planned.length;
+    void openWeek() => _page(
+      context,
+      title: month ? 'Últimos 30 días' : 'Esta semana',
+      icon: Icons.calendar_month_rounded,
+      color: qualityColor(ready ? rateWord(month ? monthRate : weekly.rate) : null, context.moody.isDark),
+      value: _percent(month ? monthRate : weekly.rate),
+      label: month ? 'Cumplimiento del mes' : 'Cumplimiento semanal',
+      explanation: month
+          ? (planned.isEmpty ? 'Aún no hay actividades en estos días.' : 'Completaste $monthDone de ${planned.length} actividades en los últimos 30 días.')
+          : weekly.total == 0
+          ? 'Aún no hay actividades esta semana.'
+          : 'Completaste ${weekly.completed.length} de ${weekly.total} actividades desde el lunes.',
+      onOpen: (task) => _open(context, task),
+      empty: month ? 'Aún no hay actividades en estos días.' : 'Aún no hay actividades esta semana.',
+      collapsed: month,
+      sections: month ? [
+        ('Completadas', [for (final task in planned.where((t) => t.isCompleted)) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
+        ('Pendientes', [for (final task in planned.where((t) => !t.isCompleted)) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
+      ] : [
+        for (final entry in weekly.byDay.entries)
+          (
+            '${_weekdayNames[entry.key.weekday - 1]} ${entry.key.day}',
+            [for (final task in entry.value) ActivityEntry.task(task, detail: 'Completada a las ${TimeFormat.clock(task.completedAt!)}')],
+          ),
+        ('Pendientes', [for (final task in weekly.pending) ActivityEntry.task(task, detail: 'Era para ${_plannedLabel(task, today)}')]),
+      ],
+    );
     return Column(
       children: [
         MainIndicator(
           label: ready ? quality.label : null,
+          emptyWord: ready ? 'Sin datos aún' : 'Conociéndote',
           verdict: quality.total == 0 || !ready
-              ? const TextSpan(text: 'Pronto podré decirte cómo vas.')
+              ? TextSpan(text: ready ? 'Aún no hay nada que evaluar ${month ? 'en estos días' : 'esta semana'}.' : 'Pronto podré decirte cómo vas.')
               : TextSpan(
                   children: [
                     const TextSpan(text: 'Cumpliste '),
@@ -332,3 +312,66 @@ void _page(
     ),
   ),
 );
+
+/// PI1 · Calidad de planificación, de la semana o de los últimos 30 días, con
+/// la comparación detallada al final.
+class QualityPage extends StatefulWidget {
+  const QualityPage({super.key, required this.month, required this.onMonth});
+
+  final bool month;
+  final ValueChanged<bool> onMonth;
+
+  @override
+  State<QualityPage> createState() => _QualityPageState();
+}
+
+class _QualityPageState extends State<QualityPage> {
+  late bool _month = widget.month;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AppController>();
+    final today = controller.now;
+    final (ready, _, _) = ProgressModules.readiness(controller.tasks, today);
+    final quality = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: today, month: _month).quality;
+    final label = ready ? quality.label : null;
+    final period = _month ? 'en los últimos 30 días' : 'esta semana';
+    final comparison = periodComparison(controller.tasks, today, month: _month);
+    return IndicatorPage(
+      title: 'Calidad de planificación',
+      icon: qualityFace(label),
+      color: qualityColor(label, context.moody.isDark),
+      value: label ?? (ready ? 'Sin datos aún' : 'Conociéndote'),
+      label: 'Calidad de planificación',
+      header: PeriodChips(
+        month: _month,
+        onChanged: (month) {
+          setState(() => _month = month);
+          widget.onMonth(month);
+        },
+      ),
+      explanation: quality.total == 0 ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos $period.' : 'Cuánto de lo que planificaste $period ocurrió como estaba previsto.',
+      compare: ready ? ComparePill(key: const ValueKey('quality-page-compare'), change: compareWithBefore(controller.tasks, today, month: _month), period: _month ? 'el mes pasado' : 'la semana pasada', label: label) : null,
+      collapsed: true,
+      summary: QualitySummary(quality: quality),
+      trailing: ready ? (_) => QualityComparison(current: comparison.$1, before: comparison.$2, month: _month) : null,
+      onOpen: (task) => AppFlows.openTask(context, task),
+      empty: 'Cuando completes, muevas o elimines actividades planificadas, aparecerán aquí.',
+      sections: [
+        (
+          'Según lo planificado',
+          [for (final task in quality.onPlan) ActivityEntry.task(task, detail: 'Completada ${shortMoment(task.completedAt!, today: today).toLowerCase()}')],
+        ),
+        ('Reprogramadas', [for (final task in quality.rescheduled) ActivityEntry.task(task, detail: _movedDetail(task, today))]),
+        ('No realizadas', [for (final task in quality.notDone) ActivityEntry.task(task, detail: 'Planificada ${_plannedLabel(task, today)}')]),
+        (
+          'Eliminadas',
+          [
+            for (final record in quality.deleted.reversed)
+              ActivityEntry.record(record, detail: 'Eliminada ${shortMoment(record.at, today: today).toLowerCase()}'),
+          ],
+        ),
+      ],
+    );
+  }
+}

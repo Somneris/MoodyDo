@@ -1,7 +1,8 @@
 // Qué hace: Reglas del artifact con la nota por pilares: el espacio que quedó libre
 //   (P3, P3b), poca energía (EN1) y la mejor hora (AV4).
 // Usado por: comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   pantallas/energia/pantallas/poca_energia.dart
+//   pantallas/energia/pantallas/poca_energia.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart
 // Depende de: algoritmo/espacios_libres.dart, algoritmo/recomendar_lugar.dart,
 //   modelos/actividad.dart, modelos/estado_de_energia.dart, modelos/perfil.dart,
 //   servicios/formato_de_hora.dart

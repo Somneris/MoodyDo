@@ -3,8 +3,7 @@
 // Usado por: algoritmo/conclusiones.dart, algoritmo/racha_y_logros.dart,
 //   estado/controlador_de_la_app.dart,
 //   pantallas/progreso/componentes/resumen_de_calidad.dart,
-//   pantallas/progreso/pantallas/pantalla_progreso.dart,
-//   pantallas/progreso/pantallas/tu_racha.dart
+//   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: algoritmo/${deleted.length} ${deleted.length == 1 ? ,
 //   algoritmo/${notDone.length} no ${notDone.length == 1 ? ,
 //   algoritmo/${rescheduled.length} ${rescheduled.length == 1 ? ,
@@ -199,13 +198,16 @@ class ProfileIndicators {
     required Iterable<Task> tasks,
     required UserProfile profile,
     required DateTime now,
+    bool month = true,
   }) {
     final all = tasks.where((task) => !task.isNote).toList();
     final today = _day(now);
     final since = today.subtract(const Duration(days: kIndicatorDays - 1));
     bool recent(DateTime? moment) => moment != null && !moment.isBefore(since) && !moment.isAfter(now);
 
-    // Calidad de planificación.
+    // Calidad de planificación: los últimos 30 días o desde el lunes.
+    final qualitySince = month ? since : today.subtract(Duration(days: today.weekday - 1));
+    bool inPeriod(DateTime? moment) => recent(moment) && !moment!.isBefore(qualitySince);
     final onPlan = <Task>[];
     final rescheduled = <Task>[];
     final notDone = <Task>[];
@@ -213,15 +215,15 @@ class ProfileIndicators {
       final planned = task.originalScheduledStart ?? task.scheduledStart ?? task.scheduledDate;
       if (planned == null) continue;
       final moved = task.rescheduleCount > 0 || task.reagendaCount > 0;
-      if (moved && (recent(planned) || recent(task.scheduledStart) || task.isActive)) {
+      if (moved && (inPeriod(planned) || inPeriod(task.scheduledStart) || (month && task.isActive))) {
         rescheduled.add(task);
-      } else if (task.resolution == TaskResolution.notDone && recent(task.resolvedAt ?? planned)) {
+      } else if (task.resolution == TaskResolution.notDone && inPeriod(task.resolvedAt ?? planned)) {
         notDone.add(task);
-      } else if (task.isCompleted && recent(task.completedAt)) {
+      } else if (task.isCompleted && inPeriod(task.completedAt)) {
         onPlan.add(task);
       }
     }
-    final deleted = profile.history.deletedLog.where((record) => record.scheduledAt != null && recent(record.at)).toList();
+    final deleted = profile.history.deletedLog.where((record) => record.scheduledAt != null && inPeriod(record.at)).toList();
 
     // Semana en curso.
     final monday = today.subtract(Duration(days: today.weekday - 1));
@@ -309,25 +311,34 @@ class ProfileIndicators {
   }
 }
 
-/// Cuánto cambió el cumplimiento, en puntos, frente al mismo tramo de la semana
-/// pasada (o los 30 días anteriores). `null` si no hay con qué comparar.
-int? compareWithBefore(Iterable<Task> tasks, DateTime now, {required bool month}) {
+/// Lo completado de lo planificado en un tramo.
+typedef PeriodCount = ({DateTime from, DateTime to, int done, int total});
+
+/// Este periodo (la semana en curso o los últimos 30 días) y el mismo tramo del
+/// anterior.
+(PeriodCount, PeriodCount) periodComparison(Iterable<Task> tasks, DateTime now, {required bool month}) {
   final today = _day(now);
   final start = month ? DateTime(today.year, today.month, today.day - 29) : DateTime(today.year, today.month, today.day - (today.weekday - 1));
   final length = month ? 30 : 7;
-  double? rate(DateTime from, DateTime to) {
+  PeriodCount count(DateTime from, DateTime to) {
     final planned = [
       for (final task in tasks)
         if (!task.isNote && task.scheduledDate != null && task.resolution != TaskResolution.cancelled && !task.scheduledDate!.isBefore(from) && !_day(task.scheduledDate!).isAfter(to)) task,
     ];
-    return planned.length < 3 ? null : planned.where((task) => task.isCompleted).length / planned.length;
+    return (from: from, to: to, done: planned.where((task) => task.isCompleted).length, total: planned.length);
   }
 
   DateTime back(DateTime day) => DateTime(day.year, day.month, day.day - length);
   // Hasta ayer: lo de hoy todavía puede hacerse.
   final yesterday = DateTime(today.year, today.month, today.day - 1);
   final end = yesterday.isBefore(start) ? today : yesterday;
-  final current = rate(start, end);
-  final before = rate(back(start), back(end));
-  return current == null || before == null ? null : ((current - before) * 100).round();
+  return (count(start, end), count(back(start), back(end)));
+}
+
+/// Cuánto cambió el cumplimiento, en puntos, frente al mismo tramo de la semana
+/// pasada (o los 30 días anteriores). `null` si no hay con qué comparar.
+int? compareWithBefore(Iterable<Task> tasks, DateTime now, {required bool month}) {
+  final (current, before) = periodComparison(tasks, now, month: month);
+  if (current.total < 3 || before.total < 3) return null;
+  return ((current.done / current.total - before.done / before.total) * 100).round();
 }

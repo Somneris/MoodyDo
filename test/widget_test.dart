@@ -1,5 +1,13 @@
 // Cubre: la interfaz: captura, planificación con la esfera, completar, energía,
 // perfil y calendario (casos 1-9, 18-20, 25, 29-30, 35).
+import 'package:provider/provider.dart';
+import 'dart:async';
+import 'package:moodydo/estado/controlador_de_la_app.dart';
+import 'package:moodydo/pantallas/principal/pantallas/pantalla_principal.dart';
+import 'package:moodydo/comun/navegacion/abrir_sesion_con_moody.dart';
+import 'package:moodydo/algoritmo/reglas_por_pilares.dart';
+import 'package:moodydo/pantallas/energia/pantallas/poca_energia.dart';
+import 'package:moodydo/pantallas/planificar/pantallas/espacio_libre.dart';
 import 'package:moodydo/comun/componentes/boton_con_relieve.dart';
 import 'dart:convert';
 
@@ -1119,6 +1127,8 @@ void main() {
       await _tapKey(tester, 'home-see');
       expect(find.text('¿Qué vas a hacer?'), findsOneWidget);
       await _tapKey(tester, 'exhausted-sleep');
+      expect(find.text('Te queda 1 pendiente de hoy'), findsOneWidget, reason: 'antes de dormir, qué pasa con ella');
+      await _tapKey(tester, 'sleep-leave');
       expect(find.text('Descansa, mañana seguimos'), findsOneWidget);
     });
 
@@ -1738,6 +1748,12 @@ void main() {
       // EN1: cada actividad de hoy con su veredicto y la razón de la regla.
       expect(find.text('Esto es lo que te recomiendo'), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('energy-row-0')), matching: find.text('Repasar')), findsOneWidget);
+      // Se toca una para decidirla aparte.
+      await _tapKey(tester, 'energy-row-0');
+      expect(find.byKey(const ValueKey('energy-accept')), findsOneWidget);
+      expect(find.byKey(const ValueKey('energy-myself')), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 21, reason: 'nada se mueve sin consentimiento');
@@ -1826,12 +1842,7 @@ void main() {
       'Hoy',
       reason: 'el hito muestra el día en que se consiguió',
     );
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('streak-best-day')), 150, scrollable: find.descendant(of: find.byKey(const ValueKey('page-title-Racha')), matching: find.byType(Scrollable)).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('streak-best-day')));
-    await tester.pumpAndSettle();
-    expect(find.text('Tu mejor día'), findsOneWidget);
-    expect(find.text('Escribir informe'), findsWidgets);
+    expect(find.byKey(const ValueKey('streak-best-day')), findsNothing, reason: 'sin la tarjeta de mejor día');
     expect(tester.takeException(), isNull);
   });
 
@@ -1918,6 +1929,80 @@ void main() {
     final routines = (await harness.profiles.loadProfile())!.routines;
     expect(routines, hasLength(2));
     expect((routines.first.startMinute - routines.last.startMinute).abs(), greaterThanOrEqualTo(60));
+  });
+
+  testWidgets('low energy: one is edited from the confirmation and the rest are accepted together', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    final context = tester.element(find.byType(MainScreen));
+    final controller = context.read<AppController>();
+    final tasks = [for (final name in ['Leer', 'Barrer']) Task(id: name, title: name, category: 'Estudio', importance: 1, durationMinutes: 30)];
+    final accepted = <String>[];
+    List<EnergyDecision>? left;
+    unawaited(() async {
+      left = await showLowEnergyPlan(
+        context,
+        energy: 10,
+        decisions: [
+          for (final t in tasks)
+            EnergyDecision(
+              task: t,
+              reason: 'Es baja.',
+              moveTo: controller.placementAdvisor.placementsFor(task: t, days: [DateTime(2026, 10, 21)], agenda: const [], profile: controller.profile, now: harness.now, limit: 1).first,
+            ),
+        ],
+        onAccept: (_, d) async {
+          accepted.add(d.task.title);
+          return true;
+        },
+        onChoose: (_, _) async => false,
+      );
+    }());
+    await tester.pumpAndSettle();
+    expect(find.text('Aceptar todos los cambios'), findsOneWidget);
+    await _tapKey(tester, 'energy-move');
+    await _tapKey(tester, 'energy-confirm-0');
+    await _tapKey(tester, 'energy-myself');
+    expect(find.text('¿Confirmas?'), findsOneWidget, reason: 'si no se eligió nada, sigue igual');
+    expect(find.byKey(const ValueKey('energy-confirm-1')), findsOneWidget);
+    await _tapKey(tester, 'energy-confirm-0');
+    await _tapKey(tester, 'energy-accept');
+    expect(accepted, ['Leer']);
+    expect(find.text('¿Confirmas?'), findsOneWidget, reason: 'vuelve a confirmar');
+    await _tapKey(tester, 'energy-confirm-ok');
+    expect(left!.single.task.title, 'Barrer');
+  });
+
+  testWidgets('a freed slot is marked first, explained and then confirmed', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    final context = tester.element(find.byType(MainScreen));
+    final controller = context.read<AppController>();
+    final task = Task(id: 'a', title: 'Leer', category: 'Estudio', importance: 1, durationMinutes: 30);
+    final place = controller.placementAdvisor.placementsFor(task: task, days: [DateTime(2026, 10, 21)], agenda: const [], profile: controller.profile, now: harness.now, limit: 1).first;
+    List<FreedOption>? chosen;
+    unawaited(() async {
+      chosen = await openMoodySession<List<FreedOption>>(
+        context,
+        (_) => FreedSlotSession(
+          freed: FreedSlotOffer(slot: place.gap, options: [FreedOption(task: task, score: place.pillars, minutes: 30)], anyOf: false),
+          eyebrow: 'Espacio libre',
+          detail: 'Quedó libre.',
+          notes: const ['Baja'],
+        ),
+      );
+    }());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('freed-confirm')), findsNothing);
+    await _tapKey(tester, 'freed-0');
+    expect(chosen, isNull, reason: 'tocar solo la marca');
+    await _tapKey(tester, 'freed-why');
+    expect(find.byKey(const ValueKey('why-pillar-5')), findsOneWidget);
+    await _tapKey(tester, 'session-close');
+    await _tapKey(tester, 'freed-confirm');
+    expect(chosen!.single.task.title, 'Leer');
   });
 
   testWidgets('a day and a repetition in the same text are asked', (tester) async {
@@ -2241,10 +2326,21 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
 
+      expect(indicatorValue(tester, 'indicator-quality'), contains('Sin datos aún'), reason: 'esta semana todavía nada');
+      await tester.tap(find.byKey(const ValueKey('indicator-quality')));
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'period-month');
+      expect(find.textContaining('Cumpliste 4 de 7'), findsOneWidget, reason: 'cambia dentro de la página');
+      expect(find.byKey(const ValueKey('quality-page-compare')), findsOneWidget);
+      await _back(tester);
       expect(indicatorValue(tester, 'indicator-quality'), contains('Mejorable'), reason: '4 de 7 (57 %) se dice en palabras');
       expect(indicatorValue(tester, 'indicator-quality'), contains('4 de 7'));
+      await tester.drag(find.byKey(const ValueKey('profile-scroll')), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'period-week');
       expect(indicatorValue(tester, 'indicator-week'), contains('Regular'), reason: 'la palabra va en grande');
       expect(indicatorValue(tester, 'indicator-week'), contains('1 de 2'), reason: 'la cifra va pequeña debajo');
+      await _tapKey(tester, 'period-month');
 
       await tester.tap(find.byKey(const ValueKey('indicator-quality')));
       await tester.pumpAndSettle();
@@ -2438,7 +2534,7 @@ void main() {
       expect(names, isNot(contains('Estudio')));
     });
 
-    testWidgets('the streak opens its best day and the streak rule', (tester) async {
+    testWidgets('the streak opens its weeks and the streak rule', (tester) async {
       final harness = _Harness();
       await harness.ready();
       for (var i = 0; i < 2; i++) {
@@ -2450,13 +2546,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('profile-streak')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('streak-weeks')), findsOneWidget, reason: 'las semanas cumplidas');
-      expect(find.text('Del mejor día 0'), findsNothing, reason: 'se abre desde su botón');
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('streak-best-day')), 150, scrollable: find.descendant(of: find.byKey(const ValueKey('page-title-Racha')), matching: find.byType(Scrollable)).first);
-      await _tapKey(tester, 'streak-best-day');
-      expect(find.text('Del mejor día 0'), findsOneWidget);
-      expect(find.text('Del mejor día 1'), findsOneWidget);
-      await tester.tap(find.byTooltip('Cerrar').last);
-      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byKey(const ValueKey('streak-rule')), 150, scrollable: find.descendant(of: find.byKey(const ValueKey('page-title-Racha')), matching: find.byType(Scrollable)).first);
       expect(find.textContaining('Mide constancia'), findsOneWidget);
     });

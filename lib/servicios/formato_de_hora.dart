@@ -29,7 +29,6 @@
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart,
-//   pantallas/progreso/pantallas/tu_racha.dart,
 //   servicios/notificaciones_del_sistema.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Dart puro. Toda hora visible pasa por aquí.

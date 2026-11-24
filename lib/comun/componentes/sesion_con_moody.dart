@@ -7,6 +7,7 @@
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/componentes/piezas_de_la_conversacion.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart
 // Depende de: comun/componentes/boton_con_relieve.dart,
@@ -57,6 +58,8 @@ class SessionScaffold extends StatefulWidget {
     this.howTo,
     this.messageKey,
     this.confirmClose = true,
+    this.leaveTitle = '¿Seguro que quieres salir?',
+    this.leaveText = 'Si sales, pierdes esta conversación.',
     this.actions = const [],
     this.band = DesignSizes.sessionBand,
   });
@@ -84,6 +87,8 @@ class SessionScaffold extends StatefulWidget {
 
   /// Pedir «¿Salir? Sí» antes de cerrar.
   final bool confirmClose;
+  final String leaveTitle;
+  final String leaveText;
 
   /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
   final List<Widget> actions;
@@ -126,8 +131,8 @@ class _SessionScaffoldState extends State<SessionScaffold> {
         context,
         key: const ValueKey('session-leave'),
         confirmKey: const ValueKey('session-exit'),
-        title: '¿Seguro que quieres salir?',
-        text: 'Si sales, pierdes esta conversación.',
+        title: widget.leaveTitle,
+        text: widget.leaveText,
         confirm: 'Salir',
         cancel: 'Seguir aquí',
         icon: Icons.logout_rounded,
@@ -228,13 +233,14 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                 if (widget.eyebrow != null && widget.eyebrow!.trim().isNotEmpty)
                                   Text(
                                     widget.eyebrow!.toUpperCase(),
-                                    maxLines: 1,
+                                    maxLines: 3,
+                                    textAlign: TextAlign.center,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppText.caption.copyWith(
                                       color: Colors.white.withValues(alpha: .82),
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: context.px(.76),
-                                      fontSize: context.px(DesignSizes.questionEyebrow),
+                                      fontSize: context.px(DesignSizes.questionEyebrow) * (widget.eyebrow!.length > 44 ? .86 : 1),
                                     ),
                                   ),
                                 SizedBox(height: context.px(6)),
@@ -547,7 +553,10 @@ class _OptionCard<T> extends StatelessWidget {
 /// nombre a la izquierda y el detalle pequeño a la derecha. La recomendada
 /// lleva borde verde, luz y «Te recomiendo esta».
 class MoodyOption extends StatelessWidget {
-  const MoodyOption({super.key, required this.label, this.detail, this.icon, this.recommended = false, this.onTap, this.footer, this.note});
+  const MoodyOption({super.key, required this.label, this.detail, this.icon, this.recommended = false, this.onTap, this.footer, this.note, this.selected = false});
+
+  /// Marcada: falta confirmarla abajo.
+  final bool selected;
 
   /// La razón, en pequeño bajo el nombre.
   final String? note;
@@ -579,7 +588,7 @@ class MoodyOption extends StatelessWidget {
         color: rec ? Color.alphaBlend(AppColors.leaf.withValues(alpha: .12), base) : base,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: rec ? BorderSide(color: green.withValues(alpha: .7), width: 1.5) : BorderSide.none,
+          side: selected ? BorderSide(color: green, width: 2.5) : rec ? BorderSide(color: green.withValues(alpha: .7), width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: radius,

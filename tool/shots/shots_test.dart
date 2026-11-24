@@ -1,6 +1,11 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/comun/navegacion/abrir_sesion_con_moody.dart';
+import 'package:moodydo/pantallas/progreso/pantallas/pantalla_progreso.dart';
+import 'package:moodydo/algoritmo/reglas_por_pilares.dart';
+import 'package:moodydo/pantallas/energia/pantallas/poca_energia.dart';
+import 'package:moodydo/pantallas/planificar/pantallas/espacio_libre.dart';
 import 'package:moodydo/comun/navegacion/flujo_de_rutinas.dart';
 import 'package:moodydo/modelos/actividad.dart';
 import 'package:moodydo/modelos/rutina.dart';
@@ -165,6 +170,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('quick-notes')));
     await shot(tester, '05b-notas');
     await tester.tap(find.byKey(const ValueKey('list-back')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('lists-category-Estudio')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lists-category-Estudio')));
     await shot(tester, '05c-categoria');
@@ -508,6 +515,48 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '67-choque-rutinas');
     await tester.tap(find.byKey(const ValueKey('session-close')));
+    await tester.pumpAndSettle();
+    final advisor = controller.placementAdvisor;
+    final day = DateTime(2026, 11, 12);
+    final some = [Task(id: "a", title: "Repasar cálculo", category: "Estudio", importance: 2, satisfaction: 3, durationMinutes: 30), Task(id: "b", title: "Pagar la matrícula", category: "Estudio", importance: 3, satisfaction: 2, durationMinutes: 30, scheduledDate: DateTime(2026, 11, 11), scheduledHour: 20)];
+    final places = [for (final t in some) advisor.placementsFor(task: t, days: [day, DateTime(2026, 11, 13)], agenda: controller.tasks, profile: controller.profile, now: controller.now, limit: 1).first];
+    final offer = FreedSlotOffer(
+      slot: places.first.gap,
+      options: [for (final (i, t) in some.indexed) FreedOption(task: t, score: places[i].pillars, minutes: 30, current: places[0].pillars)],
+      anyOf: true,
+    );
+    openMoodySession<List<FreedOption>>(context, (_) => FreedSlotSession(freed: offer, eyebrow: 'Terminar el informe de la universidad: hoy 12:30 p. m. → mañana 9:00 a. m.', detail: 'Quedó libre hoy de **12:30 p. m.** a **1:30 p. m.** Estas son mis recomendaciones:', notes: const ['Media, sin límite', 'Alta, vence mañana']));
+    await shot(tester, '70-espacio');
+    await tester.tap(find.byKey(const ValueKey('freed-1')));
+    await shot(tester, '71-espacio-elegida');
+    await tester.tap(find.byKey(const ValueKey('freed-why')));
+    await shot(tester, '72-espacio-por-que');
+    await tester.tap(find.byKey(const ValueKey('freed-why-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('freed-confirm')));
+    await tester.pumpAndSettle();
+    showLowEnergyPlan(
+      context,
+      decisions: [for (final (i, t) in some.indexed) EnergyDecision(task: t, reason: 'Es baja y el jueves tiene mejor nota.', moveTo: places[i])],
+      energy: 12,
+      minutesToBed: 120,
+      onAccept: (_, _) async => true,
+      onChoose: (_, _) async => true,
+    );
+    await shot(tester, '73-energia');
+    await tester.tap(find.byKey(const ValueKey('energy-move')));
+    await shot(tester, '74-energia-confirmar');
+    await tester.tap(find.byKey(const ValueKey('energy-confirm-0')));
+    await shot(tester, '75-energia-decidir');
+    await tester.tap(find.byKey(const ValueKey('energy-accept')));
+    await shot(tester, '76-energia-vuelve');
+    await tester.tap(find.byKey(const ValueKey('energy-confirm-ok')));
+    await tester.pumpAndSettle();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QualityPage(month: false, onMonth: (_) {})));
+    await shot(tester, '77-calidad');
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -3000));
+    await shot(tester, '78-calidad-abajo');
+    Navigator.of(context).pop();
     await tester.pumpAndSettle();
     showBriefNotice(context, 'Categoría guardada.');
     await shot(tester, '64-aviso');

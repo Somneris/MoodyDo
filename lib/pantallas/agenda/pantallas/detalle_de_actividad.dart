@@ -12,6 +12,7 @@
 //   pantallas/crear/componentes/opciones_y_circulos.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   servicios/formato_de_hora.dart, servicios/vibracion.dart
+import 'dart:async';
 import '../../../modelos/rutina.dart';
 import '../../crear/componentes/opciones_y_circulos.dart' show routineColor;
 import '../../../comun/componentes/boton_con_relieve.dart';
@@ -34,7 +35,10 @@ enum TaskDetailAction { save, complete, reopen, reschedule, plan, delete, notAtt
 
 /// Resultado del panel de detalles: la acción y la tarea con las ediciones.
 class TaskDetailResult {
-  const TaskDetailResult(this.action, this.task, {this.edited = false, this.rule});
+  const TaskDetailResult(this.action, this.task, {this.edited = false, this.rule, this.saved = false});
+
+  /// Ya quedó guardado antes de cerrar.
+  final bool saved;
 
   /// La regla nueva, si cambió cada cuánto se repite.
   final RoutineRule? rule;
@@ -52,7 +56,11 @@ class TaskDetailResult {
 /// muestran en gris. Nada se guarda hasta pulsar "Guardar" (o una acción que
 /// guarda primero las ediciones).
 class TaskDetailPanel extends StatefulWidget {
-  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false, this.better, this.onSave, this.onReopen, this.routine, this.templateOnly = false});
+  const TaskDetailPanel({super.key, required this.task, this.now, this.categories = const [], this.justCreated = false, this.better, this.onSave, this.onReopen, this.routine, this.templateOnly = false, this.onSaveRoutine});
+
+  /// Guarda una rutina sin cerrar todavía: `true` si quedó guardada (y entonces
+  /// se cierra), `false` si no, `null` si lo sigue quien abrió el detalle.
+  final Future<bool?> Function(BuildContext context, Task edited, RoutineRule? rule)? onSaveRoutine;
 
   /// La rutina de la que es una repetición.
   final Routine? routine;
@@ -157,6 +165,10 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       setState(() => _error = invalid);
       return;
     }
+    if (action == TaskDetailAction.save && widget.onSaveRoutine != null) {
+      unawaited(_saveRoutine(task));
+      return;
+    }
     if (action == TaskDetailAction.save && widget.onSave != null) {
       _stay(() => widget.onSave!(task), otherwise: () => Navigator.pop(context, TaskDetailResult(action, task, edited: true, rule: _ruleChanged ? _rule : null)));
       return;
@@ -166,6 +178,21 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       return;
     }
     Navigator.pop(context, TaskDetailResult(action, task, edited: _edited, rule: _ruleChanged ? _rule : null));
+  }
+
+  /// La hoja se cierra cuando ya se guardó y se vio el aviso.
+  Future<void> _saveRoutine(Task task) async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    final rule = _ruleChanged ? _rule : null;
+    final saved = await widget.onSaveRoutine!(context, task, rule);
+    if (!mounted) return;
+    if (saved == true) await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (saved == false) return;
+    Navigator.pop(context, TaskDetailResult(TaskDetailAction.save, task, edited: true, rule: rule, saved: saved ?? false));
   }
 
   /// Aplica el cambio y deja el detalle abierto con lo nuevo.
@@ -235,8 +262,8 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       ];
     } else if (edited) {
       actions = [
-        SheetButton(key: const ValueKey('detail-save'), label: 'Guardar', solid: true, onTap: () => _finish(TaskDetailAction.save)),
-        link('Deshacer cambios', _undo, key: const ValueKey('detail-undo')),
+        SheetButton(key: const ValueKey('detail-save'), label: 'Guardar', solid: true, busy: _busy, onTap: () => _finish(TaskDetailAction.save)),
+        if (!_busy) link('Deshacer cambios', _undo, key: const ValueKey('detail-undo')),
       ];
     } else if (widget.templateOnly) {
       actions = [
@@ -251,7 +278,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       actions = [
         SheetButton(key: const ValueKey('detail-reopen'), label: 'Reabrir', onTap: () => _finish(TaskDetailAction.reopen)),
         if (task.resolution == TaskResolution.notDone)
-          SheetButton(key: const ValueKey('detail-reschedule'), label: 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
+          SheetButton(key: const ValueKey('detail-reschedule'), label: repeats ? 'Reprogramar solo esta' : 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
         Tooltip(message: 'Eliminar', child: link('Eliminar', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
       ];
     } else if (passed) {
@@ -275,7 +302,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
             mark: task.isEvent ? reliefBlue : AppColors.leaf,
             onTap: () => _finish(TaskDetailAction.complete),
           ),
-        SheetButton(key: const ValueKey('detail-reschedule'), label: 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
+        SheetButton(key: const ValueKey('detail-reschedule'), label: repeats ? 'Reprogramar solo esta' : 'Reprogramar', onTap: () => _finish(TaskDetailAction.reschedule)),
         Tooltip(message: 'Eliminar', child: link('Eliminar', () => setState(() => _confirmDelete = true), key: const ValueKey('detail-delete'))),
       ];
     }
@@ -445,11 +472,12 @@ Future<TaskDetailResult?> showTaskDetail(
   Future<(Task?, String?)> Function(Task task)? onReopen,
   Routine? routine,
   bool templateOnly = false,
+  Future<bool?> Function(BuildContext context, Task edited, RoutineRule? rule)? onSaveRoutine,
 }) => showModalBottomSheet<TaskDetailResult>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better, onSave: onSave, onReopen: onReopen, routine: routine, templateOnly: templateOnly),
+  builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better, onSave: onSave, onReopen: onReopen, routine: routine, templateOnly: templateOnly, onSaveRoutine: onSaveRoutine),
 );

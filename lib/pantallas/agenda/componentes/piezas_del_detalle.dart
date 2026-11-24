@@ -9,7 +9,10 @@ import '../../../comun/diseno/tema.dart';
 
 /// Un botón de la hoja: principal (verde) o secundario.
 class SheetButton extends StatelessWidget {
-  const SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.color, this.mark});
+  const SheetButton({super.key, required this.label, required this.onTap, this.solid = false, this.color, this.mark, this.busy = false});
+
+  /// Está guardando: gira y no se puede tocar.
+  final bool busy;
 
   /// Marcar como hecha (verde) o asistido (azul).
   final Color? mark;
@@ -24,11 +27,11 @@ class SheetButton extends StatelessWidget {
     final colors = color != null ? reliefRed(context) : (mark != null ? reliefOf(context, mark!) : (solid ? reliefPrimary(context) : reliefPlain(context)));
     return ReliefButton(
       label: label,
-      onPressed: onTap,
+      onPressed: busy ? null : onTap,
       face: colors.face,
       lip: colors.lip,
       border: colors.border,
-      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(10.5), fontWeight: FontWeight.w800)),
+      child: busy ? SizedBox.square(dimension: context.px(15), child: CircularProgressIndicator(strokeWidth: 2, color: context.moody.textMuted)) : Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(10.5), fontWeight: FontWeight.w800)),
     );
   }
 }

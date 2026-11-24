@@ -14,6 +14,7 @@
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   servicios/formato_de_hora.dart, paquete provider
 // Notas: Nunca bloquea: siempre se pueden dejar juntas.
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -71,6 +72,17 @@ class RoutineFlows {
   /// Guarda una rutina nueva o los cambios de [existing]: primero los cruces
   /// con otras rutinas; después, uno por uno, los de actividades sueltas.
   static Future<bool> save(BuildContext context, Task draft, RoutineRule rule, {Routine? existing}) async {
+    final saved = await store(context, draft, rule, existing: existing);
+    if (saved == null) return false;
+    // Primero se ve el aviso; después, los choques.
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 900), () async {
+      if (context.mounted) await review(context, saved);
+    }));
+    return true;
+  }
+
+  /// Guarda y avisa, sin revisar las actividades sueltas.
+  static Future<Routine?> store(BuildContext context, Task draft, RoutineRule rule, {Routine? existing}) async {
     final controller = context.read<AppController>();
     final wanted = existing == null ? build(draft, rule, controller.now) : existing.copyWith(template: templateOf(draft, existing.from), rule: rule);
     final (wake, bed) = controller.energyCurve.awakeRange;
@@ -82,14 +94,16 @@ class RoutineFlows {
       bed: bed,
       onOther: (other) => controller.saveRoutine(other),
     );
-    if (routine == null || !context.mounted) return false;
+    if (routine == null || !context.mounted) return null;
     final result = await controller.saveRoutine(routine);
-    if (!context.mounted) return result.ok;
-    AppFlows.showResult(context, result.ok ? ActionResult('${routine.rule.label}: guardado.') : result);
-    if (!result.ok) return false;
-    final loose = controller.routineClashes().withTasks(routine);
+    if (context.mounted) AppFlows.showResult(context, result.ok ? ActionResult('${routine.rule.compact}: guardado.') : result);
+    return result.ok ? routine : null;
+  }
+
+  /// Las actividades sueltas con las que se cruza, si hay.
+  static Future<void> review(BuildContext context, Routine routine) async {
+    final loose = context.read<AppController>().routineClashes().withTasks(routine);
     if (loose.isNotEmpty) await _reviewLoose(context, routine, loose);
-    return true;
   }
 
   /// Los cruces con otras rutinas: uno por patrón. Devuelve la rutina como
@@ -164,6 +178,7 @@ class RoutineFlows {
         eyebrow: routine.template.title,
         title: (left) => 'Choca con $left ${left == 1 ? 'actividad' : 'actividades'}',
         done: 'Revisada',
+          leaveText: 'Lo que no revises seguirá chocando con ${routine.template.title}.',
         pending: pending,
         onResolve: (context, task) async {
           final controller = context.read<AppController>();

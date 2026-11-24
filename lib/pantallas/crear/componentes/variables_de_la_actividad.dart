@@ -571,7 +571,7 @@ class _FieldCirclesState extends State<FieldCircles> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (i, letter) in const ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexed)
+              for (final (i, letter) in const ['L', 'M', 'M', 'J', 'V', 'S', 'D'].indexed)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: context.px(2)),
                   child: dot(ValueKey('routine-day-${i + 1}'), letter, rule.weekdays.contains(i + 1), context.px(25), () => widget.onRule!(RoutineRule(weekdays: toggled(rule.weekdays, i + 1), monthDays: rule.monthDays))),

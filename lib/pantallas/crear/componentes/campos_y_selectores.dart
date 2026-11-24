@@ -1,13 +1,14 @@
 // Qué hace: 2 · Los campos y sus ventanas: fecha, hora, duración y satisfacción;
 //   reglas para pasar valores entre tareas.
-// Usado por: comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/sesion_con_moody.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart,
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
-//   pantallas/planificar/pantallas/conversacion.dart
+//   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/calendario.dart, comun/componentes/hojas_y_ventanas.dart,
 //   comun/diseno/escala.dart, comun/diseno/tema.dart, modelos/actividad.dart

@@ -1757,6 +1757,10 @@ class AppController extends ChangeNotifier {
   /// Lo de hoy que aún se puede mover (lo fijo no).
   List<Task> get movableToday => [for (final task in pendingToday) if (!task.isNote && !task.isCompleted && !(task.isEvent && task.isFixed)) task];
 
+  /// Lo que queda por decidir antes de dormir. Después de medianoche lo de
+  /// «hoy» es del día que empieza: todavía no está pendiente.
+  List<Task> get pendingTonight => _nightKey == DailyLog.keyFor(now) ? movableToday : const [];
+
   /// La noche de ahora: después de medianoche sigue siendo la del día anterior.
   String get _nightKey {
     final wake = _profile.sleepWindow?.wakeMinute ?? UserProfile.defaultAwakeStart;

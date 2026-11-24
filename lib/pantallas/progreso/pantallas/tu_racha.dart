@@ -1,16 +1,13 @@
 // Qué hace: 9 · La página de la racha (PI2) y sus logros.
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
-// Depende de: algoritmo/indicadores_de_progreso.dart,
-//   algoritmo/racha_y_logros.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/emoji.dart, comun/componentes/hoja_de_actividades.dart,
+// Depende de: algoritmo/racha_y_logros.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/emoji.dart,
 //   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
-//   estado/controlador_de_la_app.dart,
-//   pantallas/progreso/componentes/icono_brillante.dart,
-//   servicios/formato_de_hora.dart, paquete provider
+//   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
+//   pantallas/progreso/componentes/icono_brillante.dart, paquete provider
 import '../../../comun/componentes/emoji.dart';
 import '../componentes/icono_brillante.dart';
 import 'package:flutter/material.dart';
@@ -18,20 +15,16 @@ import 'package:flutter/material.dart';
 import '../../../comun/diseno/escala.dart';
 import 'package:provider/provider.dart';
 
-import '../../../algoritmo/indicadores_de_progreso.dart';
 import '../../../algoritmo/racha_y_logros.dart';
-import '../../../servicios/formato_de_hora.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../comun/diseno/tema.dart';
-import '../../../comun/componentes/hoja_de_actividades.dart';
 import '../../../comun/componentes/hojas_y_ventanas.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
-import '../../../comun/navegacion/flujos.dart';
 import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/componentes/pagina_de_lista.dart';
 
-/// Racha y logros. Solo lo esencial: el número de días seguidos, el mejor día
+/// Racha y logros. Solo lo esencial: el número de días seguidos
 /// (que se puede abrir) y los logros como hitos con el día en que se
 /// consiguieron. Todo sale de las actividades y del historial real.
 /// Abre «Tu racha», desde el encabezado, Progreso o un logro.
@@ -48,8 +41,6 @@ class StreakPage extends StatelessWidget {
     final moody = context.moody;
     final summary = controller.streak;
     final today = controller.now;
-    final indicators = ProfileIndicators.compute(tasks: controller.tasks, profile: controller.profile, now: today);
-    final bestDay = indicators.bestDay;
     final on = summary.currentStreak > 0;
 
     final hero = Column(
@@ -109,50 +100,6 @@ class StreakPage extends StatelessWidget {
       ),
     );
 
-    final best = _BestCard(
-      key: const ValueKey('streak-best-day'),
-      onTap: bestDay == null
-          ? null
-          : () => showActivityList(
-              context,
-              title: 'Tu mejor día',
-              explanation: 'El día de los últimos 30 en que completaste más actividades.',
-              onOpen: (task) => AppFlows.openTask(context, task),
-              sections: [
-                (TaskLabels.day(bestDay, today: today), [
-                  for (final task in indicators.bestDayTasks)
-                    ActivityEntry.task(task, detail: 'A las ${TimeFormat.clock(task.completedAt!)}'),
-                ]),
-              ],
-            ),
-      child: Row(
-        children: [
-          const MoodyEmoji(Icons.emoji_events_rounded, size: 38),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (bestDay == null)
-                  Text('Aún no hay un mejor día', style: AppText.cardTitle.copyWith(color: moody.textPrimary))
-                else
-                  _bestTitle(context, 'Mejor día', TaskLabels.day(bestDay, today: today)),
-                Text(
-                  [
-                    if (bestDay != null)
-                      '${indicators.bestDayTasks.length} ${indicators.bestDayTasks.length == 1 ? 'actividad' : 'actividades'}',
-                    if (bestDay == null) 'Completa algo y aparecerá aquí',
-                  ].join(' · '),
-                  style: AppText.caption.copyWith(color: moody.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          if (bestDay != null) Icon(Icons.chevron_right_rounded, color: moody.textMuted),
-        ],
-      ),
-    );
-
     final achievements = controller.achievements;
     final unlocked = achievements.where((a) => a.unlocked).length;
     final milestones = Column(
@@ -196,8 +143,6 @@ class StreakPage extends StatelessWidget {
       children: [
         hero,
         SizedBox(height: context.px(18)),
-        best,
-        SizedBox(height: context.px(7)),
         bestStreak,
         SizedBox(height: context.px(14)),
         milestones,
@@ -215,7 +160,7 @@ class StreakPage extends StatelessWidget {
   }
 }
 
-/// «Mejor día» pequeño y el dato grande, en naranja.
+/// El nombre pequeño y el dato grande, en naranja.
 Widget _bestTitle(BuildContext context, String label, String value) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
@@ -224,19 +169,17 @@ Widget _bestTitle(BuildContext context, String label, String value) => Column(
   ],
 );
 
-/// El mejor día y la mejor racha: una tarjeta sencilla.
+/// La mejor racha: una tarjeta sencilla.
 class _BestCard extends StatelessWidget {
-  const _BestCard({super.key, required this.child, this.onTap});
+  const _BestCard({super.key, required this.child});
 
   final Widget child;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => MoodyCard(
     radius: context.px(18),
     color: MoodySurface.card(context),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    onTap: onTap,
     child: child,
   );
 }
@@ -330,7 +273,7 @@ class _Weeks extends StatelessWidget {
           Row(
             children: [
               SizedBox(width: context.px(42)),
-              for (final letter in const ['L', 'M', 'X', 'J', 'V', 'S', 'D']) Expanded(child: label(letter)),
+              for (final letter in const ['L', 'M', 'M', 'J', 'V', 'S', 'D']) Expanded(child: label(letter)),
               SizedBox(width: context.px(26)),
             ],
           ),

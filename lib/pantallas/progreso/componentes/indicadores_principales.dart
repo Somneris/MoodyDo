@@ -81,7 +81,10 @@ class PeriodChips extends StatelessWidget {
 /// El indicador principal: la carita animada, la palabra, su nombre pequeño y
 /// el veredicto.
 class MainIndicator extends StatefulWidget {
-  const MainIndicator({super.key, required this.label, required this.verdict, required this.onTap, this.compare});
+  const MainIndicator({super.key, required this.label, required this.verdict, required this.onTap, this.compare, this.emptyWord = 'Conociéndote'});
+
+  /// La palabra cuando todavía no hay calidad.
+  final String emptyWord;
 
   /// Frente a la semana o el mes pasado: cuánto cambió (en puntos) y contra qué.
   final (int?, String)? compare;
@@ -128,7 +131,7 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
             child: MoodyEmoji(qualityFace(widget.label), size: context.px(62), color: Colors.white),
           ),
           const SizedBox(height: 10),
-          Text(widget.label ?? 'Conociéndote', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
+          Text(widget.label ?? widget.emptyWord, style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
           Text(
             'CALIDAD DE PLANIFICACIÓN',
@@ -143,28 +146,7 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
           ),
           if (widget.compare case (final change, final period)) ...[
             SizedBox(height: context.px(6)),
-            Container(
-              key: const ValueKey('quality-compare'),
-              padding: context.pad(9, 3, 10, 3),
-              decoration: BoxDecoration(color: Color.lerp(qualityColor(widget.label, context.moody.isDark), Colors.black, .28), borderRadius: BorderRadius.circular(99)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(change == null || change == 0 ? Icons.remove_rounded : (change > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded), size: context.px(10), color: Colors.white),
-                  SizedBox(width: context.px(3)),
-                  Flexible(
-                    child: Text(
-                      change == null
-                          ? 'Sin datos de ${period.replaceFirst('el ', '')}'.replaceFirst('de mes', 'del mes')
-                          : change == 0
-                          ? 'Igual que $period'
-                          : '${change.abs()} % ${change > 0 ? 'más' : 'menos'} que $period',
-                      style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(9.5)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ComparePill(change: change, period: period, label: widget.label),
           ],
         ],
       ),
@@ -264,6 +246,44 @@ class SideIndicator extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// «3 % más que la semana pasada».
+class ComparePill extends StatelessWidget {
+  const ComparePill({super.key, required this.change, required this.period, this.label});
+
+  final int? change;
+  final String period;
+
+  /// La palabra de la calidad, para su color.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = this.change;
+    return Container(
+      key: const ValueKey('quality-compare'),
+      padding: context.pad(9, 3, 10, 3),
+      decoration: BoxDecoration(color: Color.lerp(qualityColor(label, context.moody.isDark), Colors.black, .28), borderRadius: BorderRadius.circular(99)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(change == null || change == 0 ? Icons.remove_rounded : (change > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded), size: context.px(10), color: Colors.white),
+          SizedBox(width: context.px(3)),
+          Flexible(
+            child: Text(
+              change == null
+                  ? 'Sin datos de ${period.replaceFirst('el ', '')}'.replaceFirst('de mes', 'del mes')
+                  : change == 0
+                  ? 'Igual que $period'
+                  : '${change.abs()} % ${change > 0 ? 'más' : 'menos'} que $period',
+              style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(9.5)),
+            ),
+          ),
+        ],
       ),
     );
   }

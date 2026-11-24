@@ -62,6 +62,17 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: últimos ajustes (24-nov-2026)
+
+La suite queda en verde (468 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.
+
+- **Rutinas:** «Reprogramar solo esta» en cada repetición, tarjetas con los días abreviados y acceso desde Listas. Al guardar, el botón gira, se ve el aviso y solo entonces se cierra la hoja y se revisan los choques. Salir de esa revisión con algo pendiente pide confirmar.
+- **Espacio libre:** se marca una opción, se confirma abajo y «Ver por qué» muestra los puntos de cada pilar y cuánto cambian frente a donde está.
+- **Poca energía:** «Aceptar todos los cambios», o tocar una para aceptarla, dejarla hoy o elegir otro momento. Desde «¿Confirmas?» también se puede tocar cada una.
+- **Irme a dormir:** antes no decía nada de los pendientes y al día siguiente aparecían atrasados. Ahora pregunta si revisarlos o dejarlos. Después de medianoche, lo del día que empieza no cuenta como pendiente.
+- **Calidad de planificación:** cambia entre la semana y los últimos 30 días (también dentro de su página) y detalla la comparación con el periodo anterior.
+- **Otros:** miércoles es M, Tu cuenta sin menú y Tu racha sin «Mejor día».
+
 ## Reporte: rutinas como tareas y eventos que se repiten (24-nov-2026)
 
 La suite queda en verde (466 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.

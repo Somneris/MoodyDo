@@ -576,7 +576,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
           onEnergy: () => AppFlows.openEnergy(_innerContext),
           spend: controller.lastSpend,
           energyKey: _energyRingKey,
-          onAccount: () => Navigator.of(_innerContext).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
+          onAccount: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
           initial: (controller.displayName ?? '').trim().isEmpty ? null : controller.displayName!.trim()[0].toUpperCase(),
         ),
       ),

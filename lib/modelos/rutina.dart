@@ -71,6 +71,18 @@ class RoutineRule {
     return text.isEmpty ? 'Elige los días' : '${text[0].toUpperCase()}${text.substring(1)}';
   }
 
+  /// Como [label], con los días abreviados: «Cada lun, mar, mié».
+  String get compact {
+    final days = weekdays.toList()..sort();
+    final words = weekdaysText(weekdays);
+    final parts = [
+      if (days.isNotEmpty) days.length == 7 || !words.startsWith('cada') ? words : 'cada ${[for (final d in days) _weekdayShort[d - 1].toLowerCase()].join(', ')}',
+      if (monthDays.isNotEmpty) '${monthDays.length == 1 ? 'día' : 'días'} ${(monthDays.toList()..sort()).join(', ')} de cada mes',
+    ];
+    final text = parts.join(' y ');
+    return text.isEmpty ? 'Elige los días' : '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
   /// Corto, para la burbuja: «Mar, Jue», «Cada día», «Día 15».
   String get short {
     if (weekdays.length == 7) return 'Cada día';

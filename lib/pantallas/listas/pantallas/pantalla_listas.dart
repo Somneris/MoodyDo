@@ -6,10 +6,12 @@
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart,
 //   comun/navegacion/dentro_de_agenda.dart, estado/controlador_de_la_app.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
+//   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../cuenta/pantallas/editar_preferencias.dart' show RoutinesScreen;
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/navegacion/dentro_de_agenda.dart';
 import '../../../comun/componentes/pagina_de_lista.dart';
@@ -67,6 +69,15 @@ class ListsScreen extends StatelessWidget {
                     hint: 'cosas sin fecha',
                     count: controller.notes.length,
                     onTap: () => _open(context, const NotesScreen()),
+                  ),
+                  _Row(
+                    key: const ValueKey('lists-routines'),
+                    icon: Icons.repeat_rounded,
+                    color: const Color(0xFF17A2B8),
+                    label: 'Rutinas',
+                    hint: 'lo que se repite',
+                    count: controller.routines.length,
+                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const RoutinesScreen())),
                   ),
                   _Row(
                     key: const ValueKey('quick-important'),

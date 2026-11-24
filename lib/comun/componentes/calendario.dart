@@ -103,7 +103,7 @@ class _MoodyCalendarState extends State<MoodyCalendar> {
         ),
         Row(
           children: [
-            for (final letter in const ['L', 'M', 'X', 'J', 'V', 'S', 'D'])
+            for (final letter in const ['L', 'M', 'M', 'J', 'V', 'S', 'D'])
               Expanded(
                 child: Text(
                   letter,

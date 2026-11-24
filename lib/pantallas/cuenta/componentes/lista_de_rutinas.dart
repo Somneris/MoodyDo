@@ -20,29 +20,37 @@ import '../../agenda/pantallas/detalle_de_actividad.dart';
 /// Las rutinas, con las mismas tarjetas de las listas. En lugar de la hora,
 /// cada cuánto se repite.
 class RoutineList extends StatelessWidget {
-  const RoutineList({super.key, required this.routines, required this.categories, required this.onChanged, required this.onDelete});
+  const RoutineList({super.key, required this.routines, required this.categories, this.onChanged, this.onSave, this.onSaved, required this.onDelete});
+
+  /// Guarda sin cerrar la hoja; [onSaved] sigue cuando ya se cerró.
+  final Future<bool> Function(BuildContext context, Routine routine, Task edited, RoutineRule rule)? onSave;
+  final ValueChanged<Routine>? onSaved;
 
   final List<Routine> routines;
   final List<String> categories;
 
   /// Se cambió una: lo editado y su regla.
-  final void Function(Routine routine, Task edited, RoutineRule rule) onChanged;
+  final void Function(Routine routine, Task edited, RoutineRule rule)? onChanged;
   final ValueChanged<Routine> onDelete;
 
   static String when(Routine routine) {
     final template = routine.template;
-    if (!routine.timed) return template.allDay ? '${routine.rule.label} · todo el día' : routine.rule.label;
+    if (!routine.timed) return template.allDay ? '${routine.rule.compact} · todo el día' : routine.rule.compact;
     final end = template.hasKnownDuration ? ' – ${TimeFormat.clockMinutes((routine.startMinute + routine.minutes) % 1440)}' : '';
-    return '${routine.rule.label} · ${TimeFormat.clockMinutes(routine.startMinute)}$end';
+    return '${routine.rule.compact} · ${TimeFormat.clockMinutes(routine.startMinute)}$end';
   }
 
   Future<void> _open(BuildContext context, Routine routine) async {
-    final result = await showTaskDetail(context, routine.template, categories: categories, routine: routine, templateOnly: true);
+    final result = await showTaskDetail(context, routine.template, categories: categories, routine: routine, templateOnly: true, onSaveRoutine: onSave == null ? null : (sheet, edited, rule) => onSave!(sheet, routine, edited, rule ?? routine.rule));
     if (result == null || !context.mounted) return;
     if (result.action == TaskDetailAction.delete) {
       onDelete(routine);
     } else if (result.action == TaskDetailAction.save) {
-      onChanged(routine, result.task, result.rule ?? routine.rule);
+      if (result.saved) {
+        onSaved?.call(routine);
+      } else {
+        onChanged?.call(routine, result.task, result.rule ?? routine.rule);
+      }
     }
   }
 

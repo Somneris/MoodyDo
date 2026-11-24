@@ -1,6 +1,7 @@
 // Qué hace: 3 · «Ver por qué» (CD1, CD2, CD4) y «¿Cómo decido?» (CD3): la nota
 //   pilar por pilar y la explicación en palabras.
-// Usado por: pantallas/planificar/pantallas/conversacion.dart
+// Usado por: pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart
 // Depende de: algoritmo/recomendar_lugar.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
@@ -232,7 +233,6 @@ class _WhySheetState extends State<_WhySheet> {
     final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     // Los pilares que dan lo mismo en todas las opciones no deciden.
     bool same(int number) => widget.options.every((o) => o.pillars.pillar(number).points == chosen.pillars.pillar(number).points);
-    String delta(double value) => value == 0 ? '0' : '${value > 0 ? '+' : '−'}${formatScore(value.abs())}';
     return SessionScaffold(
       key: const ValueKey('why-sheet'),
       eyebrow: PlacementCard.dayLabel(best.day, widget.today),
@@ -296,10 +296,10 @@ class _WhySheetState extends State<_WhySheet> {
               child: Text('Puntos · frente a la recomendada', style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9))),
             ),
           // `.sum`: la suma pilar por pilar.
-          _row(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
+          pillarRow(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
           for (final p in chosen.pillars.pillars)
-            _row(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? delta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
-          _row(context, '', 'Total', '', chosen.pillars.label, compare ? delta(chosen.score - best.score) : null, false, bold: true),
+            pillarRow(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? scoreDelta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
+          pillarRow(context, '', 'Total', '', chosen.pillars.label, compare ? scoreDelta(chosen.score - best.score) : null, false, bold: true),
           SizedBox(height: context.px(6)),
           Text(
             'Cada pilar da puntos fijos según una tabla y la suma va de 0 a 10. Lo que da lo mismo en todas las opciones va en gris: no decide.',
@@ -309,43 +309,47 @@ class _WhySheetState extends State<_WhySheet> {
       ),
     );
   }
+}
 
-  Widget _row(BuildContext context, String n, String name, String reason, String points, String? delta, bool same, {bool bold = false}) {
-    final moody = context.moody;
-    final color = same ? moody.textMuted : moody.textPrimary;
-    return Container(
-      key: n.isEmpty ? const ValueKey('why-total') : ValueKey('why-pillar-$n'),
-      padding: context.pad(2, 3, 2, 3),
-      decoration: BoxDecoration(border: bold ? null : Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08)))),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+/// «+1,2», «−0,4» o «0».
+String scoreDelta(double value) => value.abs() < .05 ? '0' : '${value > 0 ? '+' : '−'}${formatScore(value.abs())}';
+
+/// Un pilar: su número, la razón y sus puntos.
+Widget pillarRow(BuildContext context, String n, String name, String reason, String points, String? delta, bool same, {bool bold = false}) {
+  final moody = context.moody;
+  final color = same ? moody.textMuted : moody.textPrimary;
+  return Container(
+    key: n.isEmpty ? const ValueKey('why-total') : ValueKey('why-pillar-$n'),
+    padding: context.pad(2, 3, 2, 3),
+    decoration: BoxDecoration(border: bold ? null : Border(bottom: BorderSide(color: moody.textPrimary.withValues(alpha: .08)))),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: context.px(16),
+          child: Text(n, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(10))),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(reason.isEmpty ? name : reason, style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(bold ? 11 : 10))),
+              if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
+            ],
+          ),
+        ),
+        SizedBox(
+          width: context.px(30),
+          child: Text(points, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: color, fontSize: context.px(bold ? 11 : 10))),
+        ),
+        if (delta != null)
           SizedBox(
-            width: context.px(16),
-            child: Text(n, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(10))),
+            width: context.px(36),
+            child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFFF8A1F) : moody.textMuted, fontSize: context.px(10))),
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(reason.isEmpty ? name : reason, style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(bold ? 11 : 10))),
-                if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: context.px(30),
-            child: Text(points, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: color, fontSize: context.px(bold ? 11 : 10))),
-          ),
-          if (delta != null)
-            SizedBox(
-              width: context.px(36),
-              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFFF8A1F) : moody.textMuted, fontSize: context.px(10))),
-            ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 /// «¿Cómo decido?»: cómo decide Moody en este paso, en palabras.

@@ -38,6 +38,7 @@
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/componentes/aviso_de_logro.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
