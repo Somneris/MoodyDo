@@ -1,16 +1,17 @@
 // Qué hace: 7 · Una actividad en una lista, con su hora y el círculo para
 //   completar.
-// Usado por: pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
-//   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
+// Usado por: pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/estallido_al_completar.dart, comun/diseno/tema.dart,
-//   modelos/actividad.dart, pantallas/agenda/componentes/datos_de_actividad.dart
+//   comun/diseno/estallido_al_completar.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, modelos/actividad.dart,
+//   pantallas/agenda/componentes/datos_de_actividad.dart
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
 
 import '../../../modelos/actividad.dart';
 import '../../../comun/diseno/estallido_al_completar.dart';
+import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
 import 'datos_de_actividad.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
@@ -24,7 +25,11 @@ class TaskTile extends StatelessWidget {
     this.showDay = false,
     this.hideTime = false,
     this.footer,
+    this.boxed = false,
   });
+
+  /// Dentro de un recuadro: sin sombra, sobre el fondo.
+  final bool boxed;
 
   /// Una línea más debajo (por ejemplo, de dónde se movió).
   final Widget? footer;
@@ -41,6 +46,7 @@ class TaskTile extends StatelessWidget {
 
   String _when() {
     final start = task.scheduledStart;
+    if (task.isNote) return 'Nota';
     if (task.allDay) return 'Todo el día';
     if (start == null) {
       return task.scheduledDate != null && showDay ? TaskLabels.day(task.scheduledDate!) : 'Sin hora';
@@ -103,20 +109,17 @@ class TaskTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                Row(
+                // Si no cabe en una línea, baja a la siguiente: la hora nunca se corta.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (when.isNotEmpty) ...[
-                      Flexible(child: _TimeChip(key: ValueKey('task-when-${task.id}'), text: when, done: done, event: task.isEvent)),
-                      const SizedBox(width: 8),
-                    ],
+                    if (when.isNotEmpty) _TimeChip(key: ValueKey('task-when-${task.id}'), text: when, done: done, event: task.isEvent, note: task.isNote),
                     // Solo iconos: bandera, categoría y carita.
                     TaskMetaRow(task: task, size: 15, showCategoryName: false),
-                    if (extra.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
-                      ),
-                    ],
+                    if (extra.isNotEmpty)
+                      Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.6))),
                   ],
                 ),
                 if (footer != null) ...[const SizedBox(height: 4), footer!],
@@ -124,13 +127,14 @@ class TaskTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
+          if (!task.isNote) CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
         ],
       );
     return MoodyCard(
       key: ValueKey('task-${task.id}'),
       radius: 16,
-      depth: 2,
+      depth: boxed ? 0 : 2,
+      color: boxed ? (moody.isDark ? Colors.white.withValues(alpha: .045) : MoodySurface.background(context)) : null,
       padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
       onTap: onOpen,
       child: row,
@@ -140,7 +144,9 @@ class TaskTile extends StatelessWidget {
 
 /// La hora en un chip de color, fácil de ver de un vistazo.
 class _TimeChip extends StatelessWidget {
-  const _TimeChip({super.key, required this.text, required this.done, required this.event});
+  const _TimeChip({super.key, required this.text, required this.done, required this.event, this.note = false});
+
+  final bool note;
 
   final String text;
   final bool done;
@@ -149,7 +155,7 @@ class _TimeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = done ? moody.textMuted : (event ? AppColors.electricBlue : AppColors.leafDeep);
+    final color = done ? moody.textMuted : (note ? const Color(0xFF8660EE) : event ? AppColors.electricBlue : AppColors.leafDeep);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
@@ -160,7 +166,7 @@ class _TimeChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.schedule_rounded, size: 12, color: color),
+          Icon(note ? Icons.sticky_note_2_rounded : Icons.schedule_rounded, size: 12, color: color),
           const SizedBox(width: 3),
           Flexible(
             child: Text(

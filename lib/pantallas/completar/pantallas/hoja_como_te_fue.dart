@@ -1,12 +1,14 @@
 // Qué hace: 6 · Completar (AG6, AG6b, MK2): la hoja con caritas, cuánto tardó y a
 //   qué hora, y el gasto de energía.
-// Usado por: comun/navegacion/flujos.dart
-// Depende de: algoritmo/curva_de_energia.dart, comun/diseno/escala.dart,
-//   comun/diseno/movimiento.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart, servicios/vibracion.dart
+// Usado por: comun/navegacion/flujos.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart
+// Depende de: algoritmo/curva_de_energia.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
+//   comun/diseno/movimiento.dart, comun/diseno/tema.dart, modelos/actividad.dart,
+//   servicios/vibracion.dart
+import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../algoritmo/curva_de_energia.dart';
@@ -14,7 +16,6 @@ import '../../../modelos/actividad.dart';
 import '../../../comun/diseno/movimiento.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/escala.dart';
-import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
 
 /// Lo que respondió al completar.
@@ -220,14 +221,15 @@ class _CompletionDialogState extends State<_CompletionDialog> {
     final task = widget.task;
     final face = _face;
     final spend = EnergyCurve.spend(task, face?.$2 ?? TaskEnergyFeedback.good, actualMinutes: _minutes);
-    final hoursWheel = _Wheel(
+    final hoursWheel = MoodyWheel(
       key: const ValueKey('actual-duration'),
       label: 'Horas',
+      fontSize: 13,
       items: ['No sé', for (var h = 0; h <= 12; h++) '$h'],
       controller: _hoursWheel,
       onChanged: (i) => setState(() => _hours = i == 0 ? null : i - 1),
     );
-    final minutesWheel = _Wheel(
+    final minutesWheel = MoodyWheel(
       key: const ValueKey('actual-minutes'),
       label: 'Minutos',
       items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
@@ -292,13 +294,13 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                     child: _WheelGroup(
                       title: '¿A qué hora?',
                       wheels: [
-                        _Wheel(
+                        MoodyWheel(
                           key: const ValueKey('done-hour'),
                           items: [for (var h = 0; h < 24; h++) '$h'],
                           controller: _doneHourWheel,
                           onChanged: (i) => setState(() => _doneHour = i),
                         ),
-                        _Wheel(
+                        MoodyWheel(
                           key: const ValueKey('done-minute'),
                           items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
                           controller: _doneMinuteWheel,
@@ -307,11 +309,11 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                       ],
                     ),
                   ),
-                  Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel], labels: true)),
+                  Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel])),
                 ],
               )
             else
-              _WheelGroup(title: '¿Cuánto tardaste, aprox.?', wheels: [hoursWheel, minutesWheel], labels: true),
+              _WheelGroup(title: '¿Cuánto tardaste, aprox.?', wheels: [hoursWheel, minutesWheel]),
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
@@ -371,11 +373,10 @@ class _CompletionDialogState extends State<_CompletionDialog> {
 
 /// Un título pequeño y una o dos ruedas pequeñas, una al lado de la otra.
 class _WheelGroup extends StatelessWidget {
-  const _WheelGroup({required this.title, required this.wheels, this.labels = false});
+  const _WheelGroup({required this.title, required this.wheels});
 
   final String title;
-  final List<_Wheel> wheels;
-  final bool labels;
+  final List<MoodyWheel> wheels;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -390,8 +391,6 @@ class _WheelGroup extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Column(
                 children: [
-                  if (labels && wheel.label != null)
-                    Text(wheel.label!, style: AppText.caption.copyWith(color: context.moody.textMuted, fontSize: context.px(7.5), fontWeight: FontWeight.w800)),
                   wheel,
                 ],
               ),
@@ -400,42 +399,6 @@ class _WheelGroup extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// Una rueda pequeña, como la del reloj del teléfono.
-class _Wheel extends StatelessWidget {
-  const _Wheel({super.key, required this.items, required this.controller, required this.onChanged, this.label});
-
-  final List<String> items;
-  final FixedExtentScrollController controller;
-  final ValueChanged<int> onChanged;
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return Container(
-          width: context.px(58),
-          height: context.px(62),
-          decoration: BoxDecoration(color: MoodySurface.card(context), boxShadow: MoodySurface.shadow(context), borderRadius: BorderRadius.circular(context.px(12))),
-          child: CupertinoPicker(
-            itemExtent: context.px(19),
-            scrollController: controller,
-            selectionOverlay: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(color: moody.textPrimary.withValues(alpha: .07), borderRadius: BorderRadius.circular(context.px(8))),
-            ),
-            onSelectedItemChanged: (index) {
-              Haptics.selection();
-              onChanged(index);
-            },
-            children: [
-              for (final item in items)
-                Center(child: Text(item, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(12.5), fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily))),
-            ],
-          ),
-    );
-  }
 }
 
 /// La hoja de completar, que sube desde abajo: caritas, tiempo real y el

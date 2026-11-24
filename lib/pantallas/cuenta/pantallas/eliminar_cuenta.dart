@@ -145,7 +145,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       title: guest ? 'Borrar mis datos' : 'Eliminar tu cuenta',
       subtitle: 'No se puede deshacer',
       tone: StageTone.orange,
-      band: .3,
       backKey: const ValueKey('delete-back'),
       bottom: SafeArea(
         top: false,

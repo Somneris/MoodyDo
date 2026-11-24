@@ -7,7 +7,7 @@
 //   pantallas/progreso/componentes/tarjeta_lo_que_encontre.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: modelos/actividad.dart, modelos/perfil.dart
-// Notas: Dart puro. Calla sin muestra suficiente (PR3: 7 días y 10 actividades).
+// Notas: Dart puro. Calla sin muestra suficiente (PR3: 2 días y 5 actividades).
 import '../modelos/actividad.dart';
 import '../modelos/perfil.dart';
 
@@ -87,8 +87,8 @@ class ProgressModules {
   const ProgressModules();
 
   /// Para decir algo: al menos 7 días de uso y 10 actividades resueltas.
-  static const minResolved = 10;
-  static const minDays = 7;
+  static const minResolved = 5;
+  static const minDays = 2;
 
   /// Una tasa «va bien» desde aquí.
   static const goodRate = .70;

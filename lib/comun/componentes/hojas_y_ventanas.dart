@@ -1,14 +1,19 @@
 // Qué hace: 0 · Ventanas y hojas con el estilo de Moody.
 // Usado por: comun/componentes/hoja_de_actividades.dart,
+//   comun/componentes/sesion_con_moody.dart,
+//   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/cuenta/componentes/cargar_demostracion.dart,
+//   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
+//   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/tema.dart,
-//   servicios/cerrar_teclado.dart
+// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
+//   comun/diseno/tema.dart, servicios/cerrar_teclado.dart
 import 'package:flutter/material.dart';
 
 import '../../servicios/cerrar_teclado.dart';
+import '../diseno/escala.dart';
 import '../diseno/tema.dart';
 import 'botones_y_tarjetas.dart';
 
@@ -192,4 +197,41 @@ class SheetScaffold extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Una pregunta breve en una ventana: lo que pasa y dos salidas.
+Future<bool> showMoodyConfirm(BuildContext context, {required String title, required String text, required String confirm, String cancel = 'Cancelar', Key? confirmKey, Key? key, IconData icon = Icons.help_rounded, Color color = AppColors.electricBlue}) async {
+  final answer = await showMoodyDialog<bool>(
+    context,
+    maxWidth: 380,
+    builder: (context) {
+      final moody = context.moody;
+      return SingleChildScrollView(
+        key: key,
+        padding: context.pad(18, 8, 18, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: context.px(42),
+                height: context.px(42),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .15)),
+                child: Icon(icon, color: color, size: context.px(22)),
+              ),
+            ),
+            SizedBox(height: context.px(9)),
+            Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(16))),
+            SizedBox(height: context.px(5)),
+            Text(text, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11))),
+            SizedBox(height: context.px(14)),
+            MoodyButton(key: confirmKey, label: confirm, onPressed: () => Navigator.pop(context, true)),
+            MoodyButton.link(label: cancel, onPressed: () => Navigator.pop(context, false)),
+          ],
+        ),
+      );
+    },
+  );
+  return answer == true;
 }

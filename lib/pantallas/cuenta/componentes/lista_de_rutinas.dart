@@ -23,7 +23,11 @@ class RangeListEditor extends StatelessWidget {
     this.withName = false,
     this.addLabel = 'Añadir horario',
     this.emptyLabel = 'Sin horarios.',
+    this.showAdd = true,
   });
+
+  /// El botón de agregar va aquí (en la configuración inicial va abajo).
+  final bool showAdd;
 
   final List<EditableRange> ranges;
   final VoidCallback onChanged;
@@ -63,7 +67,7 @@ class RangeListEditor extends StatelessWidget {
                 width: context.px(22),
                 height: context.px(22),
                 decoration: BoxDecoration(color: const Color(0xFF17A2B8).withValues(alpha: .15), borderRadius: BorderRadius.circular(context.px(7))),
-                child: Icon(named ? routineIcon(range.name) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
+                child: Icon(named ? routineIcon(range.name, range.icon) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
               ),
               SizedBox(width: context.px(9)),
               Expanded(
@@ -91,9 +95,10 @@ class RangeListEditor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ranges.isEmpty)
-          Padding(
-            padding: context.pad(8, 10, 8, 10),
-            child: Text(emptyLabel, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10.5))),
+          Container(
+            padding: context.pad(12, 14, 12, 14),
+            decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
+            child: Text(emptyLabel, textAlign: TextAlign.center, style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11))),
           )
         else
           // `.group`: una tarjeta blanca y flotante con filas finas.
@@ -105,8 +110,10 @@ class RangeListEditor extends StatelessWidget {
               child: Column(children: [for (final (i, range) in ranges.indexed) row(range, i == 0)]),
             ),
           ),
-        SizedBox(height: context.px(12)),
-        MoodyButton.secondary(key: const ValueKey('range-add'), label: addLabel, onPressed: () => _edit(context, null)),
+        if (showAdd) ...[
+          SizedBox(height: context.px(12)),
+          MoodyButton.secondary(key: const ValueKey('range-add'), label: addLabel, onPressed: () => _edit(context, null)),
+        ],
       ],
     );
   }

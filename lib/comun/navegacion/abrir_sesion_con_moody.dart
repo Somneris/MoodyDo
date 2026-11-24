@@ -49,6 +49,9 @@ const moodyOrbTag = 'moody-orb';
 /// animación de la energía.
 final holdCelebrations = ValueNotifier<bool>(false);
 
+/// La racha del encabezado ya puede encenderse (los logros siguen esperando).
+final streakReleased = ValueNotifier<bool>(false);
+
 int _startedFrom = -1;
 int _tapsAtStart = 0;
 
@@ -130,8 +133,10 @@ class FadeUnderSession extends StatelessWidget {
   Widget build(BuildContext context) {
     final secondary = ModalRoute.of(context)?.secondaryAnimation;
     if (secondary == null) return child;
-    return FadeTransition(
-      opacity: secondary.drive(Tween<double>(begin: 1, end: 0).chain(CurveTween(curve: const Interval(0, .5, curve: Curves.easeOut)))),
+    // Solo con una sesión: al volver de una página normal, ya está a la vista.
+    return AnimatedBuilder(
+      animation: Listenable.merge([secondary, openSessions]),
+      builder: (context, child) => Opacity(opacity: openSessions.value == 0 ? 1 : (1 - secondary.value * 2).clamp(0.0, 1.0), child: child),
       child: child,
     );
   }

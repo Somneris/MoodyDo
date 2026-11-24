@@ -3,7 +3,9 @@
 // Usado por: pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   pantallas/agenda/componentes/vista_mes.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,
-//   pantallas/agenda/pantallas/pantalla_agenda.dart
+//   pantallas/agenda/pantallas/pantalla_agenda.dart,
+//   pantallas/listas/pantallas/lista_de_categoria.dart,
+//   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/tema.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   servicios/formato_de_hora.dart
@@ -134,4 +136,4 @@ class AgendaMark extends StatelessWidget {
 }
 
 /// «9:00» o «9:30 p. m.» abreviado a «9:30p» para que quepa.
-String shortClock(DateTime value) => TimeFormat.clock(value).replaceAll(' a. m.', 'a').replaceAll(' p. m.', 'p');
+String shortClock(DateTime value) => TimeFormat.clock(value).replaceAll(' a.m.', 'a').replaceAll(' p.m.', 'p');

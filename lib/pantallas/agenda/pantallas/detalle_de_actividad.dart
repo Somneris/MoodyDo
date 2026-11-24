@@ -309,9 +309,11 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               const SizedBox(height: 10),
               // Debajo del título, el día, la hora y la duración; luego, las tres
               // variables. Todo se toca para editarlo, como al crear.
-              if (!task.isNote || _error != null) ...[
+              ...[
                 FieldCircles(
                   key: const ValueKey('detail-fields'),
+                  // Una nota solo lleva categoría; al planificarla pide lo demás.
+                  onlyCategory: task.isNote && _error == null,
                   onClearWhen: task.isEvent
                       ? null
                       : () => setState(() => _draft = _draft.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true)),

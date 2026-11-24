@@ -6,6 +6,7 @@
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
+//   pantallas/entrada/pantallas/puerta_de_entrada.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/moody/componentes/titular.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
@@ -15,6 +16,7 @@
 // Depende de: comun/diseno/movimiento.dart
 // Notas: Se detiene con «reducir movimiento».
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -195,15 +197,31 @@ class OrbPainter extends CustomPainter {
       out.add((Offset(c.dx + x * r * f, c.dy + y * r * f), z, p.size, p.shell));
     }
     final blend = ink ? BlendMode.srcOver : BlendMode.plus;
+    // En nueve tandas por lado (color × tamaño) en lugar de 244 círculos.
     void dots(bool front) {
-      final paint = Paint()..blendMode = blend;
+      final groups = <(int, int), List<Offset>>{};
+      final radii = <(int, int), double>{};
+      final alphas = <(int, int), double>{};
       for (final (o, z, s, shell) in out) {
         if ((z >= 0) != front) continue;
         final d = (z + 1) / 2;
         final rad = math.max(.6, (w / 150) * (.7 + 1.5 * d) * s);
-        final color = d > .6 ? col[0] : d > .3 ? col[1] : col[2];
-        paint.color = color.withValues(alpha: ((shell ? .35 : .5) + .5 * d).clamp(0, 1));
-        canvas.drawCircle(o, rad, paint);
+        final c = d > .6 ? 0 : d > .3 ? 1 : 2;
+        final key = (c, (rad / (w / 150) * 2).round());
+        groups.putIfAbsent(key, () => []).add(o);
+        radii[key] = math.max(radii[key] ?? 0, rad);
+        alphas[key] = math.max(alphas[key] ?? 0, ((shell ? .35 : .5) + .5 * d).clamp(0.0, 1.0));
+      }
+      for (final MapEntry(:key, :value) in groups.entries) {
+        canvas.drawPoints(
+          ui.PointMode.points,
+          value,
+          Paint()
+            ..blendMode = blend
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = radii[key]! * 2
+            ..color = col[key.$1].withValues(alpha: alphas[key]!),
+        );
       }
     }
 
@@ -222,11 +240,15 @@ class OrbPainter extends CustomPainter {
       ..cubicTo(l * .95, l * .45, l * .85, -l * .55, l * .12, -l * 1.02)
       ..cubicTo(-l * .55, -l * .7, -l * .95, l * .2, 0, l);
     final bounds = Rect.fromLTRB(-l * .6, -l, l * .6, l);
-    canvas.drawPath(
-      path,
+    // El brillo de la hoja, sin desenfoque (costaba en cada cuadro).
+    canvas.drawCircle(
+      Offset.zero,
+      l * 1.55,
       Paint()
-        ..color = (onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: .55)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, l * .45),
+        ..shader = RadialGradient(
+          colors: [(onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: .5), (onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: 0)],
+          stops: const [.3, 1],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: l * 1.55)),
     );
     canvas.drawPath(
       path,

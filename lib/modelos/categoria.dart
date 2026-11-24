@@ -7,7 +7,7 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
+//   pantallas/listas/componentes/como_vas_en_categoria.dart,
 //   servicios/estilo_de_categorias.dart, servicios/guardar_ajustes.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Son agregados que sobreviven al borrado de los registros individuales.

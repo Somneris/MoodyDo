@@ -5,9 +5,9 @@
 // Depende de: comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart,
-//   pantallas/como_funciona/pantallas/recorrido_del_algoritmo.dart
-// Notas: «¿Cómo decido?» abre aquí la sección de su paso. El recorrido animado
-//   sigue en recorrido_del_algoritmo.dart.
+//   pantallas/como_funciona/componentes/dibujos_animados.dart,
+//   pantallas/como_funciona/componentes/tabla_de_pilares.dart
+// Notas: «¿Cómo decido?» abre aquí la sección de su paso.
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
@@ -15,7 +15,8 @@ import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
 import '../../../comun/componentes/pagina_de_lista.dart';
-import 'recorrido_del_algoritmo.dart';
+import '../componentes/dibujos_animados.dart';
+import '../componentes/tabla_de_pilares.dart';
 
 /// Un bloque de una sección: un título en negrita y su texto. [rule] lo
 /// resalta en verde (la regla que decide).
@@ -35,6 +36,18 @@ class HowSection {
   final IconData icon;
   final String title;
   final List<HowBlock> blocks;
+
+  Color get color => switch (id) {
+    'planificar' => AppColors.electricBlue,
+    'reprogramar' => AppColors.amber,
+    'atrasadas' => const Color(0xFFEE8516),
+    'cruces' => AppColors.red,
+    'energia' => AppColors.leaf,
+    'progreso' => const Color(0xFF8660EE),
+    'notificaciones' => AppColors.flame,
+    'aprende' => const Color(0xFF17A2B8),
+    _ => const Color(0xFF4B50CF),
+  };
 }
 
 /// El texto de C&A8 (sección 10b del artifact), una sección por cada parte de
@@ -47,7 +60,7 @@ const List<HowSection> kHowSections = [
       'Si pediste una jornada y otra es 1 punto mejor o más, te dejo la tuya pero te recomiendo la otra.',
       'Si no cabe en lo que pediste, nunca me quedo en «no puedo»: te digo qué lo ocupa y te propongo otra jornada, otro día o mover algo.',
     ], rule: true),
-    HowBlock('Si tú das la hora', ['La reviso. Si está a menos de 1 punto de la mejor, te digo «Está libre y me gusta»; si hay un lugar 1 punto mejor, te lo propongo y decides.']),
+    HowBlock('Si tú das la hora', ['La reviso. Si está a menos de 1 punto de la mejor, te digo si hay una mejor y cuánto; si tu hora es la mejor, te doy la razón; y si hay un lugar 1 punto mejor, te lo propongo y decides.']),
   ]),
   HowSection('reprogramar', Icons.update_rounded, 'Cuando reprogramas', [
     HowBlock('La misma nota, dos diferencias', ['Busco en los próximos 7 días, desde ahora.', 'Nunca te propongo el lugar actual, porque es el que quieres cambiar.'], rule: true),
@@ -89,7 +102,7 @@ const List<HowSection> kHowSections = [
     HowBlock('Calidad de planificación', ['De lo que planificaste, cuánto hiciste como lo planeaste. Muy bien desde 85 %, bien desde 70 %, mejorable desde 55 %, regular desde 40 %.']),
     HowBlock('Racha y cumplimiento', ['Racha: días seguidos completando al menos una actividad.', 'Cumplimiento: completadas de las planificadas, en la semana o en 30 días.']),
     HowBlock('Lo que encontré', ['Comparo tus datos reales: tus horarios frente a los míos, tus franjas, tus prioridades, lo que se mueve, las cosas a la vez, tu sueño, marcar a tiempo y tus duraciones.']),
-    HowBlock('No invento conclusiones', ['Necesito al menos 7 días de uso y 10 actividades resueltas. Antes te digo cuánto falta.'], rule: true),
+    HowBlock('No invento conclusiones', ['Necesito al menos 2 días de uso y 5 actividades resueltas. Antes te digo cuánto falta.'], rule: true),
   ]),
   HowSection('notificaciones', Icons.notifications_none_rounded, 'En las notificaciones', [
     HowBlock('A la hora', ['Te recuerdo cada actividad a la hora y, si quieres, hasta 2 veces antes (Cuenta y ajustes › Notificaciones).']),
@@ -105,24 +118,13 @@ const List<HowSection> kHowSections = [
   ]),
   HowSection('pilares', Icons.calculate_rounded, 'Los 9 pilares y sus puntos', [
     HowBlock('Dos pasos', ['Descarto lo imposible (tu sueño, tus rutinas, lo ocupado y lo que ya pasó) y califico lo que queda de 0 a 10.']),
-    HowBlock('Los pilares, de lo que más pesa a lo que menos', [
-      '1. Disponibilidad: si no cabe, nada más importa.',
-      '2. Tu energía y tus franjas productivas: 3,0.',
-      '3. Importancia: qué tan pronto, 1,5.',
-      '3. La jornada que pediste: 1,5.',
-      '4. Fecha límite: 1,0.',
-      '4. No juntar lo exigente: 1,0.',
-      '5. Carga del día: 0,75.',
-      '5. Tu historial en esa jornada: 0,75.',
-      '6. Variedad del día: 0,5.',
-    ], rule: true),
     HowBlock('Cómo se lee la nota', ['La mejor es la recomendada; «posible» si queda a menos de 1 punto; «menos conveniente» si queda a 1 punto o más. Si dos empatan, gana la más temprana.']),
     HowBlock('¿Y la satisfacción?', ['Entra por la energía: lo que te aburre gasta 1,5 veces más. Por eso mando lo aburrido a tus horas con más energía.']),
   ]),
 ];
 
-/// C&A8 · ¿Cómo funciona Moody?: qué hace Moody por ti en cada parte. Al
-/// final, el recorrido animado.
+/// C&A8 · ¿Cómo funciona Moody?: arriba, lo esencial se reproduce solo; debajo,
+/// cada parte con su dibujo y su regla.
 class HowMoodyWorksScreen extends StatelessWidget {
   const HowMoodyWorksScreen({super.key});
 
@@ -135,6 +137,8 @@ class HowMoodyWorksScreen extends StatelessWidget {
       subtitle: 'Qué hace Moody por ti en cada parte',
       tone: StageTone.purple,
       children: [
+        const _Intro(),
+        SizedBox(height: context.px(10)),
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
@@ -152,8 +156,8 @@ class HowMoodyWorksScreen extends StatelessWidget {
                         Container(
                           width: context.px(22),
                           height: context.px(22),
-                          decoration: BoxDecoration(color: MoodySurface.raised(context), borderRadius: BorderRadius.circular(context.px(7))),
-                          child: Icon(section.icon, size: context.px(12), color: const Color(0xFF8660EE)),
+                          decoration: BoxDecoration(color: section.color.withValues(alpha: .15), borderRadius: BorderRadius.circular(context.px(7))),
+                          child: Icon(section.icon, size: context.px(12), color: section.color),
                         ),
                         SizedBox(width: context.px(9)),
                         Expanded(child: Text(section.title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)))),
@@ -164,15 +168,6 @@ class HowMoodyWorksScreen extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ),
-        SizedBox(height: context.px(10)),
-        Center(
-          child: TextButton.icon(
-            key: const ValueKey('how-tour'),
-            onPressed: () => showAlgorithmTour(context),
-            icon: Icon(Icons.play_circle_outline_rounded, size: context.px(13)),
-            label: Text('Verlo paso a paso', style: AppText.pill.copyWith(fontSize: context.px(11))),
           ),
         ),
       ],
@@ -201,8 +196,12 @@ class _HowSectionPage extends StatelessWidget {
       title: section.title,
       tone: StageTone.purple,
       children: [
-        for (final block in section.blocks)
-          Container(
+        Reveal(order: 0, child: _DrawingCard(child: _drawing(section.id))),
+        if (section.id == 'pilares') const Reveal(order: 1, child: PillarTable()),
+        for (final (i, block) in section.blocks.indexed)
+          Reveal(
+            order: i + 1,
+            child: Container(
             margin: EdgeInsets.only(bottom: context.px(8)),
             padding: context.pad(12, 10, 12, 10),
             decoration: BoxDecoration(
@@ -223,8 +222,79 @@ class _HowSectionPage extends StatelessWidget {
                   ),
               ],
             ),
+            ),
           ),
       ],
     );
   }
+}
+
+Widget _drawing(String id) => switch (id) {
+  'planificar' => const BarsDrawing(bars: [('Hoy por la tarde', 6.9, AppColors.electricBlue), ('Hoy por la noche', 5.6, AppColors.electricBlue), ('Mañana temprano', 8.4, AppColors.leaf)]),
+  'reprogramar' => const FlowDrawing(
+    steps: [
+      (Icons.update_rounded, 'Quieres moverla', AppColors.amber),
+      (Icons.search_rounded, 'Busco en los próximos 7 días, sin el lugar actual', AppColors.electricBlue),
+      (Icons.event_available_rounded, 'Te recomiendo el mejor', AppColors.leaf),
+      (Icons.lightbulb_rounded, 'Y te digo qué hacer con el espacio libre', Color(0xFF8660EE)),
+    ],
+  ),
+  'atrasadas' => const FlowDrawing(
+    steps: [
+      (Icons.check_circle_rounded, 'A tiempo: hasta 1 h después', AppColors.leaf),
+      (Icons.help_rounded, 'Sin marcar: «¿La hiciste?»', AppColors.amber),
+      (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFEE8516)),
+    ],
+  ),
+  'cruces' => const CrossingDrawing(),
+  'energia' => const EnergyDrawing(),
+  'progreso' => const RingDrawing(),
+  'notificaciones' => const FlowDrawing(
+    steps: [
+      (Icons.notifications_active_rounded, 'Antes, si lo pediste', AppColors.amber),
+      (Icons.alarm_rounded, 'A la hora de cada actividad', AppColors.electricBlue),
+      (Icons.bedtime_rounded, 'Nunca mientras duermes', Color(0xFF7A55E8)),
+    ],
+  ),
+  'aprende' => const FlowDrawing(
+    steps: [
+      (Icons.sentiment_satisfied_rounded, 'Me dices cómo te fue y cuánto tardaste', AppColors.leaf),
+      (Icons.storage_rounded, 'Lo guardo por categoría y jornada', Color(0xFF17A2B8)),
+      (Icons.trending_up_rounded, 'La próxima vez recomiendo mejor', AppColors.electricBlue),
+    ],
+  ),
+  _ => BarsDrawing(max: 3, decimals: 2, bars: [for (final pillar in kPillarTable) (pillar.name, pillar.max, pillar.color)]),
+};
+
+class _DrawingCard extends StatelessWidget {
+  const _DrawingCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(bottom: context.px(9)),
+    padding: context.pad(13, 13, 13, 13),
+    decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(18)), boxShadow: MoodySurface.shadow(context)),
+    child: child,
+  );
+}
+
+/// Lo esencial en cuatro pasos, que se reproduce solo al entrar.
+class _Intro extends StatelessWidget {
+  const _Intro();
+
+  @override
+  Widget build(BuildContext context) => const _DrawingCard(
+    child: FlowDrawing(
+      key: ValueKey('how-intro'),
+      steps: [
+        (Icons.edit_rounded, 'Me escribes qué tienes que hacer', AppColors.electricBlue),
+        (Icons.filter_alt_rounded, 'Descarto lo imposible: sueño, rutinas y lo ocupado', Color(0xFFEE8516)),
+        (Icons.calculate_rounded, 'Comparo lo que queda con 8 pilares y le pongo nota', Color(0xFF8660EE)),
+        (Icons.auto_awesome_rounded, 'Te recomiendo el mejor lugar y por qué', AppColors.leaf),
+        (Icons.person_rounded, 'Tú decides, y aprendo de cómo te fue', Color(0xFF17A2B8)),
+      ],
+    ),
+  );
 }

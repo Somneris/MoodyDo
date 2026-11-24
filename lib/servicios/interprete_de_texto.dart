@@ -1,6 +1,7 @@
 // Qué hace: Interpreta el texto libre con reglas en español: título, fecha, hora,
 //   rango, duración, fecha límite y categoría sugerida.
-// Usado por: pantallas/crear/componentes/barra_de_crear.dart
+// Usado por: pantallas/crear/componentes/barra_de_crear.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart
 // Depende de: modelos/actividad.dart
 // Notas: No usa IA. La categoría sugerida nunca se asigna sola.
 import '../modelos/actividad.dart';

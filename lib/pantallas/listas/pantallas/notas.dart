@@ -7,7 +7,9 @@
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, modelos/actividad.dart,
+//   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   servicios/formato_de_hora.dart, paquete provider
+import 'todas_importantes_y_reprogramadas.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,26 +36,8 @@ class NotesScreen extends StatefulWidget {
 }
 
 class _NotesScreenState extends State<NotesScreen> {
-  final _field = TextEditingController();
-
   /// Las más recientes primero.
   static DateTime _moment(Task note) => note.createdAt ?? note.updatedAt ?? DateTime(2000);
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add() async {
-    final text = _field.text.trim();
-    if (text.isEmpty) return;
-    final result = await AppFlows.saveNote(context, text);
-    if (result && mounted) {
-      _field.clear();
-      FocusScope.of(context).unfocus();
-    }
-  }
 
   /// «Tarea · Estudio», «Evento · Ocio» o «Nota · Creada hoy · 08:00».
   String _line(Task note) {
@@ -75,49 +59,28 @@ class _NotesScreenState extends State<NotesScreen> {
       title: 'Notas',
       subtitle: 'Cosas sin fecha ni hora · no se planifican',
       tone: StageTone.purple,
-      bottom: SafeArea(
-        top: false,
-        child: Container(
-          padding: context.pad(12, 6, 12, 8),
-          decoration: BoxDecoration(color: moody.background, border: Border(top: BorderSide(color: moody.stroke))),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('note-new'),
-                  controller: _field,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: (_) => _add(),
-                  style: AppText.body.copyWith(fontSize: context.px(11.5)),
-                  decoration: const InputDecoration(isDense: true, hintText: 'Escribe una nota'),
-                ),
-              ),
-              SizedBox(width: context.px(6)),
-              IconButton.filled(key: const ValueKey('note-add'), tooltip: 'Guardar nota', onPressed: _add, icon: const Icon(Icons.add_rounded)),
-            ],
-          ),
-        ),
-      ),
+      canAdd: true,
+      addNote: true,
       children: [
         if (notes.isEmpty)
           const ListEmpty(title: 'Aún no tienes notas', message: 'Escríbela aquí, elige «Nota» en la barra o «Sin fecha» al planificar.')
         else
-          Container(
+          ListGroup(
             key: const ValueKey('notes-list'),
-            padding: context.pad(6, 2, 6, 2),
-            decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
-            child: Column(
-              children: [
-                for (final note in notes)
-                  ListRow(
-                    key: ValueKey('note-${note.id}'),
-                    task: note,
-                    line: _line(note),
-                    lineKey: ValueKey('note-date-${note.id}'),
-                    onTap: () => AppFlows.openTask(context, note),
+            title: 'Sin fecha',
+            children: [
+              for (final note in notes)
+                activityTile(
+                  context,
+                  note,
+                  key: ValueKey('note-${note.id}'),
+                  footer: Text(
+                    _line(note),
+                    key: ValueKey('note-date-${note.id}'),
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(8.2)),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         // AV5 dentro de Notas: hoy queda tiempo y hay algo para planificar.
         if (suggestion != null)

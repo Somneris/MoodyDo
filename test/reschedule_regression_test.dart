@@ -57,9 +57,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
       expect(tester.takeException(), isNull);
-      // La conversación: hoy, que Moody elija la jornada, la primera ubicación
+      // La conversación: hoy, la primera ubicación
       // y la hora propuesta.
-      for (final key in ['day-today', 'part-any', 'placement-card-0', 'placement-choose', 'time-apply']) {
+      for (final key in ['day-today', 'placement-card-0', 'placement-choose', 'time-apply']) {
         final finder = find.byKey(ValueKey(key));
         expect(finder, findsOneWidget, reason: key);
         await tester.ensureVisible(finder);

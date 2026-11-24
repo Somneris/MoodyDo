@@ -1,9 +1,11 @@
 // Qué hace: 7 · Agenda: mes (AG1), semana (AG2) y el día (AG3–AG5), con «Hoy» y
 //   «Listas».
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
-//   estado/controlador_de_la_app.dart, modelos/actividad.dart, modelos/perfil.dart,
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
+//   comun/diseno/tema.dart, comun/navegacion/dentro_de_agenda.dart,
+//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
+//   modelos/actividad.dart, modelos/perfil.dart,
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
@@ -34,6 +36,8 @@ import '../componentes/rejilla_del_dia.dart';
 import '../../crear/componentes/barra_de_crear.dart' show kFloatingBarClearance;
 import '../componentes/vista_mes.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
+import '../../../comun/componentes/cambio_rodante.dart';
+import '../../../comun/navegacion/dentro_de_agenda.dart';
 import '../../../comun/navegacion/flujos.dart';
 import '../../listas/pantallas/pantalla_listas.dart';
 import '../componentes/controles_de_agenda.dart';
@@ -197,14 +201,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
     final index = block.index;
     if (index == null || index >= controller.profile.fixedRoutines.length) return;
     final routine = controller.profile.fixedRoutines[index];
-    final result = await showRangeEditor(context, range: EditableRange.from(routine.timeRange, name: routine.name));
+    final result = await showRangeEditor(context, range: EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon));
     if (result == null || !mounted) return;
     final range = result.range;
     final saved = await controller.updateRoutine(
       index,
       result.delete || range == null
           ? null
-          : FixedRoutine(name: range.name.trim().isEmpty ? routine.name : range.name.trim(), timeRange: range.toRange()),
+          : FixedRoutine(name: range.name.trim().isEmpty ? routine.name : range.name.trim(), timeRange: range.toRange(), icon: range.icon),
     );
     if (mounted) AppFlows.showResult(context, saved);
   }
@@ -213,6 +217,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final day = _day;
+    final inside = InsideAgenda.of(context);
+    if (inside != null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        inside.light.value = const AgendaLight();
+        inside.scroll.value = 0;
+      });
+    }
     final add = widget.onAdd;
     return Stack(
       children: [
@@ -237,10 +249,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
           duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
-          ),
+          transitionBuilder: (child, animation) => _zoom(child, animation, closer: child.key != const ValueKey('calendar-overview')),
           child: day == null ? KeyedSubtree(key: const ValueKey('calendar-overview'), child: _overview(context, controller)) : KeyedSubtree(key: ValueKey('calendar-day-$day'), child: _dayView(context, controller, day)),
         ),
       ),
@@ -257,6 +266,13 @@ class _AgendaScreenState extends State<AgendaScreen> {
     }
   }
 
+  /// Acercarse: del mes a la semana o al día crece desde dentro; al volver, se
+  /// aleja.
+  Widget _zoom(Widget child, Animation<double> animation, {required bool closer}) => FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(scale: Tween(begin: closer ? .8 : 1.22, end: 1.0).animate(animation), child: child),
+  );
+
   /// El mes y la semana comparten pantalla: solo cambian el título y lo que va
   /// debajo de los botones.
   Widget _overview(BuildContext context, AppController controller) {
@@ -264,14 +280,20 @@ class _AgendaScreenState extends State<AgendaScreen> {
     final today = _dayOf(controller.now);
     Widget swap(Widget child) => AnimatedSwitcher(
       duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) => _zoom(child, animation, closer: child.key == const ValueKey('calendar-week')),
       child: child,
     );
     return Column(
       children: [
         SizedBox(
           height: math.max(52, context.px(34)),
-          child: swap(_week ? KeyedSubtree(key: const ValueKey('week-header'), child: _weekHeader(context)) : KeyedSubtree(key: const ValueKey('month-header'), child: _monthHeader(context, today))),
+          child: RollingSwitcher(
+            alignment: Alignment.centerLeft,
+            child: _week ? KeyedSubtree(key: const ValueKey('week-header'), child: _weekHeader(context)) : KeyedSubtree(key: const ValueKey('month-header'), child: _monthHeader(context, today)),
+          ),
         ),
         _controls(controller),
         Expanded(
@@ -323,9 +345,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
         child: Row(
           children: [
             Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+              child: RollingSwitcher(
+                alignment: Alignment.centerLeft,
                 child: AgendaTitles(key: ValueKey('month-title-${month.year}-${month.month}'), title: '${name[0].toUpperCase()}${name.substring(1)}', line: '${month.year}'),
               ),
             ),
@@ -391,7 +412,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
         AgendaPill(
           key: const ValueKey('agenda-lists'),
           label: 'Listas',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ListsScreen())),
+          icon: Icons.format_list_bulleted_rounded,
+          onTap: () => Navigator.of(context).push(pageRoute<void>(context, (_) => const ListsScreen())),
         ),
       ],
     ),

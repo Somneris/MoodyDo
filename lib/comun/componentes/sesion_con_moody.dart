@@ -10,15 +10,15 @@
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
-//   modelos/actividad.dart, pantallas/crear/componentes/campos_y_selectores.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/hojas_y_ventanas.dart, comun/componentes/medir_alto.dart,
+//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   comun/navegacion/abrir_sesion_con_moody.dart, modelos/actividad.dart,
+//   pantallas/crear/componentes/campos_y_selectores.dart,
 //   servicios/formato_de_hora.dart, servicios/vibracion.dart
 // Notas: También las preguntas de un toque a pantalla completa
 //   (showSessionQuestion).
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import '../navegacion/abrir_sesion_con_moody.dart';
 
@@ -30,6 +30,9 @@ import '../diseno/luz_de_fondo.dart';
 import 'esfera_moody.dart';
 import '../../pantallas/crear/componentes/campos_y_selectores.dart' show formatDuration;
 import 'botones_y_tarjetas.dart';
+import 'cambio_rodante.dart';
+import 'hojas_y_ventanas.dart';
+import 'medir_alto.dart';
 import '../diseno/escala.dart';
 import '../diseno/superficies.dart';
 
@@ -86,8 +89,8 @@ class SessionScaffold extends StatefulWidget {
 }
 
 class _SessionScaffoldState extends State<SessionScaffold> {
-  bool _confirming = false;
-  Timer? _timer;
+  /// Lo que mide el encabezado, para que la luz llegue hasta su último texto.
+  double? _head;
 
   @override
   void initState() {
@@ -98,29 +101,33 @@ class _SessionScaffoldState extends State<SessionScaffold> {
   @override
   void dispose() {
     menuGuards.remove(_mayLeave);
-    _timer?.cancel();
     super.dispose();
   }
 
-  /// El menú también sale: si la sesión pide confirmar, el primer toque
-  /// enciende «¿Salir? Sí» y el segundo sale.
+  /// El menú también sale; si la sesión pide confirmar, primero pregunta.
   bool _mayLeave() {
-    if (!mounted || !widget.confirmClose || _confirming || !(ModalRoute.of(context)?.isCurrent ?? true)) return true;
+    if (!mounted || !widget.confirmClose || !(ModalRoute.of(context)?.isCurrent ?? true)) return true;
     _close();
     return false;
   }
 
-  void _close() {
-    if (!widget.confirmClose || _confirming) {
-      Navigator.of(context).maybePop();
-      return;
+  Future<void> _close() async {
+    if (widget.confirmClose) {
+      Haptics.selection();
+      final leave = await showMoodyConfirm(
+        context,
+        key: const ValueKey('session-leave'),
+        confirmKey: const ValueKey('session-exit'),
+        title: '¿Seguro que quieres salir?',
+        text: 'Si sales, pierdes esta conversación.',
+        confirm: 'Salir',
+        cancel: 'Seguir aquí',
+        icon: Icons.logout_rounded,
+        color: AppColors.amber,
+      );
+      if (!leave || !mounted) return;
     }
-    Haptics.selection();
-    setState(() => _confirming = true);
-    _timer?.cancel();
-    _timer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _confirming = false);
-    });
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   /// Un botón redondo de cristal de la barra de arriba (‹ y ✕).
@@ -148,19 +155,30 @@ class _SessionScaffoldState extends State<SessionScaffold> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 240));
     final side = context.px(64);
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: widget.tone,
         band: widget.band,
+        cover: _head == null ? null : _head! + MediaQuery.paddingOf(context).top,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
               child: Column(
                 children: [
+                  // Lo que va en blanco sobre el color (‹, la esfera, la pregunta)
+                  // queda fijo; solo se desplaza lo de abajo.
+                  MeasureHeight(
+                    onChanged: (height) {
+                      if (mounted && height != _head) setState(() => _head = height);
+                    },
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .56),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                   // `.stop`: ‹, la esfera y ✕.
                   Padding(
                     padding: context.pad(14, 6, 14, 0),
@@ -185,43 +203,15 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                           width: side,
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: AnimatedSwitcher(
-                              duration: duration,
-                              child: _confirming
-                                  ? Material(
-                                      key: const ValueKey('session-exit'),
-                                      color: Colors.white,
-                                      shape: const StadiumBorder(),
-                                      child: InkWell(
-                                        customBorder: const StadiumBorder(),
-                                        onTap: _close,
-                                        child: Padding(
-                                          padding: context.pad(10, 5, 10, 5),
-                                          child: Text(
-                                            '¿Salir? Sí',
-                                            maxLines: 1,
-                                            style: AppText.pill.copyWith(color: const Color(0xFFC42B2B), fontSize: context.px(10)),
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  : _glass(context, key: const ValueKey('session-close'), tooltip: 'Cerrar', icon: Icons.close_rounded, onTap: _close),
-                            ),
+                            child: _glass(context, key: const ValueKey('session-close'), tooltip: 'Cerrar', icon: Icons.close_rounded, onTap: _close),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  // `.q` y `.body` se desplazan juntos: con letra grande o en
-                  // un teléfono bajo, la pregunta nunca deja sin espacio a las
-                  // opciones. Los botones de abajo quedan fijos.
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // `.q`: el contexto pequeño, la pregunta grande y el detalle.
-                          Padding(
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: Padding(
                             padding: context.pad(20, 12, 20, 4),
                             child: Column(
                               children: [
@@ -238,8 +228,7 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                     ),
                                   ),
                                 SizedBox(height: context.px(6)),
-                                AnimatedSwitcher(
-                                  duration: duration,
+                                RollingSwitcher(
                                   child: Text(
                                     widget.message,
                                     key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
@@ -250,10 +239,9 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                 if (widget.detail != null)
                                   Padding(
                                     padding: EdgeInsets.only(top: context.px(6)),
-                                    child: Text(
-                                      widget.detail!,
+                                    child: Text.rich(
+                                      boldSpan(widget.detail!, AppText.caption.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(DesignSizes.questionDetail), height: 1.35)),
                                       textAlign: TextAlign.center,
-                                      style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(DesignSizes.questionDetail), height: 1.35),
                                     ),
                                   ),
                                 if (widget.howTo != null)
@@ -277,22 +265,38 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                               ],
                             ),
                           ),
-                          // `.body`: las opciones; el resto del alto empuja los botones abajo.
-                          Padding(padding: context.pad(DesignSizes.sideMargin, 10, DesignSizes.sideMargin, 10), child: widget.body),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  if (widget.actions.isNotEmpty)
-                    Padding(
-                      padding: context.pad(DesignSizes.sideMargin, 4, DesignSizes.sideMargin, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (i, action) in widget.actions.indexed) ...[if (i > 0) SizedBox(height: context.px(7)), action],
-                        ],
-                      ),
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: context.pad(DesignSizes.sideMargin, 12, DesignSizes.sideMargin, 10),
+                          sliver: SliverToBoxAdapter(child: widget.body),
+                        ),
+                        // Los botones, abajo, cerca del pulgar; si no caben, se
+                        // desplazan con lo demás.
+                        if (widget.actions.isNotEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Padding(
+                              padding: context.pad(DesignSizes.sideMargin, 4, DesignSizes.sideMargin, 4),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final (i, action) in widget.actions.indexed) ...[if (i > 0) SizedBox(height: context.px(7)), action],
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
+                  ),
                   if (widget.work != null) WorkCard(task: widget.work!),
                 ],
               ),

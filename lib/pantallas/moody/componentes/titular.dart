@@ -1,7 +1,9 @@
 // Qué hace: 1 · El texto grande de Moody, que cambia como una rueda, con su botón
 //   «Ver».
-// Usado por: pantallas/moody/pantallas/pantalla_moody.dart
-// Depende de: comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
+// Usado por: pantallas/moody/pantallas/pantalla_moody.dart,
+//   pantallas/planificar/pantallas/conversacion.dart
+// Depende de: comun/componentes/cambio_rodante.dart,
+//   comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
 //   servicios/vibracion.dart
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/tema.dart';
 import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/diseno/escala.dart';
+import '../../../comun/componentes/cambio_rodante.dart';
 import '../../../comun/componentes/esfera_moody.dart';
 
 class HomeHeadline {
@@ -31,21 +34,7 @@ class RollingHeadline extends StatelessWidget {
   final HomeHeadline head;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: AppMotion.duration(context, const Duration(milliseconds: 520)),
-    switchInCurve: Curves.easeOutCubic,
-    switchOutCurve: Curves.easeInCubic,
-    layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-    transitionBuilder: (child, animation) {
-      final incoming = child.key == ValueKey(head.id);
-      final slide = Tween<Offset>(begin: Offset(0, incoming ? .6 : -.6), end: Offset.zero).animate(animation);
-      return ClipRect(
-        child: SlideTransition(
-          position: slide,
-          child: FadeTransition(opacity: animation, child: child),
-        ),
-      );
-    },
+  Widget build(BuildContext context) => RollingSwitcher(
     child: Text.rich(
       TextSpan(children: head.spans),
       key: ValueKey(head.id),
@@ -68,7 +57,7 @@ class ActivityRef extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.moody.isDark;
-    final color = onBand ? (dark ? const Color(0xFF9FC3FF) : const Color(0xFFC9DEFF)) : (dark ? const Color(0xFF8FB8FF) : const Color(0xFF1650C9));
+    final color = onBand ? (dark ? const Color(0xFF9FC3FF) : Colors.white) : (dark ? const Color(0xFF8FB8FF) : const Color(0xFF1650C9));
     // En una sola línea, como `.ref` del artifact; si no cabe, se achica.
     return FittedBox(
       fit: BoxFit.scaleDown,

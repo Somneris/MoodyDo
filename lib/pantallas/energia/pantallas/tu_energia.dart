@@ -67,7 +67,7 @@ class EnergyPage extends StatelessWidget {
       key: const ValueKey('energy-panel'),
       title: 'Tu energía',
       tone: tone,
-      band: .5,
+      hero: 168,
       children: [
         SizedBox(height: context.px(4)),
         Center(child: _EnergyDial(energy: energy)),

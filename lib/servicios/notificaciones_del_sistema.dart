@@ -79,9 +79,8 @@ class LocalNotificationScheduler implements NotificationScheduler {
     priority: Priority.high,
     category: AndroidNotificationCategory.reminder,
     // El icono pequeño es la esfera de MoodyDo en blanco (Android no acepta el
-    // icono adaptable de la app ahí); el grande, la esfera a color.
+    // icono adaptable de la app ahí).
     icon: 'ic_notification',
-    largeIcon: DrawableResourceAndroidBitmap('ic_notification_large'),
     color: Color(0xFF2D7CFF),
   );
 

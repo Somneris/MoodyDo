@@ -21,8 +21,8 @@
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart,
+//   pantallas/listas/componentes/como_vas_en_categoria.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
@@ -1018,11 +1018,12 @@ class AppController extends ChangeNotifier {
   }
 
   /// Guarda una anotación: sin categoría ni horario, fuera del algoritmo.
-  Future<ActionResult> addNote(String title, {String? description}) async {
+  Future<ActionResult> addNote(String title, {String? description, String? category}) async {
     final result = await addTask(Task(
       id: null,
       title: title,
       description: description,
+      category: category,
       isNote: true,
       schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
     ));

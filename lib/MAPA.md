@@ -24,6 +24,10 @@
 | El menú de abajo | `comun/componentes/menu_inferior.dart` |
 | El encabezado (energía, racha, campana) | `comun/componentes/encabezado.dart` |
 | La esfera | `comun/componentes/esfera_moody.dart` |
+| Las ruedas de hora y de duración | `comun/componentes/ruedas_de_hora.dart` |
+| El formato de la hora (12 o 24) | `servicios/formato_de_hora.dart` |
+| El calendario para elegir día | `comun/componentes/calendario.dart` |
+| Lo que se abre dentro de la Agenda | `comun/navegacion/dentro_de_agenda.dart` |
 | Colores y letra | `comun/diseno/tema.dart` |
 | La luz de arriba | `comun/diseno/luz_de_fondo.dart` |
 | El mensaje corto («Nota guardada») | `comun/componentes/aviso_breve.dart` |
@@ -66,6 +70,7 @@ Cada pantalla del artifact (`docs/propuesta_rediseno.html`) tiene un código. La
 | | AG7, AG7b | `agenda/pantallas/detalle_de_actividad.dart` |
 | 8 · Listas | LIS1 | `listas/pantallas/pantalla_listas.dart` |
 | | LIS2, LIS2b | `listas/pantallas/lista_de_categoria.dart` |
+| | Cómo vas en la categoría | `listas/componentes/como_vas_en_categoria.dart` |
 | | LIS3 | `listas/pantallas/notas.dart` |
 | | LIS4, Todas | `listas/pantallas/todas_importantes_y_reprogramadas.dart` |
 | 9 · Progreso | PR1–PR7 | `progreso/pantallas/pantalla_progreso.dart` |
@@ -75,8 +80,8 @@ Cada pantalla del artifact (`docs/propuesta_rediseno.html`) tiene un código. La
 | 10 · Cuenta | C&A1, C&A6, C&A7 | `cuenta/pantallas/pantalla_cuenta.dart` |
 | | C&A2–C&A4 | `cuenta/pantallas/editar_preferencias.dart` y sus editores en `cuenta/componentes/` |
 | | C&A5 | `cuenta/pantallas/ajustes_de_notificaciones.dart` |
-| | C&A8, C&A8b | `como_funciona/pantallas/como_funciona_moody.dart` |
-| | C&A9 | `entrada/pantallas/tutorial.dart` |
+| | C&A8, C&A8b | `como_funciona/pantallas/como_funciona_moody.dart`; dibujos y valores en `como_funciona/componentes/` |
+| | C&A9 | `entrada/pantallas/tutorial.dart`; las prácticas en `entrada/componentes/` |
 | | C&A10 | `cuenta/pantallas/eliminar_cuenta.dart` |
 | 11 · Notificaciones | N1 | `notificaciones/pantallas/pantalla_notificaciones.dart` |
 | | N2, N3 | `servicios/notificaciones_del_sistema.dart` |

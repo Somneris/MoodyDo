@@ -42,7 +42,10 @@ String _percent(double? rate) => rate == null ? '—' : '${(rate * 100).round()}
 /// Perfil: quién eres, cómo vas y lo que configuraste. Cada cifra abre las
 /// actividades que la justifican.
 class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({super.key});
+  const ProgressScreen({super.key, this.onColor});
+
+  /// El color del estado, para la luz de arriba.
+  final ValueChanged<Color>? onColor;
 
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
@@ -51,6 +54,7 @@ class ProgressScreen extends StatefulWidget {
 class _ProgressScreenState extends State<ProgressScreen> {
   /// Últimos 30 días en lugar de esta semana.
   bool _month = false;
+  Color? _color;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +76,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ...modules.where((m) => m.good && m.code != 'PM9'),
     ];
     final record = modules.where((m) => m.code == 'PM9').firstOrNull;
+    final color = qualityColor(ready ? indicators.quality.label : null, context.moody.isDark);
+    if (color != _color) {
+      _color = color;
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onColor?.call(color));
+    }
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -82,7 +91,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               PeriodChips(month: _month, onChanged: (month) => setState(() => _month = month)),
-              _Indicators(indicators: indicators, month: _month),
+              _Indicators(indicators: indicators, month: _month, ready: ready),
               const SizedBox(height: 18),
               if (!ready)
                 ModulesNeedData(resolved: resolved, days: usedDays)
@@ -106,7 +115,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
 // -----------------------------------------------------------------------------
 
 class _Indicators extends StatelessWidget {
-  const _Indicators({required this.indicators, this.month = false});
+  const _Indicators({required this.indicators, required this.ready, this.month = false});
+
+  /// Ya hay datos suficientes; si no, Moody todavía está conociendo.
+  final bool ready;
 
   final ProfileIndicators indicators;
   final bool month;
@@ -123,9 +135,9 @@ class _Indicators extends StatelessWidget {
     void openQuality() => _page(
       context,
       title: 'Calidad de planificación',
-      icon: Icons.verified_rounded,
-      color: AppColors.electricBlue,
-      value: quality.label ?? '—',
+      icon: qualityFace(ready ? quality.label : null),
+      color: qualityColor(ready ? quality.label : null, context.moody.isDark),
+      value: ready ? quality.label ?? 'Conociéndote' : 'Conociéndote',
       label: 'Calidad de planificación',
       explanation: quality.total == 0
           ? 'Cuánto de lo que planificaste ocurrió como estaba previsto. Aún no hay datos.'
@@ -154,8 +166,8 @@ class _Indicators extends StatelessWidget {
     void openWeek() => _page(
       context,
       title: 'Esta semana',
-      icon: Icons.task_alt_rounded,
-      color: AppColors.leafDeep,
+      icon: Icons.calendar_month_rounded,
+      color: qualityColor(ready ? rateWord(weekly.rate) : null, context.moody.isDark),
       value: _percent(weekly.rate),
       label: 'Cumplimiento semanal',
       explanation: weekly.total == 0
@@ -189,8 +201,8 @@ class _Indicators extends StatelessWidget {
     return Column(
       children: [
         MainIndicator(
-          label: quality.label,
-          verdict: quality.total == 0
+          label: ready ? quality.label : null,
+          verdict: quality.total == 0 || !ready
               ? const TextSpan(text: 'Pronto podré decirte cómo vas.')
               : TextSpan(
                   children: [
@@ -228,13 +240,13 @@ class _Indicators extends StatelessWidget {
                 child: SideIndicator(
                   key: const ValueKey('indicator-week'),
                   icon: Icons.calendar_month_rounded,
-                  color: AppColors.electricBlue,
-                  word: rateWord(month ? monthRate : weekly.rate),
+                  color: qualityColor(rateWord(month ? monthRate : weekly.rate), context.moody.isDark),
+                  word: ready || (month ? monthRate : weekly.rate) == null ? rateWord(month ? monthRate : weekly.rate) : 'Conociéndote',
                   detail: month
                       ? (planned.isEmpty ? 'aún sin datos' : '$monthDone de ${planned.length}')
                       : (weekly.total == 0 ? 'aún sin datos' : '${weekly.completed.length} de ${weekly.total}'),
                   label: month ? 'Cumplimiento del mes' : 'Cumplimiento semanal',
-                  off: (month ? monthRate : weekly.rate) == null,
+                  off: !ready || (month ? monthRate : weekly.rate) == null,
                   onTap: openWeek,
                 ),
               ),

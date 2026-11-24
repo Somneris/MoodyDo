@@ -8,30 +8,51 @@
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
+//   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   pantallas/notificaciones/pantallas/pantalla_notificaciones.dart,
 //   pantallas/progreso/pantallas/pagina_de_indicador.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart
+// Depende de: comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, comun/navegacion/dentro_de_agenda.dart,
+//   modelos/actividad.dart, pantallas/agenda/componentes/controles_de_agenda.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../modelos/actividad.dart';
+import '../../pantallas/agenda/componentes/controles_de_agenda.dart' show AddButton;
 import '../diseno/escala.dart';
+import '../diseno/superficies.dart';
+import '../navegacion/dentro_de_agenda.dart';
+import 'medir_alto.dart';
 import '../diseno/luz_de_fondo.dart';
 import '../diseno/tema.dart';
 
-/// Una página de Listas (`lTop` del artifact): la luz de arriba (del color de
-/// la categoría, si es una), ‹ y el título grande, una línea pequeña y el
-/// contenido.
-class ListPage extends StatelessWidget {
-  const ListPage({super.key, required this.title, required this.children, this.subtitle, this.tone = StageTone.blue, this.color, this.band, this.bottom, this.backKey, this.listKey, this.trailing, this.centered = false});
+/// Una página con ‹ y el título grande sobre la luz. El título queda fijo con
+/// su color; la luz de debajo se desplaza con el contenido.
+class ListPage extends StatefulWidget {
+  const ListPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.subtitle,
+    this.tone = StageTone.blue,
+    this.color,
+    this.hero = 0,
+    this.bottom,
+    this.backKey,
+    this.listKey,
+    this.trailing,
+    this.centered = false,
+    this.addCategory,
+    this.addNote = false,
+    this.canAdd = false,
+  });
 
   /// El contenido, al centro de la página (si cabe).
   final bool centered;
-
 
   /// Algo a la derecha del título (por ejemplo, editar la categoría).
   final Widget? trailing;
@@ -45,95 +66,202 @@ class ListPage extends StatelessWidget {
 
   /// El color de la categoría (LIS2), en lugar de [tone].
   final Color? color;
-  /// Cuánto baja la luz; sin decirlo, la misma de la Agenda.
-  final double? band;
+
+  /// Alto (en px del artifact) de lo que va en blanco bajo el título, además
+  /// del subtítulo: la luz llega hasta ahí.
+  final double hero;
   final List<Widget> children;
 
-  /// Algo fijo abajo (por ejemplo, el campo para escribir una nota).
+  /// Algo fijo abajo (por ejemplo, Guardar).
   final Widget? bottom;
   final Key? backKey;
+
+  /// El «+» de la Agenda, con la categoría o la nota ya elegida.
+  final bool canAdd;
+  final String? addCategory;
+  final bool addNote;
+
+  @override
+  State<ListPage> createState() => _ListPageState();
+}
+
+class _ListPageState extends State<ListPage> {
+  final _scroll = ValueNotifier<double>(0);
+  double _head = 0;
+  double _subtitle = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
+    final inside = InsideAgenda.of(context);
+    final top = inside == null ? MediaQuery.paddingOf(context).top : 0.0;
     // Lo que ocupa el menú (o el borde del teléfono).
     final space = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      backgroundColor: moody.background,
-      body: _stage(
-        context,
-        SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // `lTop`: ‹ y el título quedan fijos arriba.
-              Padding(
-                padding: context.pad(10, 16, 10, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          key: backKey ?? const ValueKey('list-back'),
-                          tooltip: 'Volver',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: Icon(Icons.chevron_left_rounded, color: Colors.white, size: context.px(20)),
-                        ),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        ?trailing,
-                      ],
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: EdgeInsets.only(left: context.px(16), bottom: context.px(4)),
-                        child: Text(
-                          subtitle!,
-                          style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(10.5)),
-                        ),
-                      ),
-                  ],
+    final pinned = top + _head;
+    final cover = pinned + _subtitle + context.px(widget.hero) + context.px(6);
+    if (inside != null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        inside.light.value = AgendaLight(color: widget.color ?? widget.tone.colorFor(moody.isDark), cover: cover, pinned: pinned);
+        inside.scroll.value = _scroll.value;
+      });
+    }
+    final subtitle = widget.subtitle == null
+        ? null
+        : MeasureHeight(
+            onChanged: (height) {
+              if (mounted && height != _subtitle) setState(() => _subtitle = height);
+            },
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(context.px(6), context.px(1), context.px(6), context.px(10)),
+              child: Text(
+                widget.subtitle!,
+                style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(10.5)),
+              ),
+            ),
+          );
+    final padding = context.pad(10, 2, 10, 24) + EdgeInsets.only(bottom: widget.bottom == null ? space : 0);
+    final list = widget.centered
+        ? LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              key: widget.listKey,
+              padding: padding,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - padding.vertical)),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ?subtitle,
+                      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children)),
+                    ],
+                  ),
                 ),
               ),
-              Expanded(
-                child: centered
-                    ? LayoutBuilder(
-                        builder: (context, box) => SingleChildScrollView(
-                          key: listKey,
-                          padding: context.pad(10, 8, 10, 12) + EdgeInsets.only(bottom: bottom == null ? space : 0),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - context.px(20) - (bottom == null ? space : 0))),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-                          ),
-                        ),
-                      )
-                    : ListView(key: listKey, padding: context.pad(10, 8, 10, 24) + EdgeInsets.only(bottom: bottom == null ? space : 0), children: [...children]),
-              ),
-              if (bottom != null)
-                Padding(
-                  padding: EdgeInsets.only(bottom: space),
-                  child: MediaQuery.removePadding(context: context, removeBottom: true, child: bottom!),
+            ),
+          )
+        : ListView(key: widget.listKey, padding: padding, children: [?subtitle, ...widget.children]);
+    final content = Column(
+      children: [
+        MeasureHeight(
+          onChanged: (height) {
+            if (mounted && height != _head) setState(() => _head = height);
+          },
+          child: Padding(
+            padding: context.pad(10, inside == null ? 14 : 2, 10, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  key: widget.backKey ?? const ValueKey('list-back'),
+                  tooltip: 'Volver',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: Icon(Icons.chevron_left_rounded, color: Colors.white, size: context.px(20)),
                 ),
-            ],
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(20), height: 1.1, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                ?widget.trailing,
+              ],
+            ),
           ),
         ),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
+                _scroll.value = notification.metrics.pixels;
+                if (inside != null && (ModalRoute.of(context)?.isCurrent ?? true)) inside.scroll.value = _scroll.value;
+              }
+              return false;
+            },
+            child: list,
+          ),
+        ),
+        if (widget.bottom != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: space),
+            child: MediaQuery.removePadding(context: context, removeBottom: true, child: widget.bottom!),
+          ),
+      ],
+    );
+    final body = Stack(
+      children: [
+        Positioned.fill(child: SafeArea(top: inside == null, bottom: false, child: content)),
+        if (widget.canAdd && inside != null)
+          Positioned(
+            right: context.px(16),
+            bottom: context.px(6) + space,
+            child: AddButton(onTap: () => inside.onAdd(category: widget.addCategory, note: widget.addNote)),
+          ),
+      ],
+    );
+    if (inside != null) return Material(type: MaterialType.transparency, child: body);
+    return Scaffold(
+      backgroundColor: moody.background,
+      body: LightStage.agenda(
+        tone: widget.tone,
+        color: widget.color,
+        cover: _head == 0 ? null : cover,
+        band: LightStage.agendaBand(context),
+        scroll: _scroll,
+        pinned: pinned,
+        child: body,
       ),
     );
   }
-
-  Widget _stage(BuildContext context, Widget child) => band == null
-      ? LightStage.agenda(tone: tone, color: color, band: LightStage.agendaBand(context), child: child)
-      : LightStage(tone: tone, color: color, band: band!, child: child);
 }
 
-/// Un título de grupo (`.lrows .h`): «Atrasadas» en ámbar, el resto en gris.
+/// Un grupo de actividades en su recuadro, con su nombre arriba.
+class ListGroup extends StatelessWidget {
+  const ListGroup({super.key, required this.title, required this.children, this.icon, this.color, this.count});
+
+  final String title;
+  final IconData? icon;
+  final Color? color;
+  final int? count;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final ink = color ?? moody.textSecondary;
+    return Container(
+      margin: EdgeInsets.only(bottom: context.px(9)),
+      padding: context.pad(8, 9, 8, 4),
+      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(18)), boxShadow: MoodySurface.shadow(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: context.pad(4, 0, 4, 6),
+            child: Row(
+              children: [
+                if (icon != null) ...[Icon(icon, size: context.px(12), color: ink), SizedBox(width: context.px(5))],
+                Expanded(
+                  child: Text(title, style: AppText.cardTitle.copyWith(color: color ?? moody.textPrimary, fontSize: context.px(11))),
+                ),
+                Text('${count ?? children.length}', style: AppText.pill.copyWith(color: moody.textMuted, fontSize: context.px(10))),
+              ],
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
 class ListGroupTitle extends StatelessWidget {
   const ListGroupTitle(this.text, {super.key, this.warn = false});
 

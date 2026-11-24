@@ -5,6 +5,7 @@
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/menu_inferior.dart,
 //   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
 //   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/navegacion/dentro_de_agenda.dart,
 //   comun/navegacion/destinos_de_animacion.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
@@ -47,6 +48,7 @@ import '../../progreso/pantallas/pantalla_progreso.dart';
 import '../../cuenta/pantallas/pantalla_cuenta.dart';
 import '../../progreso/pantallas/tu_racha.dart';
 import '../../../comun/navegacion/abrir_sesion_con_moody.dart';
+import '../../../comun/navegacion/dentro_de_agenda.dart';
 
 /// Contenedor principal: fondo ambiental, header, secciones y navegación.
 ///
@@ -70,11 +72,36 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> implements StageHost {
+class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin implements StageHost {
+  /// La luz sigue a la página mientras se desliza.
+  late final _light = AnimationController.unbounded(vsync: this, value: MainScreen.homeIndex.toDouble());
+
+  /// De Progreso a Agenda se pasa directo, sin cruzar Moody.
+  late final _fade = AnimationController(vsync: this, value: 1);
+  bool _jumping = false;
+
+  /// Las listas viven dentro de la Agenda.
+  final _agenda = GlobalKey<NavigatorState>(debugLabel: 'agenda-navigator');
+  final _agendaLight = ValueNotifier<AgendaLight>(const AgendaLight());
+  final _agendaScroll = ValueNotifier<double>(0);
+  final _progressScroll = ValueNotifier<double>(0);
+  final _progressColor = ValueNotifier<Color?>(null);
+  final _stageScroll = ValueNotifier<double>(0);
+
+  void _moveScroll() {
+    final at = _light.value;
+    _stageScroll.value = at <= 1 ? _agendaScroll.value * (1 - at).clamp(0.0, 1.0) : _progressScroll.value * (at - 1).clamp(0.0, 1.0);
+  }
+
+  void _followPage() {
+    if (!_jumping && _pageController.hasClients && _pageController.position.hasContentDimensions) _light.value = _pageController.page!;
+  }
+
   /// Las listas, las páginas y las sesiones se abren aquí dentro: el menú de
   /// abajo es uno solo y nunca se mueve con ellas.
   final _inner = GlobalKey<NavigatorState>(debugLabel: 'inner-navigator');
   late final _innerObservers = [MaterialApp.createMaterialHeroController(), KeyboardGuardObserver()];
+  late final _agendaObservers = [KeyboardGuardObserver()];
   int _menuTaps = 0;
 
   BuildContext get _innerContext => _inner.currentContext ?? context;
@@ -99,7 +126,10 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
       if (!guard()) return;
     }
     _menuTaps++;
+    final again = index == 0 && _selected.value == 0 && atSections;
     _inner.currentState?.popUntil((route) => route.isFirst);
+    // Tocar Agenda estando en una lista vuelve al calendario.
+    if (again) _agenda.currentState?.popUntil((route) => route.isFirst);
     _goTo(index);
   }
 
@@ -116,6 +146,7 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
 
   /// Tono del día en Moody (lo fija la pantalla de reposo).
   final _homeTone = ValueNotifier<StageTone>(StageTone.blue);
+  final _homeWide = ValueNotifier<bool>(false);
 
   /// Día que la Agenda debe abrir.
   final _dayRequest = ValueNotifier<DayRequest?>(null);
@@ -134,7 +165,12 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
   void initState() {
     super.initState();
     stageHost = this;
+    _pageController.addListener(_followPage);
+    for (final source in [_light, _agendaScroll, _progressScroll]) {
+      source.addListener(_moveScroll);
+    }
     openSessions.value = 0;
+    holdCelebrations.addListener(_celebrate);
     menuGuards.clear();
     holdCelebrations.value = false;
     _taps = NotificationTaps.stream.listen(_openTaskById);
@@ -164,6 +200,33 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
     dismissKeyboard();
     controller.notifications?.refreshReached();
     Navigator.of(_innerContext).push(MaterialPageRoute<void>(builder: (_) => NotificationsPage(onOpenTask: _openTaskById, onOpenAchievements: _openAchievements)));
+  }
+
+  bool _celebrating = false;
+
+  /// Un logro recién conseguido: espera a que termine la racha y se muestra en
+  /// su ventana, con su sonido.
+  Future<void> _celebrate() async {
+    final controller = _celebrated;
+    if (controller == null || _celebrating || holdCelebrations.value || !mounted) return;
+    final achievement = controller.unlockedAchievement.value;
+    if (achievement == null) return;
+    _celebrating = true;
+    controller.unlockedAchievement.value = null;
+    final open = await showAchievement(_innerContext, achievement);
+    _celebrating = false;
+    if (open && mounted) _openAchievements();
+  }
+
+  AppController? _celebrated;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = context.read<AppController>();
+    if (_celebrated == controller) return;
+    _celebrated?.unlockedAchievement.removeListener(_celebrate);
+    _celebrated = controller..unlockedAchievement.addListener(_celebrate);
   }
 
   /// Al entrar: ofrecer migrar los datos del invitado (si acaba de iniciar
@@ -293,12 +356,21 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
   @override
   void dispose() {
     if (stageHost == this) stageHost = null;
+    holdCelebrations.removeListener(_celebrate);
     _barActive.dispose();
     _agendaWriting.dispose();
     _homeTone.dispose();
+    _homeWide.dispose();
     _dayRequest.dispose();
     _taps?.cancel();
     _pageController.dispose();
+    _light.dispose();
+    _fade.dispose();
+    _agendaLight.dispose();
+    _agendaScroll.dispose();
+    _progressScroll.dispose();
+    _progressColor.dispose();
+    _stageScroll.dispose();
     _selected.dispose();
     _creatingAt.dispose();
     super.dispose();
@@ -311,6 +383,19 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
     _selected.value = index;
     if (MediaQuery.disableAnimationsOf(context)) {
       _pageController.jumpToPage(index);
+      return;
+    }
+    final from = _pageController.page ?? _selected.value.toDouble();
+    if ((from - index).abs() > 1.5) {
+      _jumping = true;
+      unawaited(_light.animateTo(index.toDouble(), duration: const Duration(milliseconds: 300), curve: Curves.easeOut));
+      await _fade.animateTo(0, duration: const Duration(milliseconds: 100));
+      if (!mounted) return;
+      _programmaticJumps++;
+      _pageController.jumpToPage(index);
+      _programmaticJumps--;
+      await _fade.animateTo(1, duration: const Duration(milliseconds: 200));
+      _jumping = false;
       return;
     }
     _programmaticJumps++;
@@ -330,13 +415,13 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
 
   /// Muestra la barra en la Agenda y la abre (con la hora, si viene de un
   /// espacio del día).
-  void _writeInAgenda(DateTime? start) {
+  void _writeInAgenda(DateTime? start, {String? category, bool note = false}) {
     _agendaWriting.value = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final bar = _inputBarKey.currentState;
       if (bar == null) return;
       if (start == null) {
-        bar.open();
+        bar.open(category: category, note: note);
       } else {
         bar.startAt(start);
       }
@@ -414,28 +499,54 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
       children: [
         section(
           0,
-          AgendaScreen(
-            openDay: _dayRequest,
-            creatingAt: _creatingAt,
-            onCreateAt: _writeInAgenda,
-            onAdd: () => _writeInAgenda(null),
+          InsideAgenda(
+            light: _agendaLight,
+            scroll: _agendaScroll,
+            onAdd: ({category, note = false}) => _writeInAgenda(null, category: category, note: note),
+            child: Navigator(
+              key: _agenda,
+              observers: _agendaObservers,
+              onGenerateRoute: (settings) => PageRouteBuilder<void>(
+                settings: settings,
+                opaque: false,
+                transitionDuration: Duration.zero,
+                transitionsBuilder: (_, _, secondary, child) => LeavesQuickly(animation: secondary, child: child),
+                pageBuilder: (_, _, _) => AgendaScreen(
+                  openDay: _dayRequest,
+                  creatingAt: _creatingAt,
+                  onCreateAt: _writeInAgenda,
+                  onAdd: () => _writeInAgenda(null),
+                ),
+              ),
+            ),
           ),
         ),
         section(
           1,
           MoodyScreen(
             onOpenDay: (day, {focusId, unmarked = false}) {
+              _agenda.currentState?.popUntil((route) => route.isFirst);
               _dayRequest.value = DayRequest(day, focusId: focusId, unmarked: unmarked);
               _goTo(0);
             },
             onTone: (tone) => _homeTone.value = tone,
+            onWide: (wide) => _homeWide.value = wide,
             todayListKey: _todayListKey,
             pendingListKey: _pendingListKey,
             creatingAt: _creatingAt,
             onCreateAt: (start) => _inputBarKey.currentState?.startAt(start),
           ),
         ),
-        section(2, const ProgressScreen()),
+        section(
+          2,
+          NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) _progressScroll.value = notification.metrics.pixels;
+              return false;
+            },
+            child: ProgressScreen(onColor: (color) => _progressColor.value = color),
+          ),
+        ),
       ],
     );
     final notificationService = controller.notifications;
@@ -483,7 +594,7 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
               onCreatingAt: (start) => _creatingAt.value = start,
               active: _barActive,
               onPlan: (draft) => AppFlows.plan(context, draft),
-              onSaveNote: (title) => AppFlows.saveNote(context, title),
+              onSaveNote: (title, category) => AppFlows.saveNote(context, title, category: category),
             ),
           ),
         ),
@@ -495,32 +606,38 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
         builder: (context, index, _) => PopScope<void>(
           canPop: index == MainScreen.homeIndex,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _goTo(MainScreen.homeIndex);
+            if (didPop) return;
+            if (index == 0 && (_agenda.currentState?.canPop() ?? false)) {
+              _agenda.currentState!.pop();
+            } else {
+              _goTo(MainScreen.homeIndex);
+            }
           },
           child: Scaffold(
             key: _scaffoldKey,
             backgroundColor: context.moody.background,
             resizeToAvoidBottomInset: false,
-            body: ListenableBuilder(
-              listenable: Listenable.merge([_barActive, _homeTone]),
-              builder: (context, child) {
-                final base = (index == MainScreen.homeIndex ? _homeTone.value : MainScreen.tones[index]).colorFor(context.moody.isDark);
-                // Al escribir en Moody, la luz solo baja un poco; no se mueve.
-                final dim = _barActive.value && index == MainScreen.homeIndex;
-                return LightStage(
-                  color: dim ? Color.lerp(base, context.moody.background, .35) : base,
-                  // En la Agenda, en claro, la luz llega solo hasta el título.
-                  band: index == 0 ? LightStage.agendaBand(context) : MainScreen.bands[index],
-                  hold: index == 0 ? .24 : .45,
-                  // En oscuro, la luz de la Agenda se carga hacia el título.
-                  glowX: index == 0 ? .28 : .5,
-                  glowWide: index == 0 ? 2 : 1,
-                  rise: base,
-                  riseSoft: true,
-                  child: FadeUnderSession(child: child!),
-                );
-              },
-              child: Padding(
+            body: ValueListenableBuilder<StageTone>(
+              valueListenable: _homeTone,
+              builder: (context, tone, stageChild) => ValueListenableBuilder<bool>(
+                valueListenable: _barActive,
+                builder: (context, writing, _) {
+                  final dark = context.moody.isDark;
+                  final home = tone.colorFor(dark);
+                  // Al escribir en Moody, la luz solo baja un poco; no se mueve.
+                  return TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: writing && index == MainScreen.homeIndex ? Color.lerp(home, context.moody.background, .35) : home),
+                    duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
+                    builder: (context, homeColor, _) => AnimatedBuilder(
+                      animation: Listenable.merge([_light, _agendaLight, _progressColor, _homeWide]),
+                      builder: (context, child) => _stage(context, homeColor ?? home, child!),
+                      child: stageChild,
+                    ),
+                  );
+                },
+              ),
+              child: FadeUnderSession(
+                child: Padding(
                 padding: EdgeInsets.only(bottom: keyboard),
                 child: Column(
                   children: [
@@ -542,7 +659,7 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Positioned.fill(child: pageView),
+                          Positioned.fill(child: FadeTransition(opacity: _fade, child: pageView)),
                           // Mientras se escribe, lo de atrás se desenfoca y no
                           // recibe toques: tocar fuera cierra la barra.
                           Positioned(
@@ -564,28 +681,6 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
                               ),
                             ),
                           ),
-                          // Celebración de un logro recién desbloqueado.
-                          Positioned(
-                            left: 16,
-                            right: 16,
-                            top: 8,
-                            child: ListenableBuilder(
-                              listenable: Listenable.merge([controller.unlockedAchievement, holdCelebrations]),
-                              builder: (context, _) {
-                                final achievement = controller.unlockedAchievement.value;
-                                return achievement == null || holdCelebrations.value
-                                  ? const SizedBox.shrink()
-                                  : AchievementCelebration(
-                                      achievement: achievement,
-                                      onClose: () => controller.unlockedAchievement.value = null,
-                                      onOpen: () {
-                                        controller.unlockedAchievement.value = null;
-                                        _openAchievements();
-                                      },
-                                    );
-                              },
-                            ),
-                          ),
                           Positioned(
                             left: 0,
                             right: 0,
@@ -605,9 +700,41 @@ class _MainScreenState extends State<MainScreen> implements StageHost {
                   ],
                 ),
               ),
+              ),
             ),
           ),
         ),
+    );
+  }
+
+  /// La luz según dónde va la página: entre dos secciones, la mezcla de ambas.
+  Widget _stage(BuildContext context, Color home, Widget child) {
+    final dark = context.moody.isDark;
+    final height = MediaQuery.sizeOf(context).height;
+    final header = MediaQuery.paddingOf(context).top + AppHeader.heightOf(context);
+    final agenda = _agendaLight.value;
+    final blue = agenda.color ?? MainScreen.tones[0].colorFor(dark);
+    final StageValues first;
+    if (agenda.cover case final cover? when height > 0) {
+      final total = header + cover + context.px(76);
+      first = StageValues(blue, total / height, (header + cover) / total, .28, 2, blue, 1);
+    } else {
+      first = StageValues(blue, LightStage.agendaBand(context), .24, .28, 2, blue, 1);
+    }
+    final progress = _progressColor.value ?? MainScreen.tones[2].colorFor(dark);
+    final stages = [
+      first,
+      _homeWide.value ? StageValues(home, .95, .68, .5, 1.3, home, 1) : StageValues(home, MainScreen.bands[1], .45, .5, 1, home, 1),
+      StageValues(progress, MainScreen.bands[2], .5, .5, 1, progress, 1),
+    ];
+    final at = _light.value.clamp(0.0, 2.0);
+    final low = at.floor().clamp(0, 1);
+    return LightStage(
+      values: StageValues.lerp(stages[low], stages[low + 1], at - low),
+      riseSoft: true,
+      scroll: _stageScroll,
+      pinned: at < 1 ? header + agenda.pinned : header,
+      child: child,
     );
   }
 }

@@ -4,11 +4,13 @@
 // Depende de: algoritmo/espacios_libres.dart, algoritmo/nota_por_pilares.dart,
 //   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
-//   comun/componentes/hoja_moody.dart, comun/componentes/sesion_con_moody.dart,
-//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/componentes/expresion_de_moody.dart,
+//   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
+//   comun/navegacion/abrir_sesion_con_moody.dart,
 //   estado/controlador_de_la_app.dart, modelos/actividad.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
+//   pantallas/moody/componentes/titular.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,
 //   pantallas/planificar/componentes/piezas_de_la_conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
@@ -30,11 +32,12 @@ import '../../../servicios/vibracion.dart';
 import '../../../servicios/formato_de_hora.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../comun/diseno/tema.dart';
-import '../../../comun/componentes/hoja_moody.dart';
+import '../../../comun/componentes/expresion_de_moody.dart';
 import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../comun/componentes/esfera_moody.dart';
 import '../../../comun/componentes/sesion_con_moody.dart';
+import '../../moody/componentes/titular.dart';
 import '../../../comun/navegacion/abrir_sesion_con_moody.dart';
 import '../../../servicios/sonidos.dart';
 import 'ver_por_que.dart';
@@ -44,7 +47,7 @@ import '../componentes/paso_de_la_hora.dart';
 import '../componentes/piezas_de_la_conversacion.dart';
 
 /// Pasos de la conversación.
-enum _Stage { thinking, askDay, askEventTimes, askFlex, askPart, placements, pickTime, check, pickMove, notAdvised, confirmMove }
+enum _Stage { thinking, askDay, askEventTimes, askFlex, placements, pickTime, check, pickMove, notAdvised, confirmMove }
 
 /// Una foto de la conversación: permite volver atrás paso a paso.
 class _ConvState {
@@ -372,21 +375,8 @@ class _PlanConversationState extends State<PlanConversation> {
       );
       return;
     }
-    _go(
-      _state.copyWith(
-        stage: _Stage.askPart,
-        task: task,
-        days: [day],
-        message:
-            '¿En qué jornada ${day == _today
-                ? 'de hoy'
-                : day == _today.add(const Duration(days: 1))
-                ? 'de mañana'
-                : 'del ${TaskLabels.day(day, today: _now).toLowerCase()}'}?',
-        expression: LeafExpression.question,
-      ),
-      record: record,
-    );
+    // Sin preguntar la jornada: se recomienda la mejor y las demás van debajo.
+    _placements(task, [day], record: record);
   }
 
   void _placements(Task task, List<DateTime> days, {DayPart? part, bool record = true, String? intro}) {
@@ -576,7 +566,13 @@ class _PlanConversationState extends State<PlanConversation> {
         message = 'Está libre, pero te recomiendo ${better.part.phrase.replaceFirst('en la ', 'por la ')}, ${better.position.replaceFirst('con la jornada libre', 'con la jornada libre')}';
         expression = LeafExpression.worried;
       } else {
-        message = task.isEvent || check.pillars == null ? 'Está libre' : 'Está libre y me gusta';
+        final best = check.best;
+        message = task.isEvent || check.pillars == null
+            ? 'Está libre'
+            : best == null || best.score <= check.pillars!.total
+            ? 'Es la mejor opción'
+            : 'Está libre y me gusta';
+        if (message == 'Es la mejor opción') detail = 'Está libre y estoy de acuerdo contigo. $detail';
         expression = LeafExpression.happy;
       }
     } else if (check.conflicts.isNotEmpty) {
@@ -699,14 +695,21 @@ class _PlanConversationState extends State<PlanConversation> {
     setState(() => _done = outcome);
   }
 
-  String _doneText(PlanOutcome outcome) {
+  /// Como en Moody: la actividad y la hora, subrayadas.
+  List<InlineSpan> _doneSpans(BuildContext context, PlanOutcome outcome) {
+    InlineSpan ref(String text, {bool? event}) => WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: ActivityRef(text: text, event: event, style: headlineStyleOf(context)),
+    );
     final task = outcome.task;
-    if (task == null) return 'Listo';
-    if (task.isNote || task.scheduledDate == null) return '«${task.title}» quedó en Notas';
+    if (task == null) return const [TextSpan(text: 'Listo')];
+    final title = ref(task.title, event: task.isNote ? null : task.isEvent);
+    if (task.isNote || task.scheduledDate == null) return [title, const TextSpan(text: ' quedó en Notas')];
     final day = TaskLabels.day(task.scheduledDate!, today: _now).toLowerCase();
     final start = task.scheduledStart;
-    if (start == null || task.allDay) return 'Listo: «${task.title}» quedó para $day, sin hora';
-    return 'Listo: «${task.title}» quedó para $day a las ${TimeFormat.clock(start)}';
+    if (start == null || task.allDay) return [title, TextSpan(text: ' quedó para $day, sin hora')];
+    return [title, TextSpan(text: ' quedó para $day a las '), ref(TimeFormat.clock(start))];
   }
 
   // ---------------------------------------------------------------------------
@@ -753,10 +756,10 @@ class _PlanConversationState extends State<PlanConversation> {
                   child: MoodyOrb(mood: OrbMood.done, size: context.px(110), onBand: !context.moody.isDark),
                 ),
                 SizedBox(height: context.px(14)),
-                Text(
-                  _doneText(outcome),
+                Text.rich(
+                  TextSpan(children: _doneSpans(context, outcome)),
                   textAlign: TextAlign.center,
-                  style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), height: 1.22, fontWeight: FontWeight.w800),
+                  style: headlineStyleOf(context).copyWith(color: Colors.white),
                 ),
                 if (outcome.task?.isNote == true || outcome.task?.scheduledDate == null)
                   Padding(
@@ -823,7 +826,7 @@ class _PlanConversationState extends State<PlanConversation> {
       orb: _orb,
       tone: _tone,
       onBack: _history.isEmpty || _saving ? null : _back,
-      howTo: _state.stage == _Stage.placements || _state.stage == _Stage.askPart ? () => showHowDecide(context, reschedule: widget.reschedule) : null,
+      howTo: _state.stage == _Stage.placements ? () => showHowDecide(context, reschedule: widget.reschedule) : null,
       work: _state.task,
       actions: thinking || _done != null ? const [] : _actions(context, moody),
       body: Column(
@@ -862,7 +865,7 @@ class _PlanConversationState extends State<PlanConversation> {
       task: task.copyWith(scheduledDate: chosen.day),
       gap: chosen.gap,
       message: '¿A qué hora?',
-      detail: 'Tienes libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}. Te sugiero las ${TimeFormat.clock(chosen.gap.start)}.',
+      detail: 'Tienes libre de **${TimeFormat.clock(chosen.gap.start)}** a **${TimeFormat.clock(chosen.gap.end)}**. Te sugiero las **${TimeFormat.clock(chosen.gap.start)}**.',
       part: chosen.part,
       expression: LeafExpression.question,
     ),
@@ -889,10 +892,8 @@ class _PlanConversationState extends State<PlanConversation> {
   /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
   List<Widget> _actions(BuildContext context, MoodyColors moody) {
     final task = _state.task;
-    final glow = _tone.colorFor(moody.isDark);
     switch (_state.stage) {
       case _Stage.placements:
-        final options = _state.placements;
         return [
           if (_state.noRoom case final day?)
             MoodyButton.secondary(
@@ -900,7 +901,6 @@ class _PlanConversationState extends State<PlanConversation> {
               label: 'Dejarla ese día sin hora',
               onPressed: _saving ? null : () => _save(task.withoutSchedule().copyWith(scheduledDate: day), dateOnly: true),
             ),
-          MoodyButton.link(key: const ValueKey('placements-other-day'), label: options.isEmpty ? 'Elegir otro día' : 'Otro día', onPressed: () => _askDay(task.withoutSchedule())),
         ];
       case _Stage.pickTime:
         return [
@@ -909,7 +909,6 @@ class _PlanConversationState extends State<PlanConversation> {
             builder: (context, time, _) => MoodyButton(
               key: const ValueKey('time-apply'),
               label: time == null ? 'Guardar' : 'Guardar a las ${TimeFormat.parts(time.hour, time.minute)}',
-              glow: glow,
               onPressed: time == null || _saving ? null : () => _check(task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute), fromPlacement: true),
             ),
           ),
@@ -940,7 +939,6 @@ class _PlanConversationState extends State<PlanConversation> {
               MoodyButton(
                 key: const ValueKey('plan-save'),
                 label: 'Guardar',
-                glow: glow,
                 loading: _saving,
                 onPressed: () => _save(task, check: check, fromPlacement: _state.fromPlacement),
               ),
@@ -950,7 +948,6 @@ class _PlanConversationState extends State<PlanConversation> {
             MoodyButton(
               key: const ValueKey('better-other'),
               label: 'Ver esa opción',
-              glow: glow,
               onPressed: () => _go(
                 _state.copyWith(
                   stage: _Stage.pickTime,
@@ -958,7 +955,7 @@ class _PlanConversationState extends State<PlanConversation> {
                   gap: better.gap,
                   part: better.part,
                   message: '¿A qué hora?',
-                  detail: 'Tienes libre de ${TimeFormat.clock(better.gap.start)} a ${TimeFormat.clock(better.gap.end)}. Te sugiero las ${TimeFormat.clock(better.gap.start)}.',
+                  detail: 'Tienes libre de **${TimeFormat.clock(better.gap.start)}** a **${TimeFormat.clock(better.gap.end)}**. Te sugiero las **${TimeFormat.clock(better.gap.start)}**.',
                   expression: LeafExpression.question,
                 ),
               ),
@@ -1027,7 +1024,7 @@ class _PlanConversationState extends State<PlanConversation> {
         ];
       case _Stage.confirmMove:
         return [
-          MoodyButton(key: const ValueKey('confirm-both'), label: 'Confirmar los dos', glow: glow, loading: _saving, onPressed: _pendingBoth),
+          MoodyButton(key: const ValueKey('confirm-both'), label: 'Confirmar los dos', loading: _saving, onPressed: _pendingBoth),
           MoodyButton.link(key: const ValueKey('confirm-back'), label: 'Volver', onPressed: _saving ? null : _back),
         ];
       default:
@@ -1110,7 +1107,7 @@ class _PlanConversationState extends State<PlanConversation> {
                   gap: moveBest.gap,
                   part: moveBest.part,
                   message: '¿A qué hora?',
-                  detail: 'Tienes libre de ${TimeFormat.clock(moveBest.gap.start)} a ${TimeFormat.clock(moveBest.gap.end)}. Te sugiero las ${TimeFormat.clock(moveBest.gap.start)}.',
+                  detail: 'Tienes libre de **${TimeFormat.clock(moveBest.gap.start)}** a **${TimeFormat.clock(moveBest.gap.end)}**. Te sugiero las **${TimeFormat.clock(moveBest.gap.start)}**.',
                   expression: LeafExpression.question,
                 ),
               ),
@@ -1146,38 +1143,16 @@ class _PlanConversationState extends State<PlanConversation> {
           ('flex-before', 'Antes o ese día', Icons.west_rounded, () => _placements(task, _daysBetween(_today, date))),
           ('flex-after', 'Ese día o después', Icons.east_rounded, () => _placements(task, _daysBetween(date, date.add(const Duration(days: 2))))),
         ]);
-      case _Stage.askPart:
-        final day = _state.days.first;
-        final parts = _advisor.dayParts(day, _controller.profile, _now);
-        // J1: Moody ya comparó las jornadas y recomienda una, sin elegirla.
-        final best = _advisor.placementsFor(
-          task: task,
-          days: [day],
-          agenda: _controller.tasks,
-          profile: _controller.profile,
-          now: _now,
-          limit: 1,
-          todayStart: _controller.morningEnergy,
-          todaySpent: _controller.spentToday,
-        );
-        return _choices(recommended: best.isEmpty || parts.length < 2 ? null : 'part-${best.first.part.name}', [
-          for (final window in parts)
-            (
-              'part-${window.part.name}',
-              '${window.part.label} · ${window.rangeLabel(_now)}',
-              switch (window.part) {
-                DayPart.morning => Icons.wb_sunny_rounded,
-                DayPart.afternoon => Icons.light_mode_outlined,
-                DayPart.night => Icons.nightlight_round,
-              },
-              () => _placements(task, [day], part: window.part),
-            ),
-          ('part-any', 'Que Moody elija', Icons.auto_awesome_rounded, () => _placements(task, [day])),
-        ]);
       case _Stage.placements:
         final options = _state.placements;
         final selected = _state.selected;
-        if (options.isEmpty) return const SizedBox.shrink();
+        final other = ConversationChoice(
+          key: const ValueKey('placements-other-day'),
+          label: options.isEmpty ? 'Elegir otro día' : 'Otro día',
+          icon: Icons.calendar_month_rounded,
+          onTap: () => _askDay(task.withoutSchedule()),
+        );
+        if (options.isEmpty) return other;
         final best = options.reduce((a, b) => a.score >= b.score ? a : b);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1197,6 +1172,7 @@ class _PlanConversationState extends State<PlanConversation> {
                   onChoose: () => _choosePlacement(task, options[i]),
                 ),
               ),
+            other,
           ],
         );
       case _Stage.pickTime:
@@ -1241,7 +1217,7 @@ class _PlanConversationState extends State<PlanConversation> {
                   children: [
                     Text(
                       check.better == null
-                          ? '${pillars.label} de 10 · ${best == null || best.score <= pillars.total ? 'el mejor lugar de ese día' : 'cerca del mejor (${best.pillars.label})'}'
+                          ? (best == null || best.score <= pillars.total ? 'Ninguna hora de ese día es mejor (${pillars.label} de 10)' : 'Hay una mejor (${best.pillars.label}), pero esta no está nada mal (${pillars.label})')
                           : 'Tu hora: ${pillars.label} · la mía: ${check.better!.pillars.label}',
                       key: const ValueKey('check-score'),
                       style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12.5),

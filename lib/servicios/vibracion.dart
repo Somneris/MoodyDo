@@ -1,6 +1,6 @@
 // Qué hace: Respuesta táctil escasa e intencional, que se puede desactivar.
 // Usado por: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/carrete_deslizable.dart,
+//   comun/componentes/calendario.dart, comun/componentes/carrete_deslizable.dart,
 //   comun/componentes/ruedas_de_hora.dart, comun/componentes/sesion_con_moody.dart,
 //   comun/navegacion/flujos.dart, main.dart,
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
@@ -13,6 +13,7 @@
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
@@ -20,7 +21,6 @@
 //   pantallas/moody/componentes/avisos.dart,
 //   pantallas/moody/componentes/titular.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
-//   pantallas/planificar/componentes/paso_de_la_hora.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart,

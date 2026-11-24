@@ -1,14 +1,14 @@
 // Qué hace: 3 · «¿A qué hora?» (H1) y las horas del evento (EV3): el día en una
 //   franja y las ruedas.
 // Usado por: pantallas/planificar/pantallas/conversacion.dart
-// Depende de: algoritmo/espacios_libres.dart, comun/diseno/escala.dart,
+// Depende de: algoritmo/espacios_libres.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
-//   servicios/formato_de_hora.dart, servicios/vibracion.dart
-import 'package:flutter/cupertino.dart' show CupertinoPicker;
+//   servicios/formato_de_hora.dart
+import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'package:flutter/material.dart';
 import '../../../algoritmo/espacios_libres.dart';
 import '../../../modelos/actividad.dart';
-import '../../../servicios/vibracion.dart';
 import '../../../servicios/formato_de_hora.dart';
 import '../../../comun/diseno/tema.dart';
 import '../../../comun/diseno/escala.dart';
@@ -80,34 +80,18 @@ class _TimeStepState extends State<TimeStep> {
       children: [
         DayLane(day: _day, wake: widget.wake, bed: widget.bed, busy: _busy, gap: widget.gap, mine: (_start, _end, clock), warn: clash != null),
         const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BigWheel(
-              key: const ValueKey('time-hour'),
-              label: 'Hora',
-              wide: !TimeFormat.use24Hours,
-              items: [for (var h = 0; h < 24; h++) TimeFormat.use24Hours ? '$h' : '${TimeFormat.hour12(h)} ${h < 12 ? 'a. m.' : 'p. m.'}'],
-              initial: _hour,
-              warn: clash != null,
-              onChanged: (i) {
-                setState(() => _hour = i);
-                _report();
-              },
-            ),
-            const SizedBox(width: 8),
-            BigWheel(
-              key: const ValueKey('time-minute'),
-              label: 'Minutos',
-              items: [for (var m = 0; m < 60; m += 5) m.toString().padLeft(2, '0')],
-              initial: _minute ~/ 5,
-              warn: clash != null,
-              onChanged: (i) {
-                setState(() => _minute = i * 5);
-                _report();
-              },
-            ),
-          ],
+        Center(
+          child: TimeWheels(
+            minute: _hour * 60 + _minute,
+            warn: clash != null,
+            onChanged: (minute) {
+              setState(() {
+                _hour = minute ~/ 60;
+                _minute = minute % 60;
+              });
+              _report();
+            },
+          ),
         ),
         AnimatedSize(
           duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
@@ -246,71 +230,6 @@ class DayLane extends StatelessWidget {
   }
 }
 
-/// Una rueda grande con su nombre arriba, como la del reloj del teléfono.
-class BigWheel extends StatelessWidget {
-  const BigWheel({super.key, required this.label, required this.items, required this.initial, required this.onChanged, this.warn = false, this.wide = false, this.compact = false});
-
-  final String label;
-  final List<String> items;
-  final int initial;
-  final ValueChanged<int> onChanged;
-  final bool warn;
-  final bool wide;
-
-  /// Más baja, sin nombre: para dos pares en una pantalla.
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
-    return Container(
-      width: context.px(wide ? 112 : 92),
-      padding: EdgeInsets.only(top: context.px(compact ? 2 : 6), bottom: context.px(compact ? 2 : 4)),
-      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: MoodySurface.shadow(context)),
-      child: Column(
-        children: [
-          if (!compact)
-            Text(
-              label,
-              style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9), fontWeight: FontWeight.w800),
-            ),
-          SizedBox(
-            height: context.px(compact ? 66 : 80),
-            child: CupertinoPicker(
-              itemExtent: context.px(23),
-              scrollController: FixedExtentScrollController(initialItem: initial),
-              selectionOverlay: AnimatedContainer(
-                duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
-                margin: EdgeInsets.symmetric(horizontal: context.px(7)),
-                // Translúcido: la rueda dibuja la selección encima del número.
-                decoration: BoxDecoration(
-                  color: context.moody.textPrimary.withValues(alpha: .07),
-                  borderRadius: BorderRadius.circular(context.px(10)),
-                  border: warn ? Border.all(color: AppColors.amber, width: 1.5) : null,
-                ),
-              ),
-              onSelectedItemChanged: (index) {
-                Haptics.selection();
-                onChanged(index);
-              },
-              children: [
-                for (final item in items)
-                  Center(
-                    child: Text(
-                      item,
-                      style: TextStyle(fontFamily: family, color: warn ? AppColors.amber : moody.textPrimary, fontSize: context.px(wide ? 14 : 17), fontWeight: FontWeight.w600),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// EV3: inicio y fin con dos pares de ruedas. Al mover el inicio se conserva
 /// la duración.
 class EventTimesStep extends StatefulWidget {
@@ -341,52 +260,27 @@ class _EventTimesState extends State<EventTimesStep> {
     if (mounted) widget.onChanged(_start ~/ 60, _start % 60, _length);
   }
 
-  Widget _pair(String title, int minutes, String key, int version, ValueChanged<int> onChanged) {
-    final moody = context.moody;
-    return Column(
-      children: [
-        Text(
-          title,
-          style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10.5)),
-        ),
-        SizedBox(height: context.px(2)),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BigWheel(
-              key: ValueKey('$key-hour-$version'),
-              label: 'Hora',
-              compact: true,
-              wide: !TimeFormat.use24Hours,
-              items: [for (var h = 0; h < 24; h++) TimeFormat.use24Hours ? '$h' : '${TimeFormat.hour12(h)} ${h < 12 ? 'a. m.' : 'p. m.'}'],
-              initial: minutes ~/ 60,
-              onChanged: (h) => onChanged(h * 60 + minutes % 60),
-            ),
-            const SizedBox(width: 8),
-            BigWheel(
-              key: ValueKey('$key-minute-$version'),
-              label: 'Minutos',
-              compact: true,
-              items: [for (var m = 0; m < 60; m += 5) m.toString().padLeft(2, '0')],
-              initial: minutes % 60 ~/ 5,
-              onChanged: (i) => onChanged(minutes ~/ 60 * 60 + i * 5),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _pair(String title, int minutes, String key, ValueChanged<int> onChanged) => Column(
+    children: [
+      Text(
+        title,
+        style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10.5)),
+      ),
+      SizedBox(height: context.px(3)),
+      TimeWheels(keyPrefix: key, minute: minutes, onChanged: onChanged),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _pair('Inicio', _start, 'event-start', 0, (value) {
+      _pair('Inicio', _start, 'event-start', (value) {
         setState(() => _start = value);
         _report();
       }),
       SizedBox(height: context.px(8)),
-      _pair('Fin', _end, 'event-end', _start, (value) {
+      _pair('Fin', _end, 'event-end', (value) {
         final length = (value - _start) % (24 * 60);
         setState(() => _length = length == 0 ? 5 : length);
         _report();

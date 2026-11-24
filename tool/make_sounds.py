@@ -121,6 +121,25 @@ def aviso():
     finish(b, 'notice.wav')
 
 
+def burbuja():
+    # Un «puf»: un tono corto que sube de golpe y se apaga.
+    b = buffer(.9)
+    n = int(.11 * RATE)
+    t = np.arange(n) / RATE
+    f = 320 * 2 ** (t / .11 * 1.7)
+    b[:n] += np.sin(2 * np.pi * np.cumsum(f) / RATE) * .2 * np.minimum(t / .006, 1) * np.exp(-t * 22)
+    tone(b, 88, .05, .22, 'sine', .035)
+    finish(b, 'pop.wav', 4200)
+
+
+def reabrir():
+    b = buffer(1.8)
+    for i, m in enumerate([79, 76, 72]):
+        tone(b, m, i * .09, .8 - i * .1, 'triangle', .1)
+    tone(b, 67, .22, .9, 'sine', .06)
+    finish(b, 'reopen.wav')
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     crear()
@@ -128,3 +147,5 @@ if __name__ == '__main__':
     racha()
     listo()
     aviso()
+    burbuja()
+    reabrir()

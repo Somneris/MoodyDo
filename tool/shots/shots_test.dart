@@ -1,6 +1,10 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/pantallas/crear/componentes/campos_y_selectores.dart';
+import 'package:moodydo/pantallas/cuenta/componentes/editor_de_rutina.dart';
+import 'package:moodydo/pantallas/progreso/componentes/ventana_racha_del_dia.dart';
+import 'package:moodydo/pantallas/como_funciona/pantallas/como_funciona_moody.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -159,6 +163,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lists-category-Estudio')));
     await shot(tester, '05c-categoria');
+    await tester.drag(find.byKey(const ValueKey('category-list')), const Offset(0, -420));
+    await shot(tester, '05f-categoria-abajo');
     await tester.tap(find.byKey(const ValueKey('list-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lists-back')));
@@ -237,8 +243,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await shot(tester, '09-sesion-dia');
     await tap('day-tomorrow');
-    await shot(tester, '10-sesion-jornada');
-    await tap('part-any');
     await shot(tester, '11-sesion-lugares');
     await tap('placement-why-link');
     await shot(tester, '12-ver-por-que');
@@ -257,7 +261,6 @@ void main() {
     ('18-revisar-sueno', 'Estudiar cálculo mañana a las 5 am', 10, <String>[]),
     ('19-dia-termina', 'Estudiar cálculo hoy', 23, <String>[]),
     ('19b-no-recomiendo', 'Estudiar cálculo hoy', 23, ['day-today-anyway']),
-    ('20-jornada-llena', 'Estudiar cálculo mañana', 10, ['part-afternoon']),
     ('21-evento-libre', 'E:Reunión de grupo el sábado de 3 a 4', 10, <String>[]),
     ('22-mover-cual', 'Estudiar cálculo el viernes a las 18', 10, ['conflict-move']),
     ('23-mover-donde', 'Estudiar cálculo el viernes a las 18', 10, ['conflict-move', 'move-week2026-gimnasio-4']),
@@ -381,10 +384,73 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await shot(tester, '44-inicial-$i');
       final next = find.byKey(const ValueKey('onboarding-primary'));
-      if (next.evaluate().isEmpty) break;
+      if (next.evaluate().isEmpty || i == 4) break;
       await tester.tap(next);
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('tutorial y cómo funciona', (tester) async {
+    await tester.runAsync(_fonts);
+    late AppController controller;
+    await tester.runAsync(() async => controller = await _controller(() => DateTime(2026, 11, 11, 10, 20)));
+    await pump(tester, controller);
+    final context = tester.element(find.byKey(const ValueKey('home-scroll-view')));
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    showTutorial(context);
+    await tester.pumpAndSettle();
+    await tap('tutorial-write');
+    await tester.pump(const Duration(seconds: 2));
+    await shot(tester, '50-tutorial-escribir');
+    await tap('tutorial-next');
+    await tap('tutorial-category-Estudio');
+    await shot(tester, '51-tutorial-variables');
+    await tap('tutorial-importance-3');
+    await tap('tutorial-feeling-enjoy');
+    await tap('tutorial-next');
+    await tap('tutorial-score');
+    await shot(tester, '52-tutorial-nota');
+    await tap('tutorial-next');
+    await tap('tutorial-recommended');
+    await shot(tester, '53-tutorial-hora');
+    await tap('tutorial-save');
+    await tap('tutorial-next');
+    await tap('tutorial-check');
+    await tap('tutorial-feeling-good');
+    await shot(tester, '54-tutorial-completar');
+    await tap('tutorial-next');
+    await tap('tutorial-streak');
+    await tap('tutorial-quality');
+    await shot(tester, '55-tutorial-progreso');
+    await tap('tutorial-next');
+    await shot(tester, '56-tutorial-fin');
+    await tap('tutorial-done');
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowMoodyWorksScreen()));
+    await shot(tester, '57-como-funciona');
+    openHowSection(context, 'pilares');
+    await shot(tester, '58-pilares');
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    openHowSection(context, 'planificar');
+    await shot(tester, '59-planificas');
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    showStreakOfTheDay(context, controller.streak);
+    await shot(tester, '60-racha-ventana');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    showRangeEditor(context);
+    await shot(tester, '61-rutina');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    showDateDialog(context, initial: DateTime(2026, 11, 12), first: DateTime(2026, 11, 11));
+    await shot(tester, '62-calendario');
   });
 
   testWidgets('primera apertura', (tester) async {

@@ -40,7 +40,7 @@ def hexrgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def render(size, dark, t=2.3, scale=1.0, background=True):
+def render(size, dark, t=2.3, scale=1.0, background=True, leaf_only=False):
     s = size * 4  # sobremuestreo
     img = Image.new('RGBA', (s, s), ((5, 7, 11, 255) if dark else (255, 255, 255, 255)) if background else (0, 0, 0, 0))
     layer = Image.new('RGBA', (s, s), (0, 0, 0, 0))
@@ -70,6 +70,8 @@ def render(size, dark, t=2.3, scale=1.0, background=True):
         out.append((cx + x * r * f, cy + y * r * f, z, ps, shell))
 
     def dots(front):
+        if leaf_only:
+            return
         for (px, py, z, ps, shell) in out:
             if (z >= 0) != front:
                 continue
@@ -151,9 +153,8 @@ if __name__ == '__main__':
     render(192, False, scale=1.15).save(os.path.join(RES, 'drawable-xxxhdpi', 'ic_notification_large.png'))
     render(512, False, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_claro.png'))
     render(512, True, scale=1.15).save(os.path.join(os.path.dirname(__file__), '..', 'docs', 'icono_oscuro.png'))
-    # El icono de Moody en el menú: la misma esfera, sin fondo.
+    # El icono de Moody en el menú: solo la hoja.
     menu = os.path.join(os.path.dirname(__file__), '..', 'assets', 'images')
     os.makedirs(menu, exist_ok=True)
-    render(192, False, scale=1.22, background=False).save(os.path.join(menu, 'moody_claro.png'), optimize=True)
-    render(192, True, scale=1.22, background=False).save(os.path.join(menu, 'moody_oscuro.png'), optimize=True)
+    render(160, False, scale=2.3, background=False, leaf_only=True).save(os.path.join(menu, 'moody_hoja.png'), optimize=True)
     print('ok')

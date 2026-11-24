@@ -1,16 +1,16 @@
 // Qué hace: 9 · Piezas de Progreso: periodo, indicador principal y laterales,
 //   partículas, hallazgos y logros.
-// Usado por: pantallas/progreso/pantallas/pantalla_progreso.dart
+// Usado por: pantallas/entrada/componentes/practicas_del_tutorial.dart,
+//   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/movimiento.dart,
-//   comun/diseno/tema.dart, servicios/vibracion.dart
-import 'dart:math' as math;
-
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart, servicios/vibracion.dart
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
 
 import '../../../comun/diseno/movimiento.dart';
 import '../../../servicios/vibracion.dart';
+import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
 
 /// La carita de la calidad según su palabra.
@@ -115,22 +115,14 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         children: [
+          // El color de fondo ya dice cómo va; el icono, siempre blanco.
           AnimatedBuilder(
             animation: _float,
             builder: (context, child) => Transform.translate(offset: Offset(0, -5 * Curves.easeInOut.transform(_float.value)), child: child),
-            child: Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const RadialGradient(colors: [Color(0xFFFFE7A3), Color(0xFFFFC43D)], center: Alignment(-.3, -.35)),
-                boxShadow: [BoxShadow(color: const Color(0xFFFFC43D).withValues(alpha: .55), blurRadius: 26, spreadRadius: -4)],
-              ),
-              child: Icon(qualityFace(widget.label), size: 62, color: const Color(0xFF5B3A00)),
-            ),
+            child: Icon(qualityFace(widget.label), size: context.px(58), color: Colors.white),
           ),
           const SizedBox(height: 10),
-          Text(widget.label ?? 'Aún te conozco', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
+          Text(widget.label ?? 'Conociéndote', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
           Text(
             'CALIDAD DE PLANIFICACIÓN',
@@ -149,19 +141,20 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
   );
 }
 
-/// Un indicador secundario: palabra grande, cifra pequeña debajo y su nombre,
-/// con brillo y partículas propias.
+/// El color de cada nivel: tiñe la luz de Progreso y la tarjeta de la semana.
+Color qualityColor(String? label, bool dark) => switch (label) {
+  'Muy bien' => dark ? const Color(0xFF14B07A) : const Color(0xFF12A872),
+  'Bien' => dark ? const Color(0xFF2F8BFF) : const Color(0xFF2D8CFF),
+  'Mejorable' => dark ? const Color(0xFFC79A12) : const Color(0xFFD29A0E),
+  'Regular' => dark ? const Color(0xFFE0760C) : const Color(0xFFEE8516),
+  'No muy bien' => dark ? const Color(0xFFD14B4B) : const Color(0xFFDC5656),
+  _ => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
+};
+
+/// Un indicador secundario: la palabra y el icono, del color de su estado, que
+/// también ilumina la tarjeta por fuera.
 class SideIndicator extends StatelessWidget {
-  const SideIndicator({
-    super.key,
-    required this.icon,
-    required this.color,
-    required this.word,
-    required this.detail,
-    required this.label,
-    required this.onTap,
-    this.off = false,
-  });
+  const SideIndicator({super.key, required this.icon, required this.color, required this.word, required this.detail, required this.label, required this.onTap, this.off = false});
 
   final IconData icon;
   final Color color;
@@ -169,113 +162,53 @@ class SideIndicator extends StatelessWidget {
   final String detail;
   final String label;
   final VoidCallback onTap;
+
+  /// Apagada: un brillo azul grisáceo.
   final bool off;
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final shown = off ? moody.textMuted : color;
-    return Material(
-      color: moody.isDark ? const Color(0xFF10141C) : const Color(0xFFF2F4F8),
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          children: [
-            if (!off) Positioned.fill(child: Particles(color: color)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
-              child: Column(
-                children: [
-                  // Ocupa todo el ancho: si no, el contenido se corre a la izquierda.
-                  const SizedBox(width: double.infinity),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: off ? null : [BoxShadow(color: color.withValues(alpha: .55), blurRadius: 22, spreadRadius: -2)],
-                    ),
-                    child: Icon(icon, color: shown, size: 32),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(word, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(12.5), fontWeight: FontWeight.w900)),
-                  Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
-                  const SizedBox(height: 3),
-                  Text(
-                    label.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w900, fontSize: context.px(6.2), letterSpacing: .8, height: 1.15),
-                  ),
-                ],
-              ),
+    final shown = off ? const Color(0xFF7F93B2) : color;
+    final radius = BorderRadius.circular(context.px(18));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [BoxShadow(color: shown.withValues(alpha: off ? .22 : .42), blurRadius: context.px(20), spreadRadius: -context.px(5), offset: Offset(0, context.px(3)))],
+      ),
+      child: Material(
+        color: MoodySurface.card(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: shown.withValues(alpha: off ? .22 : .4)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: context.pad(8, 10, 8, 9),
+            child: Column(
+              children: [
+                const SizedBox(width: double.infinity),
+                Icon(icon, color: shown, size: context.px(24)),
+                SizedBox(height: context.px(3)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(word, maxLines: 1, style: AppText.headline.copyWith(color: off ? moody.textPrimary : shown, fontSize: context.px(14), fontWeight: FontWeight.w900)),
+                ),
+                Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9))),
+                SizedBox(height: context.px(2)),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(8.5), height: 1.15),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// Chispas que suben despacio detrás de un indicador.
-class Particles extends StatefulWidget {
-  const Particles({super.key, required this.color});
-
-  final Color color;
-
-  @override
-  State<Particles> createState() => _ParticlesState();
-}
-
-class _ParticlesState extends State<Particles> with SingleTickerProviderStateMixin {
-  late final AmbientClock _clock = AmbientClock(this, frameInterval: const Duration(milliseconds: 40));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _clock.setRunning(MotionScope.ambientOf(context));
-  }
-
-  @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: RepaintBoundary(child: CustomPaint(painter: _SparkPainter(_clock, widget.color))),
-  );
-}
-
-class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.clock, this.color) : super(repaint: clock);
-
-  final AmbientClock clock;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = clock.seconds;
-    final glow = Offset(size.width / 2, 30);
-    canvas.drawCircle(
-      glow,
-      44,
-      Paint()..shader = RadialGradient(colors: [color.withValues(alpha: .28), color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: glow, radius: 44)),
-    );
-    final paint = Paint()..blendMode = BlendMode.plus;
-    for (var i = 0; i < 7; i++) {
-      final phase = (t / 2.5 + i / 7) % 1;
-      final x = size.width * (.18 + .64 * ((i * 37) % 7) / 6) + math.sin(t * 1.3 + i) * 4;
-      final y = 48 - phase * 34;
-      final a = phase < .2 ? phase / .2 : 1 - (phase - .2) / .8;
-      paint.color = color.withValues(alpha: .85 * a);
-      canvas.drawCircle(Offset(x, y), 1.6, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SparkPainter old) => old.color != color;
 }

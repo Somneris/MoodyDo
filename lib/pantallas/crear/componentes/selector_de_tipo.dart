@@ -1,7 +1,8 @@
 // Qué hace: 2 · Elegir tarea, evento o nota.
 // Usado por: pantallas/crear/componentes/barra_de_crear.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, servicios/vibracion.dart
+// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart, servicios/vibracion.dart
+import '../../../comun/componentes/botones_y_tarjetas.dart';
 import 'package:flutter/material.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/tema.dart';
@@ -57,7 +58,9 @@ class _TypeToggleState extends State<TypeToggle> {
           offset: const Offset(-4, -10),
           child: Align(
             alignment: Alignment.bottomLeft,
-            child: TapRegion(
+            // Parte del campo: elegir aquí no esconde el teclado.
+            child: TextFieldTapRegion(
+              child: TapRegion(
               onTapOutside: (_) => _portal.hide(),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0.6, end: 1),
@@ -111,6 +114,7 @@ class _TypeToggleState extends State<TypeToggle> {
                 ),
               ),
             ),
+            ),
           ),
         ),
         child: Tooltip(
@@ -137,7 +141,10 @@ class _TypeToggleState extends State<TypeToggle> {
 /// «¿Qué vas a crear?»: tres botones juntos, pegados a la barra, para elegir
 /// con el pulgar. Nada viene elegido.
 class TypePick extends StatelessWidget {
-  const TypePick({super.key, required this.onChoose, this.message});
+  const TypePick({super.key, required this.onChoose, this.message, this.category});
+
+  /// Desde una categoría: «¿Qué vas a agregar a Estudio?».
+  final String? category;
 
   final ValueChanged<EntryKind> onChoose;
   final String? message;
@@ -150,8 +157,18 @@ class TypePick extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            message ?? '¿Qué vas a crear?',
+          Text.rich(
+            TextSpan(
+              children: message != null
+                  ? [TextSpan(text: message)]
+                  : category == null
+                  ? const [TextSpan(text: '¿Qué vas a crear?')]
+                  : [
+                      const TextSpan(text: '¿Qué vas a agregar a '),
+                      TextSpan(text: category, style: TextStyle(color: TaskLabels.categoryColor(category), fontWeight: FontWeight.w900)),
+                      const TextSpan(text: '?'),
+                    ],
+            ),
             key: const ValueKey('type-pick-message'),
             textAlign: TextAlign.center,
             style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: context.px(10)),

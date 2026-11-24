@@ -11,7 +11,6 @@
 //   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
-//   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
@@ -19,6 +18,7 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
@@ -37,11 +37,11 @@ class TimeFormat {
 
   static bool use24Hours = true;
 
-  /// `9:30`, `14:30` o `2:30 p. m.` (sin cero inicial, como en el artifact)
+  /// `9:30`, `14:30` o `2:30 p.m.` (sin cero inicial, como en el artifact)
   static String parts(int hour, int minute) {
     final mm = minute.toString().padLeft(2, '0');
     if (use24Hours) return '$hour:$mm';
-    return '${hour12(hour)}:$mm ${isPm(hour) ? 'p. m.' : 'a. m.'}';
+    return '${hour12(hour)}:$mm ${isPm(hour) ? 'p.m.' : 'a.m.'}';
   }
 
   static String clock(DateTime value) => parts(value.hour, value.minute);
@@ -60,11 +60,11 @@ class TimeFormat {
     return parts(wrapped ~/ 60, wrapped % 60);
   }
 
-  /// Hora en punto corta, para los ejes: `14:00` o `2 p. m.`
+  /// Hora en punto corta, para los ejes: `14:00` o `2 p.m.`
   static String hour(int hour) {
     final wrapped = hour % 24;
     if (use24Hours) return '$wrapped:00';
-    return '${hour12(wrapped)} ${isPm(wrapped) ? 'p. m.' : 'a. m.'}';
+    return '${hour12(wrapped)} ${isPm(wrapped) ? 'p.m.' : 'a.m.'}';
   }
 
   static int hour12(int hour) {

@@ -54,7 +54,16 @@ class StreakPage extends StatelessWidget {
     final hero = Column(
       key: const ValueKey('streak-hero'),
       children: [
-        GlowingIcon(icon: Icons.local_fire_department_rounded, color: Colors.white, size: context.px(46), flame: on),
+        // Sobre un círculo blanco, la llama se distingue del fondo naranja.
+        Container(
+          width: context.px(74),
+          height: context.px(74),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: on ? 1 : .22)),
+          alignment: Alignment.center,
+          child: on
+              ? GlowingIcon(icon: Icons.local_fire_department_rounded, color: AppColors.flame, size: context.px(42), flame: true)
+              : Icon(Icons.local_fire_department_rounded, color: Colors.white.withValues(alpha: .75), size: context.px(42)),
+        ),
         SizedBox(height: context.px(4)),
         Text(
           '${summary.currentStreak}',
@@ -78,28 +87,27 @@ class StreakPage extends StatelessWidget {
       ],
     );
 
-    final stats = Row(
-      children: [
-        for (final (i, (value, label)) in [
-          ('${summary.bestStreak}', 'mejor racha'),
-          ('${summary.activeDays.length}', 'días cumplidos'),
-          ('${summary.completedThisWeek}', 'hechas esta semana'),
-        ].indexed) ...[
-          if (i > 0) SizedBox(width: context.px(6)),
+    final bestStreak = MoodyCard(
+      key: const ValueKey('streak-best'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          const IconBubble(icon: Icons.local_fire_department_rounded, color: AppColors.flame, size: 40),
+          const SizedBox(width: 12),
           Expanded(
-            child: Container(
-              padding: context.pad(6, 9, 6, 9),
-              decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
-              child: Column(
-                children: [
-                  Text(value, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(17), fontWeight: FontWeight.w800)),
-                  Text(label, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mejor racha: ${summary.bestStreak} ${summary.bestStreak == 1 ? 'día' : 'días'}', style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
+                Text(
+                  on && summary.currentStreak >= summary.bestStreak ? '¡Es la que llevas ahora!' : 'La más larga hasta hoy',
+                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                ),
+              ],
             ),
           ),
         ],
-      ],
+      ),
     );
 
     final best = MoodyCard(
@@ -135,7 +143,7 @@ class StreakPage extends StatelessWidget {
                   [
                     if (bestDay != null)
                       '${indicators.bestDayTasks.length} ${indicators.bestDayTasks.length == 1 ? 'actividad' : 'actividades'}',
-                    'mejor racha: ${summary.bestStreak} ${summary.bestStreak == 1 ? 'día' : 'días'}',
+                    if (bestDay == null) 'Completa algo y aparecerá aquí',
                   ].join(' · '),
                   style: AppText.caption.copyWith(color: moody.textSecondary),
                 ),
@@ -184,17 +192,17 @@ class StreakPage extends StatelessWidget {
       listKey: const ValueKey('page-title-Racha'),
       title: 'Tu racha',
       tone: StageTone.orange,
-      band: .55,
+      hero: 172,
       children: [
         hero,
         SizedBox(height: context.px(18)),
-        _Weeks(active: summary.activeDays, today: DateTime(today.year, today.month, today.day)),
-        SizedBox(height: context.px(9)),
-        stats,
-        SizedBox(height: context.px(9)),
         best,
-        SizedBox(height: context.px(16)),
+        SizedBox(height: context.px(7)),
+        bestStreak,
+        SizedBox(height: context.px(14)),
         milestones,
+        SizedBox(height: context.px(14)),
+        _Weeks(active: summary.activeDays, today: DateTime(today.year, today.month, today.day)),
         SizedBox(height: context.px(12)),
         Text(
           'Un día cuenta si completaste al menos una actividad. Mide constancia, no cantidad ni horas.',

@@ -3,8 +3,7 @@
 // Usado por: algoritmo/conclusiones.dart, algoritmo/curva_de_energia.dart,
 //   algoritmo/explicar_recomendacion.dart, algoritmo/recomendar_al_planificar.dart,
 //   algoritmo/recomendar_lugar.dart, estado/controlador_de_la_app.dart,
-//   pantallas/como_funciona/componentes/demostraciones_del_recorrido.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart
+//   pantallas/listas/componentes/como_vas_en_categoria.dart
 // Depende de: modelos/actividad.dart, modelos/categoria.dart, modelos/perfil.dart
 // Notas: Dart puro. Cada categoría aprende por separado y las conclusiones exigen
 //   una muestra mínima.

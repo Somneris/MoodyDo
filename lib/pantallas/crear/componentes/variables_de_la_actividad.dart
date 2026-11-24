@@ -2,13 +2,16 @@
 //   importancia, satisfacción y fija.
 // Usado por: pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
-//   modelos/actividad.dart,
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/calendario.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/tema.dart,
+//   estado/controlador_de_la_app.dart, modelos/actividad.dart,
 //   pantallas/crear/componentes/burbuja_de_fecha_y_hora.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/opciones_y_circulos.dart,
 //   servicios/formato_de_hora.dart, paquete provider
+import '../../../comun/componentes/ruedas_de_hora.dart';
+import '../../../comun/componentes/calendario.dart';
 import 'package:flutter/material.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import 'package:provider/provider.dart';
@@ -44,7 +47,11 @@ class FieldCircles extends StatefulWidget {
     this.onClearWhen,
     this.onClearTime,
     this.onClearDuration,
+    this.onlyCategory = false,
   });
+
+  /// Una nota: solo se le puede poner la categoría.
+  final bool onlyCategory;
 
   /// Las ✕ de la hora y de la duración: cada una borra solo lo suyo.
   final VoidCallback? onClearTime;
@@ -69,10 +76,13 @@ class FieldCircles extends StatefulWidget {
   State<FieldCircles> createState() => _FieldCirclesState();
 }
 
-enum _Circle { when, category, priority, satisfaction, duration, flexibility }
+enum _Circle { when, time, category, priority, satisfaction, duration, flexibility }
 
 class _FieldCirclesState extends State<FieldCircles> {
   _Circle? _open;
+
+  /// «Otro día»: el calendario, ahí mismo.
+  bool _calendar = false;
 
   Task get task => widget.task;
 
@@ -81,53 +91,38 @@ class _FieldCirclesState extends State<FieldCircles> {
     return DateTime(value.year, value.month, value.day);
   }
 
-  void _toggle(_Circle circle) => setState(() => _open = _open == circle ? null : circle);
+  void _toggle(_Circle circle) {
+    final opening = _open != circle;
+    setState(() {
+      _open = opening ? circle : null;
+      _calendar = false;
+    });
+    // Las ruedas muestran una hora: esa es la que queda mientras no se mueva.
+    if (opening && circle == _Circle.time && !task.allDay) _startTime();
+  }
+
+  void _startTime() {
+    final now = widget.now ?? DateTime.now();
+    final hour = task.scheduledHour;
+    final start = hour == null ? ((now.hour * 60 + now.minute) ~/ 30 + 1) * 30 % (24 * 60) : hour * 60 + (task.scheduledMinute ?? 0);
+    if (hour == null) _setStart(start);
+    if (task.isEvent && !task.hasKnownDuration) widget.onChanged(TaskField.endTime, task.copyWith(scheduledHour: start ~/ 60, scheduledMinute: start % 60, scheduledDate: task.scheduledDate ?? _today, durationMinutes: 60));
+  }
+
+  void _setStart(int minute) => _set(TaskField.time, task.copyWith(scheduledHour: minute ~/ 60, scheduledMinute: minute % 60, scheduledDate: task.scheduledDate ?? _today), close: false);
+
+  /// Terminar antes de empezar significa que acaba al día siguiente.
+  void _setEnd(int minute) {
+    final start = (task.scheduledHour ?? 9) * 60 + (task.scheduledMinute ?? 0);
+    final length = (minute - start) % (24 * 60);
+    _set(TaskField.endTime, task.copyWith(durationMinutes: length == 0 ? 5 : length), close: false);
+  }
 
   void _close() => setState(() => _open = null);
 
   void _set(TaskField field, Task updated, {bool close = true}) {
     widget.onChanged(field, updated);
     if (close) _close();
-  }
-
-  // --- Selectores que necesitan una ventana -----------------------------------
-
-  Future<void> _pickDate() async {
-    final picked = await showDateDialog(context, initial: task.scheduledDate ?? _today, first: _today.subtract(const Duration(days: 365)), allowNone: !task.isEvent);
-    if (picked == null) return;
-    _set(TaskField.date, picked.cleared ? task.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true) : task.copyWith(scheduledDate: picked.date), close: false);
-  }
-
-  Future<void> _pickTime() async {
-    final picked = await showTimeDialog(context, title: task.isEvent ? 'Hora de inicio' : 'Hora', hour: task.scheduledHour, minute: task.scheduledMinute, allowNone: !task.isEvent);
-    if (picked == null) return;
-    if (picked.cleared) {
-      _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true));
-      return;
-    }
-    final time = picked.time!;
-    _set(
-      TaskField.time,
-      task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute, scheduledDate: task.scheduledDate ?? _today),
-      close: task.isEvent ? false : true,
-    );
-  }
-
-  Future<void> _pickEnd() async {
-    final start = (task.scheduledHour ?? 9) * 60 + (task.scheduledMinute ?? 0);
-    final currentEnd = task.hasKnownDuration ? start + task.durationMinutes! : start + 60;
-    final picked = await showTimeDialog(context, title: 'Hora de fin', hour: (currentEnd ~/ 60) % 24, minute: currentEnd % 60);
-    if (picked?.time == null) return;
-    final end = picked!.time!.hour * 60 + picked.time!.minute;
-    // Terminar antes de empezar significa que acaba al día siguiente.
-    final minutes = end > start ? end - start : end + 24 * 60 - start;
-    _set(TaskField.endTime, task.copyWith(durationMinutes: minutes));
-  }
-
-  Future<void> _pickDuration() async {
-    final picked = await showDurationDialog(context, minutes: task.durationMinutes);
-    if (picked == null) return;
-    _setDuration(picked.cleared ? null : picked.minutes);
   }
 
   void _setDuration(int? minutes, {bool close = true}) {
@@ -160,6 +155,8 @@ class _FieldCirclesState extends State<FieldCircles> {
       if (isEvent && task.hasKnownDuration) {
         final end = (hour * 60 + minute + task.durationMinutes!) % (24 * 60);
         time = '$time–${TimeFormat.parts(end ~/ 60, end % 60)}';
+      } else if (isEvent) {
+        time = '$time – fin';
       }
     }
     final duration = task.hasKnownDuration ? formatDuration(task.durationMinutes!) : (widget.durationUnknown ? 'No lo sé' : null);
@@ -187,14 +184,14 @@ class _FieldCirclesState extends State<FieldCircles> {
         icon: Icons.schedule_rounded,
         text: time ?? '+ hora',
         empty: time == null,
-        missing: whenMissing && isEvent && time == null,
-        onTap: () => _toggle(_Circle.when),
+        missing: whenMissing && isEvent && (time == null || (!task.allDay && !task.hasKnownDuration)),
+        open: _open == _Circle.time,
+        onTap: () => _toggle(_Circle.time),
         clearKey: const ValueKey('field-time-clear'),
         color: AppColors.leafDeep,
         onClear: time == null ? null : widget.onClearTime ?? () => _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true, allDay: false, clearDurationMinutes: isEvent)),
       ),
-      if (isEvent && task.hasKnownDuration && !task.allDay) WhenSegment(text: '$duration aprox', icon: Icons.timelapse_rounded, color: _durationColor(context)),
-      if (!isEvent)
+      if (!task.allDay)
         WhenSegment(
           key: const ValueKey('field-duration'),
           text: duration ?? '+ duración',
@@ -204,7 +201,7 @@ class _FieldCirclesState extends State<FieldCircles> {
           open: _open == _Circle.duration,
           onTap: () => _toggle(_Circle.duration),
           clearKey: const ValueKey('field-duration-clear'),
-          onClear: duration == null ? null : widget.onClearDuration ?? () => _setDuration(null),
+          onClear: duration == null || isEvent ? null : widget.onClearDuration ?? () => _setDuration(null),
         ),
     ];
     final icons = <Widget>[
@@ -240,7 +237,7 @@ class _FieldCirclesState extends State<FieldCircles> {
           key: const ValueKey('field-flexibility'),
           icon: task.isFixed ? Icons.lock_rounded : Icons.open_with_rounded,
           tooltip: task.isFixed ? 'Fija' : 'Flexible',
-          color: task.isFixed ? AppColors.blueShade : null,
+          color: task.isFixed ? AppColors.blueShade : AppColors.leafDeep,
           optional: true,
           open: _open == _Circle.flexibility,
           onTap: () => _toggle(_Circle.flexibility),
@@ -251,7 +248,7 @@ class _FieldCirclesState extends State<FieldCircles> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!task.isNote)
+        if (!task.isNote && !widget.onlyCategory)
           Center(
             child: WhenBubble(key: const ValueKey('field-row'), segments: segments),
           ),
@@ -268,7 +265,7 @@ class _FieldCirclesState extends State<FieldCircles> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        for (final (i, icon) in icons.indexed) ...[if (i > 0) SizedBox(width: context.px(8)), icon],
+                        for (final (i, icon) in (widget.onlyCategory ? icons.take(1) : icons).indexed) ...[if (i > 0) SizedBox(width: context.px(8)), icon],
                       ],
                     ),
                   )
@@ -292,7 +289,7 @@ class _FieldCirclesState extends State<FieldCircles> {
                             ),
                           ),
                         // Las variables se cierran solas al elegir.
-                        if (_open == _Circle.when || _open == _Circle.duration) Center(
+                        if (_open == _Circle.when || _open == _Circle.time || _open == _Circle.duration) Center(
                           child: TextButton(
                             key: const ValueKey('options-done'),
                             onPressed: _close,
@@ -364,32 +361,61 @@ class _FieldCirclesState extends State<FieldCircles> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            label('Día'),
             row([
               for (final (value, text, key) in quick)
                 FieldOption(
                   key: ValueKey(key),
                   text: text,
                   selected: date == value,
-                  onTap: () => _set(TaskField.date, task.copyWith(scheduledDate: value), close: false),
+                  onTap: () => _set(TaskField.date, task.copyWith(scheduledDate: value)),
                 ),
               FieldOption(
                 key: const ValueKey('field-date'),
                 icon: Icons.calendar_month_rounded,
                 text: custom ? TaskLabels.day(date, today: widget.now) : 'Otro día',
-                selected: custom,
-                onTap: _pickDate,
+                selected: custom || _calendar,
+                onTap: () => setState(() => _calendar = !_calendar),
               ),
-              if (!isEventTask && date != null)
-                FieldOption(
-                  key: const ValueKey('when-none'),
-                  text: 'Sin fecha',
-                  onTap: () => _set(TaskField.date, task.copyWith(clearScheduledDate: true, clearScheduledHour: true, clearScheduledMinute: true)),
-                ),
             ]),
-            label(task.isEvent ? 'Hora' : 'Hora (opcional)'),
-            row([
-              if (task.isEvent)
+            if (_calendar)
+              Padding(
+                padding: EdgeInsets.only(top: context.px(6)),
+                child: MoodyCalendar(
+                  selected: date,
+                  today: _today,
+                  onPick: (value) => _set(TaskField.date, task.copyWith(scheduledDate: value)),
+                ),
+              ),
+          ],
+        );
+      case _Circle.time:
+        final hour = task.scheduledHour;
+        final start = (hour ?? 9) * 60 + (task.scheduledMinute ?? 0);
+        final end = (start + (task.durationMinutes ?? 60)) % (24 * 60);
+        Widget wheels(String text, String prefix, int minute, ValueChanged<int> onPick) => Column(
+          children: [label(text), TimeWheels(keyPrefix: prefix, minute: minute, compact: isEventTask, onChanged: onPick)],
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!task.allDay)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: isEventTask
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          wheels('Empieza', 'field-start', start, _setStart),
+                          SizedBox(width: context.px(8)),
+                          wheels('Termina', 'field-end', end, _setEnd),
+                        ],
+                      )
+                    : TimeWheels(keyPrefix: 'field-time', minute: start, onChanged: _setStart),
+              ),
+            if (isEventTask) ...[
+              SizedBox(height: context.px(6)),
+              row([
                 FieldOption(
                   key: const ValueKey('field-all-day'),
                   icon: Icons.wb_sunny_rounded,
@@ -397,27 +423,8 @@ class _FieldCirclesState extends State<FieldCircles> {
                   selected: task.allDay,
                   onTap: () => _set(TaskField.allDay, task.copyWith(allDay: !task.allDay), close: false),
                 ),
-              if (!task.allDay)
-                FieldOption(
-                  key: const ValueKey('field-time'),
-                  icon: Icons.schedule_rounded,
-                  text: task.scheduledHour == null ? (task.isEvent ? 'Inicio' : 'Elegir hora') : '${task.isEvent ? 'Inicio ' : ''}${TimeFormat.parts(task.scheduledHour!, task.scheduledMinute ?? 0)}',
-                  selected: task.scheduledHour != null,
-                  onTap: _pickTime,
-                ),
-              if (task.isEvent && !task.allDay)
-                FieldOption(
-                  key: const ValueKey('field-end'),
-                  icon: Icons.schedule_send_rounded,
-                  text: task.scheduledHour == null || !task.hasKnownDuration
-                      ? 'Fin'
-                      : 'Fin ${TimeFormat.clockMinutes(((task.scheduledHour! * 60 + (task.scheduledMinute ?? 0)) + task.durationMinutes!) % (24 * 60))}',
-                  selected: task.hasKnownDuration,
-                  onTap: _pickEnd,
-                ),
-              if (!task.isEvent && task.scheduledHour != null)
-                FieldOption(key: const ValueKey('when-no-time'), text: 'Sin hora', onTap: () => _set(TaskField.time, task.copyWith(clearScheduledHour: true, clearScheduledMinute: true))),
-            ]),
+              ]),
+            ],
           ],
         );
       case _Circle.category:
@@ -457,7 +464,13 @@ class _FieldCirclesState extends State<FieldCircles> {
             ),
         ]);
       case _Circle.duration:
-        return InlineDuration(minutes: task.durationMinutes, onChanged: (minutes) => _setDuration(minutes, close: false), onClear: () => _setDuration(null), onType: _pickDuration);
+        return Center(
+          child: DurationWheels(
+            key: const ValueKey('duration-inline'),
+            minutes: task.durationMinutes,
+            onChanged: (minutes) => isEventTask ? _set(TaskField.endTime, task.copyWith(durationMinutes: minutes ?? 5), close: false) : _setDuration(minutes, close: false),
+          ),
+        );
       case _Circle.flexibility:
         return row([
           for (final (fixed, text, key, icon) in const [(true, 'Obligatoria', 'flex-fixed', Icons.lock_rounded), (false, 'Flexible', 'flex-flexible', Icons.open_with_rounded)])

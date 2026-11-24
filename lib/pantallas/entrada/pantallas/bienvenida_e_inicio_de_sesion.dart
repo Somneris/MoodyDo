@@ -67,7 +67,7 @@ class WelcomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        MoodyButton(key: const ValueKey('welcome-register'), label: 'Crear cuenta', glow: StageTone.blue.colorFor(moody.isDark), onPressed: () => openAuth(context, AuthMode.register)),
+                        MoodyButton(key: const ValueKey('welcome-register'), label: 'Crear cuenta', onPressed: () => openAuth(context, AuthMode.register)),
                         SizedBox(height: context.px(7)),
                         MoodyButton.secondary(key: const ValueKey('welcome-sign-in'), label: 'Ya tengo cuenta', onPressed: () => openAuth(context, AuthMode.signIn)),
                         MoodyButton.link(
@@ -387,7 +387,6 @@ class _AuthPanelState extends State<AuthPanel> {
                             AuthMode.signIn => 'Entrar',
                             AuthMode.reset => 'Enviar enlace',
                           },
-                          glow: _valid ? StageTone.blue.colorFor(moody.isDark) : null,
                           loading: _busy,
                           onPressed: _valid ? _submit : null,
                         ),

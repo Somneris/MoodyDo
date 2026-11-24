@@ -1,14 +1,18 @@
 // Qué hace: 8 · Listas (LIS1): por resolver, todas, Notas, importantes,
 //   reprogramadas y cada categoría.
 // Usado por: pantallas/agenda/pantallas/pantalla_agenda.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
-//   estado/controlador_de_la_app.dart,
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   comun/navegacion/dentro_de_agenda.dart, estado/controlador_de_la_app.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../comun/diseno/superficies.dart';
+import '../../../comun/navegacion/dentro_de_agenda.dart';
+import '../../../comun/componentes/pagina_de_lista.dart';
 import 'package:flutter/material.dart';
 import '../../completar/pantallas/lista_de_atrasadas.dart';
 
@@ -18,7 +22,6 @@ import 'package:provider/provider.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../comun/diseno/tema.dart';
-import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
 import 'lista_de_categoria.dart';
 import 'notas.dart';
@@ -27,7 +30,7 @@ import 'todas_importantes_y_reprogramadas.dart';
 class ListsScreen extends StatelessWidget {
   const ListsScreen({super.key});
 
-  void _open(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  void _open(BuildContext context, Widget page) => Navigator.of(context).push(pageRoute<void>(context, (_) => page));
 
   @override
   Widget build(BuildContext context) {
@@ -35,28 +38,12 @@ class ListsScreen extends StatelessWidget {
     final moody = context.moody;
     final pastDue = controller.tasks.where((task) => controller.isPastDue(task) && !task.isNote).toList();
     final all = controller.tasks.where((task) => task.isActive && !task.isNote).length;
-    return Scaffold(
-      backgroundColor: moody.background,
-      body: LightStage.agenda(
-        tone: StageTone.blue,
-        band: LightStage.agendaBand(context),
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(16, context.px(16), 16, 32 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    key: const ValueKey('lists-back'),
-                    tooltip: 'Volver',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 28),
-                  ),
-                  Text('Listas', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800)),
-                ],
-              ),
-              SizedBox(height: context.px(14)),
+    return ListPage(
+      backKey: const ValueKey('lists-back'),
+      title: 'Listas',
+      canAdd: true,
+      children: [
+        SizedBox(height: context.px(6)),
               if (pastDue.isNotEmpty)
                 _WarnRow(
                   count: pastDue.length,
@@ -116,10 +103,7 @@ class ListsScreen extends StatelessWidget {
                     ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -166,7 +150,7 @@ class _Group extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Container(
-      decoration: BoxDecoration(color: moody.surfaceRaised, borderRadius: BorderRadius.circular(18), border: Border.all(color: moody.stroke)),
+      decoration: BoxDecoration(color: moody.isDark ? moody.surfaceRaised : MoodySurface.card(context), borderRadius: BorderRadius.circular(18), border: moody.isDark ? Border.all(color: moody.stroke) : null, boxShadow: MoodySurface.shadow(context)),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [

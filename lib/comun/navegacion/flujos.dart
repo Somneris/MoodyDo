@@ -6,7 +6,6 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
@@ -82,8 +81,8 @@ class AppFlows {
   static void showResult(BuildContext context, ActionResult result) => showBriefNotice(context, result.message, error: !result.ok);
 
   /// Guarda el texto como anotación, sin pasar por el algoritmo.
-  static Future<bool> saveNote(BuildContext context, String title) async {
-    final result = await _controller(context).addNote(title);
+  static Future<bool> saveNote(BuildContext context, String title, {String? category}) async {
+    final result = await _controller(context).addNote(title, category: category);
     if (context.mounted) showResult(context, result);
     return result.ok;
   }
@@ -244,9 +243,6 @@ class AppFlows {
   /// artifact y la nota por pilares. Nada se mueve sin confirmar.
   static Future<void> lowEnergyPlan(BuildContext context) async {
     final controller = _controller(context);
-    // Se pregunta una vez al día.
-    await controller.markLowEnergyOffered();
-    if (!context.mounted) return;
     final decisions = controller.lowEnergyDecisions();
     final (_, bed) = controller.energyCurve.awakeRange;
     final minute = controller.now.hour * 60 + controller.now.minute;
@@ -269,9 +265,12 @@ class AppFlows {
           );
           if (!result.ok) break;
         }
+        // Solo se da por resuelto si se hizo algo: cerrar no quita el aviso.
+        await controller.markLowEnergyOffered();
         if (context.mounted && result != null) showResult(context, result);
       case ChooseMyself(:final task):
-        await plan(context, task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes));
+        final done = await plan(context, task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes));
+        if (done) await controller.markLowEnergyOffered();
       case null:
         break;
     }
@@ -283,6 +282,7 @@ class AppFlows {
 
   static Future<void> reopen(BuildContext context, Task task) async {
     final result = await _controller(context).reopenTask(task);
+    if (result.ok) unawaited(Sounds.play(AppSound.reopen));
     if (context.mounted) showResult(context, result);
   }
 
@@ -294,6 +294,7 @@ class AppFlows {
       await _resolveOverdue(context, task);
       return;
     }
+    unawaited(Sounds.play(AppSound.pop));
     final wasActive = controller.streak.activeToday;
     // La racha y los logros esperan al final: primero la energía.
     holdCelebrations.value = true;
@@ -345,7 +346,7 @@ class AppFlows {
       // enciende en el encabezado y después se celebra.
       if (!wasActive && controller.streak.activeToday) {
         if (header) await waitFrames(context, const Duration(milliseconds: 2100));
-        holdCelebrations.value = false;
+        streakReleased.value = true;
         if (!context.mounted) return;
         if (header) await waitFrames(context, const Duration(milliseconds: 750));
         if (!context.mounted) return;
@@ -353,6 +354,7 @@ class AppFlows {
         if (!context.mounted) return;
       }
     } finally {
+      streakReleased.value = false;
       holdCelebrations.value = false;
     }
     if (!context.mounted) return;
@@ -409,6 +411,7 @@ class AppFlows {
       },
       onReopen: (closed) async {
         final opened = await controller.reopenTask(closed);
+        if (opened.ok) unawaited(Sounds.play(AppSound.reopen));
         return opened.ok ? (controller.taskById(closed.id) ?? closed, null) : (null, opened.message);
       },
     );

@@ -2,6 +2,9 @@
 //   guardar con tu hora; accept al guardar la recomendación de Moody; notice cuando
 //   Moody pregunta por poca energía; streak con un logro o la racha.
 // Usado por: comun/navegacion/flujos.dart, main.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
+//   pantallas/entrada/pantallas/tutorial.dart,
+//   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/progreso/componentes/aviso_de_logro.dart,
 //   pantallas/progreso/componentes/ventana_racha_del_dia.dart
@@ -15,7 +18,13 @@ enum AppSound {
   confirm('sounds/confirm.wav'),
   accept('sounds/accept.wav'),
   notice('sounds/notice.wav'),
-  streak('sounds/streak.wav');
+  streak('sounds/streak.wav'),
+
+  /// Una burbuja: tocar «Completar».
+  pop('sounds/pop.wav'),
+
+  /// Reabrir algo cerrado.
+  reopen('sounds/reopen.wav');
 
   const AppSound(this.asset);
 

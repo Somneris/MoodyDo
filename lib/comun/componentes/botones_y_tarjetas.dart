@@ -1,6 +1,7 @@
 // Qué hace: 0 · Piezas comunes: tarjetas, botón principal, estados vacíos y
 //   etiquetas de las tareas.
-// Usado por: comun/componentes/hoja_de_actividades.dart,
+// Usado por: comun/componentes/calendario.dart,
+//   comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
 //   main.dart, pantallas/agenda/componentes/datos_de_actividad.dart,
@@ -14,27 +15,32 @@
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
+//   pantallas/crear/componentes/campos_y_selectores.dart,
+//   pantallas/crear/componentes/selector_de_tipo.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   pantallas/cuenta/componentes/cargar_demostracion.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/componentes/editor_de_rutina.dart,
+//   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/cuenta/componentes/tarjeta_de_la_cuenta.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
+//   pantallas/listas/componentes/como_vas_en_categoria.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
 //   pantallas/listas/pantallas/notas.dart,
 //   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
+//   pantallas/progreso/componentes/aviso_de_logro.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   pantallas/progreso/componentes/tarjeta_lo_que_encontre.dart,
 //   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
@@ -266,19 +272,18 @@ enum MoodyButtonKind {
 /// Un botón a todo el ancho, en forma de píldora, con las medidas del
 /// artifact. Con [glow] brilla del color de la luz de la pantalla.
 class MoodyButton extends StatelessWidget {
-  const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.glow, this.loading = false});
+  const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.loading = false});
 
-  const MoodyButton.secondary({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.secondary, glow = null;
+  const MoodyButton.secondary({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.secondary;
 
-  const MoodyButton.recommended({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.recommended, glow = null;
+  const MoodyButton.recommended({super.key, required this.label, required this.onPressed, this.icon, this.loading = false}) : kind = MoodyButtonKind.recommended;
 
-  const MoodyButton.link({super.key, required this.label, required this.onPressed, this.icon}) : kind = MoodyButtonKind.link, glow = null, loading = false;
+  const MoodyButton.link({super.key, required this.label, required this.onPressed, this.icon}) : kind = MoodyButtonKind.link, loading = false;
 
   final String label;
   final VoidCallback? onPressed;
   final MoodyButtonKind kind;
   final IconData? icon;
-  final Color? glow;
   final bool loading;
 
   @override
@@ -296,7 +301,7 @@ class MoodyButton extends StatelessWidget {
       );
     }
     final (Color fill, Color ink) = switch (kind) {
-      MoodyButtonKind.primary => moody.isDark ? (const Color(0xFFF4F6FA), const Color(0xFF05070B)) : (const Color(0xFF10141C), Colors.white),
+      MoodyButtonKind.primary => (moody.isDark ? const Color(0xFF17694D) : const Color(0xFF1C8F66), Colors.white),
       MoodyButtonKind.recommended => (Color.alphaBlend(AppColors.leaf.withValues(alpha: .14), MoodySurface.card(context)), moody.textPrimary),
       _ => (MoodySurface.card(context), moody.textPrimary),
     };
@@ -309,11 +314,7 @@ class MoodyButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: shape,
-          shadows: glow != null
-              ? [BoxShadow(color: glow!.withValues(alpha: .75), blurRadius: context.px(26), spreadRadius: -context.px(8), offset: Offset(0, context.px(10)))]
-              : kind == MoodyButtonKind.primary
-              ? null
-              : MoodySurface.shadow(context),
+          shadows: kind == MoodyButtonKind.primary ? null : MoodySurface.shadow(context),
         ),
         child: Material(
           color: fill,

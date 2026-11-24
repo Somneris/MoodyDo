@@ -16,22 +16,7 @@ import '../diseno/tema.dart';
 import 'anillo_de_energia.dart';
 
 class AppHeader extends StatelessWidget {
-  const AppHeader({
-    super.key,
-    required this.sectionTitle,
-    required this.isHome,
-    required this.streakDays,
-    required this.onStreak,
-    required this.onNotifications,
-    this.notificationBadge = 0,
-    this.energy,
-    this.focus = false,
-    this.onEnergy,
-    this.spend,
-    this.energyKey,
-    this.onAccount,
-    this.initial,
-  });
+  const AppHeader({super.key, required this.sectionTitle, required this.isHome, required this.streakDays, required this.onStreak, required this.onNotifications, this.notificationBadge = 0, this.energy, this.focus = false, this.onEnergy, this.spend, this.energyKey, this.onAccount, this.initial});
 
   /// Energía de ahora y si está en modo Focus.
   final double? energy;
@@ -78,10 +63,7 @@ class AppHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (onEnergy != null) ...[
-                      EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey, onBand: true),
-                      SizedBox(width: context.px(6)),
-                    ],
+                    if (onEnergy != null) ...[EnergyRing(energy: energy, focus: focus, onTap: onEnergy!, spend: spend, ringKey: energyKey, onBand: true), SizedBox(width: context.px(6))],
                     StreakPill(days: streakDays, onTap: onStreak),
                   ],
                 ),
@@ -115,22 +97,28 @@ class AppHeader extends StatelessWidget {
                       child: InkResponse(
                         radius: 22,
                         onTap: onNotifications,
-                        child: SizedBox.square(dimension: context.px(26), child: Icon(Icons.notifications_none_rounded, color: ink, size: context.px(15))),
+                        child: SizedBox.square(
+                          dimension: context.px(26),
+                          child: Icon(Icons.notifications_none_rounded, color: ink, size: context.px(15)),
+                        ),
                       ),
                     ),
                     if (notificationBadge > 0)
                       Positioned(
                         right: 4,
                         top: 4,
-                        child: Container(
-                          key: const ValueKey('notifications-badge'),
-                          constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(8)),
-                          child: Text(
-                            notificationBadge > 9 ? '9+' : '$notificationBadge',
-                            textAlign: TextAlign.center,
-                            style: AppText.caption.copyWith(color: const Color(0xFF10141C), fontSize: 10, fontWeight: FontWeight.w800),
+                        // Los toques pasan a la campana, también en teléfonos pequeños.
+                        child: IgnorePointer(
+                          child: Container(
+                            key: const ValueKey('notifications-badge'),
+                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              notificationBadge > 9 ? '9+' : '$notificationBadge',
+                              textAlign: TextAlign.center,
+                              style: AppText.caption.copyWith(color: const Color(0xFF10141C), fontSize: 10, fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
                       ),
@@ -148,8 +136,15 @@ class AppHeader extends StatelessWidget {
                         height: context.px(24),
                         margin: EdgeInsets.only(left: context.px(4)),
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .2), border: Border.all(color: Colors.white.withValues(alpha: .3))),
-                        child: Text((initial ?? '').isEmpty ? '·' : initial!, style: AppText.pill.copyWith(color: ink, fontSize: context.px(10))),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: .2),
+                          border: Border.all(color: Colors.white.withValues(alpha: .3)),
+                        ),
+                        child: Text(
+                          (initial ?? '').isEmpty ? '·' : initial!,
+                          style: AppText.pill.copyWith(color: ink, fontSize: context.px(10)),
+                        ),
                       ),
                     ),
                   ),
@@ -183,6 +178,7 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     holdCelebrations.addListener(_update);
+    streakReleased.addListener(_update);
   }
 
   @override
@@ -192,7 +188,7 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
   }
 
   void _update({bool build = true}) {
-    if (!mounted || _shown == widget.days || holdCelebrations.value) return;
+    if (!mounted || _shown == widget.days || (holdCelebrations.value && !streakReleased.value)) return;
     final up = widget.days > _shown;
     _shown = widget.days;
     if (up && !MediaQuery.disableAnimationsOf(context)) _bump.forward(from: 0);
@@ -220,6 +216,7 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
   @override
   void dispose() {
     holdCelebrations.removeListener(_update);
+    streakReleased.removeListener(_update);
     _bump.dispose();
     _flick.dispose();
     super.dispose();
@@ -242,42 +239,54 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
             return DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(99),
-                boxShadow: glow <= 0 ? null : [BoxShadow(color: AppColors.flame.withValues(alpha: .9 * glow), blurRadius: 26 * glow, spreadRadius: 4 * glow)],
+                boxShadow: glow <= 0
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: AppColors.flame.withValues(alpha: .9 * glow),
+                          blurRadius: 26 * glow,
+                          spreadRadius: 4 * glow,
+                        ),
+                      ],
               ),
               child: Transform.scale(scale: 1 + .28 * glow, child: child),
             );
           },
           child: Container(
-          height: context.px(26),
-          padding: context.pad(5, 0, 8, 0),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(99),
-            color: Colors.white.withValues(alpha: .16),
-            border: Border.all(color: Colors.white.withValues(alpha: .28)),
-            boxShadow: on ? [BoxShadow(color: AppColors.flame.withValues(alpha: .45), blurRadius: 14, spreadRadius: -4)] : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedBuilder(
-                animation: _flick,
-                builder: (context, child) => Transform.rotate(
-                  angle: -.07 * _flick.value,
-                  alignment: Alignment.bottomCenter,
-                  child: Transform.scale(scale: 1 + .1 * _flick.value, alignment: Alignment.bottomCenter, child: child),
+            height: context.px(26),
+            padding: context.pad(5, 0, 8, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              color: Colors.white.withValues(alpha: .16),
+              border: Border.all(color: Colors.white.withValues(alpha: .28)),
+              boxShadow: on ? [BoxShadow(color: AppColors.flame.withValues(alpha: .45), blurRadius: 14, spreadRadius: -4)] : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedBuilder(
+                  animation: _flick,
+                  builder: (context, child) => Transform.rotate(
+                    angle: -.07 * _flick.value,
+                    alignment: Alignment.bottomCenter,
+                    child: Transform.scale(scale: 1 + .1 * _flick.value, alignment: Alignment.bottomCenter, child: child),
+                  ),
+                  child: Icon(
+                    Icons.local_fire_department_rounded,
+                    size: context.px(13),
+                    color: on ? const Color(0xFFFFA040) : Colors.white.withValues(alpha: .45),
+                    shadows: on ? const [Shadow(color: Color(0xFFFF8A28), blurRadius: 8)] : null,
+                  ),
                 ),
-                child: Icon(
-                  Icons.local_fire_department_rounded,
-                  size: context.px(13),
-                  color: on ? const Color(0xFFFFA040) : Colors.white.withValues(alpha: .45),
-                  shadows: on ? const [Shadow(color: Color(0xFFFF8A28), blurRadius: 8)] : null,
+                SizedBox(width: context.px(2)),
+                Text(
+                  '$_shown',
+                  maxLines: 1,
+                  style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5)),
                 ),
-              ),
-              SizedBox(width: context.px(2)),
-              Text('$_shown', maxLines: 1, style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11.5))),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

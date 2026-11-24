@@ -1,97 +1,59 @@
 // Qué hace: 9 · La celebración de un logro, con su sonido.
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
-// Depende de: algoritmo/racha_y_logros.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, servicios/sonidos.dart, servicios/vibracion.dart
+// Depende de: algoritmo/racha_y_logros.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
+//   comun/diseno/tema.dart,
+//   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
+//   servicios/sonidos.dart, servicios/vibracion.dart
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../comun/diseno/escala.dart';
-
 import '../../../algoritmo/racha_y_logros.dart';
 import '../../../servicios/vibracion.dart';
-import '../../../servicios/sonidos.dart';
+import '../../../comun/componentes/botones_y_tarjetas.dart';
+import 'ventana_racha_del_dia.dart';
+import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/tema.dart';
+import '../../../servicios/sonidos.dart';
 
-/// Aviso destacado de un logro recién desbloqueado: aparece con un rebote y
-/// ofrece cerrarlo o ver los logros. No bloquea el resto de la pantalla.
-class AchievementCelebration extends StatefulWidget {
-  const AchievementCelebration({super.key, required this.achievement, required this.onClose, required this.onOpen});
-
-  final Achievement achievement;
-  final VoidCallback onClose;
-  final VoidCallback onOpen;
-
-  @override
-  State<AchievementCelebration> createState() => _AchievementCelebrationState();
-}
-
-class _AchievementCelebrationState extends State<AchievementCelebration> {
-  @override
-  void initState() {
-    super.initState();
-    Haptics.success();
-    unawaited(Sounds.play(AppSound.streak));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    return TweenAnimationBuilder<double>(
-      key: ValueKey('achievement-${widget.achievement.id}'),
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.duration(context, const Duration(milliseconds: 520)),
-      curve: Curves.easeOutBack,
-      builder: (context, value, child) => Opacity(
-        opacity: value.clamp(0.0, 1.0),
-        child: Transform.scale(scale: 0.85 + 0.15 * value, child: child),
-      ),
-      child: Material(
-        key: const ValueKey('achievement-celebration'),
-        elevation: 8,
-        shadowColor: AppColors.amber.withValues(alpha: 0.4),
-        color: moody.surface,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [AppColors.amber.withValues(alpha: 0.9), AppColors.flame]),
-                    ),
-                    child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('¡Logro desbloqueado!', style: AppText.caption.copyWith(color: AppColors.flame, fontWeight: FontWeight.w800)),
-                        Text(widget.achievement.title, style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(11.2))),
-                        Text(widget.achievement.description, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(7.9))),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(key: const ValueKey('achievement-close'), onPressed: widget.onClose, child: const Text('Cerrar')),
-                  FilledButton.tonal(key: const ValueKey('achievement-open'), onPressed: widget.onOpen, child: const Text('Ver logros')),
-                ],
-              ),
-            ],
-          ),
+/// La ventana de un logro, igual a la de la racha. Devuelve `true` si se quiere
+/// ver la lista de logros.
+Future<bool> showAchievement(BuildContext context, Achievement achievement) async {
+  Haptics.success();
+  unawaited(Sounds.play(AppSound.streak));
+  final open = await showCelebration<bool>(
+    context,
+    key: const ValueKey('achievement-celebration'),
+    color: AppColors.amber,
+    icon: Icons.emoji_events_rounded,
+    children: (context) {
+      final moody = context.moody;
+      return [
+        Text(
+          '¡LOGRO DESBLOQUEADO!',
+          style: AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w900, letterSpacing: context.px(.8), fontSize: context.px(9.5)),
         ),
-      ),
-    );
-  }
+        SizedBox(height: context.px(4)),
+        Text(
+          achievement.title,
+          textAlign: TextAlign.center,
+          style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(19), fontWeight: FontWeight.w800),
+        ),
+        SizedBox(height: context.px(4)),
+        Text(
+          achievement.description,
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)),
+        ),
+        SizedBox(height: context.px(14)),
+        SizedBox(
+          width: double.infinity,
+          child: MoodyButton(key: const ValueKey('achievement-close'), label: '¡Genial!', onPressed: () => Navigator.pop(context, false)),
+        ),
+        MoodyButton.link(key: const ValueKey('achievement-open'), label: 'Ver mis logros', onPressed: () => Navigator.pop(context, true)),
+      ];
+    },
+  );
+  return open == true;
 }

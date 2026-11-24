@@ -3,11 +3,10 @@
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart, modelos/actividad.dart,
+//   comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/progreso/componentes/icono_brillante.dart
 import 'package:flutter/material.dart';
 
-import '../../../comun/diseno/luz_de_fondo.dart';
 
 import '../../../comun/componentes/pagina_de_lista.dart';
 
@@ -62,16 +61,15 @@ class IndicatorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final visible = sections.where((section) => section.$2.isNotEmpty).toList();
-    // PI1–PI3: la luz de su color, el título grande y la cifra sobre la luz.
-    final tone = title.startsWith('Calidad') ? StageTone.purple : (flame || title.startsWith('Racha') ? StageTone.orange : StageTone.blue);
+    // PI1–PI3: la luz de su color; la explicación también va sobre ella.
     return ListPage(
       key: ValueKey('indicator-page-$title'),
       title: title,
-      tone: tone,
-      band: .55,
+      color: color,
+      hero: explanation == null ? 118 : 168,
       children: [
         Center(
-          child: GlowingIcon(icon: icon, color: Colors.white, size: context.px(46), flame: flame),
+          child: Icon(icon, color: Colors.white, size: context.px(54)),
         ),
         SizedBox(height: context.px(6)),
         Center(

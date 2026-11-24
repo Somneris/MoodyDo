@@ -5,6 +5,7 @@
 //   pantallas/progreso/componentes/lo_que_encontre.dart
 // Depende de: algoritmo/reglas_de_categorias.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, modelos/categoria.dart, modelos/perfil.dart,
@@ -30,6 +31,7 @@ import '../componentes/editor_de_categorias.dart';
 import '../componentes/editor_de_sueno_y_franjas.dart';
 import '../componentes/lista_de_rutinas.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
+import '../../../comun/componentes/hojas_y_ventanas.dart';
 import '../../../comun/navegacion/flujos.dart';
 
 
@@ -117,21 +119,15 @@ class _EditorPage extends StatelessWidget {
 }
 
 /// Antes de guardar dice qué cambia.
-Future<bool> _sure(BuildContext context, String what) async {
-  final answer = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      key: const ValueKey('pref-confirm'),
-      title: const Text('¿Guardar estos cambios?'),
-      content: Text('$what Lo que ya tienes planificado no se mueve.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-        FilledButton(key: const ValueKey('pref-confirm-yes'), onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
-      ],
-    ),
-  );
-  return answer == true;
-}
+Future<bool> _sure(BuildContext context, String what) => showMoodyConfirm(
+  context,
+  key: const ValueKey('pref-confirm'),
+  confirmKey: const ValueKey('pref-confirm-yes'),
+  title: '¿Guardar estos cambios?',
+  text: '$what Lo que ya tienes planificado no se mueve.',
+  confirm: 'Guardar',
+  icon: Icons.tune_rounded,
+);
 
 Future<void> _save(BuildContext context, UserProfile updated, {required String what}) async {
   final controller = context.read<AppController>();
@@ -279,7 +275,7 @@ class _RoutinesEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final profile = controller.profile;
-    final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name)];
+    final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon)];
     return _EditorPage(
       title: 'Rutinas',
       why: 'Cada rutina con sus días y horas. Nunca te recomiendo nada encima de ellas.',
@@ -293,7 +289,7 @@ class _RoutinesEditor extends StatelessWidget {
           final result = await controller.savePlanningPreferences(
             profile.copyWith(
               fixedRoutines: [
-                for (final range in ranges) FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange()),
+                for (final range in ranges) FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange(), icon: range.icon),
               ],
             ),
           );

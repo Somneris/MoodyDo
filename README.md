@@ -62,6 +62,43 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: conversación directa, listas dentro de la Agenda y tutorial interactivo (23-nov-2026)
+
+La suite queda en verde (445 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. La fluidez, los sonidos y las notificaciones en el teléfono están por comprobar.
+
+### Conversación
+
+- **Sin «¿En qué jornada?»:** va directo a la recomendación. Las otras jornadas y «Otro día» están en la misma lista.
+- **La parte de color queda fija** y solo se desplaza lo blanco. El texto cambia rodando.
+- **Salir** pregunta «¿Seguro que quieres salir?». Las horas sugeridas van en negrilla.
+- **Si ya elegiste una hora:** «Hay una mejor (x), pero esta no está nada mal (y)» o «Es la mejor opción», según la nota.
+
+### Horas
+
+- **Mismas ruedas en toda la app** (`ruedas_de_hora.dart`). Con 12 horas son tres: hora, minuto y a.m./p.m., que cambia sola al pasar por las 12.
+- **Crear:** día, hora y duración abren cada una solo lo suyo, con el calendario en la misma hoja. Los eventos piden inicio y fin, y se ve cuál falta.
+
+### Agenda y listas
+
+- **Las listas viven dentro de la Agenda** y siguen ahí al cambiar de sección; tocar Agenda otra vez vuelve al calendario. Todas usan las mismas tarjetas.
+- **«+» en listas y categorías.** Las notas pueden tener categoría.
+- **«Lo que Moody sabe de…»** dejó de ser una página: ahora es una tarjeta dentro de la categoría.
+- **La campana** se puede tocar también sobre el número, que en teléfonos pequeños la tapaba.
+
+### Progreso, racha y logros
+
+- **Tarjetas blancas con brillo** según el estado; la luz de la página es la de la calidad. Moody empieza a hablar con 2 días y 5 actividades (antes 7 y 10).
+- **Racha:** mejor día, mejor racha, logros y semanas. Primero sale la racha y después el logro.
+
+### Entrada y ayuda
+
+- **Tutorial interactivo** de 7 pasos: los 6 primeros se practican. **¿Cómo funciona Moody?** empieza con un resumen que se reproduce solo, tiene un dibujo animado por sección y muestra los valores de todos los pilares.
+- **Configuración inicial** corregida: mínimo de categorías, sueño en una línea, rutinas sin ejemplos y con icono.
+
+### Rendimiento
+
+- **Causa probable de la lentitud en oscuro:** el resplandor de toda la pantalla y las capas transparentes se volvían a pintar en cada cuadro. Ahora el resplandor está acotado, no hay capas intermedias y los puntos de la esfera se dibujan por grupos. No se ha medido en el teléfono.
+
 ## Reporte: ajustes tras probar en el teléfono y orden del proyecto (23-nov-2026)
 
 La suite queda en verde (444 pruebas). Los comportamientos que dependen del teléfono (sonido, vibración, fluidez, la franja de abajo y la cuenta real) están por comprobar en él.

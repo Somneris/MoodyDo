@@ -82,7 +82,7 @@ class _LowEnergyPlanState extends State<_LowEnergyPlan> {
         onBack: () => setState(() => _confirming = false),
         confirmClose: false,
         actions: [
-          MoodyButton(key: const ValueKey('energy-confirm-ok'), label: 'Confirmar', glow: StageTone.green.colorFor(moody.isDark), onPressed: () => Navigator.pop(context, MoveSuggested(moves))),
+          MoodyButton(key: const ValueKey('energy-confirm-ok'), label: 'Confirmar', onPressed: () => Navigator.pop(context, MoveSuggested(moves))),
           MoodyButton.link(label: 'Volver', onPressed: () => setState(() => _confirming = false)),
         ],
         body: Column(

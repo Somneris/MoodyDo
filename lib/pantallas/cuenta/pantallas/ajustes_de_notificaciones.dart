@@ -1,10 +1,11 @@
 // Qué hace: 10 · Notificaciones (C&A5): recordatorio para marcar («Temporal»),
 //   avisos antes, avisos importantes e ideas de Moody.
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart
-// Depende de: comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
+// Depende de: comun/componentes/pagina_de_lista.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart,
 //   estado/controlador_de_la_app.dart, paquete provider
-import 'package:flutter/cupertino.dart' show CupertinoPicker;
+import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -135,37 +136,17 @@ class _LeadWheel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     return Opacity(
       opacity: enabled ? 1 : .4,
       child: IgnorePointer(
         ignoring: !enabled,
-        child: Container(
-          width: context.px(92),
-          padding: context.pad(0, 6, 0, 4),
-          decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: MoodySurface.shadow(context)),
-          child: Column(
-            children: [
-              Text(label, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9))),
-              SizedBox(
-                height: context.px(72),
-                child: CupertinoPicker(
-                  itemExtent: context.px(22),
-                  scrollController: FixedExtentScrollController(initialItem: kLeadOptions.indexOf(value).clamp(0, kLeadOptions.length - 1)),
-                  selectionOverlay: Container(
-                    margin: EdgeInsets.symmetric(horizontal: context.px(7)),
-                    decoration: BoxDecoration(color: moody.textPrimary.withValues(alpha: .07), borderRadius: BorderRadius.circular(context.px(10))),
-                  ),
-                  onSelectedItemChanged: (i) => onChanged(kLeadOptions[i]),
-                  children: [
-                    for (final option in kLeadOptions)
-                      Center(child: Text(leadLabel(option), style: TextStyle(fontFamily: family, color: moody.textPrimary, fontSize: context.px(12.5), fontWeight: FontWeight.w600))),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        child: MoodyWheel(
+          label: label,
+          width: 96,
+          fontSize: 13,
+          controller: FixedExtentScrollController(initialItem: kLeadOptions.indexOf(value).clamp(0, kLeadOptions.length - 1)),
+          items: [for (final option in kLeadOptions) leadLabel(option)],
+          onChanged: (i) => onChanged(kLeadOptions[i]),
         ),
       ),
     );

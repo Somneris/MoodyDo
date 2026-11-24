@@ -17,7 +17,7 @@
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart,
+//   pantallas/listas/componentes/como_vas_en_categoria.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   servicios/guardar_perfil.dart, sincronizacion/sincronizar.dart,
 //   sincronizacion/traer_datos_de_invitado.dart
@@ -158,18 +158,22 @@ class WeeklyTimeRange {
 }
 
 class FixedRoutine {
-  FixedRoutine({required this.name, required this.timeRange});
+  FixedRoutine({required this.name, required this.timeRange, this.icon});
 
+  /// El icono elegido; sin él, sale del nombre.
+  final String? icon;
   final String name;
   final WeeklyTimeRange timeRange;
 
   Map<String, Object?> toJson() => {
     'name': name,
     'timeRange': timeRange.toJson(),
+    if (icon != null) 'icon': icon,
   };
 
   factory FixedRoutine.fromJson(Map<String, dynamic> json) => FixedRoutine(
     name: json['name'] as String? ?? '',
+    icon: json['icon'] as String?,
     timeRange: WeeklyTimeRange.fromJson(
       json['timeRange'] as Map<String, dynamic>,
     ),

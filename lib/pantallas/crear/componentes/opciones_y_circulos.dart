@@ -2,7 +2,6 @@
 // Usado por: pantallas/crear/componentes/variables_de_la_actividad.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart,
 //   servicios/vibracion.dart
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/escala.dart';
@@ -47,94 +46,6 @@ class FieldOption extends StatelessWidget {
 }
 
 /// Rueda pequeña de horas y minutos (de 5 en 5) que guarda al moverse, con una
-/// X para borrar y la opción de escribirla.
-class InlineDuration extends StatefulWidget {
-  const InlineDuration({super.key, required this.minutes, required this.onChanged, required this.onClear, required this.onType});
-
-  final int? minutes;
-  final ValueChanged<int?> onChanged;
-  final VoidCallback onClear;
-  final VoidCallback onType;
-
-  @override
-  State<InlineDuration> createState() => _InlineDurationState();
-}
-
-class _InlineDurationState extends State<InlineDuration> {
-  late int _hours = (widget.minutes ?? 0) ~/ 60;
-  late int _minutes = ((widget.minutes ?? 0) % 60) ~/ 5 * 5;
-  late final _hourController = FixedExtentScrollController(initialItem: _hours);
-  late final _minuteController = FixedExtentScrollController(initialItem: _minutes ~/ 5);
-
-  @override
-  void dispose() {
-    _hourController.dispose();
-    _minuteController.dispose();
-    super.dispose();
-  }
-
-  void _emit() {
-    final total = _hours * 60 + _minutes;
-    widget.onChanged(total == 0 ? null : total);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final moody = context.moody;
-    TextStyle style() => AppText.body.copyWith(color: moody.textPrimary, fontSize: 15, fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily);
-    Widget wheel(FixedExtentScrollController controller, int count, String Function(int) label, ValueChanged<int> onSelected, String key) => SizedBox(
-      width: 74,
-      height: 96,
-      child: CupertinoPicker(
-        key: ValueKey(key),
-        scrollController: controller,
-        itemExtent: 30,
-        selectionOverlay: CupertinoPickerDefaultSelectionOverlay(background: AppColors.cyan.withValues(alpha: 0.12)),
-        onSelectedItemChanged: onSelected,
-        children: [for (var i = 0; i < count; i++) Center(child: Text(label(i), style: style()))],
-      ),
-    );
-    return Row(
-      key: const ValueKey('duration-inline'),
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        wheel(_hourController, 16, (i) => '$i h', (i) {
-          _hours = i;
-          _emit();
-        }, 'duration-hours-inline'),
-        wheel(_minuteController, 12, (i) => '${i * 5} min', (i) {
-          _minutes = i * 5;
-          _emit();
-        }, 'duration-minutes-inline'),
-        const SizedBox(width: 4),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              key: const ValueKey('duration-clear'),
-              tooltip: 'Borrar duración',
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                _hourController.jumpToItem(0);
-                _minuteController.jumpToItem(0);
-                widget.onClear();
-              },
-              icon: Icon(Icons.close_rounded, color: moody.textMuted),
-            ),
-            IconButton(
-              key: const ValueKey('duration-other'),
-              tooltip: 'Escribirla',
-              visualDensity: VisualDensity.compact,
-              onPressed: widget.onType,
-              icon: Icon(Icons.keyboard_rounded, color: moody.textMuted, size: 20),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// `.ivars i` del artifact: un círculo de 28 px con solo el icono. Vacío, con
 /// borde gris; con valor, de su color; si falta, con borde ámbar y brillo.
 class FieldIconCircle extends StatelessWidget {

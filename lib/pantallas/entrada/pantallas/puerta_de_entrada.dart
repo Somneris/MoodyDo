@@ -1,9 +1,9 @@
 // Qué hace: Entrada: decide si mostrar la bienvenida, la configuración inicial o la
 //   app.
 // Usado por: main.dart
-// Depende de: comun/componentes/hoja_moody.dart, comun/diseno/fondo_animado.dart,
-//   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
-//   estado/controlador_de_sesion.dart,
+// Depende de: comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
+//   estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart, paquete provider
@@ -13,8 +13,9 @@ import 'package:provider/provider.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../estado/controlador_de_sesion.dart';
 import '../../../comun/diseno/tema.dart';
-import '../../../comun/diseno/fondo_animado.dart';
-import '../../../comun/componentes/hoja_moody.dart';
+import '../../../comun/diseno/escala.dart';
+import '../../../comun/diseno/luz_de_fondo.dart';
+import '../../../comun/componentes/esfera_moody.dart';
 import 'configuracion_inicial.dart';
 import '../../principal/pantallas/pantalla_principal.dart';
 import 'bienvenida_e_inicio_de_sesion.dart';
@@ -64,27 +65,25 @@ class _AppGate extends StatelessWidget {
       switchInCurve: Curves.easeOutCubic,
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.98, end: 1.0).animate(animation),
-          child: child,
-        ),
+        child: child,
       ),
       child: child,
     );
   }
 }
 
-/// Pantalla breve de carga con la esfera.
+/// Mientras carga: el mismo fondo y la esfera de Moody.
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.moody.background,
-      body: const AmbientBackground(
-        child: Center(child: MoodyLeaf(size: 150, thinking: true)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.moody.background,
+    body: LightStage(
+      tone: StageTone.blue,
+      band: .58,
+      hold: .45,
+      child: Center(child: MoodyOrb(mood: OrbMood.think, size: context.px(90), onBand: false)),
+    ),
+  );
 }

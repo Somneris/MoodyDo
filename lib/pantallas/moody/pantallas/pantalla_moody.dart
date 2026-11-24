@@ -16,7 +16,7 @@
 //   pantallas/listas/pantallas/notas.dart, pantallas/moody/componentes/avisos.dart,
 //   pantallas/moody/componentes/caritas_como_dormiste.dart,
 //   pantallas/moody/componentes/titular.dart, servicios/formato_de_hora.dart,
-//   servicios/vibracion.dart, paquete provider
+//   servicios/sonidos.dart, servicios/vibracion.dart, paquete provider
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -31,6 +31,7 @@ import 'package:provider/provider.dart';
 
 import '../../../modelos/registro_diario.dart';
 import '../../../modelos/actividad.dart';
+import '../../../servicios/sonidos.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../servicios/formato_de_hora.dart';
 import '../../../estado/controlador_de_la_app.dart';
@@ -72,7 +73,10 @@ String greetingFor(DateTime now, String? name) {
 }
 
 class MoodyScreen extends StatefulWidget {
-  const MoodyScreen({super.key, this.todayListKey, this.pendingListKey, required this.onCreateAt, this.creatingAt, this.onOpenDay, this.onTone});
+  const MoodyScreen({super.key, this.todayListKey, this.pendingListKey, required this.onCreateAt, this.creatingAt, this.onOpenDay, this.onTone, this.onWide});
+
+  /// La luz baja más: hay texto blanco hasta abajo (cómo dormiste).
+  final ValueChanged<bool>? onWide;
 
   /// Destinos de las animaciones al crear (el texto grande y los avisos).
   final GlobalKey? todayListKey;
@@ -110,6 +114,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
 
   int _page = 0;
   StageTone? _lastTone;
+  bool? _lastWide;
 
   @override
   void initState() {
@@ -152,6 +157,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
       return;
     }
     Haptics.success();
+    unawaited(Sounds.play(AppSound.accept));
     _playIntro(energy);
   }
 
@@ -327,6 +333,11 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
         tone: StageTone.green,
       );
     }
+    final wide = head.id == 'sleep';
+    if (_lastWide != wide) {
+      _lastWide = wide;
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onWide?.call(wide));
+    }
     if (_lastTone != head.tone) {
       _lastTone = head.tone;
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTone?.call(head.tone));
@@ -494,7 +505,8 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
           ),
         );
       }
-      if (open.isEmpty && tomorrow.isNotEmpty && !head.id.startsWith('intro')) {
+      // El texto grande ya lo dice cuando hoy está libre o todo está hecho.
+      if (open.isEmpty && tomorrow.isNotEmpty && head.tiny == null && !head.id.startsWith('intro') && !_hidden.contains('AV7-$todayKey')) {
         final first = tomorrow.where((task) => task.scheduledStart != null).toList()..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
         notices.add(
           HomeNotice(
@@ -507,7 +519,10 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
               ),
               TextSpan(text: first.isEmpty ? '.' : '; la primera, a las ${TimeFormat.clock(first.first.scheduledStart!)}.'),
             ],
-            actions: [NoticeAction('Ver mañana', NoticeActionStyle.plain, () => widget.onOpenDay?.call(tomorrowDay), key: 'home-tomorrow')],
+            actions: [
+              NoticeAction('Ver mañana', NoticeActionStyle.plain, () => widget.onOpenDay?.call(tomorrowDay), key: 'home-tomorrow'),
+              NoticeAction('Ahora no', NoticeActionStyle.text, () => setState(() => _hidden.add('AV7-$todayKey'))),
+            ],
           ),
         );
       }

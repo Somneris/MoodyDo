@@ -23,9 +23,13 @@ class EditableRange {
     required this.start,
     required this.end,
     this.name = '',
+    this.icon,
   });
 
-  factory EditableRange.from(WeeklyTimeRange range, {String name = ''}) =>
+  /// El icono elegido (clave de [kRoutineIcons]).
+  String? icon;
+
+  factory EditableRange.from(WeeklyTimeRange range, {String name = '', String? icon}) =>
       EditableRange(
         days: {...range.weekdays},
         start: TimeOfDay(hour: range.startMinuteOfDay ~/ 60, minute: range.startMinuteOfDay % 60),
@@ -33,6 +37,7 @@ class EditableRange {
             ? const TimeOfDay(hour: 23, minute: 59)
             : TimeOfDay(hour: range.endMinuteOfDay ~/ 60, minute: range.endMinuteOfDay % 60),
         name: name,
+        icon: icon,
       );
 
   Set<Weekday> days;
@@ -94,7 +99,8 @@ String compactRange(EditableRange range) {
 }
 
 /// El icono de una rutina según su nombre (🍽 Almuerzo, 🚌 Transporte…).
-IconData routineIcon(String name) {
+IconData routineIcon(String name, [String? chosen]) {
+  if (kRoutineIcons[chosen] case final icon?) return icon;
   final n = name.toLowerCase();
   bool has(List<String> words) => words.any(n.contains);
   if (has(['almuerzo', 'comida', 'cena', 'desayuno', 'comer', 'merienda'])) return Icons.restaurant_rounded;
@@ -106,6 +112,19 @@ IconData routineIcon(String name) {
   if (has(['misa', 'iglesia', 'medita', 'yoga'])) return Icons.self_improvement_rounded;
   return Icons.repeat_rounded;
 }
+
+/// Los iconos que se pueden elegir para una rutina.
+const kRoutineIcons = <String, IconData>{
+  'food': Icons.restaurant_rounded,
+  'study': Icons.school_rounded,
+  'work': Icons.work_rounded,
+  'bus': Icons.directions_bus_rounded,
+  'sport': Icons.fitness_center_rounded,
+  'rest': Icons.bedtime_rounded,
+  'pet': Icons.pets_rounded,
+  'calm': Icons.self_improvement_rounded,
+  'other': Icons.repeat_rounded,
+};
 
 /// Resultado del panel: el rango guardado o la orden de eliminarlo.
 class RangeEditResult {
@@ -141,7 +160,7 @@ class _RangeEditor extends StatefulWidget {
 }
 
 class _RangeEditorState extends State<_RangeEditor> {
-  static const _suggestions = ['Almuerzo', 'Cena', 'Clases', 'Trabajo', 'Descanso'];
+  late String? _icon = widget.range?.icon;
 
   late final _name = TextEditingController(text: widget.range?.name ?? '');
   late final Set<Weekday> _days = {...?widget.range?.days};
@@ -156,7 +175,7 @@ class _RangeEditorState extends State<_RangeEditor> {
     super.dispose();
   }
 
-  EditableRange get _draft => EditableRange(days: {..._days}, start: _start, end: _end, name: _name.text.trim());
+  EditableRange get _draft => EditableRange(days: {..._days}, start: _start, end: _end, name: _name.text.trim(), icon: _icon);
 
   String? get _problem => _days.isEmpty ? null : _draft.error;
 
@@ -164,7 +183,7 @@ class _RangeEditorState extends State<_RangeEditor> {
 
   bool get _changed {
     final old = widget.range;
-    return old == null || old.name != _draft.name || old.start != _start || old.end != _end || !setEquals(old.days, _days);
+    return old == null || old.name != _draft.name || old.icon != _icon || old.start != _start || old.end != _end || !setEquals(old.days, _days);
   }
 
   @override
@@ -200,7 +219,7 @@ class _RangeEditorState extends State<_RangeEditor> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(widget.withName ? routineIcon(_name.text) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
+                  Icon(widget.withName ? routineIcon(_name.text, _icon) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
                   SizedBox(width: context.px(4)),
                   Text(
                     widget.withName ? (existing ? 'Rutina' : 'Nueva rutina') : (existing ? 'Horario' : 'Nuevo horario'),
@@ -218,21 +237,27 @@ class _RangeEditorState extends State<_RangeEditor> {
                   style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(18)),
                   decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: '¿Qué actividad es?'),
                 ),
-                if (!existing)
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final name in _suggestions)
-                        ActionChip(
-                          key: ValueKey('range-name-$name'),
-                          visualDensity: VisualDensity.compact,
-                          label: Text(name),
-                          onPressed: () => setState(() => _name.text = name),
+                SizedBox(height: context.px(4)),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: context.px(4),
+                  runSpacing: context.px(4),
+                  children: [
+                    for (final MapEntry(:key, :value) in kRoutineIcons.entries)
+                      InkResponse(
+                        key: ValueKey('routine-icon-$key'),
+                        radius: context.px(14),
+                        onTap: () => setState(() => _icon = _icon == key ? null : key),
+                        child: AnimatedContainer(
+                          duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
+                          width: context.px(25),
+                          height: context.px(25),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: _icon == key ? const Color(0xFF17A2B8) : moody.surfaceSunken),
+                          child: Icon(value, size: context.px(13), color: _icon == key ? Colors.white : moody.textSecondary),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
+                ),
               ],
               label('¿A qué hora?'),
               FittedBox(
@@ -290,6 +315,7 @@ class _RangeEditorState extends State<_RangeEditor> {
                 label: 'Guardar',
                 onPressed: _valid && _changed ? () => Navigator.pop(context, RangeEditResult.saved(_draft)) : null,
               ),
+              MoodyButton.link(key: const ValueKey('range-cancel'), label: 'Cancelar', onPressed: () => Navigator.pop(context)),
               if (existing)
                 MoodyButton.link(key: const ValueKey('range-delete'), label: 'Eliminar', onPressed: () => Navigator.pop(context, const RangeEditResult.deleted())),
             ],

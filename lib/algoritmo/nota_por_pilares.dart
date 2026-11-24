@@ -2,7 +2,6 @@
 //   tabla, para que cada valor esté definido de antemano y se explique suma por
 //   suma.
 // Usado por: algoritmo/recomendar_lugar.dart, comun/navegacion/flujos.dart,
-//   pantallas/como_funciona/componentes/demostraciones_del_recorrido.dart,
 //   pantallas/planificar/pantallas/conversacion.dart
 // Depende de: algoritmo/curva_de_energia.dart, modelos/actividad.dart,
 //   modelos/perfil.dart

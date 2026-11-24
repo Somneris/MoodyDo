@@ -1,12 +1,16 @@
 // Qué hace: 8 · Una lista rápida (importantes, reprogramadas, todas) y la lista
 //   vacía (LIS4).
-// Usado por: pantallas/listas/pantallas/pantalla_listas.dart
+// Usado por: pantallas/listas/pantallas/lista_de_categoria.dart,
+//   pantallas/listas/pantallas/notas.dart,
+//   pantallas/listas/pantallas/pantalla_listas.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, modelos/actividad.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
+//   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
 //   servicios/formato_de_hora.dart, paquete provider
+import '../../agenda/componentes/tarjeta_de_agenda.dart';
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
@@ -34,8 +38,8 @@ class _ListPage extends StatelessWidget {
   Widget build(BuildContext context) => ListPage(
     title: title,
     subtitle: why,
+    canAdd: true,
     children: [
-      SizedBox(height: context.px(16)),
       Column(key: listKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     ],
   );
@@ -73,18 +77,19 @@ class AllActivitiesScreen extends StatelessWidget {
         if (active.isEmpty) const ListEmpty(title: 'No tienes nada pendiente', message: 'Lo que crees aparecerá aquí.'),
         for (final (title, tasks, warn) in groups)
           if (tasks.isNotEmpty) ...[
-            ListGroupTitle('$title · ${tasks.length}', warn: warn),
-            SizedBox(height: context.px(4)),
-            for (final task in tasks) _tile(context, task),
+            ListGroup(title: title, color: warn ? lateFill : null, icon: warn ? Icons.error_rounded : null, children: [for (final task in tasks) activityTile(context, task)]),
           ],
       ],
     );
   }
 }
 
-Widget _tile(BuildContext context, Task task, {Widget? footer}) => Padding(
-  padding: const EdgeInsets.only(bottom: 8),
+/// La tarjeta de una actividad dentro de un recuadro.
+Widget activityTile(BuildContext context, Task task, {Widget? footer, Key? key}) => Padding(
+  key: key,
+  padding: const EdgeInsets.only(bottom: 6),
   child: TaskTile(
+    boxed: true,
     task: task,
     showDay: true,
     footer: footer,
@@ -102,7 +107,6 @@ class ImportantScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final moody = context.moody;
     final active = activeOf(controller);
     final groups = [
       for (final level in const [3, 2, 1])
@@ -117,28 +121,12 @@ class ImportantScreen extends StatelessWidget {
           const ListEmpty(title: 'Nada importante pendiente', message: 'Aquí verás lo que tiene importancia alta, media o baja.'),
         for (final (level, tasks) in groups)
           if (tasks.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-              child: Row(
-                children: [
-                  Icon(Icons.flag_rounded, size: 18, color: AppColors.priority(level)),
-                  const SizedBox(width: 6),
-                  Text('Prioridad ${TaskLabels.priority(level).toLowerCase()}', style: AppText.cardTitle.copyWith(color: moody.textPrimary, fontSize: context.px(9.8))),
-                  const Spacer(),
-                  Text('${tasks.length}', style: AppText.pill.copyWith(color: moody.textSecondary)),
-                ],
-              ),
+            ListGroup(
+              title: 'Prioridad ${TaskLabels.priority(level).toLowerCase()}',
+              icon: Icons.flag_rounded,
+              color: AppColors.priority(level),
+              children: [for (final task in tasks) activityTile(context, task)],
             ),
-            for (final task in tasks)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TaskTile(
-                  task: task,
-                  showDay: true,
-                  onOpen: () => AppFlows.openTask(context, task),
-                  onToggleComplete: () => AppFlows.toggleComplete(context, task),
-                ),
-              ),
           ],
       ],
     );
@@ -183,14 +171,14 @@ class RescheduledScreen extends StatelessWidget {
           ('Completadas', tasks.where((task) => !task.isActive).toList()),
         ])
           if (group.isNotEmpty) ...[
-            ListGroupTitle('$title · ${group.length}'),
-            SizedBox(height: context.px(4)),
-            for (final task in group)
-              KeyedSubtree(
-                key: ValueKey('rescheduled-${task.id}'),
-                child: _tile(
+            ListGroup(
+              title: title,
+              children: [
+                for (final task in group)
+                  activityTile(
                   context,
                   task,
+                  key: ValueKey('rescheduled-${task.id}'),
                   footer: Text.rich(
                     TextSpan(
                       children: [
@@ -206,7 +194,8 @@ class RescheduledScreen extends StatelessWidget {
                     style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(7.6)),
                   ),
                 ),
-              ),
+              ],
+            ),
           ],
       ],
     );

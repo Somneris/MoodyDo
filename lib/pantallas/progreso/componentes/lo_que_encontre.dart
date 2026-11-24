@@ -137,7 +137,6 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
   final picked = await openMoodySession<String>(
     context,
       (context) {
-        final moody = context.moody;
         return SessionScaffold(
           key: ValueKey('advice-${advice.code}'),
           eyebrow: advice.topic,
@@ -149,7 +148,7 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
           actions: [
             for (final (i, (key, label)) in advice.actions.indexed)
               if (i == 0 && key != 'ok')
-                MoodyButton(key: ValueKey('advice-$key'), label: label, glow: StageTone.purple.colorFor(moody.isDark), onPressed: () => Navigator.pop(context, key))
+                MoodyButton(key: ValueKey('advice-$key'), label: label, onPressed: () => Navigator.pop(context, key))
               else if (key == 'ok')
                 MoodyButton.link(key: const ValueKey('advice-ok'), label: label, onPressed: () => Navigator.pop(context, key))
               else

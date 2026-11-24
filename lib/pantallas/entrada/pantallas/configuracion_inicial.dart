@@ -4,7 +4,8 @@
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart
 // Depende de: algoritmo/reglas_de_categorias.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
-//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
 //   modelos/categoria.dart, modelos/perfil.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
@@ -13,6 +14,8 @@
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/entrada/pantallas/tutorial.dart, servicios/formato_de_hora.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../comun/componentes/medir_alto.dart';
+import '../../../comun/diseno/superficies.dart';
 import '../../cuenta/componentes/editor_de_rutina.dart';
 import 'package:flutter/material.dart';
 
@@ -74,7 +77,7 @@ class OnboardingAnswers {
     if (sleep != null) answers.sleep = sleep;
     answers.productive = {...profile.productivePeriods};
     answers.routines = [
-      for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name),
+      for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon),
     ];
     return answers;
   }
@@ -90,7 +93,7 @@ class OnboardingAnswers {
     productivePeriods: productive,
     fixedRoutines: [
       for (final routine in routines)
-        FixedRoutine(name: routine.name.trim().isEmpty ? 'Rutina' : routine.name.trim(), timeRange: routine.toRange()),
+        FixedRoutine(name: routine.name.trim().isEmpty ? 'Rutina' : routine.name.trim(), timeRange: routine.toRange(), icon: routine.icon),
     ],
     questionnaire: {
       'categorias': CategoryRules.active(categories).map((c) => '${c.name} ${c.sharePercent} %').join(', '),
@@ -118,6 +121,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   int _step = 0;
   bool _forward = true;
+
+  /// Lo que miden la esfera con «1 de 5» y la pregunta.
+  double _top = 0;
+  double _head = 0;
+
+  void _measure(double height) {
+    if (mounted && height != _head) setState(() => _head = height);
+  }
 
   // Preparación: muestra lo que realmente se acaba de guardar.
   bool _preparing = false;
@@ -236,12 +247,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: LightStage(
         tone: _configured ? StageTone.green : StageTone.blue,
         band: _preparing ? 1 : DesignSizes.sessionBand,
+        // La luz llega hasta el último texto blanco.
+        cover: _preparing || _head == 0 ? null : MediaQuery.paddingOf(context).top + _top + _head,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
                 children: [
+                  MeasureHeight(
+                    onChanged: (height) {
+                      if (mounted && height != _top) setState(() => _top = height);
+                    },
+                    child: Column(
+                      children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Row(
@@ -283,6 +302,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontWeight: FontWeight.w800, letterSpacing: context.px(.76), fontSize: context.px(DesignSizes.questionEyebrow)),
                       ),
                     ),
+                      ],
+                    ),
+                  ),
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: AppMotion.duration(context, const Duration(milliseconds: 360)),
@@ -326,6 +348,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
     return switch (_step) {
       0 => _Question(
+        onHead: _measure,
         title: '¿Cómo quieres que te llame?',
         why: 'Para hablarte por tu nombre.',
         primaryLabel: 'Empezar',
@@ -342,9 +365,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       1 => _Question(
+        onHead: _measure,
         title: '¿Qué es lo más importante para ti?',
         why: 'Arrastra para ordenar tus categorías por prioridad. Compararé ese orden con lo que realmente haces.',
         onPrimary: CategoryRules.validate(a.categories) == null ? () => _go(2) : null,
+        hint: CategoryRules.active(a.categories).length <= CategoryRules.minActive
+            ? 'Necesito al menos ${CategoryRules.minActive} categorías: con menos no puedo comparar a qué le dedicas tu tiempo.'
+            : null,
         children: [
           CategoryOrderEditor(
             categories: a.categories,
@@ -353,22 +380,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       2 => _Question(
+        onHead: _measure,
         title: '¿Cómo es tu descanso?',
-        why: 'Estimo tu energía con él y planifico solo cuando estás despierto.',
-        onPrimary: () => _go(3),
+        why: 'Planifico solo cuando estás despierto.',
+        onPrimary: a.sleepHours < 3 || a.sleepHours > 14 ? null : () => _go(3),
         children: [
           SleepTimesEditor(
             sleep: a.sleep,
             onChanged: (sleep) => update(() => a.sleep = sleep),
           ),
-          if (a.validationError != null && CategoryRules.validate(a.categories) == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(a.validationError!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-            ),
         ],
       ),
       3 => _Question(
+        onHead: _measure,
         title: '¿Cuándo rindes más?',
         why: 'Dejo ahí lo más exigente. Elige hasta ${UserProfile.maxProductivePeriods}.',
         onPrimary: _checkPeriods,
@@ -380,16 +404,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ],
       ),
       _ => _Question(
+        onHead: _measure,
         title: '¿Tienes actividades fijas?',
         why: 'Clases, trabajo, almuerzo… Nunca recomendaré nada encima de ellas.',
         primaryLabel: a.routines.isEmpty ? 'Omitir y preparar' : 'Preparar mi perfil',
         onPrimary: _prepare,
+        secondary: MoodyButton.secondary(
+          key: const ValueKey('range-add'),
+          label: a.routines.isEmpty ? 'Añadir una actividad' : 'Añadir otra',
+          onPressed: () async {
+            final result = await showRangeEditor(context);
+            if (result?.range case final range?) update(() => a.routines.add(range));
+          },
+        ),
         footer: _prepError,
         children: [
           RangeListEditor(
             ranges: a.routines,
             withName: true,
-            addLabel: a.routines.isEmpty ? 'Añadir una actividad' : 'Añadir otra',
+            showAdd: false,
             emptyLabel: 'Aún no hay ninguna.',
             onChanged: () => update(() {}),
           ),
@@ -411,10 +444,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _configured ? 'Tu perfil está listo' : 'Preparando tu perfil…',
               key: ValueKey(_configured),
               textAlign: TextAlign.center,
-              style: AppText.sectionTitle.copyWith(color: moody.textPrimary),
+              style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800),
             ),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: context.px(16)),
           for (var i = 0; i < items.length; i++)
             _LoadingItem(
               key: ValueKey('saved-$i'),
@@ -431,9 +464,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 key: ValueKey('onboarding-configured'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle_rounded, color: AppColors.leaf),
+                  Icon(Icons.check_circle_rounded, color: Colors.white),
                   SizedBox(width: 6),
-                  Text('Todo configurado'),
+                  Text('Todo configurado', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 ],
               ),
             ),
@@ -514,8 +547,19 @@ class _Question extends StatelessWidget {
     this.onPrimary,
     this.primaryLabel = 'Continuar',
     this.footer,
+    this.hint,
+    this.secondary,
+    this.onHead,
   });
 
+  /// Por qué no se puede seguir, o qué hace falta.
+  final String? hint;
+
+  /// Otro botón, encima del principal.
+  final Widget? secondary;
+
+  /// Lo que mide la pregunta, para la luz.
+  final ValueChanged<double>? onHead;
   final String title;
 
   /// Para qué se usa el dato, en una línea.
@@ -527,32 +571,66 @@ class _Question extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
     return Column(
       children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: context.pad(16, 4, 16, 12),
+        MeasureHeight(
+          onChanged: (height) => onHead?.call(height),
+          child: Padding(
+            padding: context.pad(16, 4, 16, 0),
             child: Column(
               children: [
-                Text(title, textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: context.px(DesignSizes.question), color: Colors.white, fontWeight: FontWeight.w700, height: 1.24)),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppText.headline.copyWith(fontSize: context.px(DesignSizes.question), color: Colors.white, fontWeight: FontWeight.w700, height: 1.24),
+                ),
                 if (why != null) ...[
-                  SizedBox(height: context.px(6)),
-                  Text(why!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .85), fontSize: context.px(DesignSizes.questionDetail))),
+                  SizedBox(height: context.px(5)),
+                  Text(
+                    why!,
+                    textAlign: TextAlign.center,
+                    style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .92), fontSize: context.px(DesignSizes.questionDetail)),
+                  ),
                 ],
-                SizedBox(height: context.px(14)),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: context.pad(16, 12, 16, 12),
+            child: Column(
+              children: [
                 ...children,
-                if (footer != null) ...[
-                  const SizedBox(height: 10),
-                  Text(footer!, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppColors.red)),
-                ],
+                for (final (text, color) in [(hint, AppColors.amber), (footer, AppColors.red)])
+                  if (text != null)
+                    Container(
+                      margin: EdgeInsets.only(top: context.px(10)),
+                      padding: context.pad(10, 8, 10, 8),
+                      decoration: BoxDecoration(
+                        color: Color.alphaBlend(color.withValues(alpha: .14), MoodySurface.card(context)),
+                        borderRadius: BorderRadius.circular(context.px(13)),
+                      ),
+                      child: Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: AppText.caption.copyWith(color: context.moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(10)),
+                      ),
+                    ),
               ],
             ),
           ),
         ),
         Padding(
           padding: context.pad(13, 0, 13, 14),
-          child: MoodyButton(key: const ValueKey('onboarding-primary'), label: primaryLabel, glow: onPrimary == null ? null : StageTone.blue.colorFor(moody.isDark), onPressed: onPrimary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (secondary != null) ...[secondary!, SizedBox(height: context.px(7))],
+              MoodyButton(key: const ValueKey('onboarding-primary'), label: primaryLabel, onPressed: onPrimary),
+            ],
+          ),
         ),
       ],
     );

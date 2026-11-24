@@ -1,9 +1,12 @@
 // Qué hace: 10 · Editores de sueño (C&A3) y franjas productivas.
 // Usado por: pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart
-// Depende de: comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/perfil.dart,
-//   servicios/formato_de_hora.dart
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/hojas_y_ventanas.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, modelos/perfil.dart, servicios/formato_de_hora.dart
+import '../../../comun/componentes/botones_y_tarjetas.dart';
+import '../../../comun/componentes/hojas_y_ventanas.dart';
 import 'package:flutter/material.dart';
 
 import '../../../comun/componentes/ruedas_de_hora.dart';
@@ -47,21 +50,43 @@ List<ProductivePeriod> periodsInSleep(Set<ProductivePeriod> periods, SleepWindow
 Future<String?> askPeriodConflict(BuildContext context, Set<ProductivePeriod> periods, SleepWindow sleep) async {
   final clash = periodsInSleep(periods, sleep);
   if (clash.isEmpty) return 'keep';
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      key: const ValueKey('period-conflict'),
-      title: const Text('Esto no coincide'),
-      content: Text(
-        '${clash.map((p) => '${p.label} (${periodHours(p)})').join(' y ')} cae en tu horario de sueño '
-        '(${TimeFormat.clockMinutes(sleep.bedMinute)} a ${TimeFormat.clockMinutes(sleep.wakeMinute)}). ¿Quieres corregirlo?',
-      ),
-      actions: [
-        TextButton(key: const ValueKey('conflict-keep'), onPressed: () => Navigator.pop(context, 'keep'), child: const Text('Así está bien')),
-        TextButton(key: const ValueKey('conflict-fix-sleep'), onPressed: () => Navigator.pop(context, 'sleep'), child: const Text('Ajustar sueño')),
-        FilledButton(key: const ValueKey('conflict-fix-periods'), onPressed: () => Navigator.pop(context, 'periods'), child: const Text('Cambiar franjas')),
-      ],
-    ),
+  return showMoodyDialog<String>(
+    context,
+    maxWidth: 380,
+    builder: (context) {
+      final moody = context.moody;
+      return SingleChildScrollView(
+        key: const ValueKey('period-conflict'),
+        padding: context.pad(18, 8, 18, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: context.px(42),
+                height: context.px(42),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF7A55E8).withValues(alpha: .15)),
+                child: Icon(Icons.bedtime_rounded, color: const Color(0xFF7A55E8), size: context.px(22)),
+              ),
+            ),
+            SizedBox(height: context.px(9)),
+            Text('Esto no coincide', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(16))),
+            SizedBox(height: context.px(5)),
+            Text(
+              '${clash.map((p) => p.label).join(' y ')} (${clash.map(periodHours).join(' y ')}) cae en tu horario de sueño, de ${TimeFormat.clockMinutes(sleep.bedMinute)} a ${TimeFormat.clockMinutes(sleep.wakeMinute)}.',
+              textAlign: TextAlign.center,
+              style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)),
+            ),
+            SizedBox(height: context.px(14)),
+            MoodyButton(key: const ValueKey('conflict-fix-periods'), label: 'Cambiar mis franjas', onPressed: () => Navigator.pop(context, 'periods')),
+            SizedBox(height: context.px(6)),
+            MoodyButton.secondary(key: const ValueKey('conflict-fix-sleep'), label: 'Ajustar mi sueño', onPressed: () => Navigator.pop(context, 'sleep')),
+            MoodyButton.link(key: const ValueKey('conflict-keep'), label: 'Así está bien', onPressed: () => Navigator.pop(context, 'keep')),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -90,6 +115,7 @@ class SleepTimesEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final hours = sleep.midHours;
+    final valid = hours >= 3 && hours <= 14;
     String h(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
     Widget range({required String label, required IconData icon, required Color color, required String keyPrefix, required int from, required int to, required void Function(int from, int to) onPick}) {
       // La etiqueta y las ruedas, siempre a la vista: se mueven y ya.
@@ -110,34 +136,25 @@ class SleepTimesEditor extends StatelessWidget {
               ],
             ),
             SizedBox(height: context.px(8)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TimeWheels(
-                    keyPrefix: '$keyPrefix-from',
-                    minute: from,
-                    onChanged: (minute) {
-                      final (a, b) = _ordered(minute, to, movedFrom: true);
-                      onPick(a, b);
-                    },
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: context.px(6)),
-                    child: Text('y', style: AppText.headline.copyWith(color: moody.textSecondary, fontSize: context.px(15))),
-                  ),
-                  TimeWheels(
-                    keyPrefix: '$keyPrefix-to',
-                    minute: to,
-                    onChanged: (minute) {
-                      final (a, b) = _ordered(from, minute, movedFrom: false);
-                      onPick(a, b);
-                    },
-                  ),
-                ],
-              ),
-            ),
+            () {
+              Widget wheels(String which, int minute, ValueChanged<int> onMove) => TimeWheels(keyPrefix: '$keyPrefix-$which', minute: minute, compact: TimeFormat.use24Hours, onChanged: onMove);
+              final first = wheels('from', from, (minute) {
+                final (a, b) = _ordered(minute, to, movedFrom: true);
+                onPick(a, b);
+              });
+              final second = wheels('to', to, (minute) {
+                final (a, b) = _ordered(from, minute, movedFrom: false);
+                onPick(a, b);
+              });
+              final and = Padding(
+                padding: context.pad(6, 2, 6, 2),
+                child: Text('y', style: AppText.body.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(12))),
+              );
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                child: TimeFormat.use24Hours ? Row(mainAxisSize: MainAxisSize.min, children: [first, and, second]) : Column(mainAxisSize: MainAxisSize.min, children: [first, and, second]),
+              );
+            }(),
           ],
         ),
       );
@@ -155,7 +172,7 @@ class SleepTimesEditor extends StatelessWidget {
           to: sleep.bedtimeLatest,
           onPick: (from, to) => onChanged(_with(bedFrom: from, bedTo: to)),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: context.px(8)),
         range(
           label: 'Me levanto entre',
           icon: Icons.wb_sunny_rounded,
@@ -165,19 +182,26 @@ class SleepTimesEditor extends StatelessWidget {
           to: sleep.wakeLatest,
           onPick: (from, to) => onChanged(_with(wakeFrom: from, wakeTo: to)),
         ),
-        const SizedBox(height: 14),
-        Text(
-          sleep.minHours == sleep.maxHours ? 'Duermes unas ${h(hours)} h.' : 'Duermes entre ${h(sleep.minHours)} y ${h(sleep.maxHours)} h.',
-          key: const ValueKey('sleep-hours'),
-          textAlign: TextAlign.center,
-          style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Moody nunca te recomienda nada en este horario. Tu energía empieza en 100 % a las ${TimeFormat.clockMinutes(sleep.wakeMinute)} '
-          'y llega a 5 % a las ${TimeFormat.clockMinutes(sleep.bedMinute)}.',
-          textAlign: TextAlign.center,
-          style: AppText.caption.copyWith(color: moody.textSecondary),
+        SizedBox(height: context.px(10)),
+        // Una sola línea: cuánto duerme, o por qué no puede ser.
+        AnimatedContainer(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+          padding: context.pad(10, 8, 10, 8),
+          decoration: BoxDecoration(
+            color: valid ? MoodySurface.card(context) : Color.alphaBlend(AppColors.red.withValues(alpha: .12), MoodySurface.card(context)),
+            borderRadius: BorderRadius.circular(context.px(13)),
+            boxShadow: MoodySurface.shadow(context),
+          ),
+          child: Text(
+            !valid
+                ? 'Revisa tus horas: deben quedar entre 3 y 14 horas de sueño.'
+                : sleep.minHours == sleep.maxHours
+                ? 'Duermes unas ${h(hours)} h.'
+                : 'Duermes entre ${h(sleep.minHours)} y ${h(sleep.maxHours)} h.',
+            key: const ValueKey('sleep-hours'),
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(color: valid ? moody.textPrimary : AppColors.red, fontWeight: FontWeight.w800, fontSize: context.px(11)),
+          ),
         ),
       ],
     );
@@ -220,7 +244,8 @@ class PeriodPicker extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   decoration: BoxDecoration(
-                    color: selected.contains(period) ? AppColors.leaf.withValues(alpha: 0.14) : moody.surface,
+                    // Opaca: sobre el azul se sigue leyendo.
+                    color: selected.contains(period) ? Color.alphaBlend(AppColors.leaf.withValues(alpha: 0.16), MoodySurface.card(context)) : MoodySurface.card(context),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: selected.contains(period) ? AppColors.leaf : moody.stroke, width: selected.contains(period) ? 1.5 : 1),
                   ),

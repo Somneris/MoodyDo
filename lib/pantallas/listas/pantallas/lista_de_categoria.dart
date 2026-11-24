@@ -7,11 +7,15 @@
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart,
 //   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   modelos/actividad.dart, pantallas/cuenta/componentes/editor_de_categorias.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart, paquete
+//   modelos/actividad.dart, pantallas/agenda/componentes/tarjeta_de_agenda.dart,
+//   pantallas/cuenta/componentes/editor_de_categorias.dart,
+//   pantallas/listas/componentes/como_vas_en_categoria.dart,
+//   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart, paquete
 //   provider
-// Notas: Abajo lleva a lo que Moody sabe de ella
-//   (lo_que_moody_sabe_de_categoria.dart).
+// Notas: Abajo dice cómo vas en ella (como_vas_en_categoria.dart).
+import 'todas_importantes_y_reprogramadas.dart';
+import '../componentes/como_vas_en_categoria.dart';
+import '../../agenda/componentes/tarjeta_de_agenda.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +28,6 @@ import '../../../comun/componentes/botones_y_tarjetas.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
-import 'lo_que_moody_sabe_de_categoria.dart';
 import '../../../comun/componentes/pagina_de_lista.dart';
 
 /// Qué se ve en una categoría.
@@ -65,7 +68,6 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final moody = context.moody;
     final name = _name;
     final now = controller.now;
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
@@ -81,25 +83,20 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
     final undated = shown.where((t) => !t.isCompleted && (t.isNote || t.scheduledDate == null)).toList();
     final next = shown.where((t) => !late.contains(t) && !undated.contains(t)).toList()
       ..sort((a, b) => (a.scheduledStart ?? a.scheduledDate ?? now).compareTo(b.scheduledStart ?? b.scheduledDate ?? now));
-    Widget group(String title, List<Task> tasks, {bool warn = false}) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListGroupTitle(title, warn: warn),
-        for (final task in tasks)
-          ListRow(
-            key: ValueKey('category-row-${task.id}'),
-            task: task,
-            warn: warn,
-            line: task.isNote || task.scheduledDate == null ? 'Sin fecha ni hora' : TaskLabels.when(task),
-            onTap: () => AppFlows.openTask(context, task),
-          ),
-      ],
+    Widget group(String title, List<Task> tasks, {bool warn = false}) => ListGroup(
+      title: title,
+      color: warn ? lateFill : null,
+      icon: warn ? Icons.error_rounded : null,
+      children: [for (final task in tasks) activityTile(context, task, key: ValueKey('category-row-${task.id}'))],
     );
     return ListPage(
       key: const ValueKey('category-list'),
       title: name,
       subtitle: '${pending.length} ${pending.length == 1 ? 'pendiente' : 'pendientes'} · $doneWeek ${doneWeek == 1 ? 'completada' : 'completadas'} esta semana',
       color: TaskLabels.categoryColor(name),
+      hero: 34,
+      canAdd: true,
+      addCategory: name,
       // El lápiz: nombre, icono y color, sin salir de la lista.
       trailing: IconButton(
         key: const ValueKey('category-edit'),
@@ -131,32 +128,16 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
             ],
           ),
         ),
-        Container(
-          padding: context.pad(6, 0, 6, 6),
-          decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
-          child: shown.isEmpty
-              ? ListEmpty(
-                  title: _filter == _Filter.done ? 'Nada completado aún' : 'Nada pendiente en $name',
-                  message: 'Escribe una actividad en la barra y elige esta categoría.',
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (late.isNotEmpty) group('Atrasadas', late, warn: true),
-                    if (next.isNotEmpty) group(_filter == _Filter.done ? 'Completadas' : 'Próximas', next),
-                    if (undated.isNotEmpty) group('Notas', undated),
-                  ],
-                ),
-        ),
-        SizedBox(height: context.px(10)),
-        Center(
-          child: TextButton.icon(
-            key: const ValueKey('category-insights'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CategoryDetailScreen(category: name))),
-            icon: Icon(Icons.eco_rounded, size: context.px(12), color: AppColors.leafDeep),
-            label: Text('Lo que Moody sabe de $name', style: AppText.pill.copyWith(color: moody.textSecondary, fontSize: context.px(10.5))),
+        if (shown.isEmpty)
+          Container(
+            margin: EdgeInsets.only(bottom: context.px(9)),
+            decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(18)), boxShadow: MoodySurface.shadow(context)),
+            child: ListEmpty(title: _filter == _Filter.done ? 'Nada completado aún' : 'Nada pendiente en $name', message: 'Agrega algo con el botón +.'),
           ),
-        ),
+        if (late.isNotEmpty) group('Atrasadas', late, warn: true),
+        if (next.isNotEmpty) group(_filter == _Filter.done ? 'Completadas' : 'Próximas', next),
+        if (undated.isNotEmpty) group('Notas', undated),
+        CategoryPulse(category: name),
       ],
     );
   }

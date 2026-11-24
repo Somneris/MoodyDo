@@ -3,46 +3,59 @@
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
-//   servicios/vibracion.dart
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
+//   servicios/sonidos.dart, servicios/vibracion.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../../../servicios/vibracion.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
-import '../../../comun/diseno/escala.dart';
+import '../../../comun/componentes/cambio_rodante.dart';
 import '../../../comun/componentes/esfera_moody.dart';
+import '../../../comun/componentes/medir_alto.dart';
+import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/luz_de_fondo.dart';
+import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
+import '../../../servicios/sonidos.dart';
+import '../../../servicios/vibracion.dart';
+import '../componentes/practicas_del_tutorial.dart';
 
-/// Un paso del tutorial: la esfera en su estado, el color de la luz, la frase
-/// grande y una línea pequeña.
+/// Un paso: qué explica Moody, qué hay que hacer y la práctica.
 class _Step {
-  const _Step(this.mood, this.tone, this.headline, this.line);
+  const _Step(this.mood, this.tone, this.headline, this.task, this.practice);
 
   final OrbMood mood;
   final StageTone tone;
   final String headline;
-  final String line;
+
+  /// Lo que hay que hacer para pasar.
+  final String task;
+  final Widget Function(VoidCallback onDone)? practice;
 }
 
-/// C&A9 · El tutorial: cinco pasos, uno por pantalla, con la esfera
-/// explicando cada parte. Se muestra al terminar la configuración inicial y se
-/// repite desde «Ver el tutorial». ✕ lo salta.
-const List<_Step> _steps = [
-  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Una tarea, un evento o una nota, abajo en la barra. Entiendo «mañana a las 9» o «de 3 a 4».'),
-  _Step(OrbMood.think, StageTone.blue, 'Te digo dónde ponerla', 'Reviso tu agenda, tu energía y tus franjas, y te recomiendo un lugar con su nota de 0 a 10. La hora la eliges tú.'),
-  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Con tu carita y el tiempo aprendo cuánto te cuesta cada cosa. Si lo olvidas, te pregunto «¿La hiciste?».'),
-  _Step(OrbMood.learn, StageTone.purple, 'Mira cómo vas', 'En Progreso te muestro tu calidad de planificación, tu racha y lo que encontré, siempre con datos reales.'),
-  _Step(OrbMood.rest, StageTone.blue, 'Cuéntame, ¿qué tienes por hacer?', 'Todo está preparado.'),
+final List<_Step> _steps = [
+  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe algo con día u hora, por ejemplo «Estudiar mañana a las 9».', (done) => WritePractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.green, 'Dime tres cosas', 'Toca cada círculo y elige: categoría, importancia y cómo te sientes con ella.', (done) => FieldsPractice(onDone: done)),
+  _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca «Calificar» para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.blue, 'Te recomiendo y tú eliges la hora', 'Toca mi recomendación, mueve las ruedas y guarda.', (done) => PlanPractice(onDone: done)),
+  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo y dime cómo te fue.', (done) => CompletePractice(onDone: done)),
+  _Step(OrbMood.learn, StageTone.purple, 'Mira cómo vas', 'Toca la racha y después la calidad.', (done) => ProgressPractice(onDone: done)),
+  const _Step(OrbMood.rest, StageTone.blue, '¡Listo! Comencemos a organizar tu agenda', 'Ya sabes lo necesario. Lo demás te lo voy contando.', null),
 ];
 
+/// C&A9 · El tutorial: se aprende haciendo. Cada paso se explica, se practica
+/// y, al lograrlo, deja pasar al siguiente. ✕ lo salta.
 class TutorialScreen extends StatefulWidget {
   const TutorialScreen({super.key, required this.onDone});
 
   final VoidCallback onDone;
 
-  /// Cuántas veces se toca «Siguiente» hasta el último paso.
+  /// Cuántos pasos hay antes del último.
   static int get steps => _steps.length - 1;
 
   @override
@@ -50,101 +63,131 @@ class TutorialScreen extends StatefulWidget {
 }
 
 class _TutorialScreenState extends State<TutorialScreen> {
-  final _pages = PageController();
   int _page = 0;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
+  final _done = <int>{};
+  double _head = 0;
 
   bool get _last => _page == _steps.length - 1;
 
+  void _finish() {
+    if (!mounted || _done.contains(_page)) return;
+    Haptics.success();
+    unawaited(Sounds.play(AppSound.confirm));
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _done.add(_page));
+  }
+
   void _next() {
     Haptics.selection();
-    if (_last) {
-      widget.onDone();
-      return;
-    }
-    _pages.animateToPage(_page + 1, duration: AppMotion.duration(context, const Duration(milliseconds: 380)), curve: Curves.easeOutCubic);
+    if (_last) return widget.onDone();
+    setState(() => _page++);
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final step = _steps[_page];
+    final passed = _last || _done.contains(_page);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: step.tone,
-        band: 1,
+        band: _last ? 1 : .46,
+        cover: _last || _head == 0 ? null : MediaQuery.paddingOf(context).top + _head,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Padding(
-                      padding: context.pad(0, 6, 10, 0),
-                      child: IconButton(
-                        key: const ValueKey('tutorial-skip'),
-                        tooltip: 'Saltar',
-                        onPressed: widget.onDone,
-                        icon: const Icon(Icons.close_rounded, color: Colors.white),
-                      ),
+                  MeasureHeight(
+                    onChanged: (height) {
+                      if (mounted && height != _head) setState(() => _head = height);
+                    },
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: context.pad(12, 6, 6, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    for (var i = 0; i < _steps.length; i++)
+                                      Expanded(
+                                        child: AnimatedContainer(
+                                          duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+                                          margin: EdgeInsets.symmetric(horizontal: context.px(1.5)),
+                                          height: context.px(4),
+                                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: Colors.white.withValues(alpha: i < _page || (i == _page && passed) ? .95 : (i == _page ? .55 : .25))),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('tutorial-skip'),
+                                tooltip: 'Saltar',
+                                onPressed: widget.onDone,
+                                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!keyboard) MoodyOrb(mood: passed && !_last ? OrbMood.done : step.mood, size: context.px(_last ? 96 : 56), onBand: !moody.isDark),
+                        Padding(
+                          padding: context.pad(20, 8, 20, 4),
+                          child: Column(
+                            children: [
+                              RollingSwitcher(
+                                child: Text(
+                                  step.headline,
+                                  key: ValueKey('tutorial-head-$_page'),
+                                  textAlign: TextAlign.center,
+                                  style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800, height: 1.2),
+                                ),
+                              ),
+                              SizedBox(height: context.px(5)),
+                              RollingSwitcher(
+                                child: Text(
+                                  passed && !_last ? '¡Lo hiciste bien!' : step.task,
+                                  key: ValueKey('tutorial-task-$_page-$passed'),
+                                  textAlign: TextAlign.center,
+                                  style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .94), fontWeight: passed ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(11.5), height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(
-                    child: PageView.builder(
-                      key: const ValueKey('tutorial-pages'),
-                      controller: _pages,
-                      itemCount: _steps.length,
-                      onPageChanged: (page) => setState(() => _page = page),
-                      itemBuilder: (context, i) {
-                        final s = _steps[i];
-                        return Center(
-                          child: SingleChildScrollView(
-                            padding: context.pad(22, 0, 22, 0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                MoodyOrb(mood: s.mood, size: context.px(90), onBand: !moody.isDark),
-                                SizedBox(height: context.px(14)),
-                                Text(s.headline, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800, height: 1.22)),
-                                SizedBox(height: context.px(6)),
-                                Text(s.line, textAlign: TextAlign.center, style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .88), fontSize: context.px(11.5), height: 1.4)),
-                              ],
+                    child: step.practice == null
+                        ? const SizedBox.shrink()
+                        : AnimatedSwitcher(
+                            duration: AppMotion.duration(context, const Duration(milliseconds: 320)),
+                            child: SingleChildScrollView(
+                              key: ValueKey('tutorial-practice-$_page'),
+                              padding: context.pad(13, 14, 13, 8),
+                              child: Container(
+                                width: double.infinity,
+                                padding: context.pad(13, 13, 13, 13),
+                                decoration: BoxDecoration(
+                                  color: MoodySurface.card(context),
+                                  borderRadius: BorderRadius.circular(context.px(20)),
+                                  border: Border.all(color: passed ? AppColors.leaf.withValues(alpha: .6) : Colors.transparent, width: 1.4),
+                                  boxShadow: MoodySurface.shadow(context),
+                                ),
+                                child: step.practice!(_finish),
+                              ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  // `.dots`: dónde va.
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < _steps.length; i++)
-                        AnimatedContainer(
-                          duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                          margin: EdgeInsets.symmetric(horizontal: context.px(2.5)),
-                          width: context.px(i == _page ? 14 : 5),
-                          height: context.px(5),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: (moody.isDark ? Colors.white : moody.textPrimary).withValues(alpha: i == _page ? .9 : .3)),
-                        ),
-                    ],
                   ),
                   Padding(
-                    padding: context.pad(13, 10, 13, 14),
-                    child: MoodyButton(
-                      key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'),
-                      label: _last ? 'Empezar' : 'Siguiente',
-                      glow: _last ? step.tone.colorFor(moody.isDark) : null,
-                      onPressed: _next,
-                    ),
+                    padding: context.pad(13, 6, 13, 14),
+                    child: MoodyButton(key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'), label: _last ? 'Comenzar' : 'Siguiente', onPressed: passed ? _next : null),
                   ),
                 ],
               ),

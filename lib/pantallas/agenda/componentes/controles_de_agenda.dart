@@ -1,7 +1,9 @@
 // Qué hace: 7 · Título, Mes/Semana, Hoy, Listas y el «+».
-// Usado por: pantallas/agenda/pantallas/pantalla_agenda.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, servicios/vibracion.dart
+// Usado por: comun/componentes/pagina_de_lista.dart,
+//   pantallas/agenda/pantallas/pantalla_agenda.dart
+// Depende de: comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart, servicios/vibracion.dart
+import '../../../comun/diseno/luz_de_fondo.dart';
 import 'package:flutter/material.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../servicios/vibracion.dart';
@@ -78,29 +80,55 @@ class MonthWeekSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = context.moody.isDark;
+    final width = context.px(44);
+    final height = context.px(20);
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 320));
     Widget part(String label, bool on, VoidCallback tap, Key key) => GestureDetector(
       key: key,
+      behavior: HitTestBehavior.opaque,
       onTap: tap,
-      child: AnimatedContainer(
-        duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-        decoration: BoxDecoration(color: !on ? Colors.transparent : (context.moody.isDark ? Colors.white.withValues(alpha: .92) : const Color(0xFF10141C)), borderRadius: BorderRadius.circular(99)),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: context.moody.isDark ? (on ? const Color(0xFF10141C) : Colors.white.withValues(alpha: .85)) : (on ? Colors.white : context.moody.textSecondary))),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            style: DefaultTextStyle.of(context).style.merge(AppText.pill).copyWith(fontSize: context.px(8.5), color: on ? Colors.white : (dark ? Colors.white.withValues(alpha: .8) : context.moody.textSecondary)),
+            child: Text(label, maxLines: 1),
+          ),
+        ),
       ),
     );
     return Container(
       padding: const EdgeInsets.all(3),
       // La luz solo llega al título: en claro los controles son blancos.
       decoration: BoxDecoration(
-        color: context.moody.isDark ? Colors.white.withValues(alpha: .18) : MoodySurface.card(context),
+        color: dark ? Colors.white.withValues(alpha: .14) : MoodySurface.card(context),
         borderRadius: BorderRadius.circular(99),
         boxShadow: MoodySurface.shadow(context),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          part('Mes', !week, () => onChanged(false), const ValueKey('agenda-month')),
-          part('Semana', week, () => onChanged(true), const ValueKey('agenda-week')),
+          // El azul del fondo se desliza de uno a otro.
+          AnimatedPositioned(
+            duration: duration,
+            curve: Curves.easeOutBack,
+            left: week ? width : 0,
+            width: width,
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), color: StageTone.blue.colorFor(dark)),
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              part('Mes', !week, () => onChanged(false), const ValueKey('agenda-month')),
+              part('Semana', week, () => onChanged(true), const ValueKey('agenda-week')),
+            ],
+          ),
         ],
       ),
     );
@@ -108,7 +136,9 @@ class MonthWeekSwitch extends StatelessWidget {
 }
 
 class AgendaPill extends StatelessWidget {
-  const AgendaPill({super.key, required this.label, required this.onTap, this.solid = false});
+  const AgendaPill({super.key, required this.label, required this.onTap, this.solid = false, this.icon});
+
+  final IconData? icon;
 
   final String label;
   final VoidCallback onTap;
@@ -133,7 +163,13 @@ class AgendaPill extends StatelessWidget {
       },
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: solid ? 18 : 13, vertical: 7),
-        child: Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid || !context.moody.isDark ? const Color(0xFF10141C) : Colors.white)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: context.px(10), color: solid || !context.moody.isDark ? const Color(0xFF10141C) : Colors.white), SizedBox(width: context.px(3))],
+            Text(label, style: AppText.pill.copyWith(fontSize: context.px(8.5), color: solid || !context.moody.isDark ? const Color(0xFF10141C) : Colors.white)),
+          ],
+        ),
       ),
     ),
   ));

@@ -235,9 +235,9 @@ Al crear un evento, la barra ya exige el día, el inicio y el fin (o «todo el d
 1. **¿Tiene día?** Si no: «¿Para cuándo?» con Hoy, Mañana, Esta semana, Elegir día o **Sin fecha**. Sin fecha queda en la lista «Sin fecha» del inicio.
 2. **¿Tiene hora?**
    - Sí: revisa esa hora (paso 5).
-   - No, y es hoy o mañana: pregunta la jornada (paso 3).
+   - No, y es hoy o mañana: recomienda directamente (paso 3).
    - No, y es un día más lejano: pregunta si se puede mover (paso 4).
-3. **«¿En qué jornada?»** Solo ofrece las que quedan: a las 3:00 p. m., «ahora–6:00 p. m. (tarde)» y «noche». Luego dice qué huecos hay («En la tarde tienes libre de 3:00 a 5:30, antes del Gimnasio») y, si otra jornada es claramente mejor (1 punto o más de los 10), lo dice con su porqué. La persona marca la hora con la rueda o elige «Sin hora».
+3. **La recomendación, sin preguntar antes la jornada.** Moody compara las jornadas que quedan y muestra la mejor primero, por ejemplo «Te recomiendo mañana por la noche», con su nota y su porqué. Las otras jornadas y «Otro día» van en la misma lista. Al elegir una, la persona marca la hora con las ruedas o elige «Sin hora». Si ella escribió la jornada («mañana en la tarde»), se respeta; otra se recomienda solo si es al menos 1 punto mejor.
 4. **Día lejano:** «¿Se puede hacer antes del martes?» con tres respuestas: **solo ese día**, **antes o ese día**, **ese día o después**. Con margen, busca en esos días y muestra hasta tres ubicaciones en un mini calendario de la semana; la recomendada brilla.
 5. **Con día y hora:** si está libre, lo dice con sus vecinos. Si es importante y la hora es mala (poca energía, después de algo exigente, fuera de sus franjas), recomienda otra jornada; la persona decide.
 
@@ -392,7 +392,7 @@ La idea es que la persona marque al terminar, para que la carita y el tiempo sea
 
 ### 3.9 Lo que encontré: los módulos de Progreso
 
-**Cuándo habla.** Solo con datos suficientes: 7 días de uso y 10 actividades resueltas. Antes dice cuánto falta.
+**Cuándo habla.** Solo con datos suficientes: 2 días de uso y 5 actividades resueltas (antes 7 y 10: tardaba demasiado en decir algo). Antes dice cuánto falta.
 
 **Cómo es cada módulo.** Tiene una versión «va bien», que felicita, y una «se puede mejorar», que lleva a «Ver qué hacer». Siempre muestra sus cifras.
 
@@ -704,7 +704,7 @@ flowchart TD
     T0{"T0 · ¿Tiene día?"}
     Q{"«¿Para cuándo?»"}
     T1{"T1 · ¿Tiene hora?"}
-    T2{"T2 · «¿En qué jornada?»<br/>solo las que quedan"}
+    T2{"T2 · «Te recomiendo…»<br/>las jornadas que quedan, la mejor primero"}
     T3{"T3 · «¿Se puede hacer antes<br/>o después de ese día?»"}
     UL(["U · de hoy hasta el límite"])
     UW(["U · de hoy al domingo"])
@@ -727,8 +727,8 @@ flowchart TD
     T1 -->|"No, y es hoy o mañana"| T2
     T1 -->|"No, y es un día lejano"| T3
     T2 -->|"No queda ninguna"| NQ --> Q
-    T2 -->|"Mañana · Tarde · Noche"| UJ
-    T2 -->|"Que Moody elija"| UD
+    T2 -->|"Escribió la jornada"| UJ
+    T2 -->|"No la escribió"| UD
     T3 -->|"Solo ese día"| FIJ --> T2
     T3 -->|"Antes o ese día"| UA
     T3 -->|"Ese día o después"| UB

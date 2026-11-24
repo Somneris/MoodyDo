@@ -89,7 +89,7 @@ class InputBar extends StatefulWidget {
   final Future<bool> Function(Task task) onPlan;
 
   /// Guarda el texto como nota, sin planificar.
-  final Future<bool> Function(String title) onSaveNote;
+  final Future<bool> Function(String title, String? category) onSaveNote;
 
   /// Categorías activas que se pueden elegir.
   final List<String> categories;
@@ -117,6 +117,9 @@ class InputBarState extends State<InputBar> {
 
   /// El usuario eligió "No lo sé" para la duración.
   bool _durationUnknown = false;
+
+  /// La categoría desde la que se abrió: «¿Qué vas a agregar a Estudio?».
+  String? _into;
 
   /// Se quitó el día con su ✕.
   bool _noDate = false;
@@ -178,7 +181,16 @@ class InputBarState extends State<InputBar> {
   }
 
   /// Abre la barra para escribir (el «+» de la Agenda).
-  void open() => _focusNode.requestFocus();
+  ///
+  /// Desde una lista, la categoría (o la nota) ya viene elegida.
+  void open({String? category, bool note = false}) {
+    setState(() {
+      _into = category;
+      if (category != null) _overrides[TaskField.category] = Task(id: null, title: '', category: category);
+      if (note) _chosen = EntryKind.note;
+    });
+    _focusNode.requestFocus();
+  }
 
   /// Tocar fuera: sin nada escrito se cierra; con algo, solo baja el teclado
   /// (lo escrito no se pierde).
@@ -251,6 +263,7 @@ class InputBarState extends State<InputBar> {
       _showMissing = false;
       _durationUnknown = false;
       _noDate = false;
+      _into = null;
     });
     _publishSlot(null);
   }
@@ -299,7 +312,7 @@ class InputBarState extends State<InputBar> {
       _message = null;
     });
     try {
-      final saved = _kind == EntryKind.note ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text)) : await widget.onPlan(draft);
+      final saved = _kind == EntryKind.note ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text), draft.category) : await widget.onPlan(draft);
       if (saved && mounted) _cancel();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -426,6 +439,7 @@ class InputBarState extends State<InputBar> {
                   ? TypePick(
                       key: const ValueKey('type-pick'),
                       message: _message,
+                      category: _into,
                       onChoose: (kind) {
                         _choose(kind);
                         _focusNode.requestFocus();
@@ -464,10 +478,11 @@ class InputBarState extends State<InputBar> {
                                     style: AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
                                   ),
                                 ),
-                              if (_kind != EntryKind.note) ...[
+                              ...[
                                 SizedBox(height: context.px(6)),
                                 FieldCircles(
-                                  key: const ValueKey('input-fields'),
+                                  key: ValueKey(_kind == EntryKind.note ? 'note-fields' : 'input-fields'),
+                                  onlyCategory: _kind == EntryKind.note,
                                   task: draft,
                                   now: widget.now?.call(),
                                   categories: widget.categories,

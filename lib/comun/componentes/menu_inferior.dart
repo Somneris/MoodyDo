@@ -218,7 +218,7 @@ class _NavItemState extends State<_NavItem> {
                       key: widget.iconKey,
                       padding: EdgeInsets.symmetric(horizontal: context.px(6)),
                       child: brand
-                          ? Image.asset(dark ? 'assets/images/moody_oscuro.png' : 'assets/images/moody_claro.png', width: context.px(28), height: context.px(28), fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+                          ? Image.asset('assets/images/moody_hoja.png', width: context.px(22), height: context.px(22), fit: BoxFit.contain, filterQuality: FilterQuality.medium)
                           : Icon(destination.icon, color: color, size: context.px(16)),
                     ),
                   ),
@@ -262,10 +262,8 @@ class SectionTransition extends StatelessWidget {
       // mueven en la sección a la vista (o la que va entrando).
       return TickerMode(
         enabled: away < .995,
-        child: Opacity(
-          opacity: 1 - .6 * away,
-          child: Transform.scale(scale: 1 - .07 * away, child: child),
-        ),
+        // Sin transparencias: obligaban a dibujar la página dos veces.
+        child: Transform.scale(scale: 1 - .05 * away, child: child),
       );
     },
     child: child,

@@ -1,7 +1,6 @@
 // Qué hace: Convierte la memoria en recomendaciones breves para el Perfil, cada una
 //   con los datos de los que sale.
-// Usado por: pantallas/como_funciona/componentes/demostraciones_del_recorrido.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart
+// Usado por: pantallas/listas/componentes/como_vas_en_categoria.dart
 // Depende de: algoritmo/indicadores_de_progreso.dart,
 //   algoritmo/memoria_por_categoria.dart, modelos/categoria.dart,
 //   modelos/perfil.dart

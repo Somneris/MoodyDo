@@ -1,7 +1,6 @@
 // Qué hace: Decide qué registros individuales ya cumplieron los 60 días de
 //   conservación y qué debe recordar la racha de ellos.
-// Usado por: estado/controlador_de_la_app.dart,
-//   pantallas/listas/pantallas/lo_que_moody_sabe_de_categoria.dart
+// Usado por: estado/controlador_de_la_app.dart
 // Depende de: modelos/actividad.dart, modelos/registro_diario.dart
 // Notas: Dart puro. Lo pendiente, lo no realizado y lo que aún no está en la
 //   memoria nunca se selecciona.
