@@ -60,6 +60,7 @@ Future<void> main() async {
     ));
     return;
   }
+  if (kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => paintBrowserBar());
   final device = SharedPreferencesTaskStorage();
   final prefs = DevicePreferences(device);
   await prefs.load();
@@ -222,7 +223,7 @@ class MoodyDo extends StatelessWidget {
                 CategoryStyle.dark = dark;
                 final navigator = AnnotatedRegion<SystemUiOverlayStyle>(
                   value: SystemUiOverlayStyle(
-                    // En la web, el color lo pone barra_del_navegador.dart.
+                    // En la web, la barra va en negro (barra_del_navegador.dart).
                     statusBarColor: kIsWeb ? null : Colors.transparent,
                     statusBarIconBrightness: Brightness.light,
                     systemNavigationBarColor: Colors.transparent,
