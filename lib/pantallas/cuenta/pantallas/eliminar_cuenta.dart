@@ -61,7 +61,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   bool get _isGuest => context.read<SessionController>().isGuest;
 
-  bool get _valid => _understood && (_isGuest || _password.text.isNotEmpty) && !_busy;
+  /// Con Google se confirma eligiendo la cuenta.
+  bool get _google => context.read<SessionController>().usesGoogle;
+
+  bool get _valid => _understood && (_isGuest || _google || _password.text.isNotEmpty) && !_busy;
 
   Future<void> _delete() async {
     if (!_valid) return;
@@ -263,7 +266,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             ),
           ),
         SizedBox(height: context.px(14)),
-        if (!guest) ...[
+        if (!guest && _google)
+          Padding(
+            padding: context.pad(6, 0, 6, 8),
+            child: Text('Entraste con Google: al tocar el botón te pediré elegir tu cuenta para confirmar.', key: const ValueKey('delete-google'), style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(10.5))),
+          ),
+        if (!guest && !_google) ...[
           AuthField(
             key: const ValueKey('delete-password'),
             label: 'Escribe tu contraseña para confirmar',

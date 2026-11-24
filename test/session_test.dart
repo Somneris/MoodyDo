@@ -1,4 +1,6 @@
 // Cubre: invitado y cuenta, aislamiento de datos, migración y registro diario.
+import 'package:moodydo/sincronizacion/sincronizar.dart';
+import 'dart:async';
 import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/demostracion/cargar_datos_de_prueba.dart';
@@ -83,6 +85,104 @@ void main() {
       expect(controller.tasks.single.title, 'Antigua');
       expect(device.values[TaskRepository.storageKey], isNotNull, reason: 'no se borran los datos previos');
       controller.dispose();
+    });
+  });
+
+  group('correo y Google', () {
+    Future<SessionController> open(FakeIdentity identity, {MemoryStorage? device, FakeRemote? remote}) async {
+      final session = SessionController(device: device ?? MemoryStorage(), backend: fakeBackend(remote ?? FakeRemote(), identity), clock: () => clock);
+      await session.init();
+      return session;
+    }
+
+    test('a new account waits for its email to be confirmed', () async {
+      final identity = FakeIdentity()..verifies = true;
+      final device = MemoryStorage();
+      final session = await open(identity, device: device);
+      await session.register('n@prueba.co', 'secreto1', name: 'Nueva');
+      expect(session.phase, SessionPhase.verify);
+      expect(await session.checkVerified(), isFalse);
+      await session.resendVerification();
+      expect(identity.verificationsSent, 1);
+      expect((await open(identity, device: device)).phase, SessionPhase.verify, reason: 'cerrar la app no la salta');
+      identity.verified = true;
+      expect(await session.checkVerified(), isTrue);
+      expect(session.phase, SessionPhase.active);
+      final controller = session.buildController();
+      await controller.load();
+      expect(controller.needsOnboarding, isTrue);
+      expect(controller.displayName, 'Nueva');
+      controller.dispose();
+    });
+
+    test('using another email removes the unconfirmed account', () async {
+      final identity = FakeIdentity()..verifies = true;
+      final session = await open(identity);
+      await session.register('mal@prueba.co', 'secreto1');
+      await session.cancelVerification();
+      expect(session.phase, SessionPhase.welcome);
+      expect(identity.accounts, isEmpty);
+    });
+
+    test('Google creates the account without confirming and remembers its email', () async {
+      final identity = FakeIdentity();
+      final session = await open(identity);
+      expect(await session.signInWithGoogle(), isFalse, reason: 'se cerró la ventana');
+      expect(session.phase, SessionPhase.welcome);
+      identity.googleAccount = const AuthUser(uid: 'g1', email: 'G@prueba.co', name: 'Gina', google: true, isNew: true);
+      expect(await session.signInWithGoogle(), isTrue);
+      expect(session.phase, SessionPhase.active);
+      expect(session.usesGoogle, isTrue);
+      expect(await session.isGoogleEmail('g@prueba.co'), isTrue);
+      expect(await session.isGoogleEmail('otra@prueba.co'), isFalse);
+    });
+
+    test('after signing in on a new phone the information is announced', () async {
+      final remote = FakeRemote();
+      final identity = FakeIdentity();
+      final first = await open(identity, remote: remote);
+      await first.register('d@prueba.co', 'secreto1');
+      final a = first.buildController();
+      await a.load();
+      await a.completeOnboarding(_onboarded());
+      await a.sync!.flush();
+      a.dispose();
+
+      final second = await open(FakeIdentity()..accounts.addAll(identity.accounts), remote: remote);
+      await second.signIn('d@prueba.co', 'secreto1');
+      final b = second.buildController();
+      final loading = <bool>[];
+      b.addListener(() => loading.add(b.loadingAccountData));
+      await b.load();
+      for (var i = 0; i < 50 && !b.accountDataLoaded; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(loading, contains(true));
+      expect(b.accountDataLoaded, isTrue);
+      expect(b.loadingAccountData, isFalse);
+      b.dismissAccountDataLoaded();
+      expect(b.accountDataLoaded, isFalse);
+      b.dispose();
+    });
+
+    test('without network nothing is attempted and it syncs when it comes back', () async {
+      final network = StreamController<bool>.broadcast(sync: true);
+      final remote = FakeRemote();
+      final session = SessionController(device: MemoryStorage(), backend: fakeBackend(remote, FakeIdentity()), clock: () => clock, online: () => network.stream);
+      await session.init();
+      await session.register('r@prueba.co', 'secreto1');
+      final controller = session.buildController();
+      await controller.load();
+      await controller.sync!.flush();
+      network.add(false);
+      expect(controller.syncState!.phase, SyncPhase.offline);
+      await controller.addTask(Task(id: null, title: 'Sin red'));
+      expect(controller.syncState!.pending, greaterThan(0));
+      network.add(true);
+      expect(await controller.sync!.flush(), isTrue);
+      expect(controller.syncState!.phase, SyncPhase.synced);
+      controller.dispose();
+      await network.close();
     });
   });
 

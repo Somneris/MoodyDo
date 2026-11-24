@@ -19,7 +19,10 @@ import '../diseno/tema.dart';
 import 'anillo_de_energia.dart';
 
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, required this.sectionTitle, required this.isHome, required this.streakDays, required this.onStreak, required this.onNotifications, this.notificationBadge = 0, this.energy, this.focus = false, this.onEnergy, this.spend, this.energyKey, this.onAccount, this.initial});
+  const AppHeader({super.key, required this.sectionTitle, required this.isHome, required this.streakDays, required this.onStreak, required this.onNotifications, this.notificationBadge = 0, this.energy, this.focus = false, this.onEnergy, this.spend, this.energyKey, this.onAccount, this.initial, this.offline});
+
+  /// El aviso de sin conexión, junto a las notificaciones.
+  final Widget? offline;
 
   /// Energía de ahora y si está en modo Focus.
   final double? energy;
@@ -92,6 +95,7 @@ class AppHeader extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (offline != null) Flexible(child: offline!),
                 Stack(
                   clipBehavior: Clip.none,
                   children: [

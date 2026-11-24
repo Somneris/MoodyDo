@@ -30,6 +30,7 @@
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/listas/componentes/como_vas_en_categoria.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,

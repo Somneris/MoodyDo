@@ -109,7 +109,9 @@ class GlassButton extends StatelessWidget {
 
 /// La línea de tiempo corta de R2 (se agota en 5 s).
 class TimerLine extends StatelessWidget {
-  const TimerLine({super.key});
+  const TimerLine({super.key, this.duration = const Duration(milliseconds: 5200)});
+
+  final Duration duration;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -119,7 +121,7 @@ class TimerLine extends StatelessWidget {
       height: 3,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
-        duration: AppMotion.duration(context, const Duration(milliseconds: 5200)),
+        duration: AppMotion.duration(context, duration),
         builder: (context, v, _) => ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: Stack(

@@ -10,7 +10,9 @@
 //   servicios/estilo_de_categorias.dart, servicios/formato_de_hora.dart,
 //   servicios/guardar_actividades.dart, servicios/notificaciones_del_sistema.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart,
-//   sincronizacion/iniciar_firebase.dart, paquete provider
+//   sincronizacion/iniciar_firebase.dart, paquete connectivity_plus, paquete
+//   provider
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'servicios/estilo_de_categorias.dart';
 import 'package:flutter/material.dart';
@@ -67,8 +69,17 @@ Future<void> main() async {
     preferences: prefs,
     backend: backend,
     notificationScheduler: notifications,
+    online: _online,
     clock: testClock(),
   ));
+}
+
+/// Si el teléfono tiene red, y cada vez que cambia.
+Stream<bool> _online() async* {
+  bool connected(List<ConnectivityResult> results) => results.any((r) => r != ConnectivityResult.none);
+  final connectivity = Connectivity();
+  yield connected(await connectivity.checkConnectivity());
+  yield* connectivity.onConnectivityChanged.map(connected);
 }
 
 /// El alto de la franja de botones (atrás, inicio y recientes); 0 con gestos,
@@ -122,6 +133,7 @@ class MoodyDo extends StatelessWidget {
     this.clock,
     this.controller,
     this.notificationScheduler,
+    this.online,
     this.ambientMotion = true,
     this.preferences,
   });
@@ -142,6 +154,9 @@ class MoodyDo extends StatelessWidget {
   /// Notificaciones locales (null: desactivadas, p. ej. en pruebas).
   final NotificationScheduler? notificationScheduler;
 
+  /// Avisa si hay red (null en pruebas).
+  final Stream<bool> Function()? online;
+
   /// Desactiva la esfera y el fondo animados (pruebas automatizadas).
   final bool ambientMotion;
 
@@ -155,6 +170,7 @@ class MoodyDo extends StatelessWidget {
             device: deviceStorage,
             backend: backend,
             notificationScheduler: notificationScheduler,
+            online: online,
             clock: clock,
           )
             ..init(),

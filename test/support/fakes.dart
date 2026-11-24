@@ -128,7 +128,7 @@ class FakeIdentity implements IdentityService {
   AuthUser? get currentUser => _current;
 
   @override
-  Future<AuthUser> register(String email, String password) async {
+  Future<AuthUser> register(String email, String password, {String? name}) async {
     if (accounts.containsKey(email)) {
       throw const IdentityException('Ese correo ya tiene una cuenta.', code: 'email-already-in-use');
     }
@@ -137,7 +137,7 @@ class FakeIdentity implements IdentityService {
     }
     final uid = 'uid-${_next++}';
     accounts[email] = (uid, password);
-    return _current = AuthUser(uid: uid, email: email);
+    return _current = AuthUser(uid: uid, email: email, name: name, needsVerification: verifies);
   }
 
   @override
@@ -148,6 +148,27 @@ class FakeIdentity implements IdentityService {
     }
     return _current = AuthUser(uid: account.$1, email: email);
   }
+
+  /// Las cuentas nuevas tienen que confirmar el correo.
+  bool verifies = false;
+  bool verified = false;
+  int verificationsSent = 0;
+
+  @override
+  Future<void> sendVerification() async => verificationsSent++;
+
+  @override
+  Future<AuthUser?> reload() async {
+    final current = _current;
+    if (current != null && verified) _current = AuthUser(uid: current.uid, email: current.email, name: current.name);
+    return _current;
+  }
+
+  /// La cuenta que se elige en la ventana de Google (`null`: se cierra).
+  AuthUser? googleAccount;
+
+  @override
+  Future<AuthUser?> signInWithGoogle() async => googleAccount == null ? null : _current = googleAccount;
 
   final List<String> resetRequests = [];
 

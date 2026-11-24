@@ -1,6 +1,7 @@
 // Qué hace: 9 · Piezas de Progreso: periodo, indicador principal y laterales,
 //   partículas, hallazgos y logros.
 // Usado por: pantallas/entrada/componentes/practicas_del_tutorial.dart,
+//   pantallas/progreso/componentes/resumen_de_calidad.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: comun/componentes/emoji.dart, comun/diseno/escala.dart,
 //   comun/diseno/movimiento.dart, comun/diseno/superficies.dart,
@@ -160,7 +161,7 @@ Color qualityColor(String? label, bool dark) => switch (label) {
   'Bien' => dark ? const Color(0xFF4AA0FF) : const Color(0xFF2D8CFF),
   'Mejorable' => dark ? const Color(0xFFFFB347) : const Color(0xFFFFA23D),
   'Regular' => dark ? const Color(0xFFFF8F2E) : const Color(0xFFFF8A1F),
-  'No muy bien' => dark ? const Color(0xFFFF5F86) : const Color(0xFFFF5C80),
+  'No muy bien' => dark ? const Color(0xFFFF4D4D) : const Color(0xFFE5383B),
   _ => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
 };
 

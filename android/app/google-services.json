@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "233201844474-d3abkgvq7ti3fh1qu36fhv8scmq0scep.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.moodydo",
+            "certificate_hash": "123e3e0ac8782d5cb36dd4746ffb62383fd6a8ac"
+          }
+        },
+        {
           "client_id": "233201844474-4ch95uca8clmqphkhrmfbc2j4r36m287.apps.googleusercontent.com",
           "client_type": 3
         }

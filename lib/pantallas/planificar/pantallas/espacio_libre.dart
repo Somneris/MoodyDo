@@ -4,9 +4,11 @@
 // Depende de: algoritmo/nota_por_pilares.dart, algoritmo/reglas_por_pilares.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
+//   comun/navegacion/abrir_sesion_con_moody.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart
+import '../../../comun/diseno/superficies.dart';
 import 'package:flutter/material.dart';
 
 import '../../../algoritmo/nota_por_pilares.dart';
@@ -100,21 +102,33 @@ Future<void> showFreedWhy(BuildContext context, List<FreedOption> options) => op
       tone: StageTone.purple,
       confirmClose: false,
       actions: [MoodyButton.secondary(key: const ValueKey('freed-why-back'), label: 'Volver a las opciones', onPressed: () => Navigator.pop(context))],
-      body: Column(
+      body: Container(
+        padding: context.pad(10, 6, 10, 2),
+        decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(16)), boxShadow: MoodySurface.shadow(context)),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final option in options) ...[
             if (options.length > 1) pillarRow(context, '', option.task.title, '', option.score.label, null, false, bold: true),
-            for (final p in option.score.pillars) pillarRow(context, '${p.number}', p.name, p.reason, formatScore(p.points), _change(option, p), false),
+            for (final p in option.score.pillars) pillarRow(context, '${p.number}', p.name, p.reason, formatScore(p.points), _change(option, p), false, other: _current(option, p)),
             if (options.length == 1)
               pillarRow(context, '', 'Total', '', option.score.label, option.current == null ? null : scoreDelta(option.score.total - option.current!.total), false, bold: true),
             SizedBox(height: context.px(10)),
           ],
         ],
       ),
+      ),
     ),
   ),
 );
+
+/// Lo mismo, donde está ahora.
+String? _current(FreedOption option, PillarPoints p) {
+  for (final other in option.current?.pillars ?? const <PillarPoints>[]) {
+    if (other.number == p.number && other.reason != p.reason) return 'Donde está ahora: ${other.reason[0].toLowerCase()}${other.reason.substring(1)}';
+  }
+  return null;
+}
 
 String? _change(FreedOption option, PillarPoints p) {
   final now = option.current;

@@ -2,8 +2,11 @@
 //   momento; los errores, una línea fina arriba.
 // Usado por: comun/navegacion/flujos.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
-//   pantallas/cuenta/pantallas/pantalla_cuenta.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart
+//   pantallas/cuenta/pantallas/pantalla_cuenta.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart
+// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart,
+//   servicios/sonidos.dart
+import '../../servicios/sonidos.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,6 +32,7 @@ void showBriefNotice(BuildContext context, String text, {bool error = false}) {
   final root = Navigator.maybeOf(context, rootNavigator: true);
   final overlay = root?.overlay;
   if (overlay == null) return;
+  if (!error) unawaited(Sounds.playDone());
   if (_entry?.mounted ?? false) _entry!.remove();
   late final OverlayEntry entry;
   entry = OverlayEntry(

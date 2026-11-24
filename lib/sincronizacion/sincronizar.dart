@@ -1,6 +1,7 @@
 // Qué hace: Sincroniza por cuenta: cola persistente, subidas que no pisan versiones
 //   más nuevas y descargas incrementales.
-// Usado por: estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
+// Usado por: comun/componentes/sin_conexion.dart,
+//   estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
 //   pantallas/cuenta/componentes/estado_de_sincronizacion.dart,
 //   pantallas/cuenta/componentes/tarjeta_de_la_cuenta.dart,
 //   sincronizacion/traer_datos_de_invitado.dart
@@ -104,6 +105,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
     required this.dailyLogs,
     required this.storage,
     required this.remote,
+    this.online,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -120,6 +122,23 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   final DailyLogRepository dailyLogs;
   final TaskStorage storage;
   final RemoteStore remote;
+
+  /// Avisa si hay red. Sin él, se sabe al fallar un intento.
+  final Stream<bool> Function()? online;
+  StreamSubscription<bool>? _network;
+  bool _noNetwork = false;
+
+  void _networkChanged(bool connected) {
+    if (_disposed || connected == !_noNetwork) return;
+    _noNetwork = !connected;
+    if (connected) {
+      _failures = 0;
+      unawaited(syncNow());
+    } else if (!_running) {
+      _set(_state.copyWith(phase: SyncPhase.offline, message: _describe('network')));
+    }
+  }
+
   final DateTime Function() _clock;
 
   SyncState _state = const SyncState(phase: SyncPhase.idle);
@@ -157,6 +176,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
       _Op(key: 'profile', kind: 'profile', atMs: at.millisecondsSinceEpoch, data: profile.toJson()),
     );
     dailyLogs.onSaved = _enqueueLog;
+    _network = online?.call().listen(_networkChanged, onError: (Object _) {});
     _set(_state);
     await syncNow();
   }
@@ -268,6 +288,10 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   /// Sube la cola y descarga cambios. Llamadas concurrentes se agrupan.
   Future<void> syncNow() {
     if (_paused || _disposed) return Future.value();
+    if (_noNetwork) {
+      _set(_state.copyWith(phase: SyncPhase.offline, message: _describe('network')));
+      return Future.value();
+    }
     if (_running) {
       _again = true;
       return _current!.future;
@@ -422,6 +446,7 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
   void dispose() {
     _disposed = true;
     _retry?.cancel();
+    unawaited(_network?.cancel());
     if (identical(tasks.listener, this)) tasks.listener = null;
     profiles.onSaved = null;
     dailyLogs.onSaved = null;

@@ -1,7 +1,9 @@
 // Qué hace: 9 · Cómo se calcula la calidad de planificación (PI1).
 // Usado por: pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: algoritmo/indicadores_de_progreso.dart, comun/diseno/escala.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   pantallas/progreso/componentes/indicadores_principales.dart
+import 'indicadores_principales.dart' show qualityColor;
 import 'package:flutter/material.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/escala.dart';
@@ -22,7 +24,7 @@ class QualitySummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final rate = quality.rate;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
+    final green = qualityColor(quality.label, moody.isDark);
     return Container(
       key: const ValueKey('quality-summary'),
       padding: context.pad(14, 12, 14, 12),

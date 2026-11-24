@@ -65,7 +65,7 @@ class FirestoreRemoteStore implements RemoteStore {
         isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(sinceMs),
       );
     }
-    final snapshot = await query.get();
+    final snapshot = await query.get(const GetOptions(source: Source.server));
     return [
       for (final doc in snapshot.docs)
         if (doc.data()['updatedAtMs'] is num)
@@ -111,7 +111,7 @@ class FirestoreRemoteStore implements RemoteStore {
         isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(sinceMs),
       );
     }
-    final snapshot = await query.get();
+    final snapshot = await query.get(const GetOptions(source: Source.server));
     return [
       for (final doc in snapshot.docs)
         RemoteDailyLog(
@@ -148,7 +148,7 @@ class FirestoreRemoteStore implements RemoteStore {
 
   @override
   Future<RemoteProfile?> fetchProfile(String uid) async {
-    final data = (await _user(uid).get()).data();
+    final data = (await _user(uid).get(const GetOptions(source: Source.server))).data();
     final profile = data?['profile'];
     final updatedAt = data?['profileUpdatedAtMs'];
     if (profile is! Map || updatedAt is! num) return null;

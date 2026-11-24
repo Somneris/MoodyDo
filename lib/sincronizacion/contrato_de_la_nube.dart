@@ -4,6 +4,7 @@
 //   estado/controlador_de_sesion.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   sincronizacion/cuenta_de_firebase.dart,
 //   sincronizacion/guardar_en_firestore.dart, sincronizacion/iniciar_firebase.dart,
 //   sincronizacion/sincronizar.dart
@@ -73,10 +74,20 @@ class RemoteDailyLog {
 
 /// Usuario autenticado.
 class AuthUser {
-  const AuthUser({required this.uid, this.email});
+  const AuthUser({required this.uid, this.email, this.name, this.google = false, this.isNew = false, this.needsVerification = false});
 
   final String uid;
   final String? email;
+  final String? name;
+
+  /// Entra solo con Google: aquí no tiene contraseña.
+  final bool google;
+
+  /// Se acaba de crear.
+  final bool isNew;
+
+  /// Falta confirmar el correo con el enlace.
+  final bool needsVerification;
 }
 
 /// Identidad con correo y contraseña. Las contraseñas solo pasan por
@@ -87,7 +98,17 @@ abstract interface class IdentityService {
 
   Future<AuthUser> signIn(String email, String password);
 
-  Future<AuthUser> register(String email, String password);
+  /// Crea la cuenta y envía el enlace para confirmar el correo.
+  Future<AuthUser> register(String email, String password, {String? name});
+
+  /// Abre la ventana de cuentas de Google. `null` si se cierra sin elegir.
+  Future<AuthUser?> signInWithGoogle();
+
+  /// Vuelve a enviar el enlace para confirmar el correo.
+  Future<void> sendVerification();
+
+  /// Lee otra vez el usuario (por si ya confirmó el correo).
+  Future<AuthUser?> reload();
 
   Future<void> sendPasswordReset(String email);
 
@@ -95,6 +116,7 @@ abstract interface class IdentityService {
 
   /// Confirma la contraseña de la sesión actual (Firebase pide un inicio de
   /// sesión reciente para eliminar la cuenta). Lanza [IdentityException].
+  /// Con Google, vuelve a pedir la cuenta en lugar de la contraseña.
   Future<void> confirmPassword(String password);
 
   /// Elimina el usuario de Firebase Authentication. Lanza [IdentityException].

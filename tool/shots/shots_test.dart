@@ -1,6 +1,10 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/comun/componentes/encabezado.dart';
+import 'package:moodydo/comun/componentes/sin_conexion.dart';
+import 'package:moodydo/sincronizacion/sincronizar.dart';
+import 'package:moodydo/pantallas/entrada/pantallas/confirmar_correo.dart';
 import 'package:moodydo/comun/navegacion/abrir_sesion_con_moody.dart';
 import 'package:moodydo/pantallas/progreso/pantallas/pantalla_progreso.dart';
 import 'package:moodydo/algoritmo/reglas_por_pilares.dart';
@@ -531,7 +535,7 @@ void main() {
     await shot(tester, '71-espacio-elegida');
     await tester.tap(find.byKey(const ValueKey('freed-why')));
     await shot(tester, '72-espacio-por-que');
-    await tester.tap(find.byKey(const ValueKey('freed-why-back')));
+    await tester.tap(find.byKey(const ValueKey('session-close')).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('freed-confirm')));
     await tester.pumpAndSettle();
@@ -556,6 +560,44 @@ void main() {
     await shot(tester, '77-calidad');
     await tester.drag(find.byType(Scrollable).last, const Offset(0, -3000));
     await shot(tester, '78-calidad-abajo');
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AuthPanel(register: true)));
+    await shot(tester, '80-crear-cuenta');
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const VerifyEmailScreen()));
+    await tester.pump(const Duration(seconds: 1));
+    await shot(tester, '81-confirmar-correo');
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    final sync = ValueNotifier(const SyncState(phase: SyncPhase.offline, pending: 3));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: const Color(0xFF2D6BFF),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: ValueListenableBuilder(
+                valueListenable: sync,
+                builder: (_, state, _) => AppHeader(sectionTitle: 'Moody', isHome: true, streakDays: 3, onStreak: () {}, onNotifications: () {}, notificationBadge: 2, onAccount: () {}, initial: 'U', energy: 70, onEnergy: () {}, offline: OfflineBadge(state: state)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('offline-badge')));
+    await shot(tester, '82-sin-conexion');
+    await tester.tapAt(const Offset(40, 400));
+    await tester.pumpAndSettle();
+    sync.value = const SyncState(phase: SyncPhase.synced);
+    await shot(tester, '83-sincronizado');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('offline-badge')), findsNothing);
     Navigator.of(context).pop();
     await tester.pumpAndSettle();
     showBriefNotice(context, 'Categoría guardada.');

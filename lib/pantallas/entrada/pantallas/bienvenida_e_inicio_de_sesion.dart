@@ -4,13 +4,15 @@
 // Usado por: pantallas/cuenta/componentes/estado_de_sincronizacion.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, estado/controlador_de_sesion.dart,
-//   servicios/vibracion.dart, sincronizacion/contrato_de_la_nube.dart, paquete
-//   provider
+// Depende de: comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
+//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   estado/controlador_de_sesion.dart, servicios/vibracion.dart,
+//   sincronizacion/contrato_de_la_nube.dart, paquete provider
 // Notas: La contraseña nunca se guarda: va directo a Firebase.
+import 'dart:math' as math;
+import '../../../comun/componentes/boton_con_relieve.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -194,7 +196,7 @@ class _AuthPanelState extends State<AuthPanel> {
         _banner = ('Correo o contraseña incorrectos', 'Revisa las mayúsculas o restablece tu contraseña.');
       // Firebase no dice cuál de las dos: puede que la cuenta no exista.
       case 'invalid-credential':
-        _banner = ('Correo o contraseña incorrectos', 'Si todavía no hay una cuenta con ese correo, ¿quieres crearla?');
+        _banner = ('Correo o contraseña incorrectos', 'Si la creaste con Google, toca «Continuar con Google». Si todavía no tienes cuenta, ¿quieres crearla?');
         _offerRegister = true;
       case 'network-request-failed':
         _banner = ('Sin conexión', 'Revisa tu internet e inténtalo otra vez; tus datos siguen en el teléfono.');
@@ -233,10 +235,36 @@ class _AuthPanelState extends State<AuthPanel> {
         case AuthMode.signIn:
           await session.signIn(_email.text.trim(), _password.text);
         case AuthMode.reset:
+          if (await session.isGoogleEmail(_email.text)) {
+            if (mounted) setState(() => _banner = ('Esta cuenta entra con Google', 'Aquí no tiene contraseña. Vuelve y toca «Continuar con Google»; si la olvidaste, se cambia en tu cuenta de Google.'));
+            return;
+          }
           await session.sendPasswordReset(_email.text.trim());
           if (mounted) setState(() => _sent = true);
           return;
       }
+      Haptics.success();
+      if (navigator.canPop()) navigator.pop();
+    } on IdentityException catch (error) {
+      if (mounted) setState(() => _show_(error));
+    } catch (_) {
+      if (mounted) setState(() => _banner = ('No se pudo completar', 'Inténtalo de nuevo en un momento.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _google() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _banner = null;
+      _offerRegister = false;
+    });
+    final session = context.read<SessionController>();
+    final navigator = Navigator.of(context);
+    try {
+      if (!await session.signInWithGoogle()) return;
       Haptics.success();
       if (navigator.canPop()) navigator.pop();
     } on IdentityException catch (error) {
@@ -406,6 +434,10 @@ class _AuthPanelState extends State<AuthPanel> {
                           loading: _busy,
                           onPressed: _valid ? _submit : null,
                         ),
+                        if (_mode != AuthMode.reset) ...[
+                          SizedBox(height: context.px(7)),
+                          GoogleButton(onPressed: _busy ? null : _google),
+                        ],
                         if (_mode != AuthMode.reset)
                           MoodyButton.link(
                             key: const ValueKey('auth-switch'),
@@ -577,7 +609,7 @@ class _SentScreen extends StatelessWidget {
                         Text('Revisa tu correo', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(21), fontWeight: FontWeight.w800)),
                         SizedBox(height: context.px(6)),
                         Text(
-                          'Si $email tiene cuenta, te llegó un enlace para crear una contraseña nueva. Puede tardar unos minutos.',
+                          'Si $email tiene cuenta, te llegó un enlace para crear una contraseña nueva. Revisa también el correo no deseado.\n\nSi la creaste con Google, no la necesitas: entra con «Continuar con Google».',
                           textAlign: TextAlign.center,
                           style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .88), fontSize: context.px(11.5)),
                         ),
@@ -596,4 +628,60 @@ class _SentScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «Continuar con Google», con su logotipo.
+class GoogleButton extends StatelessWidget {
+  const GoogleButton({super.key, required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = reliefPlain(context);
+    return ReliefButton(
+      key: const ValueKey('auth-google'),
+      label: 'Continuar con Google',
+      onPressed: onPressed,
+      face: colors.face,
+      lip: colors.lip,
+      border: colors.border,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CustomPaint(size: Size.square(context.px(14)), painter: const _GoogleMark()),
+          SizedBox(width: context.px(8)),
+          Flexible(child: Text('Continuar con Google', style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11.5), fontWeight: FontWeight.w800))),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoogleMark extends CustomPainter {
+  const _GoogleMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, stroke = w * .2;
+    final box = Rect.fromLTWH(stroke / 2, stroke / 2, w - stroke, w - stroke);
+    void arc(double from, double sweep, Color color) => canvas.drawArc(
+      box,
+      from * math.pi / 180,
+      sweep * math.pi / 180,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..color = color,
+    );
+    arc(-45, -105, const Color(0xFFEA4335));
+    arc(-150, -60, const Color(0xFFFBBC05));
+    arc(150, -105, const Color(0xFF34A853));
+    arc(45, -45, const Color(0xFF4285F4));
+    canvas.drawRect(Rect.fromLTWH(w * .5, w * .4, w * .5, stroke), Paint()..color = const Color(0xFF4285F4));
+  }
+
+  @override
+  bool shouldRepaint(_GoogleMark oldDelegate) => false;
 }

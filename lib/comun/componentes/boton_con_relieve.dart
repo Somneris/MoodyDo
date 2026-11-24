@@ -5,6 +5,7 @@
 //   pantallas/agenda/componentes/piezas_del_detalle.dart,
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
+//   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/moody/componentes/avisos.dart,
 //   pantallas/moody/componentes/titular.dart

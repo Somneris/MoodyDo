@@ -3,8 +3,9 @@
 // Usado por: pantallas/entrada/pantallas/puerta_de_entrada.dart
 // Depende de: comun/componentes/emoji.dart, comun/componentes/encabezado.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/menu_inferior.dart,
-//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/componentes/sin_conexion.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
+//   comun/navegacion/abrir_sesion_con_moody.dart,
 //   comun/navegacion/dentro_de_agenda.dart,
 //   comun/navegacion/destinos_de_animacion.dart,
 //   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
@@ -20,6 +21,7 @@
 //   servicios/notificaciones_del_sistema.dart, servicios/vibracion.dart,
 //   sincronizacion/traer_datos_de_invitado.dart, paquete provider
 // Notas: Bloquea la barra mientras falta «¿Qué tal dormiste?» (R1).
+import '../../../comun/componentes/sin_conexion.dart';
 import '../../../comun/navegacion/flujo_de_rutinas.dart';
 import '../../../comun/componentes/emoji.dart';
 import 'dart:async';
@@ -570,6 +572,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
           streakDays: controller.streak.currentStreak,
           onStreak: _openAchievements,
           onNotifications: () => _openNotifications(controller),
+          offline: controller.sync == null ? null : OfflineBadge(state: controller.sync!.state),
           notificationBadge: notificationBadge,
           energy: controller.displayedEnergy,
           focus: controller.energyCurve.inFocus(controller.now),

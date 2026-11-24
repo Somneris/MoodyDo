@@ -3,7 +3,6 @@
 //   (AV1–AV7).
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: algoritmo/recomendar_al_planificar.dart,
-//   comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
@@ -18,7 +17,6 @@
 //   pantallas/moody/componentes/caritas_como_dormiste.dart,
 //   pantallas/moody/componentes/titular.dart, servicios/formato_de_hora.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart, paquete provider
-import '../../../comun/componentes/anillo_de_energia.dart' show FocusBolt;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -143,6 +141,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _greetTimer?.cancel();
+    _loadedTimer?.cancel();
     _confirmTimer?.cancel();
     for (final timer in _introTimers) {
       timer.cancel();
@@ -168,6 +167,10 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     if (!result.ok) AppFlows.showResult(context, result);
   }
+
+  /// Cuánto se ve «Datos cargados».
+  static const _loadedFor = Duration(milliseconds: 1800);
+  Timer? _loadedTimer;
 
   /// R2: la energía de inicio y, a mitad de la línea de tiempo, el ánimo.
   void _playIntro(double energy) {
@@ -265,6 +268,31 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
         [TextSpan(text: 'Revisando tu agenda…')],
         tone: StageTone.blue,
         orb: OrbMood.think,
+      );
+    } else if (controller.loadingAccountData) {
+      head = const HomeHeadline(
+        'account-loading',
+        [TextSpan(text: 'Estoy cargando tu información')],
+        tiny: 'Espera un momento.',
+        tone: StageTone.blue,
+        orb: OrbMood.think,
+      );
+    } else if (controller.accountDataUnavailable) {
+      head = const HomeHeadline(
+        'account-offline',
+        [TextSpan(text: 'Todavía no pude cargar tu información')],
+        tiny: 'Conéctate a internet y la traigo.',
+        tone: StageTone.orange,
+        orb: OrbMood.alert,
+      );
+    } else if (controller.accountDataLoaded) {
+      _loadedTimer ??= Timer(_loadedFor, controller.dismissAccountDataLoaded);
+      head = const HomeHeadline(
+        'account-loaded',
+        [TextSpan(text: 'Datos cargados')],
+        tone: StageTone.green,
+        orb: OrbMood.done,
+        timer: true,
       );
     } else if (running0 == null && controller.inSleepTime) {
       final gone = controller.goneToSleep;
@@ -382,7 +410,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
 
     // Los avisos, en orden: primero los importantes.
     final notices = <HomeNotice>[];
-    if (controller.isLoaded && !controller.needsDailyCheckIn) {
+    if (controller.isLoaded && !controller.needsDailyCheckIn && !head.id.startsWith('account')) {
       if (pastDue.isNotEmpty) {
         final oldest = pastDue.map((task) => task.scheduledDate ?? task.deadline ?? now).reduce((a, b) => a.isBefore(b) ? a : b);
         final days = today.difference(_dayOf(oldest)).inDays;
@@ -570,7 +598,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
     }
     if (_page >= notices.length && notices.isNotEmpty) _page = 0;
 
-    final greeting = _greetUntil != null && controller.isLoaded && _intro == null ? greetingFor(now, name) : null;
+    final greeting = _greetUntil != null && controller.isLoaded && _intro == null && !head.id.startsWith('account') ? greetingFor(now, name) : null;
     final duration = AppMotion.duration(context, const Duration(milliseconds: 520));
 
     return Align(
@@ -624,21 +652,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
                           style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontSize: context.px(10.5)),
                         ),
                       ),
-                    // En la franja productiva, el mismo rayo del encabezado.
-                    if (head.tiny == null && greeting == null && !head.timer && head.id != 'sleep' && controller.isLoaded && controller.energyCurve.inFocus(now))
-                      Padding(
-                        padding: EdgeInsets.only(top: context.px(7)),
-                        child: Row(
-                          key: const ValueKey('home-focus'),
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const FocusBolt(size: 13),
-                            SizedBox(width: context.px(5)),
-                            Text('Estás en tu franja productiva', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .88), fontWeight: FontWeight.w700, fontSize: context.px(10.5))),
-                          ],
-                        ),
-                      ),
-                    if (head.timer) TimerLine(key: ValueKey('timer-${head.id}')),
+                    if (head.timer) TimerLine(key: ValueKey(head.id.startsWith('intro') ? 'timer-intro' : 'timer-${head.id}'), duration: head.id.startsWith('intro') ? const Duration(milliseconds: 5200) : _loadedFor),
                     if (head.see != null)
                       Padding(
                         padding: EdgeInsets.only(top: context.px(11)),

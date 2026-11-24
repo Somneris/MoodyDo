@@ -62,6 +62,17 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: correo confirmado, Google y sin conexión (24-nov-2026)
+
+La suite queda en verde (473 pruebas). El correo real y la ventana de Google todavía no se probaron en un teléfono.
+
+- **Confirmar el correo:** al crear una cuenta, Firebase envía un enlace; la app sigue sola al tocarlo. Las cuentas anteriores entran igual. Es un enlace y no un código porque un código exige un servidor propio.
+- **Google:** «Continuar con Google» crea la cuenta o inicia sesión, sin confirmar el correo. Para eliminar la cuenta se vuelve a elegir la de Google. Las huellas del APK están registradas en el proyecto de desarrollo.
+- **Contraseña:** el enlace por correo, como antes. Si el correo entró con Google en ese teléfono, se dice que no tiene contraseña en MoodyDo.
+- **Cargar la información:** al iniciar sesión, «Estoy cargando tu información» y después «Datos cargados». Sin conexión, la descarga ya no parece completa con datos de la caché.
+- **Sin conexión:** un icono junto a las notificaciones, que al tocarlo dice cuántos cambios faltan; al volver la red sincroniza enseguida, lo muestra y desaparece.
+- **Otros:** «No muy bien» en rojo, la energía comparada en «Ver por qué», la franja productiva fuera del Home, la línea de tiempo que no vuelve a empezar y sonido en los avisos verdes.
+
 ## Reporte: últimos ajustes (24-nov-2026)
 
 La suite queda en verde (468 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.

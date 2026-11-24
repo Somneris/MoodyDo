@@ -73,7 +73,7 @@ class SyncSection {
     await entrada.openAuth(context, register ? entrada.AuthMode.register : entrada.AuthMode.signIn);
     // Al entrar a una cuenta se cambia de ámbito: se vuelve al inicio, donde
     // se ofrece migrar los datos del invitado.
-    if (!session.isGuest) {
+    if (!session.isGuest || session.phase == SessionPhase.verify) {
       navigator.popUntil((route) => route.isFirst);
     }
   }

@@ -6,7 +6,9 @@
 //   estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart, paquete provider
+import 'confirmar_correo.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -37,6 +39,7 @@ class SessionGate extends StatelessWidget {
       child = switch (session.phase) {
         SessionPhase.loading => const SplashView(key: ValueKey('splash')),
         SessionPhase.welcome => const WelcomeScreen(key: ValueKey('welcome')),
+        SessionPhase.verify => const VerifyEmailScreen(key: ValueKey('verify')),
         SessionPhase.active => _AppGate(key: ValueKey('scope-${session.scope.id}')),
       };
     }
@@ -56,7 +59,7 @@ class _AppGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
     final Widget child = !controller.isLoaded || controller.awaitingAccountData
-        ? const SplashView(key: ValueKey('loading-data'))
+        ? SplashView(key: const ValueKey('loading-data'), message: controller.isLoaded ? 'Estoy cargando tu información, espera un momento' : null)
         : controller.needsOnboarding || controller.showingOnboardingFinish
         ? const OnboardingScreen(key: ValueKey('onboarding'))
         : const MainScreen(key: ValueKey('shell'));
@@ -74,7 +77,9 @@ class _AppGate extends StatelessWidget {
 
 /// Mientras carga: el mismo fondo y la esfera de Moody.
 class SplashView extends StatelessWidget {
-  const SplashView({super.key});
+  const SplashView({super.key, this.message});
+
+  final String? message;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -83,7 +88,19 @@ class SplashView extends StatelessWidget {
       tone: StageTone.blue,
       band: .58,
       hold: .45,
-      child: Center(child: MoodyOrb(mood: OrbMood.think, size: context.px(90), onBand: false)),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MoodyOrb(mood: OrbMood.think, size: context.px(90), onBand: false),
+            if (message != null)
+              Padding(
+                padding: context.pad(30, 16, 30, 0),
+                child: Text(message!, textAlign: TextAlign.center, style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(17))),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }

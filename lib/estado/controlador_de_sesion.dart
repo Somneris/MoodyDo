@@ -6,6 +6,7 @@
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: estado/controlador_de_la_app.dart,
@@ -31,7 +32,7 @@ import '../sincronizacion/contrato_de_la_nube.dart';
 import '../sincronizacion/sincronizar.dart';
 import 'controlador_de_la_app.dart';
 
-enum SessionPhase { loading, welcome, active }
+enum SessionPhase { loading, welcome, verify, active }
 
 /// Sesión actual: bienvenida, invitado (solo local) o cuenta autenticada.
 ///
@@ -43,8 +44,15 @@ class SessionController extends ChangeNotifier {
     required this.device,
     this.backend,
     this.notificationScheduler,
+    this.online,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now;
+
+  /// Avisa si hay red.
+  final Stream<bool> Function()? online;
+
+  /// Los correos que entraron con Google en este teléfono.
+  static const googleKey = 'moodydo.google.v1';
 
   static const sessionKey = 'moodydo.session.v1';
 
@@ -83,7 +91,7 @@ class SessionController extends ChangeNotifier {
     }
     final user = backend?.identity.currentUser;
     if (user != null) {
-      await _activateUser(user);
+      await _enter(user);
       return;
     }
     final saved = await _readMode();
@@ -133,15 +141,85 @@ class SessionController extends ChangeNotifier {
     _activate(const DataScope.guest());
   }
 
-  Future<void> signIn(String email, String password) async =>
-      _activateUser(await _requireIdentity().signIn(email, password));
+  /// Acaba de entrar: se dice que su información está llegando.
+  bool _justSignedIn = false;
+
+  Future<void> signIn(String email, String password) async {
+    final user = await _requireIdentity().signIn(email, password);
+    _justSignedIn = true;
+    await _enter(user);
+  }
+
+  /// Entra o crea la cuenta con Google. `false` si se cerró sin elegir.
+  Future<bool> signInWithGoogle() async {
+    final user = await _requireIdentity().signInWithGoogle();
+    if (user == null) return false;
+    _justRegistered = user.isNew;
+    _justSignedIn = !user.isNew;
+    if (user.isNew) _pendingName = user.name?.trim();
+    if (user.email case final email?) await _rememberGoogle(email);
+    await _activateUser(user);
+    return true;
+  }
+
+  /// La sesión abierta entró con Google: aquí no tiene contraseña.
+  bool get usesGoogle => backend?.identity.currentUser?.google ?? false;
+
+  Future<Set<String>> _googleEmails() async {
+    try {
+      final saved = await device.read(googleKey);
+      return saved == null ? {} : {...(jsonDecode(saved) as List).cast<String>()};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _rememberGoogle(String email) async => device.write(googleKey, jsonEncode([...{...await _googleEmails(), email.toLowerCase()}]));
+
+  /// Ese correo entró con Google en este teléfono: su contraseña es la de
+  /// Google.
+  Future<bool> isGoogleEmail(String email) async => (await _googleEmails()).contains(email.trim().toLowerCase());
+
+  /// Con el correo sin confirmar no se entra todavía.
+  Future<void> _enter(AuthUser user) async {
+    if (!user.needsVerification) return _activateUser(user);
+    _email = user.email;
+    _phase = SessionPhase.verify;
+    notifyListeners();
+  }
+
+  /// ¿Ya tocó el enlace? Si sí, entra.
+  Future<bool> checkVerified() async {
+    final user = await _requireIdentity().reload();
+    if (user == null || user.needsVerification || _phase != SessionPhase.verify) return false;
+    // Nunca había entrado: no hay nada que descargar.
+    _justRegistered = true;
+    _justSignedIn = false;
+    _pendingName ??= user.name?.trim();
+    await _activateUser(user);
+    return true;
+  }
+
+  Future<void> resendVerification() => _requireIdentity().sendVerification();
+
+  /// «Usar otro correo»: la cuenta sin confirmar no se queda.
+  Future<void> cancelVerification() async {
+    try {
+      await backend?.identity.deleteUser();
+    } catch (error) {
+      debugPrint('No se pudo quitar la cuenta sin confirmar: $error');
+    }
+    _pendingName = null;
+    _justRegistered = false;
+    await signOut();
+  }
 
   /// Crea la cuenta; [name] se guarda en el perfil sincronizado.
   Future<void> register(String email, String password, {String? name}) async {
-    final user = await _requireIdentity().register(email, password);
+    final user = await _requireIdentity().register(email, password, name: name);
     _pendingName = name?.trim();
     _justRegistered = true;
-    await _activateUser(user);
+    await _enter(user);
   }
 
   Future<void> sendPasswordReset(String email) => _requireIdentity().sendPasswordReset(email);
@@ -252,6 +330,7 @@ class SessionController extends ChangeNotifier {
       scope: _scope,
       initialDisplayName: _takePendingName(),
       isNewAccount: _takeJustRegistered(),
+      justSignedIn: _takeJustSignedIn(),
       notifications: notificationScheduler == null
           ? null
           : NotificationService(scheduler: notificationScheduler!, storage: storage, clock: clock),
@@ -265,6 +344,7 @@ class SessionController extends ChangeNotifier {
               dailyLogs: logs,
               storage: storage,
               remote: remote,
+              online: online,
               clock: clock,
             ),
     );
@@ -273,6 +353,12 @@ class SessionController extends ChangeNotifier {
   bool _takeJustRegistered() {
     final value = _justRegistered;
     _justRegistered = false;
+    return value;
+  }
+
+  bool _takeJustSignedIn() {
+    final value = _justSignedIn;
+    _justSignedIn = false;
     return value;
   }
 

@@ -233,6 +233,17 @@ class _WhySheetState extends State<_WhySheet> {
     final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     // Los pilares que dan lo mismo en todas las opciones no deciden.
     bool same(int number) => widget.options.every((o) => o.pillars.pillar(number).points == chosen.pillars.pillar(number).points);
+    // Con qué se compara: la recomendada o, si es esta, la que le sigue.
+    final rest = [for (final (i, o) in widget.options.indexed) if (i != widget.best) o]..sort((a, b) => b.score.compareTo(a.score));
+    final reference = compare ? best : rest.firstOrNull;
+    String? otherLine(PillarPoints p) {
+      if (reference == null) return null;
+      final reason = reference.pillars.pillar(p.number).reason;
+      // En la recomendada, solo la energía: es la que más pesa.
+      if (reason == p.reason || (!compare && p.number != 5)) return null;
+      return '${compare ? 'La recomendada' : _place(reference).replaceFirst('Tu hora · ', '')}: ${reason[0].toLowerCase()}${reason.substring(1)}';
+    }
+
     return SessionScaffold(
       key: const ValueKey('why-sheet'),
       eyebrow: PlacementCard.dayLabel(best.day, widget.today),
@@ -298,7 +309,7 @@ class _WhySheetState extends State<_WhySheet> {
           // `.sum`: la suma pilar por pilar.
           pillarRow(context, '1', 'Disponibilidad', 'Cabe: libre de ${TimeFormat.clock(chosen.gap.start)} a ${TimeFormat.clock(chosen.gap.end)}', 'Sí', compare ? '—' : null, false),
           for (final p in chosen.pillars.pillars)
-            pillarRow(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? scoreDelta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number)),
+            pillarRow(context, '${p.number}', p.name, p.reason, formatScore(p.points), compare ? scoreDelta(p.points - best.pillars.pillar(p.number).points) : null, same(p.number), other: otherLine(p)),
           pillarRow(context, '', 'Total', '', chosen.pillars.label, compare ? scoreDelta(chosen.score - best.score) : null, false, bold: true),
           SizedBox(height: context.px(6)),
           Text(
@@ -315,7 +326,7 @@ class _WhySheetState extends State<_WhySheet> {
 String scoreDelta(double value) => value.abs() < .05 ? '0' : '${value > 0 ? '+' : '−'}${formatScore(value.abs())}';
 
 /// Un pilar: su número, la razón y sus puntos.
-Widget pillarRow(BuildContext context, String n, String name, String reason, String points, String? delta, bool same, {bool bold = false}) {
+Widget pillarRow(BuildContext context, String n, String name, String reason, String points, String? delta, bool same, {bool bold = false, String? other}) {
   final moody = context.moody;
   final color = same ? moody.textMuted : moody.textPrimary;
   return Container(
@@ -334,6 +345,7 @@ Widget pillarRow(BuildContext context, String n, String name, String reason, Str
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(reason.isEmpty ? name : reason, style: AppText.body.copyWith(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(bold ? 11 : 10))),
+              if (other != null) Text(other, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5))),
               if (same) Text('Igual en todas: no decide', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9))),
             ],
           ),

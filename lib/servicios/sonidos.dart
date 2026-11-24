@@ -1,7 +1,8 @@
 // Qué hace: 12 · Sonidos: complete al tocar Completar o «Sí, la hice»; confirm al
 //   guardar con tu hora; accept al guardar la recomendación de Moody; notice cuando
 //   Moody pregunta por poca energía; streak con un logro o la racha.
-// Usado por: comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/aviso_breve.dart,
+//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
 //   main.dart, pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
@@ -56,8 +57,18 @@ class Sounds {
     await audio.play(AssetSource(sound.asset), volume: 0.7);
   }
 
+  static DateTime? _last;
+
+  /// El de «listo» de un aviso, si no acaba de sonar otro por lo mismo.
+  static Future<void> playDone() async {
+    final last = _last;
+    if (last != null && DateTime.now().difference(last).inMilliseconds.abs() < 900) return;
+    await play(AppSound.confirm);
+  }
+
   static Future<void> play(AppSound sound) async {
     if (!enabled) return;
+    _last = DateTime.now();
     try {
       await player(sound);
     } catch (error) {

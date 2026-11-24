@@ -92,7 +92,7 @@ class AccountHeader extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        controller.isGuest ? 'Cuenta invitada' : (session.email ?? 'Cuenta'),
+                        controller.isGuest ? 'Cuenta invitada' : '${session.email ?? 'Cuenta'}${session.usesGoogle ? ' · Google' : ''}',
                         key: const ValueKey('profile-account'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

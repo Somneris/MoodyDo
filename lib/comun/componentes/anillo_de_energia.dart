@@ -1,7 +1,6 @@
 // Qué hace: 0 · El anillo de energía del encabezado y su panel.
 // Usado por: comun/componentes/encabezado.dart, comun/navegacion/flujos.dart,
-//   pantallas/energia/pantallas/tu_energia.dart,
-//   pantallas/moody/pantallas/pantalla_moody.dart
+//   pantallas/energia/pantallas/tu_energia.dart
 // Depende de: algoritmo/curva_de_energia.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
 //   pantallas/energia/componentes/grafica_de_energia.dart

@@ -1,8 +1,10 @@
 // Qué hace: Identidad con Firebase Authentication: registro, inicio y cierre de
 //   sesión y recuperación de contraseña.
 // Usado por: sincronizacion/iniciar_firebase.dart
-// Depende de: sincronizacion/contrato_de_la_nube.dart, paquete firebase_auth
+// Depende de: sincronizacion/contrato_de_la_nube.dart, paquete firebase_auth,
+//   paquete google_sign_in
 // Notas: Las contraseñas nunca se guardan fuera de Firebase Authentication.
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'contrato_de_la_nube.dart';
@@ -13,8 +15,81 @@ class FirebaseIdentityService implements IdentityService {
 
   final FirebaseAuth _auth;
 
-  static AuthUser? _map(User? user) =>
-      user == null ? null : AuthUser(uid: user.uid, email: user.email);
+  /// El identificador público del proyecto para Google (no es un secreto).
+  static const _googleServer = '233201844474-4ch95uca8clmqphkhrmfbc2j4r36m287.apps.googleusercontent.com';
+
+  /// Desde cuándo se pide confirmar el correo: las cuentas de antes siguen
+  /// entrando igual.
+  static final _verifySince = DateTime.utc(2026, 11, 24);
+
+  static bool _has(User user, String provider) => user.providerData.any((info) => info.providerId == provider);
+
+  static AuthUser? _map(User? user, {bool isNew = false}) {
+    if (user == null) return null;
+    final created = user.metadata.creationTime;
+    return AuthUser(
+      uid: user.uid,
+      email: user.email,
+      name: user.displayName,
+      google: _has(user, 'google.com') && !_has(user, 'password'),
+      isNew: isNew,
+      needsVerification: !user.emailVerified && !_has(user, 'google.com') && created != null && !created.isBefore(_verifySince),
+    );
+  }
+
+  Future<void>? _googleReady;
+
+  Future<AuthCredential?> _googleCredential() async {
+    try {
+      await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
+      final account = await GoogleSignIn.instance.authenticate();
+      final token = account.authentication.idToken;
+      if (token == null) throw const IdentityException('Google no respondió. Inténtalo otra vez.', code: 'google-failed');
+      return GoogleAuthProvider.credential(idToken: token);
+    } on GoogleSignInException catch (error) {
+      // Android responde «cancelado» también si la app no está registrada; ese
+      // caso trae su número.
+      if (error.code == GoogleSignInExceptionCode.canceled && !(error.description ?? '').contains('[16]')) return null;
+      throw IdentityException(
+        error.code == GoogleSignInExceptionCode.clientConfigurationError || error.code == GoogleSignInExceptionCode.providerConfigurationError || (error.description ?? '').contains('[16]')
+            ? 'Esta versión de la app no está registrada en Google.'
+            : 'No se pudo abrir Google. Revisa que el teléfono tenga una cuenta de Google y conexión.',
+        code: 'google-failed',
+      );
+    }
+  }
+
+  @override
+  Future<AuthUser?> signInWithGoogle() async {
+    final credential = await _googleCredential();
+    if (credential == null) return null;
+    try {
+      final result = await _auth.signInWithCredential(credential);
+      return _map(result.user, isNew: result.additionalUserInfo?.isNewUser ?? false);
+    } on FirebaseAuthException catch (error) {
+      throw _error(error);
+    }
+  }
+
+  @override
+  Future<void> sendVerification() async {
+    try {
+      await _auth.setLanguageCode('es');
+      await _auth.currentUser?.sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw _error(error);
+    }
+  }
+
+  @override
+  Future<AuthUser?> reload() async {
+    try {
+      await _auth.currentUser?.reload();
+      return _map(_auth.currentUser);
+    } on FirebaseAuthException catch (error) {
+      throw _error(error);
+    }
+  }
 
   @override
   AuthUser? get currentUser => _map(_auth.currentUser);
@@ -33,13 +108,18 @@ class FirebaseIdentityService implements IdentityService {
   }
 
   @override
-  Future<AuthUser> register(String email, String password) async {
+  Future<AuthUser> register(String email, String password, {String? name}) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
-      return _map(credential.user)!;
+      // Si algo de esto falla, se puede reenviar desde la página que sigue.
+      try {
+        if (name != null && name.trim().isNotEmpty) await credential.user?.updateDisplayName(name.trim());
+        await sendVerification();
+      } catch (_) {}
+      return _map(_auth.currentUser ?? credential.user)!;
     } on FirebaseAuthException catch (error) {
       throw _error(error);
     }
@@ -48,6 +128,7 @@ class FirebaseIdentityService implements IdentityService {
   @override
   Future<void> sendPasswordReset(String email) async {
     try {
+      await _auth.setLanguageCode('es');
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (error) {
       throw _error(error);
@@ -55,7 +136,16 @@ class FirebaseIdentityService implements IdentityService {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    // También de Google, para que la próxima vez deje elegir la cuenta.
+    if (_auth.currentUser case final user? when _has(user, 'google.com')) {
+      try {
+        await (_googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServer));
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
+    await _auth.signOut();
+  }
 
   @override
   Future<void> confirmPassword(String password) async {
@@ -63,6 +153,16 @@ class FirebaseIdentityService implements IdentityService {
     final email = user?.email;
     if (user == null || email == null) {
       throw const IdentityException('No hay una sesión abierta. Vuelve a iniciar sesión.', code: 'no-current-user');
+    }
+    if (_map(user)!.google) {
+      final credential = await _googleCredential();
+      if (credential == null) throw const IdentityException('No elegiste la cuenta. No se borró nada.', code: 'google-cancelled');
+      try {
+        await user.reauthenticateWithCredential(credential);
+      } on FirebaseAuthException catch (error) {
+        throw error.code == 'user-mismatch' ? const IdentityException('Elige la misma cuenta de Google con la que entraste.', code: 'google-mismatch') : _error(error);
+      }
+      return;
     }
     try {
       await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: email, password: password));
@@ -93,7 +193,8 @@ class FirebaseIdentityService implements IdentityService {
       'user-disabled' => 'Esta cuenta está deshabilitada.',
       'network-request-failed' => 'Sin conexión. Revisa tu internet e inténtalo otra vez.',
       'operation-not-allowed' =>
-        'El acceso por correo no está habilitado en el proyecto de Firebase.',
+        'Esta forma de entrar no está habilitada en el proyecto de Firebase.',
+      'account-exists-with-different-credential' => 'Ese correo ya tiene una cuenta con contraseña. Entra con ella.',
       'too-many-requests' => 'Demasiados intentos. Espera unos minutos o restablece tu contraseña.',
       _ => 'No se pudo completar el acceso (${error.code}).',
     };

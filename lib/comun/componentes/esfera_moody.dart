@@ -7,6 +7,7 @@
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/entrada/pantallas/bienvenida_e_inicio_de_sesion.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
+//   pantallas/entrada/pantallas/confirmar_correo.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/moody/componentes/titular.dart,

@@ -2,6 +2,7 @@
 //   tarjetas son blancas y flotan.
 // Usado por: comun/componentes/pagina_de_lista.dart,
 //   comun/componentes/ruedas_de_hora.dart, comun/componentes/sesion_con_moody.dart,
+//   comun/componentes/sin_conexion.dart,
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,
@@ -30,6 +31,7 @@
 //   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/moody/componentes/avisos.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,
+//   pantallas/planificar/pantallas/espacio_libre.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,
 //   pantallas/progreso/componentes/indicadores_principales.dart,
 //   pantallas/progreso/componentes/resumen_de_calidad.dart,

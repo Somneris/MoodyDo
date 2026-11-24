@@ -141,6 +141,7 @@ class AppController extends ChangeNotifier {
     this.scope = const DataScope.guest(),
     this.initialDisplayName,
     this.isNewAccount = false,
+    this.justSignedIn = false,
     this.notifications,
     ScheduleRecommendationEngine? recommendationEngine,
     AgendaReplanner? replanner,
@@ -175,6 +176,9 @@ class AppController extends ChangeNotifier {
 
   /// Ámbito de datos de esta sesión (invitado o cuenta).
   final DataScope scope;
+
+  /// Acaba de iniciar sesión en este teléfono.
+  final bool justSignedIn;
 
   /// Nombre pedido al registrarse; se guarda en el perfil al cargar.
   final String? initialDisplayName;
@@ -503,8 +507,9 @@ class AppController extends ChangeNotifier {
     final sync = this.sync;
     if (sync != null && !_syncStarted) {
       _syncStarted = true;
+      _expectsDownload = !isNewAccount && (justSignedIn || !_profile.hasCompletedOnboarding);
       sync.onRemoteChanges = reloadFromRepositories;
-      sync.addListener(notifyListeners);
+      sync.addListener(_syncChanged);
       unawaited(_startSync(sync));
     }
   }
@@ -571,7 +576,6 @@ class AppController extends ChangeNotifier {
   Future<void> _startSync(SyncService sync) async {
     try {
       await sync.start().timeout(const Duration(seconds: 8));
-      _firstSyncSucceeded = sync.state.phase == SyncPhase.synced;
     } catch (error) {
       debugPrint('La primera sincronización no terminó: $error');
     }
@@ -579,6 +583,51 @@ class AppController extends ChangeNotifier {
     await reloadFromRepositories();
     if (_disposed) return;
     _firstSyncDone = true;
+    if (sync.state.phase == SyncPhase.synced) _markFirstSync();
+    notifyListeners();
+  }
+
+  /// Hay que esperar a que llegue lo de la cuenta: acaba de entrar o este
+  /// teléfono todavía no tiene su información.
+  bool _expectsDownload = false;
+
+  /// No pudo traerla (sin conexión, por ejemplo).
+  bool _downloadFailed = false;
+
+  /// La información de la cuenta está llegando.
+  bool get loadingAccountData => isLoaded && _expectsDownload && !_firstSyncSucceeded && !_downloadFailed;
+
+  /// Este teléfono no tiene nada de la cuenta y no se pudo traer.
+  bool get accountDataUnavailable => isLoaded && _expectsDownload && !_firstSyncSucceeded && _downloadFailed && !_profile.hasCompletedOnboarding;
+
+  /// Acaba de llegar: se dice un momento.
+  bool get accountDataLoaded => _accountDataLoaded;
+  bool _accountDataLoaded = false;
+
+  void dismissAccountDataLoaded() {
+    if (!_accountDataLoaded) return;
+    _accountDataLoaded = false;
+    notifyListeners();
+  }
+
+  void _markFirstSync() {
+    if (_firstSyncSucceeded) return;
+    _firstSyncSucceeded = true;
+    _firstSyncDone = true;
+    _accountDataLoaded = _expectsDownload && _profile.hasCompletedOnboarding;
+  }
+
+  void _syncChanged() {
+    final phase = sync?.state.phase;
+    if (phase == SyncPhase.offline || phase == SyncPhase.error) _downloadFailed = true;
+    // Terminó más tarde de lo esperado (o al volver la conexión).
+    if (phase == SyncPhase.synced && _firstSyncDone && !_firstSyncSucceeded) {
+      unawaited(reloadFromRepositories().then((_) {
+        if (_disposed) return;
+        _markFirstSync();
+        notifyListeners();
+      }));
+    }
     notifyListeners();
   }
 
@@ -626,7 +675,7 @@ class AppController extends ChangeNotifier {
     unlockedAchievement.dispose();
     leafSay.dispose();
     lastSpend.dispose();
-    sync?.removeListener(notifyListeners);
+    sync?.removeListener(_syncChanged);
     sync?.dispose();
     super.dispose();
   }
