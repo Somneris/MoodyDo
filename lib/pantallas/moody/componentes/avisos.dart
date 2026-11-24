@@ -108,7 +108,6 @@ class NoticeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: MoodySurface.card(context),
         borderRadius: BorderRadius.circular(context.px(18)),
-        border: notice.important ? Border.all(color: AppColors.amber.withValues(alpha: .45)) : (moody.isDark ? Border.all(color: Colors.white.withValues(alpha: .07)) : null),
         boxShadow: [
           BoxShadow(
             color: glow.withValues(alpha: notice.important ? .55 : .35),

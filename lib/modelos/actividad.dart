@@ -19,7 +19,6 @@
 //   demostracion/escenario_de_una_semana.dart, estado/controlador_de_la_app.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
-//   pantallas/agenda/componentes/piezas_del_detalle.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   pantallas/agenda/componentes/vista_dia.dart,
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,

@@ -62,6 +62,20 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: descanso, sueño, logros y comparación (24-nov-2026)
+
+La suite queda en verde (452 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.
+
+- **Detalle:** «Si yo lo hubiera elegido te propondría» usaba ya la nota por pilares, pero mostraba una hora sin poder abrirla. Ahora es un enlace que lleva a reprogramar, con la jornada y «Ver por qué».
+- **Reprogramar:** la recomendación tiene «Ver por qué» y dice el espacio libre; la hora se sugiere solo al elegirla, porque es cuando empieza ese espacio.
+- **Progreso:** compara el cumplimiento con el mismo tramo de la semana pasada, o con los 30 días anteriores. Si hay menos de 3 actividades en alguno, dice que no hay datos.
+- **Descanso sin tope:** 8 % por media hora, hasta llegar a 100 %; se puede poner cualquier tiempo.
+- **Sueño:** en el horario de dormir Moody lo dice, en lugar de preguntar cómo durmió. «Irme a dormir» cambia el mensaje de Moody hasta la mañana.
+- **Sin energía:** «Trata de terminar por hoy» y «¿Qué vas a hacer?»: revisar con Moody, descansar, dormir o continuar.
+- **Crear:** lo escrito manda sobre lo elegido; la ✕ tiene más área y el cuadro se contrae sin saltos.
+- **Logros:** 13 (6 nuevos); si se consiguen varios, salen uno tras otro.
+- **Rutinas:** más iconos, sin texto, desde el icono junto al título.
+
 ## Reporte: botones tranquilos, energía agotada y franja del sistema (23-nov-2026)
 
 La suite queda en verde (449 pruebas). Se revisó con capturas en claro y en oscuro. La franja de botones y las animaciones están por comprobar en el teléfono.

@@ -131,26 +131,46 @@ const kRoutineIcons = <String, IconData>{
   'book': Icons.menu_book_rounded,
   'health': Icons.medication_rounded,
   'family': Icons.family_restroom_rounded,
+  'coffee': Icons.coffee_rounded,
+  'breakfast': Icons.egg_alt_rounded,
+  'cook': Icons.soup_kitchen_rounded,
+  'car': Icons.directions_car_rounded,
+  'bike': Icons.directions_bike_rounded,
+  'train': Icons.train_rounded,
+  'walk': Icons.directions_walk_rounded,
+  'run': Icons.directions_run_rounded,
+  'swim': Icons.pool_rounded,
+  'ball': Icons.sports_soccer_rounded,
+  'game': Icons.sports_esports_rounded,
+  'movie': Icons.movie_rounded,
+  'tv': Icons.tv_rounded,
+  'paint': Icons.palette_rounded,
+  'photo': Icons.photo_camera_rounded,
+  'code': Icons.code_rounded,
+  'laptop': Icons.laptop_mac_rounded,
+  'meeting': Icons.groups_rounded,
+  'call': Icons.call_rounded,
+  'mail': Icons.mail_rounded,
+  'church': Icons.church_rounded,
+  'heart': Icons.favorite_rounded,
+  'doctor': Icons.medical_services_rounded,
+  'shower': Icons.shower_rounded,
+  'clean': Icons.cleaning_services_rounded,
+  'laundry': Icons.local_laundry_service_rounded,
+  'plant': Icons.local_florist_rounded,
+  'baby': Icons.child_care_rounded,
+  'travel': Icons.flight_rounded,
+  'money': Icons.savings_rounded,
+  'language': Icons.translate_rounded,
+  'science': Icons.science_rounded,
+  'star': Icons.star_rounded,
+  'sun': Icons.wb_sunny_rounded,
+  'moon': Icons.nightlight_rounded,
+  'bed': Icons.bed_rounded,
+  'party': Icons.celebration_rounded,
+  'gift': Icons.card_giftcard_rounded,
+  'event': Icons.event_rounded,
   'other': Icons.repeat_rounded,
-};
-
-/// Cómo se llama cada icono en la lista.
-const _iconNames = <String, String>{
-  'food': 'Comida',
-  'study': 'Estudio',
-  'work': 'Trabajo',
-  'bus': 'Transporte',
-  'sport': 'Deporte',
-  'rest': 'Descanso',
-  'pet': 'Mascota',
-  'calm': 'Meditar',
-  'home': 'Casa',
-  'shop': 'Compras',
-  'music': 'Música',
-  'book': 'Lectura',
-  'health': 'Salud',
-  'family': 'Familia',
-  'other': 'Otra',
 };
 
 /// La lista de iconos de una rutina.
@@ -167,29 +187,21 @@ class _IconList extends StatelessWidget {
       title: 'Elige un icono',
       children: [
         GridView.count(
-          crossAxisCount: 3,
+          crossAxisCount: 6,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: context.px(6),
           crossAxisSpacing: context.px(6),
-          childAspectRatio: 1.25,
           children: [
             for (final MapEntry(:key, :value) in kRoutineIcons.entries)
               Material(
-                color: key == selected ? color.withValues(alpha: .18) : moody.surfaceSunken,
-                borderRadius: BorderRadius.circular(context.px(14)),
+                color: key == selected ? color.withValues(alpha: .2) : moody.surfaceSunken,
+                borderRadius: BorderRadius.circular(context.px(11)),
                 child: InkWell(
                   key: ValueKey('routine-icon-$key'),
                   borderRadius: BorderRadius.circular(context.px(14)),
                   onTap: () => Navigator.pop(context, key),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(value, size: context.px(20), color: key == selected ? color : moody.textSecondary),
-                      SizedBox(height: context.px(3)),
-                      Text(_iconNames[key] ?? '', style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.5))),
-                    ],
-                  ),
+                  child: Icon(value, size: context.px(18), color: key == selected ? color : moody.textSecondary),
                 ),
               ),
           ],
@@ -291,8 +303,41 @@ class _RangeEditorState extends State<_RangeEditor> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(widget.withName ? routineIcon(_name.text, _icon) : Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
-                  SizedBox(width: context.px(4)),
+                  // Tocar el icono lo cambia.
+                  if (widget.withName)
+                    InkResponse(
+                      key: const ValueKey('routine-icon-pick'),
+                      radius: context.px(20),
+                      onTap: () async {
+                        FocusScope.of(context).unfocus();
+                        final picked = await showMoodySheet<String>(context, builder: (context) => _IconList(selected: _icon));
+                        if (picked != null && mounted) setState(() => _icon = picked);
+                      },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: context.px(30),
+                            height: context.px(30),
+                            decoration: BoxDecoration(color: const Color(0xFF17A2B8).withValues(alpha: .16), borderRadius: BorderRadius.circular(context.px(10))),
+                            child: Icon(routineIcon(_name.text, _icon), size: context.px(16), color: const Color(0xFF17A2B8)),
+                          ),
+                          Positioned(
+                            right: -context.px(4),
+                            bottom: -context.px(4),
+                            child: Container(
+                              width: context.px(13),
+                              height: context.px(13),
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF17A2B8)),
+                              child: Icon(Icons.edit_rounded, size: context.px(8), color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Icon(Icons.schedule_rounded, size: context.px(12), color: const Color(0xFF17A2B8)),
+                  SizedBox(width: context.px(9)),
                   Text(
                     widget.withName ? (existing ? 'Rutina' : 'Nueva rutina') : (existing ? 'Horario' : 'Nuevo horario'),
                     style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9)),
@@ -315,31 +360,6 @@ class _RangeEditorState extends State<_RangeEditor> {
                     focusedBorder: InputBorder.none,
                     hintText: '¿Qué actividad es?',
                     hintStyle: AppText.headline.copyWith(color: moody.textMuted, fontSize: context.px(21)),
-                  ),
-                ),
-                SizedBox(height: context.px(4)),
-                // El icono: se elige aparte, en una lista.
-                Center(
-                  child: InkWell(
-                    key: const ValueKey('routine-icon-pick'),
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: () async {
-                      FocusScope.of(context).unfocus();
-                      final picked = await showMoodySheet<String>(context, builder: (context) => _IconList(selected: _icon));
-                      if (picked != null && mounted) setState(() => _icon = picked);
-                    },
-                    child: Container(
-                      padding: context.pad(10, 6, 12, 6),
-                      decoration: BoxDecoration(color: const Color(0xFF17A2B8).withValues(alpha: .14), borderRadius: BorderRadius.circular(99)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_icon == null ? Icons.add_rounded : routineIcon(_name.text, _icon), size: context.px(15), color: const Color(0xFF17A2B8)),
-                          SizedBox(width: context.px(5)),
-                          Text(_icon == null ? 'Elegir icono' : 'Cambiar icono', style: AppText.pill.copyWith(color: const Color(0xFF17A2B8), fontSize: context.px(10.5))),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ],

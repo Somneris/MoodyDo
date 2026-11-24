@@ -4,13 +4,15 @@
 // Depende de: algoritmo/curva_de_energia.dart,
 //   comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
-//   estado/controlador_de_la_app.dart, modelos/actividad.dart,
-//   modelos/categoria.dart, pantallas/energia/componentes/grafica_de_energia.dart,
+//   comun/componentes/pagina_de_lista.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
+//   modelos/actividad.dart, modelos/categoria.dart,
+//   pantallas/energia/componentes/grafica_de_energia.dart,
 //   servicios/formato_de_hora.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../comun/componentes/ruedas_de_hora.dart';
 import '../../../comun/componentes/anillo_de_energia.dart' show FocusBolt;
 import 'dart:async';
 
@@ -53,7 +55,7 @@ class EnergyPage extends StatelessWidget {
     final (wake, bed) = curve.awakeRange;
     final minute = now.hour * 60 + now.minute;
     final awake = minute >= wake && minute < bed;
-    final rest = ((controller.todayLog?.restMinutes ?? 0) / 30 * EnergyCurve.restPer30).clamp(0, EnergyCurve.restMaxPerDay).toDouble();
+    final rest = (controller.todayLog?.restMinutes ?? 0) / 30 * EnergyCurve.restPer30;
     final spends = [...controller.spentTodayTasks]..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     final tone = energy == null || energy >= 70
         ? StageTone.blue
@@ -145,7 +147,7 @@ class EnergyPage extends StatelessWidget {
           for (final task in spends) _SpendRow(task: task),
           if (rest > 0) _EnergyRow(icon: Icons.self_improvement_rounded, color: AppColors.leaf, label: 'Descansos', value: '+${rest.round()} %'),
         ]),
-        RestCard(recovered: rest),
+        const RestCard(),
         card(key: const ValueKey('energy-explanation'), [
           title('Cómo la calculo'),
           SizedBox(height: context.px(5)),
@@ -284,26 +286,64 @@ class _SpendRow extends StatelessWidget {
   }
 }
 
-/// Registrar un descanso con un toque: cuánto duró y cuánto recupera.
-class RestCard extends StatelessWidget {
-  const RestCard({super.key, required this.recovered, this.onRested});
+/// Registrar un descanso: lo más común con un toque, o el tiempo exacto. No hay
+/// máximo: depende de cuánto descansó cada quien.
+class RestCard extends StatefulWidget {
+  const RestCard({super.key, this.onRested, this.title = '¿Descansaste?'});
+
+  final String title;
 
   /// Después de registrar uno.
   final VoidCallback? onRested;
 
-  final double recovered;
+  static const options = [(15, '15 min'), (30, '30 min'), (60, '1 h'), (120, '2 h'), (180, '3 h')];
 
-  static const options = [
-    (RestKind.pause, 15, 'Pausa corta'),
-    (RestKind.pause, 30, 'Pausa larga'),
-    (RestKind.nap, 30, 'Siesta'),
-    (RestKind.nap, 60, 'Siesta larga'),
-  ];
+  @override
+  State<RestCard> createState() => _RestCardState();
+}
+
+class _RestCardState extends State<RestCard> {
+  int? _minutes;
+  bool _other = false;
+
+  Future<void> _save() async {
+    final minutes = _minutes;
+    if (minutes == null) return;
+    Haptics.success();
+    unawaited(Sounds.play(AppSound.energyUp));
+    final controller = context.read<AppController>();
+    await controller.registerRest(minutes >= 30 ? RestKind.nap : RestKind.pause, minutes);
+    if (!mounted) return;
+    setState(() {
+      _minutes = null;
+      _other = false;
+    });
+    widget.onRested?.call();
+    if (mounted) AppFlows.showResult(context, const ActionResult('Descanso registrado.'));
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final left = EnergyCurve.restMaxPerDay - recovered;
+    final energy = context.watch<AppController>().displayedEnergy ?? 0;
+    final minutes = _minutes;
+    final gain = minutes == null ? 0.0 : (minutes / 30 * EnergyCurve.restPer30).clamp(0, 100 - energy);
+    Widget chip(Key key, String text, bool on, VoidCallback onTap) => Material(
+      color: on ? AppColors.leaf.withValues(alpha: .2) : moody.surfaceSunken,
+      shape: StadiumBorder(side: BorderSide(color: on ? AppColors.leaf : Colors.transparent, width: 1.4)),
+      child: InkWell(
+        key: key,
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          Haptics.selection();
+          onTap();
+        },
+        child: Padding(
+          padding: context.pad(11, 7, 11, 7),
+          child: Text(text, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5))),
+        ),
+      ),
+    );
     return Container(
       key: const ValueKey('energy-rest'),
       margin: EdgeInsets.only(bottom: context.px(9)),
@@ -312,58 +352,35 @@ class RestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('¿Descansaste?', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13))),
+          Text(widget.title, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13))),
           SizedBox(height: context.px(2)),
           Text(
-            left < 1
-                ? 'Ya recuperaste lo máximo de hoy (${EnergyCurve.restMaxPerDay.round()} %).'
-                : 'Dímelo y te devuelvo energía: hoy puedes recuperar hasta ${left.round()} % más.',
+            'Dime cuánto y te devuelvo energía: ${EnergyCurve.restPer30.round()} % por cada media hora.',
             style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10), height: 1.35),
           ),
-          if (left >= 1) ...[
+          SizedBox(height: context.px(9)),
+          Wrap(
+            spacing: context.px(6),
+            runSpacing: context.px(6),
+            children: [
+              for (final (value, text) in RestCard.options)
+                chip(ValueKey('rest-$value'), text, !_other && minutes == value, () => setState(() {
+                  _other = false;
+                  _minutes = value;
+                })),
+              chip(const ValueKey('rest-other'), 'Otro tiempo', _other, () => setState(() {
+                _other = true;
+                _minutes ??= 60;
+              })),
+            ],
+          ),
+          if (_other) ...[
             SizedBox(height: context.px(9)),
-            for (var i = 0; i < options.length; i += 2)
-              Padding(
-                padding: EdgeInsets.only(bottom: i == 0 ? context.px(6) : 0),
-                child: Row(
-                  children: [
-                    for (final (j, (kind, minutes, label)) in options.skip(i).take(2).indexed) ...[
-                      if (j > 0) SizedBox(width: context.px(6)),
-                      Expanded(
-                        child: Material(
-                          color: moody.surfaceSunken,
-                          borderRadius: BorderRadius.circular(context.px(13)),
-                          child: InkWell(
-                            key: ValueKey('rest-${kind.name}-$minutes'),
-                            borderRadius: BorderRadius.circular(context.px(13)),
-                            onTap: () async {
-                              Haptics.success();
-                              unawaited(Sounds.play(AppSound.energyUp));
-                              final controller = context.read<AppController>();
-                              await controller.registerRest(kind, minutes);
-                              onRested?.call();
-                              if (context.mounted) AppFlows.showResult(context, const ActionResult('Descanso registrado.'));
-                            },
-                            child: Padding(
-                              padding: context.pad(9, 8, 9, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(label, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11))),
-                                  Text(
-                                    '${minutes >= 60 ? '${minutes ~/ 60} h' : '$minutes min'} · +${(minutes / 30 * EnergyCurve.restPer30).clamp(0, left).round()} %',
-                                    style: AppText.caption.copyWith(color: AppColors.leafDeep, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+            Center(child: DurationWheels(keyPrefix: 'rest', minutes: _minutes, maxHours: 12, onChanged: (value) => setState(() => _minutes = value))),
+          ],
+          if (minutes != null || _other) ...[
+            SizedBox(height: context.px(10)),
+            MoodyButton(key: const ValueKey('rest-save'), label: minutes == null ? 'Registrar' : 'Registrar · +${gain.round()} %', color: AppColors.leaf, onPressed: minutes == null ? null : _save),
           ],
         ],
       ),

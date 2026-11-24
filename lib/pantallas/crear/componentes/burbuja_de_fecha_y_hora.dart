@@ -66,7 +66,7 @@ class _SegmentView extends StatelessWidget {
       onTap: part.onTap,
       child: AnimatedContainer(
         duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-        padding: context.pad(7, 4, part.onClear == null ? 7 : 5, 4),
+        padding: part.onClear == null ? context.pad(7, 4, 7, 4) : context.pad(7, 0, 0, 0),
         decoration: BoxDecoration(
           color: tone.withValues(alpha: part.empty ? .08 : .15),
           borderRadius: radius,
@@ -80,10 +80,11 @@ class _SegmentView extends StatelessWidget {
             if (part.onClear != null)
               InkResponse(
                 key: part.clearKey,
-                radius: context.px(10),
+                radius: context.px(12),
                 onTap: part.onClear,
+                // Un área más grande que la ✕, para dedos grandes.
                 child: Padding(
-                  padding: EdgeInsets.only(left: context.px(3)),
+                  padding: context.pad(6, 5, 7, 5),
                   child: Icon(Icons.close_rounded, size: context.px(9), color: ink.withValues(alpha: .55)),
                 ),
               ),

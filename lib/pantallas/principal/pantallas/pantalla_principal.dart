@@ -216,7 +216,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
     controller.unlockedAchievement.value = null;
     final open = await showAchievement(_innerContext, achievement);
     _celebrating = false;
-    if (open && mounted) _openAchievements();
+    if (!mounted) return;
+    if (open) {
+      _openAchievements();
+      return;
+    }
+    // Si se consiguieron varios, uno después del otro.
+    if (controller.unlockedAchievement.value == null) controller.unlockedAchievement.value = controller.takeAchievement();
   }
 
   AppController? _celebrated;

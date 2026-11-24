@@ -149,14 +149,14 @@ void main() {
       clock = now;
     });
 
-    test('26. un descanso suma 8 % cada 30 minutos, hasta 16 % al día', () async {
+    test('26. un descanso suma 8 % cada 30 minutos, sin tope', () async {
       final app = await controller();
       await app.saveDailyCheckIn(energy: 70);
       final before = app.displayedEnergy!;
       await app.registerRest(RestKind.nap, 30);
       expect(app.displayedEnergy, closeTo(before + EnergyCurve.restPer30, 0.001));
       await app.registerRest(RestKind.pause, 60);
-      expect(app.displayedEnergy, closeTo(before + EnergyCurve.restMaxPerDay, 0.001), reason: 'tope diario');
+      expect(app.displayedEnergy, closeTo((before + 3 * EnergyCurve.restPer30).clamp(0, 100), 0.001), reason: 'media hora y una hora');
       expect(app.profile.history.restStats.map((s) => s.count).fold(0, (a, b) => a + b), 2);
     });
 

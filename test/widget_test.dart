@@ -1109,18 +1109,45 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 15);
     });
 
-    testWidgets('with no energy left Moody says it was enough and moves what is pending', (tester) async {
+    testWidgets('with no energy left Moody suggests stopping and asks what to do', (tester) async {
       final harness = _Harness()..now = DateTime(2026, 10, 19, 22);
       await harness.ready();
       await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(harness.now), energy: 0, updatedAt: harness.now));
       await harness.addScheduled(title: 'Lectura', hour: 23, flexibility: TaskSchedulingFlexibility.reprogrammable);
       await _pumpApp(tester, harness);
-      expect(find.text('Ya fue suficiente por hoy'), findsOneWidget);
+      expect(find.text('Trata de terminar por hoy'), findsOneWidget);
       await _tapKey(tester, 'home-see');
-      await _tapKey(tester, 'exhausted-move');
-      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('¿Qué vas a hacer?'), findsOneWidget);
+      await _tapKey(tester, 'exhausted-sleep');
+      expect(find.text('Descansa, mañana seguimos'), findsOneWidget);
+    });
+
+    testWidgets('in the sleep hours Moody sends to sleep instead of asking how it was', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 1);
+      await harness.ready(checkedIn: false);
+      final profile = (await harness.profiles.loadProfile())!;
+      await harness.profiles.saveProfile(profile.copyWith(sleepWindow: const SleepWindow(bedtimeEarliest: 22 * 60, bedtimeLatest: 23 * 60, wakeEarliest: 6 * 60, wakeLatest: 7 * 60)));
+      await _pumpApp(tester, harness);
+      expect(find.text('Deberías estar durmiendo'), findsOneWidget);
+      expect(find.text('¿Qué tal dormiste?'), findsNothing);
+      await _tapKey(tester, 'home-see');
+      await _tapKey(tester, 'exhausted-awake');
+      expect(find.text('¿Qué tal dormiste?'), findsOneWidget);
+    });
+
+    testWidgets('what is written wins over the chosen day', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      await _type(tester, 'Leer');
+      await _tapKey(tester, 'field-when');
+      await _tapKey(tester, 'when-today');
+      await tester.enterText(_mainField(), 'Leer mañana');
       await tester.pumpAndSettle();
-      expect((await harness.tasks.loadTasks()).single.scheduledDate, DateTime(2026, 10, 20));
+      expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mañana')), findsOneWidget);
+      await tester.enterText(_mainField(), 'Leer');
+      await tester.pumpAndSettle();
+      expect(find.text('+ día'), findsOneWidget, reason: 'al borrarlo no queda día');
     });
 
     testWidgets('choosing the day by hand keeps the written hour', (tester) async {
@@ -1681,12 +1708,13 @@ void main() {
       await tester.pumpAndSettle();
       String value() => tester.widget<Text>(find.byKey(const ValueKey('energy-panel-value'), skipOffstage: false)).textSpan!.toPlainText();
       final before = value();
-      final nap = find.byKey(const ValueKey('rest-nap-30'));
+      final nap = find.byKey(const ValueKey('rest-30'));
       await tester.scrollUntilVisible(nap, 150, scrollable: find.descendant(of: find.byKey(const ValueKey('energy-panel')), matching: find.byType(Scrollable)).first);
       await tester.pumpAndSettle();
-      expect(find.text('30 min · +8 %'), findsWidgets);
       await tester.tap(nap);
       await tester.pumpAndSettle();
+      expect(find.text('Registrar · +8 %'), findsOneWidget);
+      await _tapKey(tester, 'rest-save');
 
       expect((await harness.logs.loadAll()).single.restMinutes, 30);
       final rest = (await harness.profiles.loadProfile())!.history.restStats.single;

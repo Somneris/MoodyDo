@@ -1,7 +1,6 @@
 // Qué hace: 7 · Piezas del detalle: la fila de datos y la vista previa de la
 //   actividad.
-// Usado por: pantallas/agenda/componentes/fila_de_actividad.dart,
-//   pantallas/agenda/componentes/piezas_del_detalle.dart
+// Usado por: pantallas/agenda/componentes/fila_de_actividad.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/emoji.dart, comun/diseno/escala.dart, comun/diseno/tema.dart,
 //   modelos/actividad.dart, pantallas/crear/componentes/campos_y_selectores.dart,

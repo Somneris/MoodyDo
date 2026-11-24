@@ -150,14 +150,14 @@ class AccountScreen extends StatelessWidget {
   }
 
   /// La contraseña nunca pasa por la app: Firebase envía un enlace al correo
-  /// para cambiarla. Con Google se cambia en la cuenta de Google.
+  /// para cambiarla.
   static Future<void> _changePassword(BuildContext context, SessionController session) async {
     final email = session.email!;
     final send = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cambiar contraseña'),
-        content: Text('Te envío un enlace a $email para que elijas una nueva. Si entras con Google, se cambia en tu cuenta de Google.'),
+        content: Text('Te envío un enlace a $email para que elijas una nueva.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton(key: const ValueKey('password-send'), onPressed: () => Navigator.pop(context, true), child: const Text('Enviar enlace')),

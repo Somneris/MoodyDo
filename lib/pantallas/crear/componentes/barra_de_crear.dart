@@ -263,6 +263,7 @@ class InputBarState extends State<InputBar> {
     _focusNode.unfocus();
     setState(() {
       _overrides.clear();
+      _written.clear();
       _keptTime = null;
       _chosen = null;
       _message = null;
@@ -382,7 +383,26 @@ class InputBarState extends State<InputBar> {
       _overrides.remove(TaskField.time);
       _keptTime = null;
     }
+    // El texto manda: lo que se acaba de escribir reemplaza a lo elegido.
+    final now = _interpretation;
+    for (final (kind, fields) in const [
+      (TextPartKind.date, [TaskField.date, TaskField.allDay]),
+      (TextPartKind.time, [TaskField.time, TaskField.endTime]),
+      (TextPartKind.duration, [TaskField.duration]),
+    ]) {
+      final written = now.partOf(kind)?.text;
+      if (written != _written[kind] && written != null) {
+        // La hora conservada se trata arriba.
+        if (kind != TextPartKind.time || written != _keptTime) fields.forEach(_overrides.remove);
+        if (kind == TextPartKind.date) _noDate = false;
+        if (kind == TextPartKind.duration) _durationUnknown = false;
+      }
+      _written[kind] = written;
+    }
   });
+
+  /// Lo que el texto decía la última vez.
+  final _written = <TextPartKind, String?>{};
 
   /// La ✕ del día: borra solo el día («mañana»); la hora se queda.
   void _clearDate(Interpretation interpretation) {

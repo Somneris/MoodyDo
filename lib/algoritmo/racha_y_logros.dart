@@ -4,9 +4,10 @@
 //   pantallas/progreso/componentes/aviso_de_logro.dart,
 //   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: modelos/actividad.dart
+// Depende de: algoritmo/indicadores_de_progreso.dart, modelos/actividad.dart
 // Notas: Dart puro. No se persiste: se deriva de las tareas y de los días
 //   archivados por la retención.
+import 'indicadores_de_progreso.dart';
 import '../modelos/actividad.dart';
 
 /// Resumen de constancia derivado del historial de tareas completadas.
@@ -110,7 +111,10 @@ class StreakCalculator {
     DateTime now, {
     List<String> archivedDays = const [],
     int archivedCompleted = 0,
+    bool adviceFollowed = false,
+    ProfileIndicators? indicators,
   }) {
+    bool high(double? rate, int total) => total >= 5 && rate != null && rate >= .85;
     final summary = summarize(tasks, now, archivedDays: archivedDays, archivedCompleted: archivedCompleted);
     final all = tasks.toList();
     final done = all.where((task) => task.isCompleted);
@@ -132,6 +136,27 @@ class StreakCalculator {
         title: 'Primer paso',
         description: 'Completa tu primera actividad.',
         progress: summary.completedTasks,
+        goal: 1,
+      ),
+      Achievement(
+        id: 'plan-3',
+        title: 'Con agenda',
+        description: 'Agenda 3 cosas.',
+        progress: all.where((task) => !task.isNote && task.scheduledDate != null).length,
+        goal: 3,
+      ),
+      Achievement(
+        id: 'done-3',
+        title: 'En marcha',
+        description: 'Completa 3 actividades.',
+        progress: summary.completedTasks,
+        goal: 3,
+      ),
+      Achievement(
+        id: 'follow-1',
+        title: 'En equipo',
+        description: 'Agenda algo donde Moody te lo recomendó.',
+        progress: all.where((task) => task.generatedByAlgorithm).length,
         goal: 1,
       ),
       Achievement(
@@ -175,6 +200,27 @@ class StreakCalculator {
         description: 'Cuenta cómo te sentiste en 10 actividades.',
         progress: feedbackCount,
         goal: 10,
+      ),
+      Achievement(
+        id: 'advice-1',
+        title: 'Buen consejo',
+        description: 'Sigue una recomendación de Progreso.',
+        progress: adviceFollowed ? 1 : 0,
+        goal: 1,
+      ),
+      Achievement(
+        id: 'week-high',
+        title: 'Semana redonda',
+        description: 'Llega a Muy bien en tu cumplimiento semanal (85 % o más, con 5 actividades).',
+        progress: high(indicators?.weekly.rate, indicators?.weekly.total ?? 0) ? 1 : 0,
+        goal: 1,
+      ),
+      Achievement(
+        id: 'quality-high',
+        title: 'Gran planificación',
+        description: 'Llega a Muy bien en tu calidad de planificación (85 % o más, con 5 actividades).',
+        progress: high(indicators?.quality.rate, indicators?.quality.total ?? 0) ? 1 : 0,
+        goal: 1,
       ),
     ];
   }

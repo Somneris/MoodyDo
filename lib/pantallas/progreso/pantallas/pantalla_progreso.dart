@@ -3,9 +3,9 @@
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: algoritmo/indicadores_de_progreso.dart,
 //   algoritmo/lo_que_encontre.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/hoja_de_actividades.dart, comun/diseno/tema.dart,
-//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   modelos/actividad.dart,
+//   comun/componentes/hoja_de_actividades.dart, comun/diseno/escala.dart,
+//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
+//   estado/controlador_de_la_app.dart, modelos/actividad.dart,
 //   pantallas/progreso/componentes/indicadores_principales.dart,
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   pantallas/progreso/componentes/resumen_de_calidad.dart,
@@ -14,6 +14,7 @@
 //   pantallas/progreso/pantallas/tu_racha.dart, servicios/formato_de_hora.dart,
 //   paquete provider
 // Notas: Las preferencias se editan desde «Cuenta y ajustes» (sección 10).
+import '../../../comun/diseno/escala.dart';
 import '../componentes/tarjeta_lo_que_encontre.dart';
 import 'package:flutter/material.dart';
 
@@ -215,9 +216,28 @@ class _Indicators extends StatelessWidget {
                   ],
                 ),
           onTap: openQuality,
+          compare: ready ? (compareWithBefore(controller.tasks, today, month: month), month ? 'el mes pasado' : 'la semana pasada') : null,
         ),
         const SizedBox(height: 14),
-        IntrinsicHeight(
+        Stack(
+          children: [
+            // Las dos luces, debajo de las dos tarjetas.
+            Positioned.fill(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, shadow) in [SideIndicator.lightOf(context, AppColors.flame, off: streak.currentStreak == 0, flame: true), SideIndicator.lightOf(context, qualityColor(rateWord(month ? monthRate : weekly.rate), context.moody.isDark), off: !ready || (month ? monthRate : weekly.rate) == null)].indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(context.px(18)), boxShadow: shadow),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -232,6 +252,7 @@ class _Indicators extends StatelessWidget {
                       : (streak.currentStreak > 0 ? '¡tu mejor racha!' : 'completa algo hoy'),
                   label: 'Racha',
                   flame: true,
+                  glow: false,
                   off: streak.currentStreak == 0,
                   onTap: openStreak,
                 ),
@@ -240,6 +261,7 @@ class _Indicators extends StatelessWidget {
               Expanded(
                 child: SideIndicator(
                   key: const ValueKey('indicator-week'),
+                  glow: false,
                   icon: Icons.calendar_month_rounded,
                   color: qualityColor(rateWord(month ? monthRate : weekly.rate), context.moody.isDark),
                   word: ready || (month ? monthRate : weekly.rate) == null ? rateWord(month ? monthRate : weekly.rate) : 'Conociéndote',
@@ -253,6 +275,8 @@ class _Indicators extends StatelessWidget {
               ),
             ],
           ),
+        ),
+          ],
         ),
       ],
     );

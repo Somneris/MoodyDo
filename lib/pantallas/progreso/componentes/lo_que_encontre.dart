@@ -14,6 +14,7 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
 //   pantallas/progreso/componentes/tarjeta_lo_que_encontre.dart, paquete provider
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../modelos/perfil.dart';
 import 'package:provider/provider.dart';
@@ -160,6 +161,7 @@ Future<void> showModuleAdvice(BuildContext context, ModuleAdvice advice) async {
   );
   if (picked == null || picked == 'ok' || picked == 'ok-main' || picked == 'keep' || !context.mounted) return;
   final controller = context.read<AppController>();
+  unawaited(controller.recordAdviceFollowed());
   if (picked.startsWith('plan-category:')) {
     // Planifica lo primero pendiente de esa categoría; si no hay, abre su lista.
     final name = picked.substring('plan-category:'.length);

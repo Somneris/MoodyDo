@@ -335,7 +335,7 @@ Si una tarea se desmarca, lo que aportó a la memoria se resta. Así no quedan c
 | Completar una tarea | **−3 %** |
 | Asistir a un evento | **−6 %** más **−2 % por hora** (máximo −16 %) |
 | Cómo terminó | Superfeliz ×1; normal ×1,25; aburrida ×1,5 sobre el gasto |
-| Descansar | **+8 %** cada 30 minutos, hasta +16 % al día |
+| Descansar | **+8 %** cada 30 minutos, sin tope diario (hasta llegar a 100 %) |
 
 La pendiente se calcula para que, con el modo Focus incluido, llegue justo a 5 % a la hora de dormir.
 
@@ -438,6 +438,12 @@ Los días activos se archivan para que la racha no se pierda.
 | Buen ojo | Estimar bien la duración de 5 actividades |
 | Sin vueltas | Completar 10 actividades en el horario elegido |
 | Autoconocimiento | Contar cómo se sintió en 10 actividades |
+| Con agenda | Agendar 3 cosas |
+| En marcha | Completar 3 actividades |
+| En equipo | Agendar algo donde Moody lo recomendó |
+| Buen consejo | Seguir una recomendación de Progreso |
+| Semana redonda | Muy bien en el cumplimiento semanal (85 % o más, con 5 actividades) |
+| Gran planificación | Muy bien en la calidad de planificación (85 % o más, con 5 actividades) |
 
 Cada logro guarda **el día en que se desbloqueó**. Se celebra en el Home y queda en el historial de notificaciones.
 
@@ -1242,5 +1248,5 @@ El puntaje y los avisos usan la misma curva. Estos casos comprueban que es la qu
 | G-1 | Responder «Normal» en «¿Cómo amaneciste?» | El día empieza en 85 % |
 | G-2 | Omitir «¿Cómo amaneciste?» | El día empieza en 100 % |
 | G-3 | Abrir el panel en una franja productiva | Dice «Modo Focus» y que baja a la mitad por hora |
-| G-4 | Registrar una siesta de 30 min | La energía sube 8 %; con 60 min más, el total no pasa de 16 % ese día |
+| G-4 | Registrar una siesta de 30 min | La energía sube 8 %; con 60 min más, sube 16 % más |
 | G-5 | Planificar algo importante con la tarde ya cargada y la noche libre | La razón menciona la energía de cada ventana en palabras, con el porcentaje entre paréntesis |

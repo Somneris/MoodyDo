@@ -36,13 +36,13 @@
 // Depende de: algoritmo/aprendizaje_por_franja.dart,
 //   algoritmo/curva_de_energia.dart, algoritmo/energia_estimada.dart,
 //   algoritmo/espacios_libres.dart, algoritmo/gasto_de_energia.dart,
-//   algoritmo/lo_que_encontre.dart, algoritmo/memoria_por_categoria.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
-//   algoritmo/racha_y_logros.dart, algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/recomendar_lugar.dart, algoritmo/reglas_de_categorias.dart,
-//   algoritmo/reglas_por_pilares.dart, modelos/actividad.dart,
-//   modelos/categoria.dart, modelos/estado_de_energia.dart, modelos/perfil.dart,
-//   modelos/registro_diario.dart,
+//   algoritmo/indicadores_de_progreso.dart, algoritmo/lo_que_encontre.dart,
+//   algoritmo/memoria_por_categoria.dart, algoritmo/motor_de_horarios.dart,
+//   algoritmo/mover_actividades.dart, algoritmo/racha_y_logros.dart,
+//   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
+//   algoritmo/reglas_de_categorias.dart, algoritmo/reglas_por_pilares.dart,
+//   modelos/actividad.dart, modelos/categoria.dart, modelos/estado_de_energia.dart,
+//   modelos/perfil.dart, modelos/registro_diario.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   servicios/almacenamiento_por_cuenta.dart, servicios/estilo_de_categorias.dart,
 //   servicios/guardar_actividades.dart, servicios/guardar_ajustes.dart,
@@ -50,6 +50,7 @@
 //   servicios/limpieza_de_lo_antiguo.dart,
 //   servicios/notificaciones_del_sistema.dart, sincronizacion/sincronizar.dart
 // Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
+import '../algoritmo/indicadores_de_progreso.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -186,6 +187,10 @@ class AppController extends ChangeNotifier {
   /// agenda. Varios cambios seguidos se agrupan en una sola conciliación.
   /// Logro recién desbloqueado en esta sesión, para celebrarlo en el Home.
   final unlockedAchievement = ValueNotifier<Achievement?>(null);
+  final _freshAchievements = <Achievement>[];
+
+  /// El siguiente logro por mostrar, si se consiguieron varios a la vez.
+  Achievement? takeAchievement() => _freshAchievements.isEmpty ? null : _freshAchievements.removeAt(0);
 
 
   static String _dateKey(DateTime value) =>
@@ -212,7 +217,8 @@ class AppController extends ChangeNotifier {
     for (final achievement in fresh) {
       await notifications?.addAchievement(title: 'Logro: ${achievement.title}', body: achievement.description);
     }
-    unlockedAchievement.value = fresh.first;
+    _freshAchievements.addAll(fresh);
+    if (unlockedAchievement.value == null) unlockedAchievement.value = takeAchievement();
   }
 
   /// Día en que se desbloqueó un logro, si se conoce.
@@ -660,6 +666,8 @@ class AppController extends ChangeNotifier {
     now,
     archivedDays: _profile.history.archivedActiveDays,
     archivedCompleted: _profile.history.archivedCompleted,
+    adviceFollowed: _settings.adviceFollowed,
+    indicators: ProfileIndicators.compute(tasks: _tasks, profile: _profile, now: now),
   );
 
   List<Task> tasksOn(DateTime day) => _sorted(_tasks.where(
@@ -1024,6 +1032,7 @@ class AppController extends ChangeNotifier {
     _celebration++;
     notifyListeners();
 
+    await _checkAchievements();
     final task = existing != null
         ? taskById(existing.id)!
         : _tasks.firstWhere((task) => !before.contains(task.id));
@@ -1484,7 +1493,8 @@ class AppController extends ChangeNotifier {
   }
 
   /// Primera apertura del día local sin registro (ni omisión) todavía.
-  bool get needsDailyCheckIn => isLoaded && !needsOnboarding && todayLog == null;
+  /// Antes de despertar no se pregunta: ese día todavía no empieza.
+  bool get needsDailyCheckIn => isLoaded && !needsOnboarding && todayLog == null && !inSleepTime;
 
   /// Guarda el perfil del cuestionario. Conserva el historial existente para
   /// que editar las respuestas no borre lo aprendido.
@@ -1591,38 +1601,48 @@ class AppController extends ChangeNotifier {
   static const exhaustedEnergy = 5.0;
 
   /// La energía se agotó (solo cuando ya se sabe cómo amaneció).
-  bool get exhausted => isLoaded && !needsDailyCheckIn && (displayedEnergy ?? 100) <= exhaustedEnergy;
+  bool get exhausted => isLoaded && !needsDailyCheckIn && !inSleepTime && (displayedEnergy ?? 100) <= exhaustedEnergy;
 
   /// Lo de hoy que aún se puede mover (lo fijo no).
   List<Task> get movableToday => [for (final task in pendingToday) if (!task.isNote && !task.isCompleted && !(task.isEvent && task.isFixed)) task];
 
-  /// Lo que todavía puede recuperar hoy descansando.
-  double get restLeft => EnergyCurve.restMaxPerDay - ((todayLog?.restMinutes ?? 0) / 30 * EnergyCurve.restPer30).clamp(0, EnergyCurve.restMaxPerDay);
+  /// La noche de ahora: después de medianoche sigue siendo la del día anterior.
+  String get _nightKey {
+    final wake = _profile.sleepWindow?.wakeMinute ?? UserProfile.defaultAwakeStart;
+    final before = now.hour * 60 + now.minute < wake;
+    return DailyLog.keyFor(before ? DateTime(now.year, now.month, now.day - 1) : now);
+  }
 
-  /// Pasa lo movible de hoy para mañana, cada cosa en un hueco libre (o sin
-  /// hora, si no hay). Devuelve cuántas movió.
-  Future<int> moveTodayToTomorrow() async {
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    var moved = 0;
-    for (final task in movableToday) {
-      final place = task.isEvent && task.scheduledStart != null
-          ? null
-          : placementAdvisor.placementsFor(task: task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes), days: [tomorrow], agenda: _tasks, profile: _profile, now: now, limit: 1).firstOrNull;
-      final start = task.isEvent && task.scheduledStart != null ? DateTime(tomorrow.year, tomorrow.month, tomorrow.day, task.scheduledStart!.hour, task.scheduledStart!.minute) : place?.gap.start;
-      final result = await applyPlanOption(
-        task,
-        start == null
-            ? PlanOption(kind: PlanOptionKind.dateOnly, label: '', reason: '', date: tomorrow)
-            : PlanOption(
-                kind: PlanOptionKind.recommended,
-                label: '',
-                reason: 'Hoy ya no te quedaba energía.',
-                slot: AvailableSlot(start: start, end: start.add(Duration(minutes: task.durationMinutes ?? PlacementAdvisor.nominalMinutes))),
-              ),
-      );
-      if (result.ok) moved++;
-    }
-    return moved;
+  /// Dijo que se iba a dormir esta noche.
+  bool get goneToSleep => _settings.sleepingOn == _nightKey && (exhausted || inSleepTime || minutesToBed <= lateMinutes);
+
+  static const lateMinutes = 240;
+
+  /// Minutos que faltan para su hora de dormir (negativo: ya pasó).
+  int get minutesToBed => energyCurve.awakeRange.$2 - (now.hour * 60 + now.minute);
+
+  /// Está en su horario de sueño (y no ha dicho que ya se despertó).
+  bool get inSleepTime => _profileLoaded && !needsOnboarding && _profile.sleepsAt(now) && _settings.awakeOn != DailyLog.keyFor(now);
+
+  Future<void> goToSleep() async {
+    _settings = _settings.copyWith(sleepingOn: _nightKey);
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  Future<void> wakeUp() async {
+    _settings = _settings.copyWith(awakeOn: DailyLog.keyFor(now), sleepingOn: '');
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  /// Siguió el consejo de un módulo de Progreso.
+  Future<void> recordAdviceFollowed() async {
+    if (_settings.adviceFollowed) return;
+    _settings = _settings.copyWith(adviceFollowed: true);
+    await _saveSettingsQuietly();
+    await _checkAchievements();
+    notifyListeners();
   }
 
   /// Registra un descanso: suma a la energía de hoy y queda en la memoria.

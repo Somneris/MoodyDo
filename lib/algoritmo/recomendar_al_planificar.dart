@@ -2,7 +2,6 @@
 //   agenda, la carga del día, la energía y la memoria, y devuelve avisos breves y
 //   hasta tres opciones viables.
 // Usado por: comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   pantallas/agenda/componentes/piezas_del_detalle.dart,
 //   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart

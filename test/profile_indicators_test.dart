@@ -213,4 +213,15 @@ void main() {
       app.dispose();
     });
   });
+
+  test('compares this period with the one before, or says nothing without data', () {
+    Task task(DateTime day, {bool done = true}) => Task(id: '$day$done', title: 't', scheduledDate: day, isCompleted: done, completedAt: done ? day : null);
+    final now = DateTime(2026, 11, 13, 12); // viernes
+    final tasks = [
+      for (var i = 9; i <= 12; i++) task(DateTime(2026, 11, i)),
+      for (var i = 2; i <= 5; i++) task(DateTime(2026, 11, i), done: i.isEven),
+    ];
+    expect(compareWithBefore(tasks, now, month: false), 50);
+    expect(compareWithBefore(tasks.take(4), now, month: false), isNull);
+  });
 }

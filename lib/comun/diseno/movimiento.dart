@@ -1,6 +1,7 @@
 // Qué hace: 0 · Duraciones y curvas de las animaciones; respeta «reducir
 //   movimiento».
-// Usado por: comun/componentes/esfera_moody.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/esfera_moody.dart,
+//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
 //   main.dart, pantallas/como_funciona/componentes/dibujos_animados.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/moody/componentes/avisos.dart,

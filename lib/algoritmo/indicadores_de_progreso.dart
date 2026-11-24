@@ -1,6 +1,7 @@
 // Qué hace: Indicadores del Perfil con las actividades que los justifican: calidad
 //   de planificación, semana, mejor día, reparto, días y franjas.
-// Usado por: algoritmo/conclusiones.dart,
+// Usado por: algoritmo/conclusiones.dart, algoritmo/racha_y_logros.dart,
+//   estado/controlador_de_la_app.dart,
 //   pantallas/progreso/componentes/resumen_de_calidad.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
@@ -306,4 +307,27 @@ class ProfileIndicators {
       outOfHours: profile.history.outOfHoursLog.where((record) => recent(record.at)).toList(),
     );
   }
+}
+
+/// Cuánto cambió el cumplimiento, en puntos, frente al mismo tramo de la semana
+/// pasada (o los 30 días anteriores). `null` si no hay con qué comparar.
+int? compareWithBefore(Iterable<Task> tasks, DateTime now, {required bool month}) {
+  final today = _day(now);
+  final start = month ? DateTime(today.year, today.month, today.day - 29) : DateTime(today.year, today.month, today.day - (today.weekday - 1));
+  final length = month ? 30 : 7;
+  double? rate(DateTime from, DateTime to) {
+    final planned = [
+      for (final task in tasks)
+        if (!task.isNote && task.scheduledDate != null && task.resolution != TaskResolution.cancelled && !task.scheduledDate!.isBefore(from) && !_day(task.scheduledDate!).isAfter(to)) task,
+    ];
+    return planned.length < 3 ? null : planned.where((task) => task.isCompleted).length / planned.length;
+  }
+
+  DateTime back(DateTime day) => DateTime(day.year, day.month, day.day - length);
+  // Hasta ayer: lo de hoy todavía puede hacerse.
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  final end = yesterday.isBefore(start) ? today : yesterday;
+  final current = rate(start, end);
+  final before = rate(back(start), back(end));
+  return current == null || before == null ? null : ((current - before) * 100).round();
 }

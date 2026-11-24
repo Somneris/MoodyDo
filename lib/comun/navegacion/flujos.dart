@@ -109,7 +109,15 @@ class AppFlows {
     }
     if (!context.mounted) return false;
     final targets = FlyTargets.maybeOf(context);
-    final outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
+    // Un logro espera a que termine la conversación.
+    final held = holdCelebrations.value;
+    holdCelebrations.value = true;
+    final PlanOutcome? outcome;
+    try {
+      outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
+    } finally {
+      if (!held) holdCelebrations.value = false;
+    }
     if (outcome == null || !context.mounted) return false;
     // Al crear, se queda en Moody; lo demás vuelve a donde estaba.
     if (draft.id == null) stayInMoody();
@@ -222,18 +230,17 @@ class AppFlows {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EnergyPage()));
   }
 
-  /// Sin energía: mover lo pendiente, descansar (si aún puede recuperar algo) o
-  /// irse a dormir.
+  /// Sin energía o ya de noche: qué va a hacer.
   static Future<void> askExhausted(BuildContext context) async {
     final controller = _controller(context);
-    final pending = controller.movableToday.length;
-    final canRest = controller.restLeft >= 1;
-    unawaited(Sounds.play(AppSound.notice));
+    final pending = controller.movableToday.isNotEmpty;
+    final late = controller.inSleepTime || controller.minutesToBed <= AppController.lateMinutes;
     final choice = await showMoodyDialog<String>(
       context,
       maxWidth: 380,
       builder: (context) {
         final moody = context.moody;
+        Widget gap() => SizedBox(height: context.px(6));
         return SingleChildScrollView(
           key: const ValueKey('exhausted'),
           padding: context.pad(18, 8, 18, 14),
@@ -241,27 +248,15 @@ class AppFlows {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: MoodyEmoji(Icons.bedtime_rounded, size: context.px(54))),
+              Center(child: MoodyEmoji(Icons.bedtime_rounded, size: context.px(50))),
               SizedBox(height: context.px(8)),
-              Text('Ya fue suficiente por hoy', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(17))),
-              SizedBox(height: context.px(5)),
-              Text(
-                canRest ? 'Se te acabó la energía. Tómate un descanso o ve a dormir.' : 'Ya descansaste lo que hoy te podía ayudar. No trabajes más: ve a dormir.',
-                textAlign: TextAlign.center,
-                style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)),
-              ),
+              Text('¿Qué vas a hacer?', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(17))),
               SizedBox(height: context.px(14)),
-              if (pending > 0) ...[
-                MoodyButton(key: const ValueKey('exhausted-move'), label: pending == 1 ? 'Pasar lo pendiente para mañana' : 'Pasar las $pending pendientes para mañana', onPressed: () => Navigator.pop(context, 'move')),
-                SizedBox(height: context.px(6)),
-                MoodyButton.secondary(key: const ValueKey('exhausted-choose'), label: 'Elegir qué mover', onPressed: () => Navigator.pop(context, 'choose')),
-                SizedBox(height: context.px(6)),
-              ],
-              if (canRest) ...[
-                MoodyButton.secondary(key: const ValueKey('exhausted-rest'), label: 'Tomar un descanso', onPressed: () => Navigator.pop(context, 'rest')),
-                SizedBox(height: context.px(4)),
-              ],
-              MoodyButton.link(key: const ValueKey('exhausted-sleep'), label: 'Me voy a dormir', onPressed: () => Navigator.pop(context, 'sleep')),
+              if (pending) ...[MoodyButton(key: const ValueKey('exhausted-review'), label: 'Revisar mis pendientes con Moody', onPressed: () => Navigator.pop(context, 'review')), gap()],
+              if (!controller.inSleepTime) ...[MoodyButton.secondary(key: const ValueKey('exhausted-rest'), label: 'Tomar un descanso', onPressed: () => Navigator.pop(context, 'rest')), gap()],
+              if (late) ...[MoodyButton.secondary(key: const ValueKey('exhausted-sleep'), label: 'Irme a dormir', onPressed: () => Navigator.pop(context, 'sleep')), gap()],
+              if (controller.inSleepTime) MoodyButton.link(key: const ValueKey('exhausted-awake'), label: 'Ya me desperté', onPressed: () => Navigator.pop(context, 'awake')),
+              MoodyButton.link(key: const ValueKey('exhausted-continue'), label: 'Continuar', onPressed: () => Navigator.pop(context)),
             ],
           ),
         );
@@ -269,10 +264,7 @@ class AppFlows {
     );
     if (!context.mounted) return;
     switch (choice) {
-      case 'move':
-        final moved = await controller.moveTodayToTomorrow();
-        if (context.mounted) showResult(context, ActionResult(moved == 1 ? 'Quedó para mañana.' : 'Quedaron $moved para mañana.'));
-      case 'choose':
+      case 'review':
         await lowEnergyPlan(context);
       case 'rest':
         await showMoodySheet<void>(
@@ -281,12 +273,14 @@ class AppFlows {
             top: false,
             child: SingleChildScrollView(
               padding: sheet.pad(10, 0, 10, 6),
-              child: RestCard(recovered: EnergyCurve.restMaxPerDay - controller.restLeft, onRested: () => Navigator.of(sheet).maybePop()),
+              child: RestCard(title: '¿Cuánto vas a descansar?', onRested: () => Navigator.of(sheet).maybePop()),
             ),
           ),
         );
       case 'sleep':
-        showResult(context, const ActionResult('Descansa. Mañana seguimos.'));
+        await controller.goToSleep();
+      case 'awake':
+        await controller.wakeUp();
     }
   }
 

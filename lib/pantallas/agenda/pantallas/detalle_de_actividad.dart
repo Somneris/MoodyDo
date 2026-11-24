@@ -354,7 +354,27 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               ),
               if (!task.isNote && task.scheduledStart != null && !task.generatedByAlgorithm && widget.better != null) ...[
                 const SizedBox(height: 6),
-                ScheduleOrigin(task: _base, better: widget.better, now: widget.now),
+                // Lleva a reprogramar, donde está la jornada y su porqué.
+                InkWell(
+                  key: const ValueKey('detail-better'),
+                  borderRadius: BorderRadius.circular(context.px(13)),
+                  onTap: () => _finish(TaskDetailAction.reschedule),
+                  child: Padding(
+                    padding: context.pad(8, 6, 8, 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.eco_rounded, size: context.px(13), color: AppColors.leaf),
+                        SizedBox(width: context.px(5)),
+                        Flexible(
+                          child: Text.rich(
+                            boldSpan('Veo un momento mejor. **Ver cuál y por qué**', AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(10.5)), color: AppColors.leafDeep),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
               if (task.energyFeedback != null || task.lastAttemptOutcome != null) ...[
                 const SizedBox(height: 6),

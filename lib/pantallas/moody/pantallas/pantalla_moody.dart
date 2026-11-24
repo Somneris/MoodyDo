@@ -254,6 +254,9 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
       return 'Mañana tienes ${tomorrow.length} ${tomorrow.length == 1 ? 'actividad' : 'actividades'}.';
     }
 
+    // Algo que está pasando ahora manda sobre la hora de dormir.
+    final running0 = running.firstOrNull;
+
     // El texto grande, en orden de prioridad.
     final HomeHeadline head;
     if (!controller.isLoaded) {
@@ -262,6 +265,16 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
         [TextSpan(text: 'Revisando tu agenda…')],
         tone: StageTone.blue,
         orb: OrbMood.think,
+      );
+    } else if (running0 == null && controller.inSleepTime) {
+      final gone = controller.goneToSleep;
+      head = HomeHeadline(
+        gone ? 'asleep' : 'bedtime',
+        [TextSpan(text: gone ? 'Descansa, mañana seguimos' : 'Deberías estar durmiendo')],
+        tiny: gone ? null : 'Dormir bien es lo que te da energía para mañana.',
+        see: gone ? 'Ya me desperté' : 'Ver qué hago',
+        onSee: gone ? controller.wakeUp : () => AppFlows.askExhausted(context),
+        tone: StageTone.purple,
       );
     } else if (controller.needsDailyCheckIn) {
       head = const HomeHeadline(
@@ -286,13 +299,21 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
         see: 'Ver',
         onSee: () => openToday(focusId: task.id),
       );
+    } else if (controller.goneToSleep) {
+      head = HomeHeadline(
+        'asleep',
+        const [TextSpan(text: 'Descansa, mañana seguimos')],
+        see: 'Seguir despierto',
+        onSee: controller.wakeUp,
+        tone: StageTone.purple,
+      );
     } else if (controller.exhausted) {
       final movable = controller.movableToday.length;
       head = HomeHeadline(
         'exhausted-$movable',
-        const [TextSpan(text: 'Ya fue suficiente por hoy')],
-        tiny: movable == 0 ? 'Te queda muy poca energía. Ve a dormir.' : 'Te queda muy poca energía. Te propongo dejar ${movable == 1 ? 'lo pendiente' : 'las $movable pendientes'} para otro día y dormir.',
-        see: movable == 0 ? 'Descansar' : 'Ver qué hago',
+        const [TextSpan(text: 'Trata de terminar por hoy')],
+        tiny: movable == 0 ? 'Te queda muy poca energía. Ve a descansar.' : 'Te queda muy poca energía. Te propongo que revisemos lo pendiente para otro día y que descanses.',
+        see: 'Ver qué hago',
         onSee: () => AppFlows.askExhausted(context),
         tone: StageTone.red,
         orb: OrbMood.alert,
@@ -372,9 +393,10 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
             text: [
               const TextSpan(text: 'Tienes '),
               TextSpan(
-                text: '${pastDue.length} ${pastDue.length == 1 ? 'actividad atrasada' : 'actividades atrasadas'}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                text: '${pastDue.length} ${pastDue.length == 1 ? 'actividad' : 'actividades'}',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFF8A1F)),
               ),
+              TextSpan(text: pastDue.length == 1 ? ' atrasada' : ' atrasadas'),
               TextSpan(text: days > 1 ? '. La más antigua lleva $days días.' : '.'),
             ],
             actions: [NoticeAction('Resolver atrasadas', NoticeActionStyle.warn, () => resolveOverdueList(context), key: 'notice-overdue')],

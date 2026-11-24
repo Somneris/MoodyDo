@@ -81,7 +81,10 @@ class PeriodChips extends StatelessWidget {
 /// El indicador principal: la carita animada, la palabra, su nombre pequeño y
 /// el veredicto.
 class MainIndicator extends StatefulWidget {
-  const MainIndicator({super.key, required this.label, required this.verdict, required this.onTap});
+  const MainIndicator({super.key, required this.label, required this.verdict, required this.onTap, this.compare});
+
+  /// Frente a la semana o el mes pasado: cuánto cambió (en puntos) y contra qué.
+  final (int?, String)? compare;
 
   final String? label;
   final InlineSpan verdict;
@@ -121,14 +124,7 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
         children: [
           AnimatedBuilder(
             animation: _float,
-            // Sube, se inclina un poco y crece: que se note vivo.
-            builder: (context, child) {
-              final t = Curves.easeInOut.transform(_float.value);
-              return Transform.translate(
-                offset: Offset(0, -context.px(7) * t),
-                child: Transform.rotate(angle: (t - .5) * .16, child: Transform.scale(scale: 1 + .06 * t, child: child)),
-              );
-            },
+            builder: (context, child) => Transform.translate(offset: Offset(0, context.px(2) - context.px(4) * Curves.easeInOut.transform(_float.value)), child: child),
             child: MoodyEmoji(qualityFace(widget.label), size: context.px(62), color: Colors.white),
           ),
           const SizedBox(height: 10),
@@ -145,6 +141,31 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
             textAlign: TextAlign.center,
             style: AppText.body.copyWith(color: Colors.white, fontSize: context.px(9.5)),
           ),
+          if (widget.compare case (final change, final period)) ...[
+            SizedBox(height: context.px(6)),
+            Container(
+              key: const ValueKey('quality-compare'),
+              padding: context.pad(9, 3, 10, 3),
+              decoration: BoxDecoration(color: Color.lerp(qualityColor(widget.label, context.moody.isDark), Colors.black, .28), borderRadius: BorderRadius.circular(99)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(change == null || change == 0 ? Icons.remove_rounded : (change > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded), size: context.px(10), color: Colors.white),
+                  SizedBox(width: context.px(3)),
+                  Flexible(
+                    child: Text(
+                      change == null
+                          ? 'Sin datos de ${period.replaceFirst('el ', '')}'.replaceFirst('de mes', 'del mes')
+                          : change == 0
+                          ? 'Igual que $period'
+                          : '${change.abs()} % ${change > 0 ? 'más' : 'menos'} que $period',
+                      style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(9.5)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     ),
@@ -164,7 +185,19 @@ Color qualityColor(String? label, bool dark) => switch (label) {
 /// Un indicador secundario: la palabra y el icono, del color de su estado, que
 /// también ilumina la tarjeta por fuera.
 class SideIndicator extends StatelessWidget {
-  const SideIndicator({super.key, required this.icon, required this.color, required this.word, required this.detail, required this.label, required this.onTap, this.off = false, this.flame = false});
+  const SideIndicator({super.key, required this.icon, required this.color, required this.word, required this.detail, required this.label, required this.onTap, this.off = false, this.flame = false, this.glow = true});
+
+  /// Su luz va aquí o la pone quien la usa, por debajo de las dos tarjetas.
+  final bool glow;
+
+  static const _gold = Color(0xFFFFB52E);
+
+  static Color _shown(Color color, bool off, bool flame) => off ? const Color(0xFF8FA6CC) : (flame ? _gold : color);
+
+  /// La luz de la tarjeta, sola.
+  static List<BoxShadow> lightOf(BuildContext context, Color color, {bool off = false, bool flame = false}) => [
+    BoxShadow(color: _shown(color, off, flame).withValues(alpha: off ? .34 : .72), blurRadius: context.px(24), spreadRadius: -context.px(3), offset: Offset(0, context.px(2))),
+  ];
 
   final bool flame;
   final IconData icon;
@@ -180,12 +213,12 @@ class SideIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final shown = off ? const Color(0xFF8FA6CC) : color;
+    final shown = _shown(color, off, flame);
     final radius = BorderRadius.circular(context.px(18));
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [BoxShadow(color: shown.withValues(alpha: off ? .34 : .72), blurRadius: context.px(24), spreadRadius: -context.px(3), offset: Offset(0, context.px(2)))],
+        boxShadow: glow ? lightOf(context, color, off: off, flame: flame) : null,
       ),
       child: Material(
         color: MoodySurface.card(context),
@@ -202,7 +235,15 @@ class SideIndicator extends StatelessWidget {
                 if (flame && !off)
                   SizedBox(
                     height: context.px(34),
-                    child: OverflowBox(maxHeight: double.infinity, maxWidth: double.infinity, child: GlowingIcon(icon: icon, color: shown, size: context.px(30), flame: true)),
+                    child: OverflowBox(
+                      maxHeight: double.infinity,
+                      maxWidth: double.infinity,
+                      // Un brillo dorado fuerte detrás de la llama.
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0xB3FFC23D), Color(0x40FF9A1F), Color(0x00FF9A1F)], stops: [0, .5, 1])),
+                        child: SizedBox.square(dimension: context.px(66), child: Center(child: GlowingIcon(icon: icon, color: shown, size: context.px(30), flame: true))),
+                      ),
+                    ),
                   )
                 else
                   SizedBox(height: context.px(34), child: Center(child: MoodyEmoji(icon, color: shown, size: context.px(29), dim: off))),

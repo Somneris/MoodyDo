@@ -26,7 +26,7 @@ import '../modelos/perfil.dart';
 ///   velocidad; la pendiente se calcula para llegar igual a [endOfDay].
 /// - Completar resta su gasto: tarea [taskCost], evento [eventBase] más
 ///   [eventPerHour] por hora (máximo [eventMax]), multiplicado por la carita.
-/// - Un descanso suma [restPer30] cada 30 minutos, hasta [restMaxPerDay].
+/// - Un descanso suma [restPer30] cada 30 minutos, sin tope: quien durmió toda la tarde la recupera.
 ///
 /// La energía no se pregunta durante el día.
 class EnergyCurve {
@@ -41,7 +41,6 @@ class EnergyCurve {
   static const eventPerHour = 2.0;
   static const eventMax = 16.0;
   static const restPer30 = 8.0;
-  static const restMaxPerDay = 16.0;
 
   /// «¿Cómo amaneciste?»: superfeliz, normal, cansado.
   static const morningGreat = 100.0;
@@ -122,7 +121,7 @@ class EnergyCurve {
 
   /// Energía a esa hora con lo que ya se gastó y descansó ese día.
   double at(DateTime at, {double start = 100, double spent = 0, int restMinutes = 0}) {
-    final rest = (restMinutes / 30 * restPer30).clamp(0, restMaxPerDay);
+    final rest = restMinutes / 30 * restPer30;
     return (start - decayUntil(at, start: start) - spent + rest).clamp(0, 100).toDouble();
   }
 

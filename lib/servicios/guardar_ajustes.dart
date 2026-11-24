@@ -34,7 +34,18 @@ class AppSettings {
     this.markReminderOffOn,
     this.durationReminders = const {},
     this.keptTimes = const [],
+    this.sleepingOn,
+    this.awakeOn,
+    this.adviceFollowed = false,
   });
+
+  /// La noche en que dijo que se iba a dormir y el día en que dijo que ya se
+  /// despertó (aaaa-mm-dd).
+  final String? sleepingOn;
+  final String? awakeOn;
+
+  /// Siguió alguna vez un consejo de Progreso (logro).
+  final bool adviceFollowed;
 
   /// Actividades cuya hora la persona mantuvo (id@hora): Moody no insiste.
   final List<String> keptTimes;
@@ -98,7 +109,13 @@ class AppSettings {
     String? markReminderOffOn,
     Map<String, int>? durationReminders,
     List<String>? keptTimes,
+    String? sleepingOn,
+    String? awakeOn,
+    bool? adviceFollowed,
   }) => AppSettings(
+    sleepingOn: sleepingOn ?? this.sleepingOn,
+    awakeOn: awakeOn ?? this.awakeOn,
+    adviceFollowed: adviceFollowed ?? this.adviceFollowed,
     keptTimes: keptTimes ?? this.keptTimes,
     markReminderOffOn: markReminderOffOn ?? this.markReminderOffOn,
     durationReminders: durationReminders ?? this.durationReminders,
@@ -134,6 +151,9 @@ class AppSettings {
     'markReminderOffOn': markReminderOffOn,
     'durationReminders': durationReminders,
     'keptTimes': keptTimes,
+    'sleepingOn': sleepingOn,
+    'awakeOn': awakeOn,
+    'adviceFollowed': adviceFollowed,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -153,6 +173,9 @@ class AppSettings {
     sleepNoticeDismissedOn: json['sleepNoticeDismissedOn'] as String?,
     importantNotices: json['importantNotices'] as bool? ?? true,
     moodyIdeas: json['moodyIdeas'] as bool? ?? true,
+    sleepingOn: json['sleepingOn'] as String?,
+    awakeOn: json['awakeOn'] as String?,
+    adviceFollowed: json['adviceFollowed'] as bool? ?? false,
     keptTimes: [for (final v in (json['keptTimes'] as List?) ?? const []) if (v is String) v],
     markReminderOffOn: json['markReminderOffOn'] as String?,
     durationReminders: {

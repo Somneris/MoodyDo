@@ -4,6 +4,7 @@
 //   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/ajustes_de_notificaciones.dart,
+//   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,
 //   pantallas/planificar/pantallas/conversacion.dart

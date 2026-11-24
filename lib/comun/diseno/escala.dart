@@ -67,6 +67,7 @@
 //   pantallas/progreso/componentes/tarjeta_lo_que_encontre.dart,
 //   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
 //   pantallas/progreso/pantallas/pagina_de_indicador.dart,
+//   pantallas/progreso/pantallas/pantalla_progreso.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 // Notas: Con context.px(n). En teléfonos bajos manda el alto, así nada se amontona.
@@ -134,5 +135,5 @@ abstract final class DesignSizes {
   static const optionRadius = 14.0;
   static const cardRadius = 18.0;
   static const sideMargin = 13.0; // .body
-  static const optionGap = 6.0;
+  static const optionGap = 5.0;
 }

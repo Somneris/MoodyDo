@@ -258,6 +258,14 @@ class _FieldCirclesState extends State<FieldCircles> {
           alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
             duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+            // Lo que se va no ocupa sitio: el cuadro se contrae de una vez.
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                for (final old in previous) Positioned(top: 0, left: 0, right: 0, child: old),
+                ?current,
+              ],
+            ),
             child: _open == null
                 ? Padding(
                     key: const ValueKey('options-closed'),

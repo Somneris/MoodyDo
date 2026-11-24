@@ -369,7 +369,7 @@ class _PlanConversationState extends State<PlanConversation> {
           todayStart: _controller.morningEnergy,
           todaySpent: _controller.spentToday,
         ),
-      ).take(1).toList();
+      ).take(3).toList();
     }
     final best = suggestion.isEmpty ? null : suggestion.first;
     _go(
@@ -1223,8 +1223,46 @@ class _PlanConversationState extends State<PlanConversation> {
           ]);
         }
         final moveBest = (_state.moving != null || (widget.reschedule && !task.isEvent)) && _state.placements.isNotEmpty ? _state.placements.first : null;
-        return _choices(recommended: moveBest == null ? null : 'move-best', [
-          if (moveBest != null)
+        void chooseBest(Placement best) {
+          _ownTime = false;
+          _go(
+            _state.copyWith(
+              stage: _Stage.pickTime,
+              task: task.copyWith(scheduledDate: best.day),
+              gap: best.gap,
+              part: best.part,
+              message: '¿A qué hora?',
+              detail: 'Tienes libre de **${TimeFormat.clock(best.gap.start)}** a **${TimeFormat.clock(best.gap.end)}**. Te sugiero las **${TimeFormat.clock(best.gap.start)}**, que es cuando empieza el espacio libre.',
+              expression: LeafExpression.question,
+            ),
+          );
+        }
+
+        // La recomendada, con su porqué; debajo, las demás salidas.
+        final recommendedCard = moveBest == null || _state.moving != null
+            ? null
+            : Padding(
+                padding: EdgeInsets.only(bottom: context.px(DesignSizes.optionGap)),
+                child: MoodyOption(
+                  key: const ValueKey('move-best'),
+                  label: '${PlacementCard.dayLabel(moveBest.day, _today)} ${_partWords(moveBest.part)}',
+                  detail: 'libre de ${TimeFormat.clock(moveBest.gap.start)} a ${TimeFormat.clock(moveBest.gap.end)}',
+                  icon: Icons.eco_rounded,
+                  recommended: true,
+                  onTap: _saving ? null : () => chooseBest(moveBest),
+                  footer: GestureDetector(
+                    key: const ValueKey('move-why'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showWhy(context, options: _state.placements, selected: 0, best: 0, today: _today),
+                    child: Padding(
+                      padding: EdgeInsets.only(top: context.px(5), bottom: context.px(2)),
+                      child: Text('Ver por qué', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10), decoration: TextDecoration.underline)),
+                    ),
+                  ),
+                ),
+              );
+        final rest = _choices(recommended: moveBest == null ? null : 'move-best', [
+          if (moveBest != null && recommendedCard == null)
             (
               'move-best',
               _state.moving == null
@@ -1267,6 +1305,7 @@ class _PlanConversationState extends State<PlanConversation> {
             ),
           if (!task.isEvent && _state.moving == null) ('day-none', widget.reschedule ? 'Sin fecha · pasa a Notas' : 'Sin fecha · se guarda como nota', Icons.inbox_rounded, () => _save(task.withoutSchedule(), dateOnly: true)),
         ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?recommendedCard, rest]);
       case _Stage.askPast:
         final untimed = task.scheduledStart == null && !task.allDay;
         return _choices([

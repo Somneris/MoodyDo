@@ -14,13 +14,14 @@
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/medir_alto.dart,
 //   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
-//   comun/navegacion/abrir_sesion_con_moody.dart, modelos/actividad.dart,
-//   pantallas/crear/componentes/campos_y_selectores.dart,
+//   comun/diseno/movimiento.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   modelos/actividad.dart, pantallas/crear/componentes/campos_y_selectores.dart,
 //   servicios/formato_de_hora.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart
 // Notas: También las preguntas de un toque a pantalla completa
 //   (showSessionQuestion).
+import '../diseno/movimiento.dart' show MotionScope;
 import 'boton_con_relieve.dart';
 import 'dart:async';
 
@@ -204,7 +205,7 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                           child: Center(
                             child: Hero(
                               tag: moodyOrbTag,
-                              child: MoodyOrb(mood: widget.orb, size: context.px(58), onBand: !moody.isDark),
+                              child: MoodyOrb(mood: widget.orb, size: context.px(52), onBand: !moody.isDark),
                             ),
                           ),
                         ),
@@ -355,6 +356,13 @@ class WorkCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _Shimmer(
+                  child: Text(
+                    task.id == null ? 'Creando' : 'Modificando',
+                    key: const ValueKey('work-state'),
+                    style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, letterSpacing: context.px(.3), fontSize: context.px(8)),
+                  ),
+                ),
                 Text(
                   task.title.isEmpty ? 'Nueva actividad' : task.title,
                   maxLines: 1,
@@ -381,6 +389,54 @@ class WorkCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Una luz que cruza despacio el texto.
+class _Shimmer extends StatefulWidget {
+  const _Shimmer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<_Shimmer> with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MotionScope.ambientOf(context)) {
+      if (!_move.isAnimating) _move.repeat();
+    } else {
+      _move.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = context.moody.textMuted;
+    final light = context.moody.isDark ? Colors.white : AppColors.electricBlue;
+    return AnimatedBuilder(
+      animation: _move,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (rect) {
+          final x = -1.6 + 3.2 * _move.value;
+          return LinearGradient(begin: Alignment(x - .6, 0), end: Alignment(x + .6, 0), colors: [base, light, base]).createShader(rect);
+        },
+        child: child,
+      ),
+      child: widget.child,
     );
   }
 }
@@ -534,7 +590,7 @@ class MoodyOption extends StatelessWidget {
                   onTap!();
                 },
           child: Padding(
-            padding: context.pad(12, 10, 12, 10),
+            padding: context.pad(12, 8, 12, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
