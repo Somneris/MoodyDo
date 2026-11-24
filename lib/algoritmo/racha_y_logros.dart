@@ -142,7 +142,7 @@ class StreakCalculator {
         id: 'plan-3',
         title: 'Con agenda',
         description: 'Agenda 3 cosas.',
-        progress: all.where((task) => !task.isNote && task.scheduledDate != null).length,
+        progress: all.where((task) => !task.isNote && task.routineId == null && task.scheduledDate != null).length,
         goal: 3,
       ),
       Achievement(

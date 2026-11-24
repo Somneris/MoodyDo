@@ -509,6 +509,8 @@ class NotificationService extends ChangeNotifier {
       final id = task.id;
       final start = task.scheduledStart;
       if (id == null || start == null || !task.isActive) continue;
+      // De las rutinas, las próximas dos semanas: Android limita las alarmas.
+      if (task.routineId != null && start.difference(now).inDays > 14) continue;
       if (start.isAfter(now)) {
         // A la hora: solo el título y, debajo, de qué hora a qué hora.
         final early = start.subtract(leadTime);

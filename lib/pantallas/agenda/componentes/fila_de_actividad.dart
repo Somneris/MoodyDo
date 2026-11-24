@@ -1,6 +1,7 @@
 // Qué hace: 7 · Una actividad en una lista, con su hora y el círculo para
 //   completar.
-// Usado por: pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
+// Usado por: pantallas/cuenta/componentes/lista_de_rutinas.dart,
+//   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
 //   comun/diseno/estallido_al_completar.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
@@ -26,7 +27,11 @@ class TaskTile extends StatelessWidget {
     this.hideTime = false,
     this.footer,
     this.boxed = false,
+    this.whenText,
   });
+
+  /// En lugar de la hora: cada cuánto se repite (la lista de rutinas).
+  final String? whenText;
 
   /// Dentro de un recuadro: sin sombra, sobre el fondo.
   final bool boxed;
@@ -61,7 +66,7 @@ class TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final done = task.isCompleted;
-    final when = _when();
+    final when = whenText ?? _when();
     final extra = [
       if (task.deadline != null && !task.isEvent) 'Límite ${TaskLabels.day(task.deadline!)}',
     ].join(' · ');
@@ -85,6 +90,11 @@ class TaskTile extends StatelessWidget {
                   TextSpan(
                     text: task.title,
                     children: [
+                      if (task.routineId != null || whenText != null)
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.repeat_rounded, size: 14, color: Color(0xFF17A2B8), semanticLabel: 'Rutina')),
+                        ),
                       if (task.generatedByAlgorithm)
                         const WidgetSpan(
                           alignment: PlaceholderAlignment.middle,
@@ -127,7 +137,7 @@ class TaskTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          if (!task.isNote) CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
+          if (!task.isNote && whenText == null) CompleteControl(done: done, event: task.isEvent, onTap: onToggleComplete),
         ],
       );
     return MoodyCard(

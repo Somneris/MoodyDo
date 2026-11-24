@@ -1,7 +1,8 @@
 // Qué hace: 0 · La luz (VS4): la franja de color de arriba (en oscuro, un
 //   resplandor) y la luz que sube desde abajo con el color del tipo.
 // Usado por: comun/componentes/pagina_de_lista.dart,
-//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+//   comun/componentes/sesion_con_moody.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/como_funciona/pantallas/como_funciona_moody.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,

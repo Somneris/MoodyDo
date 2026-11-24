@@ -1,14 +1,19 @@
 // Qué hace: 2 · La burbuja con el día, la hora y la duración, cada uno con su color
 //   y su ✕.
 // Usado por: pantallas/crear/componentes/variables_de_la_actividad.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart
+// Depende de: comun/diseno/escala.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart
+import '../../../comun/diseno/superficies.dart';
 import 'package:flutter/material.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/tema.dart';
 
 /// Una parte de la burbuja de cuándo: día, hora o duración.
 class WhenSegment {
-  const WhenSegment({this.key, required this.text, this.icon, this.empty = false, this.color, this.missing = false, this.open = false, this.onTap, this.onClear, this.clearKey});
+  const WhenSegment({this.key, required this.text, this.icon, this.empty = false, this.color, this.missing = false, this.open = false, this.onTap, this.onClear, this.clearKey, this.glow = false});
+
+  /// Con luz: una rutina.
+  final bool glow;
 
   final Key? key;
   final String text;
@@ -68,8 +73,10 @@ class _SegmentView extends StatelessWidget {
         duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
         padding: part.onClear == null ? context.pad(7, 4, 7, 4) : context.pad(7, 0, 0, 0),
         decoration: BoxDecoration(
-          color: tone.withValues(alpha: part.empty ? .08 : .15),
+          // Con luz, el fondo es opaco: si no, la luz tapa el texto.
+          color: part.glow ? Color.alphaBlend(tone.withValues(alpha: .18), MoodySurface.card(context)) : tone.withValues(alpha: part.empty ? .08 : .15),
           borderRadius: radius,
+          boxShadow: part.glow ? [BoxShadow(color: tone.withValues(alpha: .55), blurRadius: context.px(12), spreadRadius: -context.px(2))] : null,
           border: Border.all(color: part.open ? AppColors.electricBlue : tone.withValues(alpha: part.empty ? .3 : .45), width: part.open ? 1.8 : 1.2),
         ),
         child: Row(

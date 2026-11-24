@@ -1,29 +1,26 @@
 // Qué hace: 7 · Una actividad en el mes o la semana: su color, la hora atrasada y
 //   la bolita.
-// Usado por: pantallas/agenda/componentes/rejilla_del_dia.dart,
-//   pantallas/agenda/componentes/vista_mes.dart,
+// Usado por: pantallas/agenda/componentes/vista_mes.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/listas/pantallas/lista_de_categoria.dart,
 //   pantallas/listas/pantallas/todas_importantes_y_reprogramadas.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/tema.dart,
-//   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   servicios/formato_de_hora.dart
 import 'package:flutter/material.dart';
 import '../../../servicios/formato_de_hora.dart';
 import '../../../comun/diseno/tema.dart';
-import 'rejilla_del_dia.dart' show RoutineBlock;
 import '../../../comun/componentes/botones_y_tarjetas.dart';
 
 /// Qué se muestra en una tarjeta del mes.
-enum AgendaKind { event, task, routine }
+enum AgendaKind { event, task }
 
 /// Una actividad resumida para la vista mensual.
 class AgendaItem {
-  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.category, this.id, this.routine});
+  const AgendaItem({required this.title, required this.kind, this.start, this.done = false, this.late = false, this.category, this.id, this.routine = false});
 
-  /// La rutina, para poder editarla.
-  final RoutineBlock? routine;
+  /// Se repite: va en un tono más claro y con su icono.
+  final bool routine;
 
   final String title;
   final AgendaKind kind;
@@ -44,11 +41,8 @@ class AgendaItem {
 /// letra blanca; es el naranja de la app, un poco más hondo para que se lea.
 const lateFill = Color(0xFFFF8A1F);
 
-/// Fondo y letra de las rutinas: siempre los mismos, discretos pero legibles.
-(Color, Color) routineColors(BuildContext context) => context.moody.isDark ? (const Color(0xFF2B3443), const Color(0xFFD3DAE6)) : (const Color(0xFFDFE5EE), const Color(0xFF3E4A5C));
-
 /// El color de una actividad: el de su categoría, como en el día y las listas.
-Color agendaColor(BuildContext context, AgendaItem item) => item.kind == AgendaKind.routine || item.category == null ? context.moody.textMuted : TaskLabels.categoryColor(item.category);
+Color agendaColor(BuildContext context, AgendaItem item) => item.category == null ? context.moody.textMuted : TaskLabels.categoryColor(item.category);
 
 /// La etiqueta de lo atrasado: la hora sobre naranja (sin hora, un «!»). Con
 /// [mark], lleva además el «!» antes de la hora.
@@ -91,8 +85,7 @@ class AgendaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final dark = moody.isDark;
-    final routine = item.kind == AgendaKind.routine;
-    final fill = routine ? routineColors(context).$1 : agendaColor(context, item).withValues(alpha: dark ? .28 : .15);
+    final fill = agendaColor(context, item).withValues(alpha: item.routine ? (dark ? .46 : .30) : (dark ? .28 : .15));
     return Opacity(
       opacity: item.done ? .5 : 1,
       child: Container(
@@ -101,8 +94,7 @@ class AgendaCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(radius),
           child: Stack(
             children: [
-              if (!routine)
-                Positioned(
+              Positioned(
                   left: 0,
                   top: 0,
                   bottom: 0,
@@ -110,6 +102,8 @@ class AgendaCard extends StatelessWidget {
                   child: ColoredBox(key: item.id == null ? null : ValueKey('agenda-bar-${item.id}'), color: agendaColor(context, item)),
                 ),
               Padding(padding: padding, child: child),
+              if (item.routine)
+                Positioned(right: 1, top: item.kind == AgendaKind.event ? 1 : null, bottom: item.kind == AgendaKind.event ? null : 1, child: Icon(Icons.repeat_rounded, size: bar * 3.2, color: agendaColor(context, item), semanticLabel: 'Rutina')),
             ],
           ),
         ),

@@ -6,7 +6,8 @@
 //   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
 //   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
 //   comun/navegacion/dentro_de_agenda.dart,
-//   comun/navegacion/destinos_de_animacion.dart, comun/navegacion/flujos.dart,
+//   comun/navegacion/destinos_de_animacion.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, estado/controlador_de_sesion.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
@@ -19,6 +20,7 @@
 //   servicios/notificaciones_del_sistema.dart, servicios/vibracion.dart,
 //   sincronizacion/traer_datos_de_invitado.dart, paquete provider
 // Notas: Bloquea la barra mientras falta «¿Qué tal dormiste?» (R1).
+import '../../../comun/navegacion/flujo_de_rutinas.dart';
 import '../../../comun/componentes/emoji.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
@@ -602,6 +604,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
               onCreatingAt: (start) => _creatingAt.value = start,
               active: _barActive,
               onPlan: (draft) => AppFlows.plan(context, draft),
+              onRoutine: (draft, rule) => RoutineFlows.save(context, draft, rule),
               onSaveNote: (title, category) => AppFlows.saveNote(context, title, category: category),
             ),
           ),

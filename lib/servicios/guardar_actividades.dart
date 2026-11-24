@@ -114,6 +114,27 @@ class TaskRepository {
     return task;
   }
 
+  /// Guarda varias con su propio identificador (las repeticiones de una
+  /// rutina). Las que ya existen no se tocan y, sin [revive], tampoco vuelven
+  /// las que se borraron. Llevan una fecha antigua: si otra copia se editó,
+  /// gana la editada.
+  Future<int> addAll(List<Task> drafts, {bool revive = false}) async {
+    final tasks = List<Task>.of(await loadTasks());
+    final known = {for (final task in tasks) task.id};
+    final gone = await _loadTombstones();
+    final stamp = revive ? _stamp() : DateTime.utc(2020);
+    final fresh = [
+      for (final draft in drafts)
+        if (draft.id != null && !known.contains(draft.id) && (revive || !gone.containsKey(draft.id))) draft.copyWith(updatedAt: stamp, createdAt: _stamp()),
+    ];
+    if (fresh.isEmpty) return 0;
+    await saveTasks([...tasks, ...fresh]);
+    for (final task in fresh) {
+      listener?.onTaskSaved(task);
+    }
+    return fresh.length;
+  }
+
   Future<void> updateTask(Task updatedTask) async {
     final id = updatedTask.id;
     if (id == null) return;

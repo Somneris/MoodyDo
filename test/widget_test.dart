@@ -1845,60 +1845,96 @@ void main() {
     expect(find.text('Notificaciones'), findsWidgets);
   });
 
-  testWidgets('routines are compact cards edited in a panel and the algorithm respects them', (tester) async {
+  testWidgets('a routine is written like anything else, repeats and can be changed or skipped', (tester) async {
     final harness = _Harness();
     await harness.withAvailability();
-    final base = (await harness.profiles.loadProfile())!;
-    await harness.profiles.saveProfile(base.copyWith(fixedRoutines: [
-      FixedRoutine(
-        name: 'Clases',
-        timeRange: WeeklyTimeRange(weekdays: const {Weekday.monday, Weekday.wednesday}, startMinuteOfDay: 15 * 60, endMinuteOfDay: 16 * 60),
-      ),
-    ]));
     await _pumpApp(tester, harness);
-    await _openPreference(tester, 'pref-routines');
-    final card = find.byKey(const ValueKey('range-Clases'));
-    expect(find.text('L, X 15–16'), findsOneWidget, reason: 'C&A4: días y horas cortos');
-    expect(find.byKey(const ValueKey('range-name')), findsNothing, reason: 'sin formularios desplegados');
+    await _type(tester, 'Gimnasio cada martes y jueves a las 18:00');
+    expect(find.text('Tarea rutinaria'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mar, Jue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-flexibility')), findsOneWidget, reason: 'también en tareas');
+    await _setDuration(tester, 60);
+    await _fillRequired(tester, category: 'Estudio');
+    await _tapKey(tester, 'plan-send');
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    var tasks = (await harness.tasks.loadTasks()).where((t) => t.routineId != null).toList();
+    expect(tasks, hasLength(8), reason: 'un mes: 4 martes y 4 jueves');
+    expect(tasks.map((t) => t.scheduledDate!.weekday).toSet(), {2, 4});
+    expect(tasks.every((t) => t.scheduledHour == 18), isTrue);
 
-    await tester.tap(card);
+    // En las listas solo se ve la siguiente.
+    await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('range-name')), 'Taller');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('range-day-friday')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('range-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('L, X, V 15–16'), findsOneWidget);
-    var saved = (await harness.profiles.loadProfile())!.fixedRoutines.single;
-    expect(saved.name, 'Taller');
-    expect(saved.timeRange.weekdays, contains(Weekday.friday));
+    for (final key in ['agenda-lists', 'lists-all']) {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+    final tile = find.descendant(of: find.byKey(const ValueKey('all-list')), matching: find.textContaining('Gimnasio', findRichText: true));
+    expect(tile, findsOneWidget);
 
-    await _back(tester);
+    // Cambiar los días cambia lo que sigue.
+    await tester.tap(tile);
     await tester.pumpAndSettle();
-    await _back(tester);
+    expect(find.textContaining('Tarea rutinaria'), findsOneWidget);
+    await _tapKey(tester, 'field-when');
+    await _tapKey(tester, 'routine-day-4');
+    await _tapKey(tester, 'options-done');
+    await _tapKey(tester, 'detail-save');
+    await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('navigation-Moody')));
-    await tester.pumpAndSettle();
-    // El aviso de «rutina guardada» se va solo; no debe tapar la barra.
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    await _type(tester, 'Llamar al banco hoy a las 15:00');
-    await _setDuration(tester, 30);
-    await _fillRequired(tester, category: 'Deberes personales');
-    await _pressOrb(tester);
-    await _settlePlanning(tester);
-    expect(find.textContaining('A esa hora tienes tu rutina Taller'), findsOneWidget);
-    expect(find.byKey(const ValueKey('conflict-keep')), findsOneWidget, reason: 'se permite guardar de todas formas, pero no se recomienda');
-    await _closeSession(tester);
-    await _tapKey(tester, 'input-cancel');
+    tasks = (await harness.tasks.loadTasks()).where((t) => t.routineId != null).toList();
+    expect(tasks.map((t) => t.scheduledDate!.weekday).toSet(), {2}, reason: 'ya no los jueves');
 
-    await _openPreference(tester, 'pref-routines');
-    await tester.tap(find.byKey(const ValueKey('range-Taller')));
+    // Quitar solo una.
+    await tester.tap(tile);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('range-delete')));
+    await _tapKey(tester, 'detail-delete');
+    await tester.tap(find.text('Eliminar definitivamente'));
     await tester.pumpAndSettle();
-    expect((await harness.profiles.loadProfile())!.fixedRoutines, isEmpty);
+    await _tapKey(tester, 'routine-scope-one');
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect((await harness.tasks.loadTasks()).where((t) => t.routineId != null), hasLength(3));
+    expect((await harness.profiles.loadProfile())!.routines.single.skipped, hasLength(1));
+  });
+
+  testWidgets('two routines that clash are decided once, with a free hour recommended', (tester) async {
+    final harness = _Harness();
+    await harness.withAvailability();
+    await _pumpApp(tester, harness);
+    for (final text in ['Clase cada martes a las 18:00', 'Gimnasio todos los martes a las 18:00']) {
+      await _type(tester, text);
+      await _setDuration(tester, 60);
+      await _fillRequired(tester, category: 'Estudio');
+      await _tapKey(tester, 'plan-send');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('chocan cada martes'), findsOneWidget);
+    await _tapKey(tester, 'clash-move');
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final routines = (await harness.profiles.loadProfile())!.routines;
+    expect(routines, hasLength(2));
+    expect((routines.first.startMinute - routines.last.startMinute).abs(), greaterThanOrEqualTo(60));
+  });
+
+  testWidgets('a day and a repetition in the same text are asked', (tester) async {
+    final harness = _Harness();
+    await harness.ready();
+    await _pumpApp(tester, harness);
+    await _type(tester, 'Correr cada martes mañana');
+    expect(find.byKey(const ValueKey('mixed-day')), findsOneWidget);
+    await _tapKey(tester, 'mixed-routine');
+    expect(find.byKey(const ValueKey('mixed-day')), findsNothing);
+    expect(find.text('Tarea rutinaria'), findsOneWidget);
+    await _tapKey(tester, 'field-when');
+    await _tapKey(tester, 'routine-month-days');
+    await _tapKey(tester, 'routine-number-15');
+    expect(find.descendant(of: find.byKey(const ValueKey('field-when')), matching: find.text('Mar, día 15')), findsOneWidget);
+    await _tapKey(tester, 'routine-toggle');
+    expect(find.text('Tarea rutinaria'), findsNothing, reason: 'deja de repetirse');
   });
 
   testWidgets('small phones with large text do not overflow', (tester) async {
@@ -1989,21 +2025,21 @@ void main() {
 
     // Actividades fijas: sin horas impuestas, se pueden omitir o añadir.
     expect(find.text('¿Tienes actividades fijas?'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('range-add')));
+    final bar = find.descendant(of: find.byKey(const ValueKey('task-input-bar')), matching: find.byType(TextField));
+    await tester.tap(bar);
     await tester.pumpAndSettle();
-    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('range-save'))).onPressed, isNull, reason: 'faltan datos');
-    await tester.enterText(find.byKey(const ValueKey('range-name')), 'Almuerzo');
+    expect(find.byKey(const ValueKey('pick-note')), findsNothing, reason: 'solo lo que se repite');
+    await _tapKey(tester, 'pick-event');
+    await tester.enterText(bar, 'Almuerzo mañana de 12 a 13');
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('routine-icon-pick')));
+    await _tapKey(tester, 'plan-send');
+    expect(find.textContaining('Aquí solo van rutinas'), findsOneWidget);
+    await tester.enterText(bar, 'Almuerzo cada lunes de 12 a 13');
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('routine-icon-food')));
+    await _fillRequired(tester, category: 'Estudio');
+    await _tapKey(tester, 'plan-send');
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('range-start-hour')), findsOneWidget, reason: 'las ruedas ya están a la vista');
-    await tester.tap(find.byKey(const ValueKey('range-day-monday')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('range-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('Almuerzo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('routine-Almuerzo')), findsOneWidget);
     await tester.tap(find.text('Preparar mi perfil'));
     await tester.pump();
 
@@ -2058,11 +2094,12 @@ void main() {
     expect(profile.usualAvailability, isEmpty, reason: 'ya no se pregunta: sale del sueño');
     expect(profile.planningAvailability.single.startMinuteOfDay, 7 * 60);
     expect(profile.planningAvailability.single.endMinuteOfDay, 23 * 60);
-    final lunch = profile.fixedRoutines.single;
-    expect(lunch.name, 'Almuerzo');
-    expect(lunch.timeRange.weekdays, {Weekday.monday});
-    expect(lunch.timeRange.startMinuteOfDay, 12 * 60);
-    expect(lunch.timeRange.endMinuteOfDay, 13 * 60);
+    final lunch = profile.routines.single;
+    expect(lunch.template.title, 'Almuerzo');
+    expect(lunch.rule.weekdays, {1});
+    expect(lunch.startMinute, 12 * 60);
+    expect(lunch.minutes, 60);
+    expect((await harness.tasks.loadTasks()).where((t) => t.routineId == lunch.id), isNotEmpty, reason: 'sus repeticiones ya están');
     expect(profile.categories.first.name, 'Empleo');
     expect(profile.categories.first.icon, 'money');
     expect(profile.categories.where((c) => !c.archived), hasLength(greaterThanOrEqualTo(3)), reason: 'el orden por defecto se guarda');
@@ -2562,7 +2599,7 @@ void main() {
       expect(find.byKey(const ValueKey('day-grid')), findsNothing);
     });
 
-    testWidgets('a routine opens from the timeline and is modified there', (tester) async {
+    testWidgets('an old fixed routine becomes an event that repeats', (tester) async {
       final harness = _Harness();
       await harness.ready();
       final base = (await harness.profiles.loadProfile())!;
@@ -2573,23 +2610,12 @@ void main() {
         ),
       ]));
       await _pumpApp(tester, harness);
-      await _openCalendarDay(tester, DateTime(2026, 10, 19));
-      final block = find.byKey(const ValueKey('routine-block-Almuerzo'));
-      await tester.ensureVisible(block);
-      await tester.pumpAndSettle();
-      expect(find.descendant(of: block, matching: find.text('Almuerzo')), findsOneWidget, reason: 'el nombre manda');
-      await tester.tap(block);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('range-name')), 'Comida');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('range-day-tuesday')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('range-save')));
-      await tester.pumpAndSettle();
-      final routine = (await harness.profiles.loadProfile())!.fixedRoutines.single;
-      expect(routine.name, 'Comida');
-      expect(routine.timeRange.weekdays, {Weekday.monday, Weekday.tuesday});
-      expect(find.byKey(const ValueKey('routine-block-Comida')), findsOneWidget);
+      final profile = (await harness.profiles.loadProfile())!;
+      expect(profile.fixedRoutines, isEmpty);
+      expect(profile.routines.single.template.title, 'Almuerzo');
+      final tasks = await harness.tasks.loadTasks();
+      expect(tasks, hasLength(4), reason: 'los lunes de un mes');
+      expect(tasks.every((t) => t.isEvent && t.isFixed && t.scheduledHour == 12), isTrue);
     });
 
     testWidgets('untimed activities show two thin cards and a bubble that takes the grid space', (tester) async {

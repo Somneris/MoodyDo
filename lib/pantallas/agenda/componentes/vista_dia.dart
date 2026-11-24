@@ -26,7 +26,6 @@ class DayGridView extends StatefulWidget {
     required this.tasks,
     required this.creatingAt,
     required this.onCreateAt,
-    required this.onOpenRoutine,
     this.focusId,
     this.showUnmarked = false,
   });
@@ -37,7 +36,6 @@ class DayGridView extends StatefulWidget {
   final List<Task> tasks;
   final ValueListenable<DateTime?>? creatingAt;
   final ValueChanged<DateTime> onCreateAt;
-  final ValueChanged<RoutineBlock> onOpenRoutine;
 
   @override
   State<DayGridView> createState() => _DayGridViewState();
@@ -75,11 +73,9 @@ class _DayGridViewState extends State<DayGridView> {
             day: widget.day,
             tasks: widget.tasks,
             now: controller.now,
-            routines: controller.routinesOn(widget.day),
             creatingAt: creatingAt,
             onOpen: (task) => AppFlows.openTask(context, task),
             onCreateAt: widget.onCreateAt,
-            onOpenRoutine: widget.onOpenRoutine,
             focusId: widget.focusId,
             showUnmarked: widget.showUnmarked,
           ),

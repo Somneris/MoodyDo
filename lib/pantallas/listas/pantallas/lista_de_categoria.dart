@@ -71,7 +71,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
     final name = _name;
     final now = controller.now;
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
-    final mine = controller.tasks.where((t) => t.category?.trim().toLowerCase() == name.trim().toLowerCase() && !t.isClosed).toList();
+    final mine = controller.tasks.where((t) => t.category?.trim().toLowerCase() == name.trim().toLowerCase() && !t.isClosed && controller.inLists(t)).toList();
     final pending = mine.where((t) => !t.isCompleted).toList();
     final doneWeek = mine.where((t) => t.isCompleted && (t.completedAt?.isAfter(monday) ?? false)).length;
     final shown = switch (_filter) {

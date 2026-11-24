@@ -14,6 +14,10 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'modelos/rutina.dart': ('Una rutina: la tarea o el evento que se repite, cada cuánto (días de la semana o del mes) y los días que se saltó.', 'Dart puro. Cada repetición es una actividad normal con un identificador fijo por rutina y día.'),
+    'algoritmo/choques_de_rutinas.dart': ('Con qué choca una rutina (otras rutinas, por patrón, y actividades sueltas) y a qué hora cabría todos sus días.', 'Dart puro. Revisa un mes, o tres si se repite por día del mes.'),
+    'comun/navegacion/flujo_de_rutinas.dart': ('Crear, cambiar y quitar rutinas: resuelve sus choques y pregunta si el cambio es solo en esta o en las que siguen.', 'Nunca bloquea: siempre se pueden dejar juntas.'),
+    'pantallas/cuenta/componentes/lista_de_rutinas.dart': ('10 · Las rutinas con las tarjetas de las listas, en la cuenta y en la configuración inicial.', None),
     'comun/componentes/emoji.dart': ('0 · Los emojis de Windows (Fluent, licencia MIT) que reemplazan a los iconos de caritas, racha, logros y semana.', None),
     'comun/componentes/boton_con_relieve.dart': ('0 · El botón de toda la app (degradado suave; con relieve solo al celebrar) y sus colores.', None),
     'demostracion/escenario_de_dos_meses.dart': ('Dos meses de uso inventados para la cuenta de prueba (los exporta tool/export_two_months.dart).', None),
@@ -45,7 +49,6 @@ DOCS = {
     'pantallas/progreso/componentes/tarjeta_lo_que_encontre.dart': ('9 · Una tarjeta de «Lo que encontré» (PM1–PM9) y lo que falta sin datos (PR3).', None),
     'pantallas/cuenta/componentes/tarjeta_de_la_cuenta.dart': ('10 · La cuenta: nombre, correo, sincronizar o crear la cuenta.', None),
     'pantallas/cuenta/componentes/filas_de_ajustes.dart': ('10 · Los grupos y filas de ajustes, cada una con su color.', None),
-    'pantallas/cuenta/componentes/editor_de_rutina.dart': ('10 · Crear o editar una rutina en una hoja desde abajo, con las ruedas a la vista.', None),
     'algoritmo/lo_que_encontre.dart': ('Los módulos de Progreso (PM1–PM9) con datos reales: horarios tuyos frente a los de Moody, franjas, prioridades, lo que se mueve, varias a la vez, sueño, marcar a tiempo, duraciones y registro.', 'Dart puro. Calla sin muestra suficiente (PR3: 2 días y 5 actividades).'),
     'pantallas/progreso/componentes/lo_que_encontre.dart': ('9 · «Lo que encontré»: las tarjetas de los módulos (PM), su carrusel, las páginas «Ver qué hacer» (RE1–RE6) y cuánto falta sin datos (PR3).', None),
     'pantallas/como_funciona/pantallas/como_funciona_moody.dart': ('10b · ¿Cómo funciona Moody? (C&A8): una sección por cada parte de la app, y su página (C&A8b) con lo que hace Moody y con qué regla.', '«¿Cómo decido?» abre aquí la sección de su paso.'),
@@ -159,7 +162,6 @@ DOCS = {
     'pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart': ('10 · Editores de sueño (C&A3) y franjas productivas.', None),
     'comun/componentes/hoja_de_actividades.dart': ('8 · Una lista de actividades en una hoja.', None),
     'pantallas/progreso/componentes/indicadores_principales.dart': ('9 · Piezas de Progreso: periodo, indicador principal y laterales, partículas, hallazgos y logros.', None),
-    'pantallas/cuenta/componentes/lista_de_rutinas.dart': ('10 · Rutinas (C&A4): cada una con sus días y horas.', None),
     'pantallas/crear/componentes/campos_y_selectores.dart': ('2 · Los campos y sus ventanas: fecha, hora, duración y satisfacción; reglas para pasar valores entre tareas.', None),
     'pantallas/agenda/pantallas/detalle_de_actividad.dart': ('7 · Detalle de una actividad (AG7, AG7b): la hoja con tipo, hora, variables y acciones.', None),
     'comun/componentes/botones_y_tarjetas.dart': ('0 · Piezas comunes: tarjetas, botón principal, estados vacíos y etiquetas de las tareas.', None),

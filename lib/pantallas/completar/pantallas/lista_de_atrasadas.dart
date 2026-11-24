@@ -1,6 +1,7 @@
 // Qué hace: 6 · La lista de atrasadas (AT1, AT4): se resuelven una por una y vuelve
 //   a ella.
-// Usado por: pantallas/listas/pantallas/pantalla_listas.dart,
+// Usado por: comun/navegacion/flujo_de_rutinas.dart,
+//   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/notificaciones/pantallas/pantalla_notificaciones.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
@@ -35,7 +36,15 @@ Future<void> resolveOverdueList(BuildContext context) async {
 }
 
 class OverdueListSession extends StatefulWidget {
-  const OverdueListSession({super.key, required this.tasks});
+  const OverdueListSession({super.key, required this.tasks, this.eyebrow = 'Por resolver', this.title, this.done, this.pending, this.onResolve});
+
+  /// Para otra revisión uno por uno (los choques de una rutina): sus textos,
+  /// qué falta y qué se hace al tocar.
+  final String eyebrow;
+  final String Function(int left)? title;
+  final String? done;
+  final bool Function(AppController controller, Task task)? pending;
+  final Future<void> Function(BuildContext context, Task task)? onResolve;
 
   /// Las que estaban atrasadas al abrir, en orden.
   final List<Task> tasks;
@@ -46,15 +55,17 @@ class OverdueListSession extends StatefulWidget {
 
 class _OverdueListSessionState extends State<OverdueListSession> {
   Future<void> _resolve(Task task) async {
-    await AppFlows.complete(context, task);
+    await (widget.onResolve ?? AppFlows.complete)(context, task);
     if (!mounted) return;
+    setState(() {});
     final controller = context.read<AppController>();
     final left = widget.tasks.any((t) => _pending(controller, t));
     final route = ModalRoute.of(context);
     if (!left && route != null && route.isCurrent) Navigator.of(context).pop();
   }
 
-  static bool _pending(AppController controller, Task task) {
+  bool _pending(AppController controller, Task task) {
+    if (widget.pending case final pending?) return pending(controller, task);
     final current = controller.taskById(task.id);
     return current != null && controller.isPastDue(current);
   }
@@ -67,8 +78,8 @@ class _OverdueListSessionState extends State<OverdueListSession> {
     final started = left < widget.tasks.length;
     return SessionScaffold(
       key: const ValueKey('overdue-list'),
-      eyebrow: 'Por resolver',
-      message: started ? 'Te ${left == 1 ? 'falta' : 'faltan'} $left' : '$left actividades atrasadas',
+      eyebrow: widget.eyebrow,
+      message: widget.title != null ? widget.title!(left) : started ? 'Te ${left == 1 ? 'falta' : 'faltan'} $left' : '$left actividades atrasadas',
       detail: 'Elige una. Al terminar, vuelves aquí.',
       orb: OrbMood.alert,
       tone: StageTone.orange,
@@ -79,7 +90,7 @@ class _OverdueListSessionState extends State<OverdueListSession> {
           for (final original in widget.tasks)
             () {
               final task = controller.taskById(original.id);
-              final pending = task != null && controller.isPastDue(task);
+              final pending = task != null && _pending(controller, task);
               final shown = task ?? original;
               return Padding(
                 padding: EdgeInsets.only(bottom: context.px(6)),
@@ -126,7 +137,7 @@ class _OverdueListSessionState extends State<OverdueListSession> {
                               ),
                               SizedBox(width: context.px(8)),
                               Text(
-                                pending ? 'Resolver ›' : (task == null ? 'Quitada' : (task.isCompleted ? 'Hecha' : (task.isActive ? 'Reagendada' : 'Resuelta'))),
+                                pending ? 'Resolver ›' : widget.done ?? (task == null ? 'Quitada' : (task.isCompleted ? 'Hecha' : (task.isActive ? 'Reagendada' : 'Resuelta'))),
                                 style: AppText.pill.copyWith(color: pending ? AppColors.leafDeep : moody.textMuted, fontSize: context.px(10)),
                               ),
                             ],

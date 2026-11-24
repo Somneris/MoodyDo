@@ -5,19 +5,15 @@
 //   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, comun/navegacion/dentro_de_agenda.dart,
 //   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   modelos/actividad.dart, modelos/perfil.dart,
-//   pantallas/agenda/componentes/controles_de_agenda.dart,
-//   pantallas/agenda/componentes/rejilla_del_dia.dart,
+//   modelos/actividad.dart, pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
 //   pantallas/agenda/componentes/vista_dia.dart,
 //   pantallas/agenda/componentes/vista_mes.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/listas/pantallas/pantalla_listas.dart, servicios/cerrar_teclado.dart,
 //   servicios/vibracion.dart, paquete provider
 import '../componentes/tarjeta_de_agenda.dart';
-import '../../cuenta/componentes/editor_de_rutina.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -27,12 +23,10 @@ import '../../../comun/diseno/escala.dart';
 import 'package:provider/provider.dart';
 
 import '../../../modelos/actividad.dart';
-import '../../../modelos/perfil.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../servicios/cerrar_teclado.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../comun/diseno/tema.dart';
-import '../componentes/rejilla_del_dia.dart';
 import '../../crear/componentes/barra_de_crear.dart' show kFloatingBarClearance;
 import '../componentes/vista_mes.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
@@ -181,36 +175,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
             done: task.isClosed,
             late: controller.isPastDue(task),
             category: task.category,
-          ),
-        ),
-      for (final routine in controller.routinesOn(day))
-        (
-          routine.start,
-          AgendaItem(
-            title: routine.name,
-            kind: AgendaKind.routine,
-            routine: routine,
-            start: DateTime(day.year, day.month, day.day).add(Duration(minutes: routine.start)),
+            routine: task.routineId != null,
           ),
         ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     return [for (final (_, item) in items) item];
-  }
-
-  Future<void> _editRoutine(AppController controller, RoutineBlock block) async {
-    final index = block.index;
-    if (index == null || index >= controller.profile.fixedRoutines.length) return;
-    final routine = controller.profile.fixedRoutines[index];
-    final result = await showRangeEditor(context, range: EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon));
-    if (result == null || !mounted) return;
-    final range = result.range;
-    final saved = await controller.updateRoutine(
-      index,
-      result.delete || range == null
-          ? null
-          : FixedRoutine(name: range.name.trim().isEmpty ? routine.name : range.name.trim(), timeRange: range.toRange(), icon: range.icon),
-    );
-    if (mounted) AppFlows.showResult(context, saved);
   }
 
   @override
@@ -256,13 +225,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
     );
   }
 
-  /// Abre lo que se tocó en el mes o la semana: la actividad o la rutina.
+  /// Abre lo que se tocó en el mes o la semana.
   void _openItem(AppController controller, AgendaItem item) {
     final task = controller.taskById(item.id);
     if (task != null) {
       AppFlows.openTask(context, task);
-    } else if (item.routine case final routine?) {
-      _editRoutine(controller, routine);
     }
   }
 
@@ -535,7 +502,6 @@ class _AgendaScreenState extends State<AgendaScreen> {
                     tasks: dayTasks,
                     creatingAt: widget.creatingAt,
                     onCreateAt: widget.onCreateAt,
-                    onOpenRoutine: (block) => _editRoutine(controller, block),
                     focusId: _highlight,
                     showUnmarked: _unmarked,
                   ),

@@ -1107,7 +1107,7 @@ class _PlanConversationState extends State<PlanConversation> {
                 todayStart: _controller.morningEnergy,
                 todaySpent: _controller.spentToday,
               );
-        final canMove = check.conflicts.any((t) => !t.isFixed || !t.isEvent);
+        final canMove = check.conflicts.any((t) => !t.isFixed || (!t.isEvent && t.routineId == null));
         final recommended = switch (advice?.choice) {
           ConflictChoice.otherMoment => 'conflict-other',
           ConflictChoice.moveOther => canMove ? 'conflict-move' : 'conflict-other',
@@ -1456,7 +1456,7 @@ class _PlanConversationState extends State<PlanConversation> {
       case _Stage.pickMove:
         final check = _state.check!;
         // M1: se recomienda la flexible de menor importancia.
-        final movable = check.conflicts.where((t) => !t.isFixed || !t.isEvent).toList()..sort((a, b) => (a.importance ?? 2).compareTo(b.importance ?? 2));
+        final movable = check.conflicts.where((t) => !t.isFixed || (!t.isEvent && t.routineId == null)).toList()..sort((a, b) => (a.importance ?? 2).compareTo(b.importance ?? 2));
         return _choices(recommended: movable.isEmpty ? null : 'move-${movable.first.id}', [
           for (final other in check.conflicts)
             (

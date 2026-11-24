@@ -2,14 +2,19 @@
 //   se entendió y enviar a planificar.
 // Usado por: pantallas/agenda/componentes/vista_dia.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
+//   pantallas/cuenta/pantallas/editar_preferencias.dart,
+//   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
-//   pantallas/crear/componentes/campos_y_selectores.dart,
+//   modelos/rutina.dart, pantallas/crear/componentes/campos_y_selectores.dart,
+//   pantallas/crear/componentes/opciones_y_circulos.dart,
 //   pantallas/crear/componentes/selector_de_tipo.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   servicios/formato_de_hora.dart, servicios/interprete_de_texto.dart
+import '../../../modelos/rutina.dart';
+import 'opciones_y_circulos.dart' show FieldOption, routineColor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -35,6 +40,7 @@ Color _partColor(TextPartKind kind) => switch (kind) {
   TextPartKind.time => AppColors.leafDeep,
   TextPartKind.duration => AppColors.amber,
   TextPartKind.deadline => AppColors.red,
+  TextPartKind.routine => routineColor,
 };
 
 IconData _partIcon(TextPartKind kind) => switch (kind) {
@@ -42,6 +48,7 @@ IconData _partIcon(TextPartKind kind) => switch (kind) {
   TextPartKind.time => Icons.schedule_rounded,
   TextPartKind.duration => Icons.timelapse_rounded,
   TextPartKind.deadline => Icons.event_busy_rounded,
+  TextPartKind.routine => Icons.repeat_rounded,
 };
 
 /// Controlador que colorea en el texto lo que se entendió como fecha u hora.
@@ -73,7 +80,13 @@ class _HighlightController extends TextEditingController {
 /// Barra flotante de creación: se escribe con lenguaje natural, se ajustan las
 /// variables y se envía al algoritmo.
 class InputBar extends StatefulWidget {
-  const InputBar({super.key, required this.onPlan, required this.onSaveNote, required this.categories, this.now, this.onCreatingAt, this.active, this.onKind});
+  const InputBar({super.key, required this.onPlan, required this.onSaveNote, required this.categories, this.now, this.onCreatingAt, this.active, this.onKind, this.onRoutine, this.onlyRoutines = false});
+
+  /// Guarda algo que se repite. Sin él, no se ofrecen rutinas.
+  final Future<bool> Function(Task draft, RoutineRule rule)? onRoutine;
+
+  /// Solo rutinas (la configuración inicial y la página de rutinas).
+  final bool onlyRoutines;
 
   /// El tipo elegido (o `null` mientras no se elige): tiñe la luz de abajo.
   final ValueChanged<EntryKind?>? onKind;
@@ -123,6 +136,33 @@ class InputBarState extends State<InputBar> {
 
   /// El día desde el que se abrió.
   DateTime? _intoDay;
+
+  /// Cada cuánto se repite, elegido a mano; manda sobre lo escrito.
+  RoutineRule? _rule;
+
+  /// La regla que vale ahora; `null` si no es una rutina.
+  RoutineRule? _ruleOf(Interpretation interpretation) =>
+      _kind == EntryKind.note || widget.onRoutine == null ? null : _rule ?? interpretation.rule ?? (widget.onlyRoutines ? RoutineRule() : null);
+
+  /// Lo escrito dice un día suelto y también que se repite: hay que elegir.
+  bool _mixed(Interpretation interpretation) => _rule == null && interpretation.rule != null && interpretation.partOf(TextPartKind.date) != null;
+
+  /// Cambia la regla a mano: lo escrito («cada martes») sobra.
+  void _setRule(RoutineRule? rule, Interpretation interpretation) {
+    for (final kind in [TextPartKind.routine, if (rule != null) TextPartKind.date]) {
+      final part = _interpretation.partOf(kind);
+      if (part == null) continue;
+      final base = _draftFrom(interpretation);
+      _keepTime(base, interpretation);
+      final text = InputInterpreterService.removePart(_controller.text, part);
+      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    }
+    setState(() {
+      _rule = rule;
+      if (rule != null) _overrides.remove(TaskField.date);
+      _message = null;
+    });
+  }
 
   /// Se quitó el día con su ✕.
   bool _noDate = false;
@@ -243,6 +283,12 @@ class InputBarState extends State<InputBar> {
     for (final entry in _overrides.entries) {
       draft = applyTaskField(draft, entry.value, entry.key);
     }
+    // Una rutina no tiene un día: se usa el primero que le toca.
+    final rule = _ruleOf(interpretation);
+    if (rule != null) {
+      final now = (widget.now ?? DateTime.now)();
+      return draft.copyWith(scheduledDate: rule.next(now) ?? DateTime(now.year, now.month, now.day));
+    }
     // Se quitó el día: la hora se queda, aunque por sí sola diría «hoy».
     if (_noDate && !_overrides.containsKey(TaskField.date) && interpretation.partOf(TextPartKind.date) == null) {
       draft = draft.copyWith(clearScheduledDate: true);
@@ -270,6 +316,7 @@ class InputBarState extends State<InputBar> {
       _showMissing = false;
       _durationUnknown = false;
       _noDate = false;
+      _rule = null;
       _into = null;
       _intoDay = null;
     });
@@ -278,14 +325,15 @@ class InputBarState extends State<InputBar> {
 
   /// Datos obligatorios pendientes, nombrados para decírselos al usuario. Son
   /// los de `Task.validateForPlanning`; la duración de una tarea es opcional.
-  List<(String, FieldGroup?)> _missingFields(Task draft) => [
+  List<(String, FieldGroup?)> _missingFields(Task draft, RoutineRule? rule) => [
     if (draft.title.trim().isEmpty) ('qué quieres hacer', null),
     if (_kind != EntryKind.note) ...[
       if (draft.importance == null) ('la prioridad', FieldGroup.priority),
-      if (draft.needsCategory && draft.category == null) ('la categoría', FieldGroup.category),
+      if ((draft.needsCategory || rule != null) && draft.category == null) ('la categoría', FieldGroup.category),
+      if (rule != null && rule.isEmpty) ('qué días se repite', FieldGroup.time),
       if (draft.needsSatisfaction && draft.satisfaction == null) ('cómo te sientes con ella', FieldGroup.satisfaction),
       if (draft.isEvent) ...[
-        if (draft.scheduledDate == null) ('la fecha', FieldGroup.time),
+        if (rule == null && draft.scheduledDate == null) ('la fecha', FieldGroup.time),
         if (!draft.allDay && draft.scheduledHour == null) ('la hora de inicio', FieldGroup.time),
         if (!draft.allDay && !draft.hasKnownDuration) ('la hora de fin', FieldGroup.time),
       ],
@@ -305,8 +353,18 @@ class InputBarState extends State<InputBar> {
       setState(() => _message = 'Elige primero si es una tarea, un evento o una nota.');
       return;
     }
-    final draft = _draftFrom(_interpretation);
-    final missing = _missingFields(draft);
+    final interpretation = _interpretation;
+    final draft = _draftFrom(interpretation);
+    final rule = _ruleOf(interpretation);
+    if (_mixed(interpretation)) {
+      setState(() => _message = 'Elige si es un solo día o se repite.');
+      return;
+    }
+    if (widget.onlyRoutines && interpretation.rule == null && interpretation.partOf(TextPartKind.date) != null) {
+      setState(() => _message = 'Aquí solo van rutinas: dime cada cuánto se repite.');
+      return;
+    }
+    final missing = _missingFields(draft, rule);
     if (missing.isNotEmpty) {
       setState(() {
         _showMissing = true;
@@ -320,7 +378,9 @@ class InputBarState extends State<InputBar> {
       _message = null;
     });
     try {
-      final saved = _kind == EntryKind.note ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text), draft.category) : await widget.onPlan(draft);
+      final saved = _kind == EntryKind.note ? await widget.onSaveNote(_interpreter.cleanTitle(_controller.text), draft.category) : rule != null
+          ? await widget.onRoutine!(draft, rule)
+          : await widget.onPlan(draft);
       if (saved && mounted) _cancel();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -389,11 +449,13 @@ class InputBarState extends State<InputBar> {
       (TextPartKind.date, [TaskField.date, TaskField.allDay]),
       (TextPartKind.time, [TaskField.time, TaskField.endTime]),
       (TextPartKind.duration, [TaskField.duration]),
+      (TextPartKind.routine, <TaskField>[]),
     ]) {
       final written = now.partOf(kind)?.text;
       if (written != _written[kind] && written != null) {
         // La hora conservada se trata arriba.
         if (kind != TextPartKind.time || written != _keptTime) fields.forEach(_overrides.remove);
+        if (kind == TextPartKind.routine) _rule = null;
         if (kind == TextPartKind.date) _noDate = false;
         if (kind == TextPartKind.duration) _durationUnknown = false;
       }
@@ -462,6 +524,7 @@ class InputBarState extends State<InputBar> {
     TextPartKind.date => draft.scheduledDate == null ? '' : TaskLabels.day(draft.scheduledDate!, today: widget.now?.call()),
     TextPartKind.time => draft.scheduledHour == null ? '' : TimeFormat.parts(draft.scheduledHour!, draft.scheduledMinute ?? 0),
     TextPartKind.duration => draft.hasKnownDuration ? formatDuration(draft.durationMinutes!) : '',
+    TextPartKind.routine => '',
     TextPartKind.deadline => draft.deadline == null ? '' : TaskLabels.day(draft.deadline!, today: widget.now?.call()),
   };
 
@@ -471,7 +534,8 @@ class InputBarState extends State<InputBar> {
     final interpretation = _interpretation;
     _controller.parts = _kind == EntryKind.note ? const [] : interpretation.parts;
     final draft = _draftFrom(interpretation);
-    final pending = _missingFields(draft);
+    final rule = _ruleOf(interpretation);
+    final pending = _missingFields(draft, rule);
     final missingGroups = _showMissing ? {for (final (_, group) in pending) ?group} : const <FieldGroup>{};
     _publishActive();
     return Focus(
@@ -495,6 +559,7 @@ class InputBarState extends State<InputBar> {
               clipBehavior: Clip.none,
               child: _picking
                   ? TypePick(
+                      onlyRoutines: widget.onlyRoutines,
                       key: const ValueKey('type-pick'),
                       message: _message,
                       category: _into,
@@ -526,6 +591,8 @@ class InputBarState extends State<InputBar> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _preview(context, moody, draft, interpretation),
+                              // Un día suelto y una rutina a la vez: se pregunta.
+                              if (_mixed(interpretation)) _askMixed(context, interpretation),
                               if (_message != null)
                                 Padding(
                                   padding: EdgeInsets.only(top: context.px(6)),
@@ -541,6 +608,9 @@ class InputBarState extends State<InputBar> {
                                 FieldCircles(
                                   key: ValueKey(_kind == EntryKind.note ? 'note-fields' : 'input-fields'),
                                   onlyCategory: _kind == EntryKind.note,
+                                  rule: rule,
+                                  onRule: widget.onRoutine == null ? null : (value) => _setRule(value, interpretation),
+                                  alwaysRoutine: widget.onlyRoutines,
                                   task: draft,
                                   now: widget.now?.call(),
                                   categories: widget.categories,
@@ -577,8 +647,9 @@ class InputBarState extends State<InputBar> {
           children: [
             Icon(_kind.icon, size: context.px(10), color: _kind.color),
             SizedBox(width: context.px(3)),
+            if (_ruleOf(interpretation) != null) ...[Icon(Icons.repeat_rounded, key: const ValueKey('input-preview-routine'), size: context.px(11), color: routineColor), SizedBox(width: context.px(3))],
             Text(
-              _kind.label,
+              _ruleOf(interpretation) != null ? '${_kind.label} ${_kind == EntryKind.event ? 'rutinario' : 'rutinaria'}' : _kind.label,
               key: const ValueKey('input-preview-type'),
               style: AppText.caption.copyWith(color: _kind.color, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
             ),
@@ -621,8 +692,33 @@ class InputBarState extends State<InputBar> {
     );
   }
 
+  /// «Cada martes» y «mañana» en el mismo texto: cuál vale.
+  Widget _askMixed(BuildContext context, Interpretation interpretation) {
+    void drop(TextPartKind kind) {
+      final part = _interpretation.partOf(kind);
+      if (part == null) return;
+      final text = InputInterpreterService.removePart(_controller.text, part);
+      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      _onText();
+    }
+
+    final date = interpretation.partOf(TextPartKind.date)!.text;
+    return Padding(
+      padding: EdgeInsets.only(top: context.px(7)),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: context.px(6),
+        runSpacing: context.px(5),
+        children: [
+          FieldOption(key: const ValueKey('mixed-routine'), icon: Icons.repeat_rounded, color: routineColor, text: interpretation.rule!.label, onTap: () => drop(TextPartKind.date)),
+          FieldOption(key: const ValueKey('mixed-day'), icon: Icons.event_rounded, text: 'Solo $date', onTap: () => drop(TextPartKind.routine)),
+        ],
+      ),
+    );
+  }
+
   Widget _bar(BuildContext context, MoodyColors moody, Task draft) {
-    final ready = _missingFields(draft).isEmpty;
+    final ready = _missingFields(draft, _ruleOf(_interpretation)).isEmpty;
     final base = AppSurfaces.raised(context, radius: context.px(24), depth: 6);
     return AnimatedContainer(
       key: const ValueKey('task-input-bar'),
@@ -643,7 +739,7 @@ class InputBarState extends State<InputBar> {
             child: _chosen != null
                 ? Padding(
                     padding: EdgeInsets.only(right: context.px(6)),
-                    child: TypeToggle(kind: _kind, onChoose: _choose),
+                    child: TypeToggle(kind: _kind, onChoose: _choose, notes: !widget.onlyRoutines),
                   )
                 : SizedBox(width: context.px(9), height: context.px(29)),
           ),
@@ -664,7 +760,7 @@ class InputBarState extends State<InputBar> {
                   onChanged: (_) => _onText(),
                   style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(11.5)),
                   decoration: InputDecoration(
-                    hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputHint,
+                    hintText: _kind == EntryKind.note ? 'Escribe tu nota' : (widget.onlyRoutines ? 'Almuerzo cada día a las 12' : kInputHint),
                     // Una sola línea: el alto de la barra depende solo de lo escrito.
                     hintMaxLines: 1,
                     hintStyle: AppText.body.copyWith(color: moody.textMuted, overflow: TextOverflow.ellipsis, fontSize: context.px(11.5)),

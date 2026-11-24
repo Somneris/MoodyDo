@@ -1,10 +1,13 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/comun/navegacion/flujo_de_rutinas.dart';
+import 'package:moodydo/modelos/actividad.dart';
+import 'package:moodydo/modelos/rutina.dart';
+import 'package:moodydo/pantallas/agenda/pantallas/detalle_de_actividad.dart';
 import 'package:moodydo/pantallas/cuenta/componentes/editor_de_categorias.dart';
 import 'package:moodydo/comun/componentes/aviso_breve.dart';
 import 'package:moodydo/pantallas/crear/componentes/campos_y_selectores.dart';
-import 'package:moodydo/pantallas/cuenta/componentes/editor_de_rutina.dart';
 import 'package:moodydo/pantallas/progreso/componentes/ventana_racha_del_dia.dart';
 import 'package:moodydo/pantallas/como_funciona/pantallas/como_funciona_moody.dart';
 import 'dart:convert';
@@ -208,6 +211,21 @@ void main() {
     await shot(tester, '07-escribir');
     await tester.tap(find.byKey(const ValueKey('pick-task')));
     await tester.enterText(field, 'Estudiar cálculo mañana a las 9');
+    await tester.enterText(field, 'Gimnasio cada martes y jueves a las 18');
+    await tester.pumpAndSettle();
+    await shot(tester, '07r-rutina');
+    await tester.tap(find.byKey(const ValueKey('field-when')));
+    await tester.pumpAndSettle();
+    await shot(tester, '07r-rutina-dias');
+    await tester.tap(find.byKey(const ValueKey('routine-month-days')));
+    await tester.pumpAndSettle();
+    await shot(tester, '07r-rutina-mes');
+    await tester.tap(find.byKey(const ValueKey('options-done')));
+    await tester.enterText(field, 'Correr cada martes mañana');
+    await tester.pumpAndSettle();
+    await shot(tester, '07r-rutina-duda');
+    await tester.enterText(field, 'Estudiar cálculo mañana a las 9');
+    await tester.pumpAndSettle();
     await shot(tester, '07b-tarea');
     for (final (key, name, pick) in const [('field-category', 'categoria', 'category-Estudio'), ('field-when', 'dia', 'when-tomorrow'), ('field-priority', 'importancia', 'priority-2'), ('field-satisfaction', 'satisfaccion', 'satisfaction-hard')]) {
       await tester.tap(find.byKey(ValueKey(key)));
@@ -467,10 +485,6 @@ void main() {
     await shot(tester, '60-racha-ventana');
     Navigator.of(context, rootNavigator: true).pop();
     await tester.pumpAndSettle();
-    showRangeEditor(context);
-    await shot(tester, '61-rutina');
-    Navigator.of(context, rootNavigator: true).pop();
-    await tester.pumpAndSettle();
     showDateDialog(context, initial: DateTime(2026, 11, 12), first: DateTime(2026, 11, 11));
     await shot(tester, '62-calendario');
     Navigator.of(context, rootNavigator: true).pop();
@@ -482,6 +496,18 @@ void main() {
     AppFlows.askExhausted(context);
     await shot(tester, '65-agotada');
     Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    final routine = controller.routines.single;
+    showTaskDetail(context, controller.tasks.firstWhere((t) => t.routineId == routine.id), categories: controller.activeCategories, routine: routine, now: controller.now);
+    await shot(tester, '66-rutina-detalle');
+    await tester.tap(find.byKey(const ValueKey('field-when')));
+    await shot(tester, '66-rutina-detalle-dias');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    RoutineFlows.save(context, Task(id: null, title: 'Siesta', category: 'Estudio', importance: 1, satisfaction: 3, scheduledDate: controller.now, scheduledHour: 12, scheduledMinute: 30, durationMinutes: 60), RoutineRule(weekdays: const [2, 4, 6]));
+    await tester.pumpAndSettle();
+    await shot(tester, '67-choque-rutinas');
+    await tester.tap(find.byKey(const ValueKey('session-close')));
     await tester.pumpAndSettle();
     showBriefNotice(context, 'Categoría guardada.');
     await shot(tester, '64-aviso');

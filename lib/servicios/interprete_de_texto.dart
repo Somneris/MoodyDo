@@ -2,8 +2,9 @@
 //   rango, duración, fecha límite y categoría sugerida.
 // Usado por: pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart
-// Depende de: modelos/actividad.dart
+// Depende de: modelos/actividad.dart, modelos/rutina.dart
 // Notas: No usa IA. La categoría sugerida nunca se asigna sola.
+import '../modelos/rutina.dart';
 import '../modelos/actividad.dart';
 
 class InputInterpreterService {
@@ -41,6 +42,14 @@ class InputInterpreterService {
 
     final type = _detectType(input);
 
+    // «cada martes», «todos los 15», «los jueves»: es una rutina. Se quita de
+    // donde se buscan la fecha y la hora.
+    final routine = _extractRoutine(input);
+    if (routine != null) {
+      mark(TextPartKind.routine, routine.text, at: routine.start);
+      title = title.replaceFirst(routine.text, '');
+    }
+
     // "antes de <fecha>" se interpreta como fecha límite y se excluye del
     // texto donde se buscan la fecha y la hora programadas.
     final deadlineMatch = RegExp(
@@ -48,7 +57,7 @@ class InputInterpreterService {
       caseSensitive: false,
     ).firstMatch(input);
 
-    String dateSearchInput = input;
+    String dateSearchInput = routine == null ? input : input.replaceFirst(routine.text, ' ' * routine.text.length);
     if (deadlineMatch != null) {
       final tail = deadlineMatch.group(1)!;
       final tailDate = _extractSpecificDate(tail) ?? _extractRelativeDate(tail);
@@ -59,7 +68,7 @@ class InputInterpreterService {
         deadline = tailTime.hour == null
             ? DateTime(d.year, d.month, d.day, 23, 59)
             : DateTime(d.year, d.month, d.day, tailTime.hour!, tailTime.minute ?? 0);
-        dateSearchInput = input.replaceFirst(deadlineMatch.group(0)!, ' ');
+        dateSearchInput = dateSearchInput.replaceFirst(deadlineMatch.group(0)!, ' ');
         mark(TextPartKind.deadline, deadlineMatch.group(0), at: deadlineMatch.start);
       }
     }
@@ -95,7 +104,8 @@ class InputInterpreterService {
         final now = _clock();
         final today = DateTime(now.year, now.month, now.day);
         final day = date == null ? today : DateTime(date.year, date.month, date.day);
-        if (day == today) {
+        // Una rutina no es «hoy»: su hora se toma tal cual.
+        if (day == today && routine == null) {
           final morning = DateTime(now.year, now.month, now.day, range.startHour, range.startMinute);
           if (!morning.isAfter(now) && morning.add(const Duration(hours: 12)).isAfter(now)) hour = range.startHour + 12;
         }
@@ -115,7 +125,8 @@ class InputInterpreterService {
         final now = _clock();
         final today = DateTime(now.year, now.month, now.day);
         final day = date == null ? today : DateTime(date.year, date.month, date.day);
-        if (day == today) {
+        // Una rutina no es «hoy»: su hora se toma tal cual.
+        if (day == today && routine == null) {
           final morning = DateTime(now.year, now.month, now.day, hour, minute ?? 0);
           final evening = morning.add(const Duration(hours: 12));
           if (!morning.isAfter(now) && evening.isAfter(now)) hour += 12;
@@ -174,7 +185,7 @@ class InputInterpreterService {
       }
       if (a < b) parts.add(TextPart(kind: kind, start: a, end: b, text: rawInput.substring(a, b)));
     }
-    return Interpretation(task, parts);
+    return Interpretation(task, parts, rule: routine?.rule);
   }
 
   /// Quita del texto la parte indicada y deja un solo espacio donde estaba.
@@ -190,6 +201,27 @@ class InputInterpreterService {
   /// Título limpio de una anotación: quita las muletillas, pero no interpreta
   /// fechas ni horas porque una nota no se programa.
   String cleanTitle(String input) => _cleanTitle(_cleanConnectors(input));
+
+  // RUTINAS
+
+  static const _dayWord = r'(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?)';
+
+  /// «cada martes y jueves», «todos los 15», «los lunes», «entre semana». Con
+  /// números hace falta «cada» o «todos los»: «los 15 tenis» no es una rutina.
+  _RoutineResult? _extractRoutine(String input) {
+    Iterable<int> week(String text) => [for (final m in RegExp(_dayWord, caseSensitive: false).allMatches(text)) _weekdayNumber(m.group(1)!.toLowerCase().replaceAll(RegExp(r'(?<=sábado|sabado|domingo)s$'), ''))];
+    RegExpMatch? find(String pattern) => RegExp(pattern, caseSensitive: false).firstMatch(input);
+
+    if (find(r'\b(?:cada\s+d[ií]a|todos\s+los\s+d[ií]as|a\s+diario|diariamente)\b(?!\s+\d)') case final m?) return _RoutineResult(RoutineRule(weekdays: const [1, 2, 3, 4, 5, 6, 7]), m.group(0)!, m.start);
+    if (find(r'\b(?:entre\s+semana|de\s+lunes\s+a\s+viernes)\b') case final m?) return _RoutineResult(RoutineRule(weekdays: const [1, 2, 3, 4, 5]), m.group(0)!, m.start);
+    if (find(r'\b(?:(?:cada|todos\s+los|los)\s+)fin(?:es)?\s+de\s+semana\b') case final m?) return _RoutineResult(RoutineRule(weekdays: const [6, 7]), m.group(0)!, m.start);
+    if (find('\\b(?:cada|todos\\s+los|los)\\s+$_dayWord(?:\\s*(?:,|y|e)\\s*(?:(?:cada|todos\\s+los|los)\\s+)?$_dayWord)*\\b(?!\\s+\\d{1,2}\\b)') case final m?) return _RoutineResult(RoutineRule(weekdays: week(m.group(0)!)), m.group(0)!, m.start);
+    if (find(r'\b(?:cada|todos\s+los)\s+(?:d[ií]as?\s+)?\d{1,2}(?:\s*(?:,|y)\s*\d{1,2})*\b(?!\s*(?:d[ií]as?|semanas?|mes(?:es)?|horas?|h|min|minutos?|veces|:))(?:\s+de\s+cada\s+mes)?') case final m?) {
+      final days = [for (final n in RegExp(r'\d{1,2}').allMatches(m.group(0)!)) int.parse(n.group(0)!)];
+      if (days.every((d) => d >= 1 && d <= 31)) return _RoutineResult(RoutineRule(monthDays: days), m.group(0)!, m.start);
+    }
+    return null;
+  }
 
   // HORAS Y DURACIONES ESCRITAS
 
@@ -677,7 +709,7 @@ class _Normalized {
 }
 
 /// Qué representa una parte resaltada del texto.
-enum TextPartKind { date, time, duration, deadline }
+enum TextPartKind { date, time, duration, deadline, routine }
 
 /// Parte del texto escrito que se entendió como fecha, hora, etc.
 class TextPart {
@@ -693,7 +725,10 @@ class TextPart {
 
 /// Resultado de interpretar un texto: la tarea y las partes reconocidas.
 class Interpretation {
-  const Interpretation(this.task, this.parts);
+  const Interpretation(this.task, this.parts, {this.rule});
+
+  /// Cada cuánto se repite, si el texto lo dice («cada martes»).
+  final RoutineRule? rule;
 
   final Task task;
   final List<TextPart> parts;
@@ -704,4 +739,12 @@ class Interpretation {
     }
     return null;
   }
+}
+
+class _RoutineResult {
+  const _RoutineResult(this.rule, this.text, this.start);
+
+  final RoutineRule rule;
+  final String text;
+  final int start;
 }

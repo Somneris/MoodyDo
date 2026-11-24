@@ -13,8 +13,6 @@
 //   demostracion/escenario_de_dos_meses.dart,
 //   demostracion/escenario_de_un_mes.dart,
 //   demostracion/escenario_de_una_semana.dart, estado/controlador_de_la_app.dart,
-//   pantallas/agenda/pantallas/pantalla_agenda.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
@@ -22,7 +20,8 @@
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   servicios/guardar_perfil.dart, sincronizacion/sincronizar.dart,
 //   sincronizacion/traer_datos_de_invitado.dart
-// Depende de: modelos/categoria.dart
+// Depende de: modelos/categoria.dart, modelos/rutina.dart
+import 'rutina.dart';
 import 'categoria.dart';
 
 enum UserContext { student, worker, studentAndWorker, other }
@@ -613,6 +612,7 @@ class UserProfile {
     List<WeeklyTimeRange> perceivedHighEnergyPeriods = const [],
     List<WeeklyTimeRange> perceivedLowEnergyPeriods = const [],
     List<FixedRoutine> fixedRoutines = const [],
+    List<Routine> routines = const [],
     this.taskDistributionPreferences = const TaskDistributionPreferences(),
     UserProfileHistory? history,
     this.displayName,
@@ -635,6 +635,7 @@ class UserProfile {
        ),
        perceivedLowEnergyPeriods = List.unmodifiable(perceivedLowEnergyPeriods),
        fixedRoutines = List.unmodifiable(fixedRoutines),
+       routines = List.unmodifiable(routines),
        history = history ?? UserProfileHistory();
 
   final UserContext? context;
@@ -644,7 +645,11 @@ class UserProfile {
   final List<WeeklyTimeRange> avoidedTimeRanges;
   final List<WeeklyTimeRange> perceivedHighEnergyPeriods;
   final List<WeeklyTimeRange> perceivedLowEnergyPeriods;
+  /// Las de versiones anteriores: al cargar pasan a [routines].
   final List<FixedRoutine> fixedRoutines;
+
+  /// Tareas y eventos que se repiten.
+  final List<Routine> routines;
   final TaskDistributionPreferences taskDistributionPreferences;
   final UserProfileHistory history;
 
@@ -725,6 +730,7 @@ class UserProfile {
     List<WeeklyTimeRange>? perceivedHighEnergyPeriods,
     List<WeeklyTimeRange>? perceivedLowEnergyPeriods,
     List<FixedRoutine>? fixedRoutines,
+    List<Routine>? routines,
     TaskDistributionPreferences? taskDistributionPreferences,
     UserProfileHistory? history,
     String? displayName,
@@ -752,6 +758,7 @@ class UserProfile {
     perceivedLowEnergyPeriods:
         perceivedLowEnergyPeriods ?? this.perceivedLowEnergyPeriods,
     fixedRoutines: fixedRoutines ?? this.fixedRoutines,
+    routines: routines ?? this.routines,
     taskDistributionPreferences:
         taskDistributionPreferences ?? this.taskDistributionPreferences,
     history: history ?? this.history,
@@ -785,6 +792,7 @@ class UserProfile {
         .map((range) => range.toJson())
         .toList(),
     'fixedRoutines': fixedRoutines.map((routine) => routine.toJson()).toList(),
+    'routines': routines.map((routine) => routine.toJson()).toList(),
     'taskDistributionPreferences': taskDistributionPreferences.toJson(),
     'history': history.toJson(),
     'displayName': displayName,
@@ -819,6 +827,7 @@ class UserProfile {
     fixedRoutines: _objectList(
       json['fixedRoutines'],
     ).map(FixedRoutine.fromJson).toList(),
+    routines: [for (final entry in _objectList(json['routines'])) ?Routine.fromJson(entry)],
     taskDistributionPreferences:
         json['taskDistributionPreferences'] is Map<String, dynamic>
         ? TaskDistributionPreferences.fromJson(

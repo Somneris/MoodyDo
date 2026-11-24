@@ -10,6 +10,7 @@
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/opciones_y_circulos.dart,
 //   pantallas/crear/componentes/selector_de_tipo.dart,
+//   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,

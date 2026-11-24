@@ -62,6 +62,18 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: rutinas como tareas y eventos que se repiten (24-nov-2026)
+
+La suite queda en verde (466 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.
+
+- **Qué es una rutina:** una plantilla (`modelos/rutina.dart`) que prepara actividades normales: las de un mes, o tres si se repite por día del mes. Se marcan, gastan energía, cuentan en la racha y quedan atrasadas como cualquiera. Cada repetición tiene un identificador fijo, así dos teléfonos no la duplican.
+- **Escribirla:** «cada martes», «todos los jueves», «los lunes», «entre semana», «cada día», «cada 15». Con números hace falta «cada» o «todos los». Si el texto dice también un día suelto, pregunta cuál vale. También está «Rutinario» al elegir el día.
+- **Cambiar o quitar:** «Solo esta» o «Esta y las que siguen». Lo pasado no cambia.
+- **Choques entre rutinas:** se decide una vez por patrón. Recomienda la hora más cercana libre en todos sus días; también mover la otra, no hacerla esos días o dejarlas juntas. Con actividades sueltas, la misma lista de las atrasadas.
+- **En las listas** se ve lo atrasado, lo de hoy y la siguiente de cada rutina; en la Agenda, todas, en un tono más claro y con su icono.
+- **Rutinas anteriores:** al abrir pasan a ser eventos que se repiten (categoría «Deberes personales», o la última si no existe).
+- **Avisos del teléfono:** de las rutinas se programan dos semanas, porque Android limita las alarmas.
+
 ## Reporte: configuración inicial y descansos (24-nov-2026)
 
 La suite queda en verde (453 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.

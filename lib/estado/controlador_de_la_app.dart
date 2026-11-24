@@ -1,8 +1,8 @@
 // Qué hace: Estado de la app y casos de uso: tareas, planificación, memoria,
 //   energía, vencidas y retención.
 // Usado por: comun/componentes/anillo_de_energia.dart,
-//   comun/componentes/encabezado.dart, comun/navegacion/flujos.dart,
-//   demostracion/cargar_datos_de_prueba.dart,
+//   comun/componentes/encabezado.dart, comun/navegacion/flujo_de_rutinas.dart,
+//   comun/navegacion/flujos.dart, demostracion/cargar_datos_de_prueba.dart,
 //   demostracion/escenario_de_un_mes.dart, demostracion/modo_demostracion.dart,
 //   estado/controlador_de_sesion.dart, main.dart,
 //   pantallas/agenda/componentes/vista_dia.dart,
@@ -34,16 +34,16 @@
 //   pantallas/progreso/pantallas/pantalla_progreso.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
 // Depende de: algoritmo/aprendizaje_por_franja.dart,
-//   algoritmo/curva_de_energia.dart, algoritmo/energia_estimada.dart,
-//   algoritmo/espacios_libres.dart, algoritmo/gasto_de_energia.dart,
-//   algoritmo/indicadores_de_progreso.dart, algoritmo/lo_que_encontre.dart,
-//   algoritmo/memoria_por_categoria.dart, algoritmo/motor_de_horarios.dart,
-//   algoritmo/mover_actividades.dart, algoritmo/racha_y_logros.dart,
-//   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
-//   algoritmo/reglas_de_categorias.dart, algoritmo/reglas_por_pilares.dart,
-//   modelos/actividad.dart, modelos/categoria.dart, modelos/estado_de_energia.dart,
-//   modelos/perfil.dart, modelos/registro_diario.dart,
-//   pantallas/agenda/componentes/rejilla_del_dia.dart,
+//   algoritmo/choques_de_rutinas.dart, algoritmo/curva_de_energia.dart,
+//   algoritmo/energia_estimada.dart, algoritmo/espacios_libres.dart,
+//   algoritmo/gasto_de_energia.dart, algoritmo/indicadores_de_progreso.dart,
+//   algoritmo/lo_que_encontre.dart, algoritmo/memoria_por_categoria.dart,
+//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
+//   algoritmo/racha_y_logros.dart, algoritmo/recomendar_al_planificar.dart,
+//   algoritmo/recomendar_lugar.dart, algoritmo/reglas_de_categorias.dart,
+//   algoritmo/reglas_por_pilares.dart, modelos/actividad.dart,
+//   modelos/categoria.dart, modelos/estado_de_energia.dart, modelos/perfil.dart,
+//   modelos/registro_diario.dart, modelos/rutina.dart,
 //   servicios/almacenamiento_por_cuenta.dart, servicios/estilo_de_categorias.dart,
 //   servicios/formato_de_hora.dart, servicios/guardar_actividades.dart,
 //   servicios/guardar_ajustes.dart, servicios/guardar_perfil.dart,
@@ -51,6 +51,8 @@
 //   servicios/limpieza_de_lo_antiguo.dart,
 //   servicios/notificaciones_del_sistema.dart, sincronizacion/sincronizar.dart
 // Notas: Las pantallas solo hablan con este controlador; aquí no hay interfaz.
+import '../algoritmo/choques_de_rutinas.dart';
+import '../modelos/rutina.dart';
 import '../servicios/formato_de_hora.dart';
 import '../algoritmo/indicadores_de_progreso.dart';
 import 'dart:async';
@@ -85,7 +87,6 @@ import '../servicios/almacenamiento_por_cuenta.dart';
 import '../servicios/guardar_actividades.dart';
 import '../servicios/guardar_perfil.dart';
 import '../sincronizacion/sincronizar.dart';
-import '../pantallas/agenda/componentes/rejilla_del_dia.dart' show RoutineBlock;
 
 /// Resultado de una operación que la interfaz comunica al usuario.
 class ActionResult {
@@ -492,6 +493,7 @@ class AppController extends ChangeNotifier {
       }
     }
     if (errors.isEmpty) {
+      await _refreshRoutines();
       await _backfillMemory();
       await _applyRetention();
       // Los logros ya cumplidos al abrir se fechan hoy, sin celebrarlos.
@@ -590,6 +592,7 @@ class AppController extends ChangeNotifier {
       _profile = await profileRepository.loadProfile() ?? _profile;
       _dailyLogs = await dailyLogRepository.loadAll();
       if (_disposed) return;
+      await _refreshRoutines();
       notifyListeners();
     } catch (error) {
       debugPrint('No se pudieron recargar los datos sincronizados: $error');
@@ -609,6 +612,8 @@ class AppController extends ChangeNotifier {
     final wait = Duration(seconds: 60 - current.second, milliseconds: -current.millisecond);
     _minuteTimer = Timer(wait <= Duration.zero ? const Duration(minutes: 1) : wait, () {
       if (_disposed) return;
+      // Un día nuevo: se preparan las repeticiones que siguen.
+      if (isLoaded && _routinesDay != null && _routinesDay != DailyLog.keyFor(now)) unawaited(_refreshRoutines().then((_) => _disposed ? null : notifyListeners()));
       notifyListeners();
       _scheduleMinuteTick();
     });
@@ -680,27 +685,151 @@ class AppController extends ChangeNotifier {
     _tasks.where((task) => task.scheduledDate == null && task.isActive),
   );
 
-  /// Rutinas fijas de un día, para mostrarlas como tiempo ocupado.
-  List<RoutineBlock> routinesOn(DateTime day) {
-    final weekday = Weekday.values[day.weekday - 1];
-    final routines = _profile.fixedRoutines;
-    return [
-      for (var i = 0; i < routines.length; i++)
-        if (routines[i].timeRange.weekdays.contains(weekday))
-          RoutineBlock(routines[i].name, routines[i].timeRange.startMinuteOfDay, routines[i].timeRange.endMinuteOfDay, index: i),
-    ]..sort((a, b) => a.start.compareTo(b.start));
+  // ---------------------------------------------------------------------------
+  // Rutinas: tareas y eventos que se repiten
+  // ---------------------------------------------------------------------------
+
+  List<Routine> get routines => _profile.routines;
+
+  Routine? routineById(String? id) => id == null ? null : _profile.routines.where((routine) => routine.id == id).firstOrNull;
+
+  RoutineClashes routineClashes({List<Routine>? routines}) => RoutineClashes(routines: routines ?? _profile.routines, tasks: _tasks, now: now);
+
+  /// En las listas, de cada rutina se ve lo atrasado, lo de hoy y la siguiente:
+  /// las demás repeticiones están en la Agenda.
+  bool inLists(Task task) {
+    if (task.routineId == null || !task.isActive || task.scheduledDate == null) return true;
+    final today = DateTime(now.year, now.month, now.day);
+    if (!task.scheduledDate!.isAfter(today)) return true;
+    for (final other in _tasks) {
+      if (other.routineId != task.routineId || !other.isActive || other.scheduledDate == null || !other.scheduledDate!.isAfter(today)) continue;
+      if (other.scheduledDate!.isBefore(task.scheduledDate!)) return false;
+    }
+    return true;
   }
 
-  /// Cambia o elimina (`null`) una rutina del perfil.
-  Future<ActionResult> updateRoutine(int index, FixedRoutine? routine) {
-    final routines = [..._profile.fixedRoutines];
-    if (index < 0 || index >= routines.length) return Future.value(const ActionResult.error('Esa rutina ya no existe.'));
-    if (routine == null) {
-      routines.removeAt(index);
-    } else {
-      routines[index] = routine;
+  /// Las rutinas de antes pasan a ser eventos que se repiten. El identificador
+  /// sale de su nombre y su hora: en dos teléfonos da la misma.
+  List<Routine> _fromOldRoutines() {
+    final categories = activeCategories;
+    final category = categories.contains(Task.routineCategory) ? Task.routineCategory : (categories.isEmpty ? Task.routineCategory : categories.last);
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      for (final old in _profile.fixedRoutines)
+        Routine(
+          id: 'fija-${old.name.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9áéíóúñü]+'), '-')}-${old.timeRange.startMinuteOfDay}',
+          template: Task(
+            id: null,
+            title: old.name,
+            type: TaskType.event,
+            category: category,
+            importance: 2,
+            satisfaction: 3,
+            mood: Mood.neutral,
+            scheduledDate: today,
+            scheduledHour: old.timeRange.startMinuteOfDay ~/ 60,
+            scheduledMinute: old.timeRange.startMinuteOfDay % 60,
+            durationMinutes: old.timeRange.endMinuteOfDay - old.timeRange.startMinuteOfDay,
+            schedulingFlexibility: TaskSchedulingFlexibility.fixed,
+          ),
+          rule: RoutineRule(weekdays: [for (final day in old.timeRange.weekdays) day.index + 1]),
+          from: today,
+        ),
+    ];
+  }
+
+  String? _routinesDay;
+
+  /// Convierte las rutinas antiguas y prepara las repeticiones que faltan.
+  Future<void> _refreshRoutines() async {
+    if (_disposed || !_profileLoaded || !_tasksLoaded || needsOnboarding) return;
+    try {
+      if (_profile.fixedRoutines.isNotEmpty) {
+        final known = {for (final routine in _profile.routines) routine.id};
+        final updated = _profile.copyWith(fixedRoutines: const [], routines: [..._profile.routines, for (final routine in _fromOldRoutines()) if (!known.contains(routine.id)) routine]);
+        await profileRepository.saveProfile(updated);
+        _profile = updated;
+      }
+      _routinesDay = DailyLog.keyFor(now);
+      if (_profile.routines.isEmpty) return;
+      final today = DateTime(now.year, now.month, now.day);
+      final added = await taskRepository.addAll([for (final routine in _profile.routines) for (final day in routine.daysFrom(today)) routine.taskOn(day)]);
+      if (added > 0) _tasks = await taskRepository.loadTasks();
+    } catch (error) {
+      debugPrint('No se pudieron preparar las rutinas: $error');
     }
-    return savePlanningPreferences(_profile.copyWith(fixedRoutines: routines));
+  }
+
+  /// Guarda una rutina. Lo pasado no cambia; de hoy en adelante, las
+  /// repeticiones que nadie ha tocado toman los datos nuevos.
+  Future<ActionResult> saveRoutine(Routine routine) async {
+    final invalid = routine.template.validateForPlanning();
+    if (invalid != null) return ActionResult.error(invalid);
+    if (routine.rule.isEmpty) return const ActionResult.error('Elige qué días se repite.');
+    if (routine.template.category == null) return const ActionResult.error('Elige una categoría.');
+    try {
+      final exists = routineById(routine.id) != null;
+      final updated = _profile.copyWith(routines: exists ? [for (final r in _profile.routines) r.id == routine.id ? routine : r] : [..._profile.routines, routine]);
+      await profileRepository.saveProfile(updated);
+      _profile = updated;
+      if (exists) {
+        for (final task in _upcomingOf(routine.id)) {
+          final day = task.scheduledDate!;
+          if (routine.occursOn(day)) {
+            await taskRepository.updateTask(routine.taskOn(day).copyWith(createdAt: task.createdAt));
+          } else {
+            await taskRepository.deleteTask(task.id!);
+          }
+        }
+      }
+      final today = DateTime(now.year, now.month, now.day);
+      await taskRepository.addAll([for (final day in routine.daysFrom(today)) routine.taskOn(day)], revive: exists);
+      _tasks = await taskRepository.loadTasks();
+      notifyListeners();
+      return const ActionResult('Rutina guardada.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo guardar la rutina.');
+    }
+  }
+
+  /// De hoy en adelante, abiertas y en su sitio.
+  List<Task> _upcomingOf(String id) {
+    final today = DateTime(now.year, now.month, now.day);
+    return [for (final task in _tasks) if (task.routineId == id && task.isActive && task.rescheduleCount == 0 && task.scheduledDate != null && !task.scheduledDate!.isBefore(today)) task];
+  }
+
+  /// Quita la rutina y sus repeticiones de hoy en adelante; lo pasado queda.
+  Future<ActionResult> deleteRoutine(String id) async {
+    try {
+      for (final task in _upcomingOf(id)) {
+        await taskRepository.deleteTask(task.id!);
+      }
+      final updated = _profile.copyWith(routines: [for (final routine in _profile.routines) if (routine.id != id) routine]);
+      await profileRepository.saveProfile(updated);
+      _profile = updated;
+      _tasks = await taskRepository.loadTasks();
+      notifyListeners();
+      return const ActionResult('Rutina eliminada.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo eliminar la rutina.');
+    }
+  }
+
+  /// Quita una sola repetición: ese día no se hace.
+  Future<ActionResult> skipRoutineDay(String id, DateTime day) async {
+    final routine = routineById(id);
+    if (routine == null) return const ActionResult.error('Esa rutina ya no existe.');
+    try {
+      final updated = _profile.copyWith(routines: [for (final r in _profile.routines) r.id == id ? r.copyWith(skipped: {...r.skipped, Routine.dayKey(day)}) : r]);
+      await profileRepository.saveProfile(updated);
+      _profile = updated;
+      await taskRepository.deleteTask(routine.taskId(day));
+      _tasks = await taskRepository.loadTasks();
+      notifyListeners();
+      return const ActionResult('Ese día no se hace.');
+    } catch (_) {
+      return const ActionResult.error('No se pudo quitar ese día.');
+    }
   }
 
   /// LIS3 · Notas: las cosas sin fecha ni hora. Reúne las notas y las tareas o
@@ -714,7 +843,6 @@ class AppController extends ChangeNotifier {
     final busy = [
       for (final task in _tasks)
         if (task.isActive && !task.isNote && !task.allDay && task.scheduledStart != null && task.hasKnownDuration && _isSameDay(task.scheduledDate, today)) (task.scheduledStart!, task.scheduledEnd!),
-      for (final routine in routinesOn(today)) (today.add(Duration(minutes: routine.start)), today.add(Duration(minutes: routine.end))),
     ];
     var free = 0;
     for (final window in placementAdvisor.dayParts(today, _profile, now)) {
@@ -851,7 +979,8 @@ class AppController extends ChangeNotifier {
   ///
   /// AV4: con la nota por pilares, un lugar ese día al menos 1 punto mejor.
   PlanOption? betterSlotFor(Task task) {
-    if (_settings.keptTimes.contains(_keptKey(task))) return null;
+    // Una rutina ya tiene su hora: se cambia en la rutina.
+    if (task.routineId != null || _settings.keptTimes.contains(_keptKey(task))) return null;
     final current = task.scheduledStart;
     final place = placementAdvisor.betterPlace(
       task: task,
@@ -1129,6 +1258,10 @@ class AppController extends ChangeNotifier {
         categories: [
           for (final category in _profile.categories)
             category.name == from ? category.copyWith(name: name) : category,
+        ],
+        routines: [
+          for (final routine in _profile.routines)
+            routine.template.category?.trim().toLowerCase() == key ? routine.copyWith(template: routine.template.copyWith(category: name)) : routine,
         ],
         history: history.copyWith(
           categoryStats: [
@@ -1500,12 +1633,28 @@ class AppController extends ChangeNotifier {
 
   /// Guarda el perfil del cuestionario. Conserva el historial existente para
   /// que editar las respuestas no borre lo aprendido.
-  Future<ActionResult> completeOnboarding(UserProfile answers) {
+  Future<ActionResult> completeOnboarding(UserProfile answers) async {
+    // Al repetirla, las rutinas quitadas o cambiadas se llevan a lo que sigue.
+    final kept = {for (final routine in answers.routines) routine.id: routine};
+    for (final old in [..._profile.routines]) {
+      final next = kept[old.id];
+      if (next == null) {
+        await deleteRoutine(old.id);
+      } else if (next.toJson().toString() != old.toJson().toString()) {
+        await saveRoutine(next);
+      }
+    }
     final profile = answers.copyWith(
       history: _profile.history,
       onboardingCompletedAt: _profile.onboardingCompletedAt ?? now,
     );
-    return saveProfile(profile, message: 'Tu perfil está listo.');
+    return saveProfile(profile, message: 'Tu perfil está listo.').then((result) async {
+      if (result.ok) {
+        await _refreshRoutines();
+        notifyListeners();
+      }
+      return result;
+    });
   }
 
   /// Registra la energía (y el ánimo opcional) de hoy. La energía alimenta la

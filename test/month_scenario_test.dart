@@ -98,7 +98,7 @@ void main() {
       clock: () => today,
     );
     await restarted.load();
-    expect(restarted.tasks.length, tasks.length);
+    expect(restarted.tasks.where((task) => task.routineId == null).length, tasks.length, reason: 'sin contar las repeticiones de las rutinas');
     expect(restarted.profile.history.processedFeedbackIds, ids);
 
     // 7. Repetir el escenario produce exactamente el mismo resultado.

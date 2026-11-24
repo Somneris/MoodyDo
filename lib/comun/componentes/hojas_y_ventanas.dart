@@ -1,9 +1,9 @@
 // Qué hace: 0 · Ventanas y hojas con el estilo de Moody.
 // Usado por: comun/componentes/hoja_de_actividades.dart,
-//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+//   comun/componentes/sesion_con_moody.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/cuenta/componentes/cargar_demostracion.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,

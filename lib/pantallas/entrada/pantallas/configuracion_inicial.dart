@@ -2,23 +2,26 @@
 //   prioridades, el sueño, las franjas y las rutinas.
 // Usado por: pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart
-// Depende de: algoritmo/reglas_de_categorias.dart,
-//   comun/componentes/botones_y_tarjetas.dart,
+// Depende de: algoritmo/choques_de_rutinas.dart,
+//   algoritmo/reglas_de_categorias.dart, comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/medir_alto.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
-//   modelos/categoria.dart, modelos/perfil.dart,
+//   comun/diseno/tema.dart, comun/navegacion/flujo_de_rutinas.dart,
+//   estado/controlador_de_la_app.dart, modelos/categoria.dart, modelos/perfil.dart,
+//   modelos/rutina.dart, pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/entrada/pantallas/tutorial.dart, servicios/formato_de_hora.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../algoritmo/choques_de_rutinas.dart';
+import '../../../comun/navegacion/flujo_de_rutinas.dart';
+import '../../../modelos/rutina.dart';
+import '../../crear/componentes/barra_de_crear.dart';
 import '../../../comun/componentes/cambio_rodante.dart';
 import '../../../comun/componentes/medir_alto.dart';
 import '../../../comun/diseno/superficies.dart';
-import '../../cuenta/componentes/editor_de_rutina.dart';
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/luz_de_fondo.dart';
@@ -67,7 +70,7 @@ class OnboardingAnswers {
   Set<ProductivePeriod> productive = {};
 
   /// Actividades fijas. Sin horas impuestas: las escribe el usuario, o las omite.
-  List<EditableRange> routines = [];
+  List<Routine> routines = [];
 
   OnboardingAnswers();
 
@@ -78,9 +81,7 @@ class OnboardingAnswers {
     final sleep = profile.sleepWindow;
     if (sleep != null) answers.sleep = sleep;
     answers.productive = {...profile.productivePeriods};
-    answers.routines = [
-      for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon),
-    ];
+    answers.routines = [...profile.routines];
     return answers;
   }
 
@@ -93,9 +94,10 @@ class OnboardingAnswers {
     categories: categories,
     sleepWindow: sleep,
     productivePeriods: productive,
-    fixedRoutines: [
+    routines: [
+      // Si su categoría ya no está, pasa a la primera.
       for (final routine in routines)
-        FixedRoutine(name: routine.name.trim().isEmpty ? 'Rutina' : routine.name.trim(), timeRange: routine.toRange(), icon: routine.icon),
+        CategoryRules.active(categories).any((c) => c.name == routine.template.category) ? routine : routine.copyWith(template: routine.template.copyWith(category: CategoryRules.active(categories).first.name)),
     ],
     questionnaire: {
       'categorias': CategoryRules.active(categories).map((c) => c.name).join(', '),
@@ -104,7 +106,7 @@ class OnboardingAnswers {
       'franjas': productive.isEmpty ? 'Sin responder' : productive.map((p) => p.label).join(', '),
       'rutinas': routines.isEmpty
           ? 'Ninguna'
-          : routines.map((r) => '${r.name} (${r.daysLabel}, ${r.hoursLabel})').join('; '),
+          : routines.map((r) => '${r.template.title} (${RoutineList.when(r)})').join('; '),
     },
   );
 
@@ -142,6 +144,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _nameField.dispose();
+    _writing.dispose();
     super.dispose();
   }
 
@@ -178,9 +181,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'Duermes unas ${a.sleepHours.toStringAsFixed(a.sleepHours % 1 == 0 ? 0 : 1)} h. Planificaré de ${TimeFormat.clockMinutes(a.wakeMinute)} a ${TimeFormat.clockMinutes(a.bedMinute)}.',
       ),
       (Icons.insights_rounded, 'Cuándo rindes más', a.productive.isEmpty ? 'Lo iré viendo contigo' : a.productive.map((p) => p.label).join(' · ')),
-      (Icons.repeat_rounded, 'Tus rutinas', a.routines.isEmpty ? 'Ninguna por ahora' : a.routines.map((r) => r.name).join(' · ')),
+      (Icons.repeat_rounded, 'Tus rutinas', a.routines.isEmpty ? 'Ninguna por ahora' : a.routines.map((r) => r.template.title).join(' · ')),
     ];
   }
+
+  /// Añade o cambia una rutina, después de resolver si choca con otra.
+  Future<bool> _addRoutine(Routine wanted) async {
+    final a = _answers;
+    final now = context.read<AppController>().now;
+    void put(Routine routine) => setState(() {
+      final at = a.routines.indexWhere((r) => r.id == routine.id);
+      at < 0 ? a.routines.add(routine) : a.routines[at] = routine;
+    });
+    final wake = a.wakeMinute;
+    final bed = a.bedMinute <= wake ? 24 * 60 : a.bedMinute;
+    final routine = await RoutineFlows.settle(context, wanted, clashes: () => RoutineClashes(routines: a.routines, tasks: const [], now: now), wake: wake, bed: bed, onOther: (other) async => put(other));
+    if (routine == null || !mounted) return false;
+    put(routine);
+    return true;
+  }
+
+  /// Mientras se escribe una rutina, solo se ven la lista y la barra.
+  final _writing = ValueNotifier<bool>(false);
 
   /// Los cambios de nombre, que se aplican al guardar.
   final _renamed = <(String, String)>[];
@@ -188,6 +210,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<ActionResult> _rename(String from, String to) async {
     if (_answers.categories.any((c) => c.name != from && c.name.trim().toLowerCase() == to.trim().toLowerCase())) return const ActionResult.error('Ya tienes una categoría con ese nombre.');
     _renamed.add((from, to));
+    _answers.routines = [for (final r in _answers.routines) r.template.category == from ? r.copyWith(template: r.template.copyWith(category: to)) : r];
     return const ActionResult('');
   }
 
@@ -209,8 +232,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!widget.editing) controller.beginOnboardingFinish();
     final name = _nameField.text.trim();
     if (name.isNotEmpty && name != controller.displayName) await controller.setDisplayName(name);
-    for (final (from, to) in _renamed) {
-      await controller.renameCategory(from, to);
+    if (widget.editing) {
+      for (final (from, to) in _renamed) {
+        await controller.renameCategory(from, to);
+      }
     }
     _renamed.clear();
     final result = await controller.completeOnboarding(_answers.toProfile(controller.profile));
@@ -255,6 +280,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     if (_tutorial) return TutorialScreen(onDone: _finishTutorial);
+    return ValueListenableBuilder<bool>(valueListenable: _writing, builder: (context, writing, _) => _screen(context, writing: writing && _step == 4 && !_preparing));
+  }
+
+  Widget _screen(BuildContext context, {required bool writing}) {
     final moody = context.moody;
     return Scaffold(
       backgroundColor: moody.background,
@@ -273,7 +302,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     onChanged: (height) {
                       if (mounted && height != _top) setState(() => _top = height);
                     },
-                    child: Column(
+                    child: writing
+                        ? const SizedBox(width: double.infinity)
+                        : Column(
                       children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -335,7 +366,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       },
                       child: KeyedSubtree(
                         key: ValueKey(_preparing ? -1 : _step),
-                        child: _preparing ? _preparation(context, moody) : _page(context),
+                        child: _preparing ? _preparation(context, moody) : _page(context, writing: writing),
                       ),
                     ),
                   ),
@@ -348,7 +379,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _page(BuildContext context) {
+  Widget _page(BuildContext context, {bool writing = false}) {
     final a = _answers;
     final moody = context.moody;
     void update(VoidCallback change) => setState(() {
@@ -384,7 +415,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           CategoryOrderEditor(
             allowBelow: true,
             // Al repetir la configuración, el nombre cambia también en lo ya creado.
-            onRename: widget.editing ? _rename : null,
+            onRename: _rename,
             categories: a.categories,
             onChanged: (next) => update(() => a.categories = next),
           ),
@@ -416,26 +447,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       _ => _Question(
         onHead: _measure,
+        compact: writing,
         title: '¿Tienes actividades fijas?',
         why: 'Clases, trabajo, oficios… Nunca recomendaré nada encima de ellas, y puedes modificarlas cuando quieras.',
         primaryLabel: a.routines.isEmpty ? 'Omitir y preparar' : 'Preparar mi perfil',
         onPrimary: _prepare,
-        secondary: MoodyButton.secondary(
-          key: const ValueKey('range-add'),
-          label: a.routines.isEmpty ? 'Añadir una actividad' : 'Añadir otra',
-          onPressed: () async {
-            final result = await showRangeEditor(context);
-            if (result?.range case final range?) update(() => a.routines.add(range));
-          },
+        // Las rutinas se escriben como todo lo demás, con la misma barra.
+        secondary: InputBar(
+          key: const ValueKey('routine-bar'),
+          categories: [for (final c in CategoryRules.active(a.categories)) c.name],
+          now: () => context.read<AppController>().now,
+          onlyRoutines: true,
+          active: _writing,
+          onPlan: (_) async => false,
+          onSaveNote: (_, _) async => false,
+          onRoutine: (draft, rule) => _addRoutine(RoutineFlows.build(draft, rule, context.read<AppController>().now)),
         ),
         footer: _prepError,
         children: [
-          RangeListEditor(
-            ranges: a.routines,
-            withName: true,
-            showAdd: false,
-            emptyLabel: 'Aún no hay ninguna.',
-            onChanged: () => update(() {}),
+          RoutineList(
+            routines: a.routines,
+            categories: [for (final c in CategoryRules.active(a.categories)) c.name],
+            onChanged: (routine, edited, rule) => _addRoutine(routine.copyWith(template: RoutineFlows.templateOf(edited, routine.from), rule: rule)),
+            onDelete: (routine) => update(() => a.routines.remove(routine)),
           ),
         ],
       ),
@@ -562,7 +596,11 @@ class _Question extends StatelessWidget {
     this.hint,
     this.secondary,
     this.onHead,
+    this.compact = false,
   });
+
+  /// Sin la pregunta ni el botón: se está escribiendo.
+  final bool compact;
 
   /// Por qué no se puede seguir, o qué hace falta.
   final String? hint;
@@ -587,7 +625,7 @@ class _Question extends StatelessWidget {
       children: [
         MeasureHeight(
           onChanged: (height) => onHead?.call(height),
-          child: Padding(
+          child: compact ? const SizedBox(width: double.infinity) : Padding(
             padding: context.pad(16, 4, 16, 0),
             child: Column(
               children: [
@@ -640,7 +678,8 @@ class _Question extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (secondary != null) ...[secondary!, SizedBox(height: context.px(7))],
-              MoodyButton(key: const ValueKey('onboarding-primary'), label: primaryLabel, onPressed: onPrimary),
+              // Mientras se escribe, solo la barra.
+              if (!compact) MoodyButton(key: const ValueKey('onboarding-primary'), label: primaryLabel, onPressed: onPrimary),
             ],
           ),
         ),

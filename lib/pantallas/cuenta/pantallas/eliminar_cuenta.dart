@@ -111,7 +111,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final streak = controller.streak;
     final achievements = controller.achievements.where((a) => a.unlocked).length;
     final categories = controller.activeCategories.length;
-    final routines = controller.profile.fixedRoutines.length;
+    final routines = controller.profile.routines.length;
     final lost = <(IconData, String, String)>[
       (
         Icons.event_note_rounded,

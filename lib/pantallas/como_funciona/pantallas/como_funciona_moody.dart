@@ -46,6 +46,7 @@ class HowSection {
     'progreso' => const Color(0xFF8660EE),
     'notificaciones' => AppColors.flame,
     'aprende' => const Color(0xFF17A2B8),
+    'rutinas' => const Color(0xFF17A2B8),
     _ => const Color(0xFF4B50CF),
   };
 }
@@ -85,6 +86,22 @@ const List<HowSection> kHowSections = [
       '5. Si no: otro momento.',
     ], rule: true),
     HowBlock('Nunca te recomiendo', ['Tu horario de sueño. Si guardas algo ahí, lo anoto, y si pasa 3 veces en 14 días te pregunto si cambiaron tus horas de dormir.']),
+  ]),
+  HowSection('rutinas', Icons.repeat_rounded, 'Con tus rutinas', [
+    HowBlock('Son tareas y eventos que se repiten', [
+      'Escribe cada martes, todos los jueves, los lunes, entre semana, cada día o cada 15. También está el botón Rutinario, al elegir el día.',
+      'Con números hace falta cada o todos los. El 31, en meses más cortos, es el último día.',
+      'Si escribes cada martes y mañana a la vez, te pregunto cuál de los dos.',
+    ]),
+    HowBlock('Funcionan como todo lo demás', ['Cada repetición se marca, gasta energía, cuenta en tu racha y, si no la marcas, queda atrasada. Preparo las de un mes, o tres meses si son por día del mes.']),
+    HowBlock('Cambiar o quitar', ['Te pregunto si es solo esta o esta y las que siguen. Lo que ya pasó no cambia. Reprogramar mueve solo esa.']),
+    HowBlock('Si chocan dos rutinas', [
+      'Lo decides una vez, no día por día: te digo cuándo chocan (cada martes, o cuántas veces en un mes o en 3 meses).',
+      '1. Si hay una hora libre en todos sus días, te recomiendo la más cercana.',
+      '2. Si no, pasar la otra rutina a una hora libre.',
+      '3. También puedes no hacerla esos días o dejarlas juntas. Nunca te bloqueo.',
+    ], rule: true),
+    HowBlock('Si choca con cosas sueltas', ['Te las muestro en una lista, una por una: moverla, no hacer la rutina ese día o dejarlas juntas.']),
   ]),
   HowSection('energia', Icons.battery_charging_full_rounded, 'Con poca energía', [
     HowBlock('Tu energía sigue reglas fijas', [
@@ -246,7 +263,7 @@ Widget _drawing(String id) => switch (id) {
       (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFFF8A1F)),
     ],
   ),
-  'cruces' => const CrossingDrawing(),
+  'cruces' || 'rutinas' => const CrossingDrawing(),
   'energia' => const EnergyDrawing(),
   'progreso' => const RingDrawing(),
   'notificaciones' => const FlowDrawing(

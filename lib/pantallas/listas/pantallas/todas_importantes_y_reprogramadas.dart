@@ -55,7 +55,7 @@ class AllActivitiesScreen extends StatelessWidget {
     final controller = context.watch<AppController>();
     final now = controller.now;
     final today = DateTime(now.year, now.month, now.day);
-    final active = controller.tasks.where((task) => task.isActive && !task.isNote).toList()..sort(_byDate);
+    final active = controller.tasks.where((task) => task.isActive && !task.isNote && controller.inLists(task)).toList()..sort(_byDate);
     DateTime? day(Task task) {
       final value = task.scheduledDate;
       return value == null ? null : DateTime(value.year, value.month, value.day);
@@ -102,7 +102,7 @@ class ImportantScreen extends StatelessWidget {
   const ImportantScreen({super.key});
 
   static List<Task> activeOf(AppController controller) =>
-      controller.tasks.where((task) => task.isActive && !task.isNote && task.importance != null).toList();
+      controller.tasks.where((task) => task.isActive && !task.isNote && task.importance != null && controller.inLists(task)).toList();
 
   @override
   Widget build(BuildContext context) {

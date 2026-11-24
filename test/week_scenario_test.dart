@@ -273,7 +273,7 @@ void main() {
         final saved = controller.taskById(id)!;
         starts.add(saved.scheduledStart!);
         expect(controller.tasks.where((t) => t.id == id), hasLength(1));
-        expect(controller.tasks, hasLength(agenda.length));
+        expect(controller.tasks.where((t) => t.routineId == null), hasLength(agenda.length));
         final clash = controller.tasks.where(
           (other) => other.id != id && !other.isCompleted && overlaps(AvailableSlot(start: saved.scheduledStart!, end: saved.scheduledEnd!), other),
         );
@@ -317,7 +317,7 @@ void main() {
       for (var d = 0; d < 7; d++) {
         final day = WeekScenario.day(d);
         final expected = agenda.where((t) => t.isEvent && t.scheduledDate == day).map((t) => t.id).toSet();
-        final shown = controller.tasksOn(day).where((t) => t.isEvent).map((t) => t.id).toSet();
+        final shown = controller.tasksOn(day).where((t) => t.isEvent && t.routineId == null).map((t) => t.id).toSet();
         expect(shown, expected, reason: 'día $d');
       }
     });

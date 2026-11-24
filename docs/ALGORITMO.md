@@ -1250,3 +1250,17 @@ El puntaje y los avisos usan la misma curva. Estos casos comprueban que es la qu
 | G-3 | Abrir el panel en una franja productiva | Dice «Modo Focus» y que baja a la mitad por hora |
 | G-4 | Registrar una siesta de 30 min | La energía sube 8 %; con 60 min más, sube 16 % más |
 | G-5 | Planificar algo importante con la tarde ya cargada y la noche libre | La razón menciona la energía de cada ventana en palabras, con el porcentaje entre paréntesis |
+
+## Rutinas
+
+Una rutina es una tarea o un evento que se repite. No es un pilar nuevo: cada repetición es una actividad normal y el algoritmo la trata como lo ocupado o lo movible, según sea fija o flexible.
+
+| Regla | Cómo funciona |
+| --- | --- |
+| Cuánto se prepara y se revisa | Un mes por días de la semana; tres meses por días del mes |
+| El día 29, 30 o 31 | En los meses que no lo tienen, el último día |
+| Dos rutinas chocan | Se compara su regla en ese tiempo y se decide una vez: «cada martes» o «3 veces en 3 meses» |
+| Hora recomendada | La más cercana a la pedida que esté libre en **todos** sus días, entre despertar y dormir, de media en media hora |
+| Sin hora común | Se propone mover la otra rutina; si tampoco cabe, no hacerla esos días o dejarlas juntas |
+| Choca con algo suelto | Una por una: moverlo (recomendado si no es fijo), no hacer la rutina ese día (recomendado si lo otro es fijo) o dejarlas juntas |
+| Cambiar la rutina | Solo cambia de hoy en adelante, y solo las repeticiones que nadie movió ni marcó |

@@ -1,7 +1,6 @@
 // Qué hace: 0 · Las ruedas de hora siempre a la vista (sueño y rutinas).
 // Usado por: pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/ajustes_de_notificaciones.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,

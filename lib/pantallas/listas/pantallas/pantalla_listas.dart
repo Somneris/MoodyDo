@@ -37,7 +37,7 @@ class ListsScreen extends StatelessWidget {
     final controller = context.watch<AppController>();
     final moody = context.moody;
     final pastDue = controller.tasks.where((task) => controller.isPastDue(task) && !task.isNote).toList();
-    final all = controller.tasks.where((task) => task.isActive && !task.isNote).length;
+    final all = controller.tasks.where((task) => task.isActive && !task.isNote && controller.inLists(task)).length;
     return ListPage(
       backKey: const ValueKey('lists-back'),
       title: 'Listas',
@@ -98,7 +98,7 @@ class ListsScreen extends StatelessWidget {
                       icon: TaskLabels.categoryIcon(category),
                       color: TaskLabels.categoryColor(category),
                       label: category,
-                      count: controller.tasks.where((task) => task.isActive && task.category == category).length,
+                      count: controller.tasks.where((task) => task.isActive && task.category == category && controller.inLists(task)).length,
                       onTap: () => _open(context, CategoryListScreen(category: category)),
                     ),
                 ],

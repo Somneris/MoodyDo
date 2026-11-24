@@ -1,23 +1,24 @@
 // Qué hace: Modelo de tareas, eventos y anotaciones: horario, fecha límite,
 //   prioridad, estados de cumplimiento y su resultado real.
 // Usado por: algoritmo/aprendizaje_por_franja.dart,
-//   algoritmo/curva_de_energia.dart, algoritmo/energia_estimada.dart,
-//   algoritmo/espacios_libres.dart, algoritmo/explicar_recomendacion.dart,
-//   algoritmo/gasto_de_energia.dart, algoritmo/indicadores_de_progreso.dart,
-//   algoritmo/lo_que_encontre.dart, algoritmo/memoria_por_categoria.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
-//   algoritmo/nota_de_un_horario.dart, algoritmo/nota_por_pilares.dart,
-//   algoritmo/racha_y_logros.dart, algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/recomendar_lugar.dart, algoritmo/reglas_por_pilares.dart,
-//   comun/componentes/botones_y_tarjetas.dart,
+//   algoritmo/choques_de_rutinas.dart, algoritmo/curva_de_energia.dart,
+//   algoritmo/energia_estimada.dart, algoritmo/espacios_libres.dart,
+//   algoritmo/explicar_recomendacion.dart, algoritmo/gasto_de_energia.dart,
+//   algoritmo/indicadores_de_progreso.dart, algoritmo/lo_que_encontre.dart,
+//   algoritmo/memoria_por_categoria.dart, algoritmo/motor_de_horarios.dart,
+//   algoritmo/mover_actividades.dart, algoritmo/nota_de_un_horario.dart,
+//   algoritmo/nota_por_pilares.dart, algoritmo/racha_y_logros.dart,
+//   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
+//   algoritmo/reglas_por_pilares.dart, comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/pagina_de_lista.dart,
 //   comun/componentes/sesion_con_moody.dart,
-//   comun/navegacion/destinos_de_animacion.dart, comun/navegacion/flujos.dart,
+//   comun/navegacion/destinos_de_animacion.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   demostracion/escenario_de_dos_meses.dart,
 //   demostracion/escenario_de_un_mes.dart,
 //   demostracion/escenario_de_una_semana.dart, estado/controlador_de_la_app.dart,
-//   pantallas/agenda/componentes/datos_de_actividad.dart,
+//   modelos/rutina.dart, pantallas/agenda/componentes/datos_de_actividad.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/rejilla_del_dia.dart,
 //   pantallas/agenda/componentes/vista_dia.dart,
@@ -29,6 +30,7 @@
 //   pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
+//   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
@@ -215,7 +217,11 @@ class Task {
     this.statsRecorded = false,
     this.createdAt,
     this.originalScheduledStart,
+    this.routineId,
   });
+
+  /// La rutina de la que es una repetición; `null` si es suelta.
+  final String? routineId;
 
   Task copyWith({
     String? id,
@@ -257,6 +263,7 @@ class Task {
     bool? statsRecorded,
     DateTime? createdAt,
     DateTime? originalScheduledStart,
+    String? routineId,
     bool clearResolution = false,
     bool clearConfirmedAt = false,
     bool clearScheduledDate = false,
@@ -279,6 +286,7 @@ class Task {
     bool clearObservedEnergyCost = false,
   }) {
     return Task(
+      routineId: routineId ?? this.routineId,
       id: id ?? this.id,
       title: title ?? this.title,
       description: clearDescription ? null : description ?? this.description,
@@ -495,9 +503,11 @@ class Task {
     'statsRecorded': statsRecorded,
     'createdAt': createdAt?.toUtc().toIso8601String(),
     'originalScheduledStart': originalScheduledStart?.toUtc().toIso8601String(),
+    if (routineId != null) 'routineId': routineId,
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
+    routineId: json['routineId'] as String?,
     id: json['id'] as String?,
     title: json['title'] as String? ?? '',
     description: json['description'] as String?,

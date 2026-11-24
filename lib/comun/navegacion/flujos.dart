@@ -1,6 +1,7 @@
 // Qué hace: Une las secciones: abrir el detalle (AG7), completar (AG6, MK2), no
 //   asistí (EV5), reprogramar (P1–P3), atrasadas (AT) y poca energía (EN).
-// Usado por: pantallas/agenda/componentes/vista_dia.dart,
+// Usado por: comun/navegacion/flujo_de_rutinas.dart,
+//   pantallas/agenda/componentes/vista_dia.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
@@ -22,7 +23,8 @@
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/movimiento.dart,
 //   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
-//   comun/navegacion/destinos_de_animacion.dart, estado/controlador_de_la_app.dart,
+//   comun/navegacion/destinos_de_animacion.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, estado/controlador_de_la_app.dart,
 //   modelos/actividad.dart, pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
@@ -34,6 +36,7 @@
 //   servicios/formato_de_hora.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart, paquete provider
 // Notas: Cada flujo decide qué pantalla de cada sección abrir y qué guardar.
+import 'flujo_de_rutinas.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -467,15 +470,19 @@ class AppFlows {
   /// Abre el detalle de una tarea y ejecuta la acción elegida.
   static Future<void> openTask(BuildContext context, Task task, {bool justCreated = false, FlyTargets? targets}) async {
     final controller = _controller(context);
+    final routine = controller.routineById(task.routineId);
     final result = await showTaskDetail(
       context,
       controller.taskById(task.id) ?? task,
       now: controller.now,
       categories: controller.activeCategories,
       justCreated: justCreated,
+      routine: routine,
       better: (task.generatedByAlgorithm || justCreated) ? null : controller.betterSlotFor(controller.taskById(task.id) ?? task),
       // Guardar y reabrir no cierran el detalle.
       onSave: (edited) async {
+        // En una rutina primero se pregunta si es solo esta.
+        if (routine != null) return (null, null);
         final original = controller.taskById(edited.id) ?? task;
         if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return (null, null);
         final saved = await controller.updateTask(edited);
@@ -489,6 +496,21 @@ class AppFlows {
     );
     if (result == null || !context.mounted) return;
     var current = controller.taskById(task.id) ?? task;
+    if (routine != null && (result.action == TaskDetailAction.delete || result.action == TaskDetailAction.save)) {
+      final delete = result.action == TaskDetailAction.delete;
+      // Cambiar los días es cambiar la rutina.
+      final all = result.rule != null ? true : await RoutineFlows.askAll(context, delete: delete);
+      if (all == null || !context.mounted) return;
+      if (delete) {
+        final removed = all || task.scheduledDate == null ? await controller.deleteRoutine(routine.id) : await controller.skipRoutineDay(routine.id, routineDay(current) ?? task.scheduledDate!);
+        if (context.mounted) showResult(context, removed);
+        return;
+      }
+      if (all) {
+        await RoutineFlows.save(context, result.task, result.rule ?? routine.rule, existing: routine);
+        return;
+      }
+    }
     if (result.action == TaskDetailAction.delete) {
       final deleted = await controller.deleteTask(current);
       if (context.mounted) showResult(context, deleted);
@@ -516,6 +538,12 @@ class AppFlows {
       case TaskDetailAction.notAttended:
         await notAttended(context, current);
     }
+  }
+
+  /// El día que le tocaba a una repetición, aunque se haya movido.
+  static DateTime? routineDay(Task task) {
+    final id = task.id;
+    return id == null || id.length < 10 ? null : DateTime.tryParse(id.substring(id.length - 10));
   }
 
   static bool _scheduleChanged(Task original, Task edited) =>

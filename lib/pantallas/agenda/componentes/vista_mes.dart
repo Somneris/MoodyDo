@@ -278,17 +278,9 @@ class _DayCell extends StatelessWidget {
             final monthLabel = day.day == 1 ? context.px(8) : 0.0;
             final more = context.px(11);
             final room = constraints.maxHeight - number - gap - monthLabel;
-            // Si no cabe todo, primero se ocultan las rutinas y la última línea
-            // dice cuántas actividades faltan.
+            // Si no cabe todo, la última línea dice cuántas actividades faltan.
             double heightOf(AgendaItem item) => _Card.heightFor(context, item, width, scaler) + gap;
-            var items = this.items;
-            double total() => items.fold(0.0, (sum, item) => sum + heightOf(item));
-            if (total() > room) {
-              items = [
-                for (final item in items)
-                  if (item.kind != AgendaKind.routine) item,
-              ];
-            }
+            final items = this.items;
             final heights = [for (final item in items) heightOf(item)];
             var fit = 0;
             var used = 0.0;
@@ -364,10 +356,10 @@ class _Card extends StatelessWidget {
 
   final AgendaItem item;
 
-  int get _lines => item.kind == AgendaKind.routine ? 1 : _DayCell.maxLines;
+  int get _lines => _DayCell.maxLines;
 
   /// La línea de arriba: la hora o, si está atrasada y no tiene, solo el «!».
-  String? get _top => item.kind == AgendaKind.routine ? null : (item.start != null ? shortClock(item.start!) : (item.late ? '' : null));
+  String? get _top => (item.start != null ? shortClock(item.start!) : (item.late ? '' : null));
 
   /// Sin línea de arriba, la bolita comparte la fila con el título.
   int get _inline => _top != null ? 0 : (item.kind == AgendaKind.task ? 1 : 0);
@@ -413,7 +405,6 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final routine = item.kind == AgendaKind.routine;
     final done = item.done ? TextDecoration.lineThrough : null;
     final top = _top;
     final mark = item.kind == AgendaKind.task ? AgendaMark(item: item, size: _markSize(context)) : null;
@@ -421,7 +412,7 @@ class _Card extends StatelessWidget {
       item.title,
       maxLines: _lines,
       overflow: TextOverflow.ellipsis,
-      style: _title(context).copyWith(color: routine ? routineColors(context).$2 : moody.textPrimary, decoration: done),
+      style: _title(context).copyWith(color: moody.textPrimary, decoration: done),
     );
     return AgendaCard(
       item: item,

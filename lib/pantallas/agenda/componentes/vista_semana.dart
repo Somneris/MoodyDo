@@ -46,7 +46,7 @@ class WeekView extends StatelessWidget {
   /// pasado tenue.
   Widget _dayRow(BuildContext context, MoodyColors moody, DateTime day) {
     // Las rutinas van en el mes y en el día; en la semana, no (AG2).
-    final items = itemsFor(day).where((item) => item.kind != AgendaKind.routine).toList();
+    final items = itemsFor(day);
     final isToday = day == today;
     final past = day.isBefore(today);
     return Padding(

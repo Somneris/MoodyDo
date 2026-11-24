@@ -1,6 +1,7 @@
 // Qué hace: 0 · Los emojis de Windows (Fluent, licencia MIT) que reemplazan a los
 //   iconos de caritas, racha, logros y semana.
-// Usado por: comun/componentes/encabezado.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/encabezado.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/opciones_y_circulos.dart,

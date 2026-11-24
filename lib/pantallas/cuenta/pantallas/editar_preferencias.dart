@@ -7,15 +7,17 @@
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
-//   estado/controlador_de_la_app.dart, modelos/categoria.dart, modelos/perfil.dart,
+//   comun/diseno/tema.dart, comun/navegacion/flujo_de_rutinas.dart,
+//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
+//   modelos/categoria.dart, modelos/perfil.dart,
+//   pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
-//   pantallas/cuenta/componentes/editor_de_rutina.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   servicios/formato_de_hora.dart, paquete provider
 // Notas: Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.
-import '../componentes/editor_de_rutina.dart';
+import '../../../comun/navegacion/flujo_de_rutinas.dart';
+import '../../crear/componentes/barra_de_crear.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +28,7 @@ import '../../../servicios/formato_de_hora.dart';
 import '../../../estado/controlador_de_la_app.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/tema.dart';
-import '../../../comun/componentes/pagina_de_lista.dart' show ListPage;
+import '../../../comun/componentes/pagina_de_lista.dart' show ListEmpty, ListPage;
 import '../componentes/editor_de_categorias.dart';
 import '../componentes/editor_de_sueno_y_franjas.dart';
 import '../componentes/lista_de_rutinas.dart';
@@ -73,7 +75,7 @@ List<(String, IconData, Color, String, String, VoidCallback)> preferenceEntries(
       Icons.repeat_rounded,
       const Color(0xFF17A2B8),
       'Rutinas',
-      profile.fixedRoutines.isEmpty ? 'Ninguna' : profile.fixedRoutines.map((r) => r.name).join(' · '),
+      profile.routines.isEmpty ? 'Ninguna' : profile.routines.map((r) => r.template.title).join(' · '),
       () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _RoutinesEditor())),
     ),
   ];
@@ -81,7 +83,7 @@ List<(String, IconData, Color, String, String, VoidCallback)> preferenceEntries(
 
 /// Página de edición de una preferencia, con Guardar abajo si hace falta.
 class _EditorPage extends StatelessWidget {
-  const _EditorPage({required this.title, required this.why, required this.child, this.onSave, this.savesItself = false, this.centered = false});
+  const _EditorPage({required this.title, required this.why, required this.child, this.onSave, this.centered = false});
 
   /// El contenido al centro de la página.
   final bool centered;
@@ -94,9 +96,6 @@ class _EditorPage extends StatelessWidget {
   /// `null` mientras no haya cambios o no se pueda guardar.
   final VoidCallback? onSave;
 
-  /// La página guarda cada cambio sola (sin botón Guardar).
-  final bool savesItself;
-
   @override
   Widget build(BuildContext context) {
     // `caTop`: ‹ y el título grande sobre la luz azul, como en el artifact.
@@ -105,12 +104,10 @@ class _EditorPage extends StatelessWidget {
       subtitle: why,
       centered: centered,
       backKey: const ValueKey('pref-back'),
-      bottom: savesItself
-          ? null
-          : Padding(
-              padding: context.pad(14, 4, 14, 12),
-              child: MoodyButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
-            ),
+      bottom: Padding(
+        padding: context.pad(14, 4, 14, 12),
+        child: MoodyButton(key: const ValueKey('pref-save'), label: 'Guardar', onPressed: onSave),
+      ),
       children: [
         child,
       ],
@@ -273,28 +270,36 @@ class _RoutinesEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final profile = controller.profile;
-    final ranges = [for (final routine in profile.fixedRoutines) EditableRange.from(routine.timeRange, name: routine.name, icon: routine.icon)];
-    return _EditorPage(
+    final routines = controller.routines;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return ListPage(
       title: 'Rutinas',
-      why: 'Cada rutina con sus días y horas. Nunca te recomiendo nada encima de ellas.',
-      savesItself: true,
-      child: RangeListEditor(
-        ranges: ranges,
-        withName: true,
-        addLabel: 'Agregar rutina',
-        emptyLabel: 'Sin rutinas por ahora.',
-        onChanged: () async {
-          final result = await controller.savePlanningPreferences(
-            profile.copyWith(
-              fixedRoutines: [
-                for (final range in ranges) FixedRoutine(name: range.name.trim().isEmpty ? 'Rutina' : range.name.trim(), timeRange: range.toRange(), icon: range.icon),
-              ],
-            ),
-          );
-          if (context.mounted) AppFlows.showResult(context, result);
-        },
+      subtitle: 'Tareas y eventos que se repiten. Escribe, por ejemplo: gimnasio cada martes a las 6 pm.',
+      backKey: const ValueKey('pref-back'),
+      bottom: Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 8 + keyboard),
+        child: InputBar(
+          key: const ValueKey('routine-bar'),
+          categories: controller.activeCategories,
+          now: () => controller.now,
+          onlyRoutines: true,
+          onPlan: (_) async => false,
+          onSaveNote: (_, _) async => false,
+          onRoutine: (draft, rule) => RoutineFlows.save(context, draft, rule),
+        ),
       ),
+      children: [
+        if (routines.isEmpty) const ListEmpty(title: 'Sin rutinas por ahora', message: 'Escribe una aquí abajo.'),
+        RoutineList(
+          routines: routines,
+          categories: controller.activeCategories,
+          onChanged: (routine, edited, rule) => RoutineFlows.save(context, edited, rule, existing: routine),
+          onDelete: (routine) async {
+            final result = await controller.deleteRoutine(routine.id);
+            if (context.mounted) AppFlows.showResult(context, result);
+          },
+        ),
+      ],
     );
   }
 }

@@ -1,6 +1,7 @@
 // Qué hace: 0 · La esfera de Moody (OR1–OR8): partículas alrededor de la hoja, en
 //   reposo, escuchando, pensando, preguntando, alerta, listo, explicando y energía.
-// Usado por: comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/sesion_con_moody.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,

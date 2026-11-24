@@ -1,6 +1,7 @@
 // Qué hace: 8 · Piezas de Listas: la página con su luz y título (lTop), los títulos
 //   de grupo, la fila (.lr) y la lista vacía (LIS4).
 // Usado por: pantallas/como_funciona/pantallas/como_funciona_moody.dart,
+//   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   pantallas/cuenta/pantallas/ajustes_de_notificaciones.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,

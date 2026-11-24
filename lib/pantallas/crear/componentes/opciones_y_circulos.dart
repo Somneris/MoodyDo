@@ -1,5 +1,7 @@
 // Qué hace: 2 · Los círculos de las variables, sus opciones y la rueda de duración.
-// Usado por: pantallas/crear/componentes/variables_de_la_actividad.dart
+// Usado por: pantallas/agenda/pantallas/detalle_de_actividad.dart,
+//   pantallas/crear/componentes/barra_de_crear.dart,
+//   pantallas/crear/componentes/variables_de_la_actividad.dart
 // Depende de: comun/componentes/emoji.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, servicios/vibracion.dart
 import '../../../comun/componentes/emoji.dart';
@@ -7,6 +9,9 @@ import 'package:flutter/material.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/tema.dart';
+
+/// El color de lo que se repite.
+const routineColor = Color(0xFF17A2B8);
 
 /// Opción pequeña dentro de la fila desplegada.
 class FieldOption extends StatelessWidget {

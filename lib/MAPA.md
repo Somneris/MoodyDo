@@ -31,6 +31,7 @@
 | Los botones | `comun/componentes/boton_con_relieve.dart` |
 | Los emojis | `comun/componentes/emoji.dart` y `assets/emoji/` |
 | Registrar algo de un día pasado | `planificar/pantallas/conversacion.dart` y `registerPast` en `estado/controlador_de_la_app.dart` |
+| Las rutinas | `modelos/rutina.dart`, `algoritmo/choques_de_rutinas.dart` y `comun/navegacion/flujo_de_rutinas.dart` |
 | Colores y letra | `comun/diseno/tema.dart` |
 | La luz de arriba | `comun/diseno/luz_de_fondo.dart` |
 | El mensaje corto («Nota guardada») | `comun/componentes/aviso_breve.dart` |

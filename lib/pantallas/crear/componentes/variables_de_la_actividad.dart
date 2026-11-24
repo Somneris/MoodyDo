@@ -5,11 +5,13 @@
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/calendario.dart, comun/componentes/ruedas_de_hora.dart,
 //   comun/diseno/escala.dart, comun/diseno/tema.dart,
-//   estado/controlador_de_la_app.dart, modelos/actividad.dart,
+//   estado/controlador_de_la_app.dart, modelos/actividad.dart, modelos/rutina.dart,
 //   pantallas/crear/componentes/burbuja_de_fecha_y_hora.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/opciones_y_circulos.dart,
-//   servicios/formato_de_hora.dart, paquete provider
+//   servicios/formato_de_hora.dart, servicios/vibracion.dart, paquete provider
+import '../../../modelos/rutina.dart';
+import '../../../servicios/vibracion.dart';
 import '../../../comun/componentes/ruedas_de_hora.dart';
 import '../../../comun/componentes/calendario.dart';
 import 'package:flutter/material.dart';
@@ -48,7 +50,19 @@ class FieldCircles extends StatefulWidget {
     this.onClearTime,
     this.onClearDuration,
     this.onlyCategory = false,
+    this.rule,
+    this.onRule,
+    this.alwaysRoutine = false,
   });
+
+  /// Cada cuánto se repite; `null` si no es una rutina.
+  final RoutineRule? rule;
+
+  /// Cambia la regla (`null` deja de repetirse). Sin él, no hay rutinas.
+  final ValueChanged<RoutineRule?>? onRule;
+
+  /// No se puede dejar de repetir.
+  final bool alwaysRoutine;
 
   /// Una nota: solo se le puede poner la categoría.
   final bool onlyCategory;
@@ -83,6 +97,9 @@ class _FieldCirclesState extends State<FieldCircles> {
 
   /// «Otro día»: el calendario, ahí mismo.
   bool _calendar = false;
+
+  /// Los números del mes (1–31), a la vista.
+  bool _monthDays = false;
 
   Task get task => widget.task;
 
@@ -145,6 +162,7 @@ class _FieldCirclesState extends State<FieldCircles> {
     final satisfaction = SatisfactionLevel.of(task);
     final category = task.category;
     final date = task.scheduledDate;
+    final rule = widget.rule;
     final hour = task.scheduledHour;
     String? time;
     if (task.allDay) {
@@ -164,15 +182,16 @@ class _FieldCirclesState extends State<FieldCircles> {
     final segments = <WhenSegment>[
       WhenSegment(
         key: const ValueKey('field-when'),
-        icon: Icons.calendar_today_rounded,
-        text: date == null ? '+ día' : TaskLabels.day(date, today: widget.now),
-        empty: date == null,
-        missing: whenMissing && date == null,
+        icon: rule != null ? Icons.repeat_rounded : Icons.calendar_today_rounded,
+        text: rule != null ? rule.short : (date == null ? '+ día' : TaskLabels.day(date, today: widget.now)),
+        empty: rule != null ? rule.isEmpty : date == null,
+        missing: whenMissing && (rule != null ? rule.isEmpty : date == null),
+        glow: rule != null && !rule.isEmpty,
         open: _open == _Circle.when,
         onTap: () => _toggle(_Circle.when),
         clearKey: const ValueKey('field-when-clear'),
-        color: AppColors.electricBlue,
-        onClear: date == null || widget.onClearWhen == null
+        color: rule != null ? routineColor : AppColors.electricBlue,
+        onClear: rule != null || date == null || widget.onClearWhen == null
             ? null
             : () {
                 setState(() => _open = null);
@@ -232,7 +251,8 @@ class _FieldCirclesState extends State<FieldCircles> {
         open: _open == _Circle.satisfaction,
         onTap: () => _toggle(_Circle.satisfaction),
       ),
-      if (isEvent)
+      // Una rutina, también si es tarea, se puede dejar fija o flexible.
+      if (isEvent || rule != null)
         FieldIconCircle(
           key: const ValueKey('field-flexibility'),
           icon: task.isFixed ? Icons.lock_rounded : Icons.open_with_rounded,
@@ -297,8 +317,26 @@ class _FieldCirclesState extends State<FieldCircles> {
                             ),
                           ),
                         // Las variables se cierran solas al elegir.
-                        if (_open == _Circle.when || _open == _Circle.time || _open == _Circle.duration) Center(
-                          child: TextButton(
+                        if (_open == _Circle.when || _open == _Circle.time || _open == _Circle.duration) Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                          if (_open == _Circle.when && widget.onRule != null && !widget.alwaysRoutine)
+                            TextButton(
+                              key: const ValueKey('routine-toggle'),
+                              onPressed: () {
+                                setState(() => _calendar = _monthDays = false);
+                                widget.onRule!(rule != null ? null : RoutineRule(weekdays: [(date ?? _today).weekday]));
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(rule != null ? Icons.close_rounded : Icons.repeat_rounded, size: context.px(11), color: routineColor),
+                                  SizedBox(width: context.px(3)),
+                                  Flexible(child: Text(rule != null ? 'Cancelar rutina' : 'Rutinario', style: AppText.pill.copyWith(color: routineColor, fontSize: context.px(10.5)))),
+                                ],
+                              ),
+                            ),
+                          TextButton(
                             key: const ValueKey('options-done'),
                             onPressed: _close,
                             child: Text(
@@ -306,6 +344,7 @@ class _FieldCirclesState extends State<FieldCircles> {
                               style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5)),
                             ),
                           ),
+                          ],
                         ),
                       ],
                     ),
@@ -368,6 +407,8 @@ class _FieldCirclesState extends State<FieldCircles> {
       ),
     );
     switch (circle) {
+      case _Circle.when when widget.rule != null:
+        return _routineOptions(context, widget.rule!);
       case _Circle.when:
         final date = task.scheduledDate;
         DateTime day(int offset) => DateTime(_today.year, _today.month, _today.day + offset);
@@ -500,6 +541,78 @@ class _FieldCirclesState extends State<FieldCircles> {
             ),
         ]);
     }
+  }
+
+  /// Lunes a domingo y, aparte, los números del mes. Se pueden juntar.
+  Widget _routineOptions(BuildContext context, RoutineRule rule) {
+    final moody = context.moody;
+    Set<int> toggled(Set<int> from, int value) => from.contains(value) ? ({...from}..remove(value)) : {...from, value};
+    Widget dot(Key key, String text, bool on, double size, VoidCallback onTap) => InkResponse(
+      key: key,
+      radius: size * .7,
+      onTap: () {
+        Haptics.selection();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: on ? routineColor : moody.surfaceSunken),
+        child: Text(text, style: AppText.pill.copyWith(color: on ? Colors.white : moody.textSecondary, fontSize: context.px(9.5))),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, letter) in const ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexed)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: context.px(2)),
+                  child: dot(ValueKey('routine-day-${i + 1}'), letter, rule.weekdays.contains(i + 1), context.px(25), () => widget.onRule!(RoutineRule(weekdays: toggled(rule.weekdays, i + 1), monthDays: rule.monthDays))),
+                ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.px(6)),
+        FieldOption(
+          key: const ValueKey('routine-month-days'),
+          icon: Icons.event_rounded,
+          color: routineColor,
+          text: rule.monthDays.isEmpty ? 'Días del mes' : 'Día ${(rule.monthDays.toList()..sort()).join(', ')}',
+          selected: rule.monthDays.isNotEmpty || _monthDays,
+          onTap: () => setState(() => _monthDays = !_monthDays),
+        ),
+        if (_monthDays)
+          Padding(
+            padding: EdgeInsets.only(top: context.px(6)),
+            child: Column(
+              key: const ValueKey('routine-numbers'),
+              children: [
+                for (var start = 1; start <= 31; start += 8)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: context.px(2)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var n = start; n < start + 8 && n <= 31; n++)
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: context.px(1)),
+                            child: dot(ValueKey('routine-number-$n'), '$n', rule.monthDays.contains(n), context.px(22), () => widget.onRule!(RoutineRule(weekdays: rule.weekdays, monthDays: toggled(rule.monthDays, n)))),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   bool get isEventTask => task.isEvent;

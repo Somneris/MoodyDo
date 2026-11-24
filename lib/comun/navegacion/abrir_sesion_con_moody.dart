@@ -1,7 +1,8 @@
 // Qué hace: 0 · Abrir una sesión con Moody dentro de su pantalla: el menú pasa a
 //   Moody, la esfera sube y lo demás se apaga.
 // Usado por: comun/componentes/encabezado.dart,
-//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+//   comun/componentes/sesion_con_moody.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,

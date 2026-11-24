@@ -25,7 +25,10 @@ enum EntryKind {
 /// Botón del tipo a la izquierda de la barra. Al tocarlo aparece encima una
 /// píldora pequeña con tarea, evento y nota.
 class TypeToggle extends StatefulWidget {
-  const TypeToggle({super.key, required this.kind, required this.onChoose});
+  const TypeToggle({super.key, required this.kind, required this.onChoose, this.notes = true});
+
+  /// También se puede elegir Nota.
+  final bool notes;
 
   final EntryKind kind;
   final ValueChanged<EntryKind> onChoose;
@@ -83,6 +86,7 @@ class _TypeToggleState extends State<TypeToggle> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (final option in EntryKind.values)
+                          if (widget.notes || option != EntryKind.note)
                           Tooltip(
                             message: option.label,
                             child: InkResponse(
@@ -141,7 +145,10 @@ class _TypeToggleState extends State<TypeToggle> {
 /// «¿Qué vas a crear?»: tres botones juntos, pegados a la barra, para elegir
 /// con el pulgar. Nada viene elegido.
 class TypePick extends StatelessWidget {
-  const TypePick({super.key, required this.onChoose, this.message, this.category, this.day});
+  const TypePick({super.key, required this.onChoose, this.message, this.category, this.day, this.onlyRoutines = false});
+
+  /// Solo tareas y eventos que se repiten.
+  final bool onlyRoutines;
 
   /// Desde un día: «¿Qué vas a agregar hoy?».
   final String? day;
@@ -171,7 +178,7 @@ class TypePick extends StatelessWidget {
                       const TextSpan(text: '?'),
                     ]
                   : category == null
-                  ? const [TextSpan(text: '¿Qué vas a crear?')]
+                  ? [TextSpan(text: onlyRoutines ? '¿Qué se repite?' : '¿Qué vas a crear?')]
                   : [
                       const TextSpan(text: '¿Qué vas a agregar a '),
                       TextSpan(text: category, style: TextStyle(color: TaskLabels.categoryColor(category), fontWeight: FontWeight.w900)),
@@ -189,6 +196,7 @@ class TypePick extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final kind in EntryKind.values)
+                  if (!onlyRoutines || kind != EntryKind.note)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: context.px(3)),
                     child: Material(

@@ -1,14 +1,9 @@
 // Qué hace: 7 · El día en una rejilla de 24 horas (AG3–AG5), con la actividad
 //   resaltada o lo sin marcar.
-// Usado por: estado/controlador_de_la_app.dart,
-//   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
-//   pantallas/agenda/componentes/vista_dia.dart,
-//   pantallas/agenda/pantallas/pantalla_agenda.dart
+// Usado por: pantallas/agenda/componentes/vista_dia.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart,
-//   pantallas/agenda/componentes/tarjeta_de_agenda.dart,
-//   servicios/formato_de_hora.dart, servicios/vibracion.dart
-import 'tarjeta_de_agenda.dart';
+//   comun/diseno/tema.dart, modelos/actividad.dart, servicios/formato_de_hora.dart,
+//   servicios/vibracion.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -21,19 +16,6 @@ import '../../../servicios/formato_de_hora.dart';
 import '../../../comun/diseno/tema.dart';
 import '../../../comun/componentes/botones_y_tarjetas.dart';
 
-/// Bloque de una rutina fija de ese día, en minutos desde medianoche.
-class RoutineBlock {
-  const RoutineBlock(this.name, this.start, this.end, {this.index});
-
-  final String name;
-  final int start;
-  final int end;
-
-  /// Posición en las rutinas del perfil, para poder editarla.
-  final int? index;
-}
-
-
 /// Rejilla de 24 horas del Calendario. Cada actividad ocupa su tamaño real y un
 /// toque en un espacio vacío crea una actividad en esa media hora.
 class DayGrid extends StatelessWidget {
@@ -44,9 +26,7 @@ class DayGrid extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onCreateAt,
-    this.routines = const [],
     this.creatingAt,
-    this.onOpenRoutine,
     this.focusId,
     this.showUnmarked = false,
   });
@@ -60,9 +40,6 @@ class DayGrid extends StatelessWidget {
   /// Hora en la que el usuario está creando una actividad.
   final DateTime? creatingAt;
 
-  /// Abre una rutina para modificarla. Sin él, tocarla crea encima.
-  final ValueChanged<RoutineBlock>? onOpenRoutine;
-
   /// Alto de una hora: compacto, para recorrer el día con poco desplazamiento.
   static const hourHeight = 42.0;
   static double get _labelWidth => TimeFormat.use24Hours ? 44.0 : 50.0;
@@ -73,7 +50,6 @@ class DayGrid extends StatelessWidget {
   final DateTime now;
   final ValueChanged<Task> onOpen;
   final ValueChanged<DateTime> onCreateAt;
-  final List<RoutineBlock> routines;
 
   double _top(DateTime value, DateTime midnight) =>
       value.difference(midnight).inMinutes / 60 * hourHeight;
@@ -124,33 +100,6 @@ class DayGrid extends StatelessWidget {
                     child: Container(height: 1, color: moody.stroke),
                   ),
                 ],
-                for (final routine in routines)
-                  Positioned(
-                    top: routine.start / 60 * hourHeight + 1,
-                    left: _labelWidth + 2,
-                    right: 2,
-                    height: (routine.end - routine.start) / 60 * hourHeight - 2,
-                    child: IgnorePointer(
-                      ignoring: onOpenRoutine == null,
-                      child: GestureDetector(
-                        key: ValueKey('routine-block-${routine.name}'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onOpenRoutine?.call(routine),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: routine.end - routine.start < 45 ? 0 : 3),
-                          decoration: BoxDecoration(color: routineColors(context).$1, borderRadius: BorderRadius.circular(10)),
-                          child: _BlockRow(
-                            start: TimeFormat.clockMinutes(routine.start),
-                            end: TimeFormat.clockMinutes(routine.end),
-                            timeColor: routineColors(context).$2,
-                            title: routine.name,
-                            style: AppText.caption.copyWith(color: routineColors(context).$2, fontWeight: FontWeight.w800, fontSize: context.px(8.2)),
-                            trailing: Icon(Icons.repeat_rounded, size: 12, color: routineColors(context).$2),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 for (final task in timed)
                   () {
                     final slot = columns[task]!;
@@ -294,7 +243,8 @@ class _GridBlock extends StatelessWidget {
     final done = task.isCompleted;
     final block = Material(
       key: ValueKey('block-${task.id}'),
-      color: color.withValues(alpha: done ? 0.07 : 0.15),
+      // Lo que se repite, en un tono más claro.
+      color: color.withValues(alpha: done ? 0.07 : (task.routineId != null ? (moody.isDark ? .30 : .26) : 0.15)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
       ),
@@ -315,7 +265,9 @@ class _GridBlock extends StatelessWidget {
               fontSize: context.px(8.8),
               decoration: done ? TextDecoration.lineThrough : null,
             ),
-            trailing: task.isFixed
+            trailing: task.routineId != null
+                ? Icon(Icons.repeat_rounded, size: 13, color: color, semanticLabel: 'Rutina')
+                : task.isFixed
                 ? Tooltip(
                     message: 'Fija',
                     child: Icon(Icons.lock_rounded, size: 12, color: moody.textMuted),

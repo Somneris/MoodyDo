@@ -1,6 +1,6 @@
 // Qué hace: 0 · Sesión con Moody (VS2, VS3): pantalla completa con ‹, la esfera y ✕
 //   («¿Salir? Sí»), la pregunta grande, las opciones y la actividad al fondo.
-// Usado por: comun/navegacion/flujos.dart,
+// Usado por: comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
