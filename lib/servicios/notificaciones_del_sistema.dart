@@ -514,7 +514,7 @@ class NotificationService extends ChangeNotifier {
         final early = start.subtract(leadTime);
         desired[idFor(id)] = (task, early.isAfter(now) ? early : start, task.title, _body(task, start));
         // C&A5: los avisos antes.
-        for (final (k, minutes) in _leads.take(2).indexed) {
+        for (final (k, minutes) in _leads.take(2).toSet().indexed) {
           final at = start.subtract(Duration(minutes: minutes));
           if (!at.isAfter(now)) continue;
           desired[idFor('$id#lead${k + 1}')] = (task, at, task.title, 'Empieza en ${_minutesText(minutes)} · ${_body(task, start)}');
@@ -524,7 +524,7 @@ class NotificationService extends ChangeNotifier {
       final end = task.scheduledEnd;
       if (_markReminder && !task.allDay && task.hasKnownDuration && end != null && !task.isCompleted) {
         final at = end.add(markReminderDelay);
-        if (at.isAfter(now)) desired[idFor('$id#mark')] = (task, at, '¿Terminaste «${task.title}»?', 'Márcala para saber cómo te fue.');
+        if (at.isAfter(now)) desired[idFor('$id#mark')] = (task, at, '¿Terminaste ${task.title}?', 'Márcala para saber cómo te fue.');
       }
     }
 
@@ -617,7 +617,7 @@ class NotificationService extends ChangeNotifier {
       final tomorrow = DateTime(now.year, now.month, now.day + 1, overdueMorningHour);
       final pendingToday = !_important ? const <Task>[] : tasks.where((task) => task.isActive && !task.isPastDueAt(now) && task.isPastDueAt(tomorrow)).toList();
       if (pendingToday.isNotEmpty) {
-        final title = pendingToday.length == 1 ? '¿Pudiste hacer «${pendingToday.single.title}»?' : '${pendingToday.length} actividades de ayer siguen abiertas';
+        final title = pendingToday.length == 1 ? '¿Pudiste hacer ${pendingToday.single.title}?' : '${pendingToday.length} actividades de ayer siguen abiertas';
         final body = pendingToday.length == 1 ? 'Cuéntame qué pasó para reorganizarla.' : pendingToday.take(3).map((task) => task.title).join(' · ');
         await scheduler.schedule(
           id: overdueMorningId,

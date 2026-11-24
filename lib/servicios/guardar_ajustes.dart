@@ -33,7 +33,11 @@ class AppSettings {
     this.moodyIdeas = true,
     this.markReminderOffOn,
     this.durationReminders = const {},
+    this.keptTimes = const [],
   });
+
+  /// Actividades cuya hora la persona mantuvo (id@hora): Moody no insiste.
+  final List<String> keptTimes;
 
   /// Cuándo la persona apagó el recordatorio para marcar (RE5).
   final String? markReminderOffOn;
@@ -93,7 +97,9 @@ class AppSettings {
     bool? moodyIdeas,
     String? markReminderOffOn,
     Map<String, int>? durationReminders,
+    List<String>? keptTimes,
   }) => AppSettings(
+    keptTimes: keptTimes ?? this.keptTimes,
     markReminderOffOn: markReminderOffOn ?? this.markReminderOffOn,
     durationReminders: durationReminders ?? this.durationReminders,
     importantNotices: importantNotices ?? this.importantNotices,
@@ -127,6 +133,7 @@ class AppSettings {
     'moodyIdeas': moodyIdeas,
     'markReminderOffOn': markReminderOffOn,
     'durationReminders': durationReminders,
+    'keptTimes': keptTimes,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -146,6 +153,7 @@ class AppSettings {
     sleepNoticeDismissedOn: json['sleepNoticeDismissedOn'] as String?,
     importantNotices: json['importantNotices'] as bool? ?? true,
     moodyIdeas: json['moodyIdeas'] as bool? ?? true,
+    keptTimes: [for (final v in (json['keptTimes'] as List?) ?? const []) if (v is String) v],
     markReminderOffOn: json['markReminderOffOn'] as String?,
     durationReminders: {
       for (final MapEntry(:key, :value) in ((json['durationReminders'] as Map?) ?? const {}).entries)

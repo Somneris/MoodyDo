@@ -327,7 +327,7 @@ void main() {
 
     test('dentro de una rutina se ofrece como última opción', () {
       final decision = evaluate(draftAt(12), const []);
-      expect(decision.message, contains('rutina «Almuerzo»'));
+      expect(decision.message, contains('rutina Almuerzo'));
       final last = decision.options.last;
       expect(last.kind, PlanOptionKind.requested);
       expect(last.outsideHours, 'routine');

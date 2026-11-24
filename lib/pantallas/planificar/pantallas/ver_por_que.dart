@@ -2,7 +2,8 @@
 //   pilar por pilar y la explicación en palabras.
 // Usado por: pantallas/planificar/pantallas/conversacion.dart
 // Depende de: algoritmo/recomendar_lugar.dart,
-//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
@@ -11,6 +12,7 @@
 //   pantallas/planificar/pantallas/Busco en los próximos 7 días, y nunca te
 //   propongo el lugar donde ya está., servicios/formato_de_hora.dart,
 //   servicios/vibracion.dart
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import 'package:flutter/material.dart';
 
 import '../../../algoritmo/recomendar_lugar.dart';
@@ -125,9 +127,8 @@ class PlacementCard extends StatelessWidget {
                   ],
                 ),
                 SizedBox(height: context.px(2)),
-                Text(
-                  _capitalize(placement.position.replaceFirst('con la jornada libre', 'jornada libre')),
-                  style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5)),
+                Text.rich(
+                  boldSpan(_capitalize(placement.position.replaceFirst('con la jornada libre', 'jornada libre')), AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5)), color: moody.textPrimary),
                 ),
                 Text(
                   'Libre de ${TimeFormat.clock(placement.gap.start)} a ${TimeFormat.clock(placement.gap.end)}',
@@ -308,7 +309,7 @@ class _WhySheetState extends State<_WhySheet> {
           if (delta != null)
             SizedBox(
               width: context.px(36),
-              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFC46A00) : moody.textMuted, fontSize: context.px(10))),
+              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFC98200) : moody.textMuted, fontSize: context.px(10))),
             ),
         ],
       ),

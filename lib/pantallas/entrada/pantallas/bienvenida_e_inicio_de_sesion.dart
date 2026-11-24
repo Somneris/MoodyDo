@@ -137,6 +137,9 @@ class _AuthPanelState extends State<AuthPanel> {
   String? _passwordError;
   (String, String)? _banner;
 
+  /// Puede que la cuenta no exista: se ofrece crearla.
+  bool _offerRegister = false;
+
   /// E3b: el enlace se envió.
   bool _sent = false;
 
@@ -170,6 +173,7 @@ class _AuthPanelState extends State<AuthPanel> {
     _emailHasAccount = false;
     _passwordError = null;
     _banner = null;
+    _offerRegister = false;
     _sent = false;
   });
 
@@ -183,8 +187,15 @@ class _AuthPanelState extends State<AuthPanel> {
         _emailError = 'Revisa el correo: falta la @ o el dominio.';
       case 'weak-password':
         _passwordError = 'Esa contraseña es muy fácil de adivinar. Usa 8 caracteres o más, con letras y números.';
-      case 'wrong-password' || 'invalid-credential' || 'user-not-found':
+      case 'user-not-found':
+        _banner = ('No hay una cuenta con ese correo', '¿Quieres crear una?');
+        _offerRegister = true;
+      case 'wrong-password':
         _banner = ('Correo o contraseña incorrectos', 'Revisa las mayúsculas o restablece tu contraseña.');
+      // Firebase no dice cuál de las dos: puede que la cuenta no exista.
+      case 'invalid-credential':
+        _banner = ('Correo o contraseña incorrectos', 'Si todavía no hay una cuenta con ese correo, ¿quieres crearla?');
+        _offerRegister = true;
       case 'network-request-failed':
         _banner = ('Sin conexión', 'Revisa tu internet e inténtalo otra vez; tus datos siguen en el teléfono.');
       case 'too-many-requests':
@@ -211,6 +222,7 @@ class _AuthPanelState extends State<AuthPanel> {
       _emailHasAccount = false;
       _passwordError = null;
       _banner = null;
+      _offerRegister = false;
     });
     final session = context.read<SessionController>();
     final navigator = Navigator.of(context);
@@ -377,6 +389,10 @@ class _AuthPanelState extends State<AuthPanel> {
                               children: [
                                 Text(head, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(11))),
                                 Text(body, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5))),
+                                if (_offerRegister) ...[
+                                  SizedBox(height: context.px(8)),
+                                  MoodyButton.secondary(key: const ValueKey('auth-offer-register'), label: 'Crear una cuenta con este correo', onPressed: () => _switch(AuthMode.register)),
+                                ],
                               ],
                             ),
                           ),
@@ -494,7 +510,7 @@ class AuthField extends StatelessWidget {
               padding: context.pad(6, 3, 6, 0),
               child: Wrap(
                 children: [
-                  Text(error!, style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
+                  Text(error!, style: AppText.caption.copyWith(color: const Color(0xFFC98200), fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
                   if (action case (final text, final onTap))
                     GestureDetector(
                       key: const ValueKey('auth-error-action'),

@@ -189,7 +189,7 @@ class AppFlows {
     final accepted = await showSessionQuestion<bool>(
       context,
       eyebrow: 'Reprogramar',
-      message: '«${task.title}» es fija',
+      message: '**${task.title}** es fija',
       detail: '¿Quieres quitarle esa condición para moverla?',
       orb: OrbMood.alert,
       tone: StageTone.orange,
@@ -512,7 +512,7 @@ class MissedEventSession extends StatelessWidget {
     );
     return SessionScaffold(
       eyebrow: when,
-      message: '¿Qué pasó con «${task.title}»?',
+      message: '¿Qué pasó con **${task.title}**?',
       confirmClose: false,
       work: task,
       body: Column(

@@ -140,6 +140,23 @@ def reabrir():
     finish(b, 'reopen.wav')
 
 
+def deslizar(name, de, a, dur=.78):
+    """Un tono que se desliza de una nota a otra, con pasos que se oyen."""
+    b = buffer(dur + .9)
+    n = int(dur * RATE)
+    x = np.arange(n) / n
+    ease = np.where(x < .5, 4 * x ** 3, 1 - (2 - 2 * x) ** 3 / 2)
+    f = midi(de) * 2 ** ((a - de) / 12 * ease)
+    env = np.minimum(x / .03, 1) * np.minimum((1 - x) / .12, 1)
+    ph = np.cumsum(f) / RATE
+    b[:n] += (np.sin(2 * np.pi * ph) * .11 + np.sin(4 * np.pi * ph) * .03) * env
+    for k in range(7):
+        m = de + (a - de) * k / 6
+        tone(b, m + 12, dur * k / 6 * .95, .16, 'sine', .045)
+    tone(b, a, dur * .95, .5, 'triangle', .08)
+    finish(b, name, 4200)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     crear()
@@ -149,3 +166,5 @@ if __name__ == '__main__':
     aviso()
     burbuja()
     reabrir()
+    deslizar('energy_down.wav', 81, 64)
+    deslizar('energy_up.wav', 64, 81)

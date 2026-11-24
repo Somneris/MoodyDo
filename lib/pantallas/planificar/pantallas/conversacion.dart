@@ -3,12 +3,14 @@
 // Usado por: comun/navegacion/flujos.dart
 // Depende de: algoritmo/espacios_libres.dart, algoritmo/nota_por_pilares.dart,
 //   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
-//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/expresion_de_moody.dart,
-//   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
-//   comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/componentes/sesion_con_moody.dart,
+//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
 //   estado/controlador_de_la_app.dart, modelos/actividad.dart,
+//   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/moody/componentes/titular.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,
@@ -18,6 +20,9 @@
 //   servicios/vibracion.dart, paquete provider
 // Notas: Se puede volver atrás en cada paso; nada se guarda hasta el final.
 //   Reprogramar usa la misma conversación.
+import '../../completar/pantallas/hoja_como_te_fue.dart' show FeelingResult, showFeelingDialog;
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
+import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -47,7 +52,7 @@ import '../componentes/paso_de_la_hora.dart';
 import '../componentes/piezas_de_la_conversacion.dart';
 
 /// Pasos de la conversación.
-enum _Stage { thinking, askDay, askEventTimes, askFlex, placements, pickTime, check, pickMove, notAdvised, confirmMove }
+enum _Stage { thinking, askPast, pickPastTime, askDay, askEventTimes, askFlex, placements, pickTime, check, pickMove, notAdvised, confirmMove }
 
 /// Una foto de la conversación: permite volver atrás paso a paso.
 class _ConvState {
@@ -189,6 +194,7 @@ class _PlanConversationState extends State<PlanConversation> {
     // Vio lo que proponía MoodyDo y no eligió: la memoria lo registra.
     if (_sawPlacements && !_saved) _owner?.recordPlanRejected(_state.task);
     _picked.dispose();
+    _pastMinute.dispose();
     _eventTimes.dispose();
     super.dispose();
   }
@@ -231,6 +237,7 @@ class _PlanConversationState extends State<PlanConversation> {
 
   /// Decide la primera pregunta según lo que ya se sabe de la actividad.
   void _route(Task task, {bool record = true}) {
+    if (_alreadyPast(task)) return _askPast(task, record: record);
     if (task.isEvent) {
       if (task.scheduledDate == null) return _askDay(task, record: record);
       if (!task.allDay && (task.scheduledHour == null || !task.hasKnownDuration)) return _askEventTimes(task, record: record);
@@ -259,6 +266,65 @@ class _PlanConversationState extends State<PlanConversation> {
     if (date.difference(_today).inDays <= 1) return _askPart(task, date, record: record);
     return _askFlex(task, date, record: record);
   }
+
+  /// Un día (o una hora) que ya pasó: no se agenda, se registra.
+  bool _alreadyPast(Task task) {
+    final date = task.scheduledDate;
+    if (date == null || _state.moving != null || task.isNote) return false;
+    final day = DateTime(date.year, date.month, date.day);
+    if (day.isBefore(_today)) return true;
+    final start = task.scheduledStart;
+    if (day != _today || start == null || task.allDay) return false;
+    return !start.add(Duration(minutes: task.hasKnownDuration ? task.durationMinutes! : PlacementAdvisor.nominalMinutes)).isAfter(_now);
+  }
+
+  void _askPast(Task task, {bool record = true}) {
+    final day = TaskLabels.day(task.scheduledDate!, today: _now);
+    final start = task.scheduledStart;
+    _go(
+      _state.copyWith(
+        stage: _Stage.askPast,
+        task: task,
+        message: task.isEvent ? '¿Asististe?' : '¿La hiciste?',
+        detail: '${_capitalize(day)}${start == null || task.allDay ? '' : ' a las ${TimeFormat.clock(start)}'} ya pasó: lo anoto en tu registro.',
+        expression: LeafExpression.question,
+      ),
+      record: record,
+    );
+  }
+
+  final _pastMinute = ValueNotifier<int>(12 * 60);
+
+  /// Registra algo de un día que ya pasó.
+  Future<void> _registerPast(Task task, {required bool done}) async {
+    if (_saving) return;
+    final placed = task;
+    FeelingResult? feeling;
+    if (done) {
+      feeling = await showFeelingDialog(context, placed, now: _now, askHour: false);
+      if (feeling == null || feeling.cancelled || !mounted) return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final outcome = await _controller.registerPast(placed, done: done, feedback: feeling?.feedback, minutes: feeling?.actualMinutes, satisfaction: feeling?.actualSatisfaction);
+    if (!mounted) return;
+    if (!outcome.ok) {
+      setState(() {
+        _saving = false;
+        _error = outcome.message;
+      });
+      return;
+    }
+    Haptics.success();
+    _saved = true;
+    _registered = done;
+    _showDone(outcome);
+  }
+
+  /// `true` si se registró como hecha; `false`, como no hecha.
+  bool? _registered;
 
   List<DateTime> _daysBetween(DateTime from, DateTime to) {
     final days = <DateTime>[];
@@ -316,7 +382,7 @@ class _PlanConversationState extends State<PlanConversation> {
             : best != null
             ? 'Te recomiendo ${PlacementCard.dayLabel(best.day, _today).toLowerCase()} a las ${TimeFormat.clock(best.gap.start)}'
             : moving != null
-            ? '¿Qué día te gustaría mover «${task.title}»?'
+            ? '¿Qué día te gustaría mover **${task.title}**?'
             : (task.isEvent ? (widget.reschedule ? '¿Para qué día?' : '¿Qué día es?') : '¿Para cuándo?'),
         expression: LeafExpression.question,
       ),
@@ -428,7 +494,7 @@ class _PlanConversationState extends State<PlanConversation> {
                     ]
               ..sort((a, b) => a.scheduledStart!.compareTo(b.scheduledStart!));
         if (busy.isNotEmpty) {
-          final items = [for (final t in busy) '«${t.title}» de ${TimeFormat.clock(t.scheduledStart!)} a ${TimeFormat.clock(t.scheduledEnd!)}'];
+          final items = [for (final t in busy) '**${t.title}** de ${TimeFormat.clock(t.scheduledStart!)} a ${TimeFormat.clock(t.scheduledEnd!)}'];
           detail = 'La ${items.length == 1 ? 'ocupa' : 'ocupan'} ${items.length == 1 ? items.first : '${items.sublist(0, items.length - 1).join(', ')} y ${items.last}'}.';
         }
         // La misma jornada otro día cercano, y la mejor de ese día.
@@ -515,7 +581,9 @@ class _PlanConversationState extends State<PlanConversation> {
     final minutes = widget.task.hasKnownDuration ? widget.task.durationMinutes! : PlacementAdvisor.nominalMinutes;
     return [
       for (final option in options)
-        if (current.isBefore(option.gap.start) || !current.isBefore(option.gap.end))
+        // Todo el hueco sirve (antes y después de donde estaba); solo no se
+        // vuelve a proponer la misma hora.
+        if (!option.gap.start.isAtSameMomentAs(current))
           option
         else if (option.gap.end.difference(end).inMinutes >= minutes)
           Placement(
@@ -531,6 +599,7 @@ class _PlanConversationState extends State<PlanConversation> {
   }
 
   void _check(Task task, {bool record = true, bool fromPlacement = false}) {
+    if (_alreadyPast(task)) return _askPast(task, record: record);
     final controller = _controller;
     final check = _advisor.checkTime(
       task: task,
@@ -557,9 +626,9 @@ class _PlanConversationState extends State<PlanConversation> {
       final after = check.after;
       detail = switch ((before, after)) {
         (null, null) => 'Ese día no tienes nada cerca.',
-        (final b?, null) => 'Antes tienes «${b.title}» a las ${TimeFormat.clock(b.scheduledStart!)}; después estás libre.',
-        (null, final a?) => 'Antes no tienes nada; después, «${a.title}» a las ${TimeFormat.clock(a.scheduledStart!)}.',
-        (final b?, final a?) => 'Antes tienes «${b.title}» a las ${TimeFormat.clock(b.scheduledStart!)}; después, «${a.title}» a las ${TimeFormat.clock(a.scheduledStart!)}.',
+        (final b?, null) => 'Antes tienes **${b.title}** a las ${TimeFormat.clock(b.scheduledStart!)}; después estás libre.',
+        (null, final a?) => 'Antes no tienes nada; después, **${a.title}** a las ${TimeFormat.clock(a.scheduledStart!)}.',
+        (final b?, final a?) => 'Antes tienes **${b.title}** a las ${TimeFormat.clock(b.scheduledStart!)}; después, **${a.title}** a las ${TimeFormat.clock(a.scheduledStart!)}.',
       };
       final better = check.better;
       if (better != null) {
@@ -576,12 +645,12 @@ class _PlanConversationState extends State<PlanConversation> {
         expression = LeafExpression.happy;
       }
     } else if (check.conflicts.isNotEmpty) {
-      final names = check.conflicts.map((t) => '«${t.title}»').toList();
+      final names = check.conflicts.map((t) => '**${t.title}**').toList();
       message = 'A esa hora ya tienes: ${names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}'}';
       detail = '${_capitalize(check.conflicts.map(range).join('; '))}.';
       expression = LeafExpression.worried;
     } else if (check.routine != null) {
-      message = 'A esa hora tienes tu rutina «${check.routine}».';
+      message = 'A esa hora tienes tu rutina **${check.routine}**.';
       final routine = _controller.profile.fixedRoutines.where((r) => r.name == check.routine).firstOrNull;
       if (routine != null) {
         final range = routine.timeRange;
@@ -680,6 +749,11 @@ class _PlanConversationState extends State<PlanConversation> {
       _showDone(outcome);
       return;
     }
+    // Ya supo que había una mejor y eligió la suya: Moody no insiste.
+    final mine = result.task;
+    if (mine != null && !fromPlacement && check != null && (check.better != null || (check.best != null && check.pillars != null && check.best!.score > check.pillars!.total))) {
+      unawaited(controller.keepOwnTime(mine));
+    }
     Haptics.success();
     _saved = true;
     _showDone(result);
@@ -708,6 +782,7 @@ class _PlanConversationState extends State<PlanConversation> {
     if (task.isNote || task.scheduledDate == null) return [title, const TextSpan(text: ' quedó en Notas')];
     final day = TaskLabels.day(task.scheduledDate!, today: _now).toLowerCase();
     final start = task.scheduledStart;
+    if (_registered case final done?) return [title, TextSpan(text: done ? ' quedó registrada: ${day == 'hoy' || day == 'ayer' ? day : 'el $day'}' : ' quedó como no realizada')];
     if (start == null || task.allDay) return [title, TextSpan(text: ' quedó para $day, sin hora')];
     return [title, TextSpan(text: ' quedó para $day a las '), ref(TimeFormat.clock(start))];
   }
@@ -814,7 +889,7 @@ class _PlanConversationState extends State<PlanConversation> {
           : _state.stage == _Stage.confirmMove
           ? 'Dos cambios'
           : _state.moving != null
-          ? 'Mover «${_state.task.title}»'
+          ? 'Mover ${_state.task.title}'
           : (_state.stage == _Stage.pickTime && _state.task.scheduledDate != null
                 ? '${TaskLabels.day(_state.task.scheduledDate!, today: _now)}${_state.part == null ? '' : ' ${_state.part!.phrase}'}'
                 : (_state.stage == _Stage.check && _state.check != null
@@ -859,7 +934,9 @@ class _PlanConversationState extends State<PlanConversation> {
   }
 
   /// Ir de un lugar elegido (U1, U2, U3) a H1, con la rueda en la hora sugerida.
-  void _choosePlacement(Task task, Placement chosen) => _go(
+  void _choosePlacement(Task task, Placement chosen) {
+    _ownTime = false;
+    _go(
     _state.copyWith(
       stage: _Stage.pickTime,
       task: task.copyWith(scheduledDate: chosen.day),
@@ -870,6 +947,29 @@ class _PlanConversationState extends State<PlanConversation> {
       expression: LeafExpression.question,
     ),
   );
+  }
+
+  /// La persona puso su propia hora (no un hueco recomendado).
+  bool _ownTime = false;
+
+  /// Cualquier hora de ese día, también más temprano.
+  void _chooseOwnTime(Task task, DateTime day) {
+    _ownTime = true;
+    final sleep = _controller.profile.sleepWindow;
+    final wake = day.add(Duration(minutes: sleep?.wakeMinute ?? 7 * 60));
+    final from = day == _today && _now.isAfter(wake) ? _now : wake;
+    _go(
+      _state.copyWith(
+        stage: _Stage.pickTime,
+        task: task.copyWith(scheduledDate: day),
+        gap: AvailableSlot(start: from, end: from.add(const Duration(hours: 1))),
+        clearPart: true,
+        message: '¿A qué hora?',
+        detail: day == _today ? 'Cualquier hora de hoy. Si ya pasó, la registro como hecha.' : null,
+        expression: LeafExpression.question,
+      ),
+    );
+  }
 
   /// «Ver por qué» de una hora revisada (V1, V2): tu hora frente a la mejor.
   void _whyCheck(TimeCheck check, DateTime day) {
@@ -902,6 +1002,15 @@ class _PlanConversationState extends State<PlanConversation> {
               onPressed: _saving ? null : () => _save(task.withoutSchedule().copyWith(scheduledDate: day), dateOnly: true),
             ),
         ];
+      case _Stage.pickPastTime:
+        return [
+          MoodyButton(
+            key: const ValueKey('past-time-apply'),
+            label: 'Continuar',
+            onPressed: _saving ? null : () => _registerPast(task.copyWith(scheduledHour: _pastMinute.value ~/ 60, scheduledMinute: _pastMinute.value % 60), done: true),
+          ),
+          MoodyButton.link(key: const ValueKey('past-time-unknown'), label: 'No recuerdo la hora', onPressed: _saving ? null : () => _registerPast(task, done: true)),
+        ];
       case _Stage.pickTime:
         return [
           ValueListenableBuilder<TimeOfDay?>(
@@ -909,7 +1018,7 @@ class _PlanConversationState extends State<PlanConversation> {
             builder: (context, time, _) => MoodyButton(
               key: const ValueKey('time-apply'),
               label: time == null ? 'Guardar' : 'Guardar a las ${TimeFormat.parts(time.hour, time.minute)}',
-              onPressed: time == null || _saving ? null : () => _check(task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute), fromPlacement: true),
+              onPressed: time == null || _saving ? null : () => _check(task.copyWith(scheduledHour: time.hour, scheduledMinute: time.minute), fromPlacement: !_ownTime),
             ),
           ),
           if (!task.isEvent)
@@ -986,7 +1095,7 @@ class _PlanConversationState extends State<PlanConversation> {
           ConflictChoice.both || ConflictChoice.keepAnyway => 'conflict-keep',
           null => 'conflict-other',
         };
-        final moveLabel = check.conflicts.length == 1 ? 'Mover «${check.conflicts.first.title}»' : 'Mover lo otro';
+        final moveLabel = check.conflicts.length == 1 ? 'Mover ${check.conflicts.first.title}' : 'Mover lo otro';
         final options = <(String, String, VoidCallback)>[
           ('conflict-other', 'Buscar otro momento', () => _askDay(task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes))),
           if (canMove) ('conflict-move', moveLabel, () => _go(_state.copyWith(stage: _Stage.pickMove, message: '¿Cuál quieres mover?', expression: LeafExpression.question))),
@@ -1000,11 +1109,14 @@ class _PlanConversationState extends State<PlanConversation> {
             else
               MoodyButton.secondary(key: ValueKey(key), label: label, onPressed: _saving ? null : onTap),
             if (key == recommended)
-              Text(
-                advice == null ? 'Te recomiendo esta: descansar es lo que te da energía.' : 'Te recomiendo esta · Regla ${advice.rule} de 5: ${advice.reason}',
+              Text.rich(
+                boldSpan(
+                  advice == null ? 'Te recomiendo esta: descansar es lo que te da energía.' : 'Te recomiendo esta · Regla ${advice.rule} de 5: ${advice.reason}',
+                  AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+                  color: moody.textPrimary,
+                ),
                 key: const ValueKey('conflict-rule'),
                 textAlign: TextAlign.center,
-                style: AppText.caption.copyWith(color: green, fontWeight: FontWeight.w800, fontSize: context.px(10)),
               ),
           ],
         ];
@@ -1112,7 +1224,7 @@ class _PlanConversationState extends State<PlanConversation> {
                 ),
               ),
             ),
-          ('day-today', widget.reschedule && DateUtils.isSameDay(widget.task.scheduledDate, _today) ? 'Hoy más tarde' : 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
+          ('day-today', widget.reschedule && DateUtils.isSameDay(widget.task.scheduledDate, _today) ? 'Hoy · a cualquier hora' : 'Hoy · ${_weekday(_today)}', Icons.today_rounded, () => _route(task.copyWith(scheduledDate: _today))),
           ('day-tomorrow', 'Mañana · ${_weekday(tomorrow)}', Icons.wb_twilight_rounded, () => _route(task.copyWith(scheduledDate: tomorrow))),
           if (!task.isEvent) ('day-week', 'Esta semana · hasta el domingo', Icons.date_range_rounded, () => _placements(task, _daysBetween(_today, sunday.isAfter(_today) ? sunday : tomorrow))),
           (
@@ -1120,12 +1232,36 @@ class _PlanConversationState extends State<PlanConversation> {
             task.isEvent ? 'Elegir día' : 'Elegir día · o antes o después de',
             Icons.calendar_month_rounded,
             () async {
-              final picked = await showDateDialog(context, initial: _today, first: _today);
+              final picked = await showDateDialog(context, initial: _today, first: DateTime(_today.year - 1, _today.month));
               if (picked?.date != null && mounted) _route(task.copyWith(scheduledDate: picked!.date));
             },
           ),
+          if (_state.moving == null)
+            (
+              'day-past',
+              widget.reschedule ? (task.isEvent ? 'Ya pasó · registrarlo' : 'Ya la hice · otro día') : 'Ya pasó · registrarlo',
+              Icons.history_rounded,
+              () async {
+                final picked = await showDateDialog(context, initial: _today.subtract(const Duration(days: 1)), first: DateTime(_today.year - 1, _today.month));
+                if (picked?.date != null && mounted) _route(task.copyWith(scheduledDate: picked!.date));
+              },
+            ),
           if (!task.isEvent && _state.moving == null) ('day-none', widget.reschedule ? 'Sin fecha · pasa a Notas' : 'Sin fecha · se guarda como nota', Icons.inbox_rounded, () => _save(task.withoutSchedule(), dateOnly: true)),
         ]);
+      case _Stage.askPast:
+        final untimed = task.scheduledStart == null && !task.allDay;
+        return _choices([
+          (
+            'past-done',
+            task.isEvent ? 'Sí, asistí' : 'Sí, la hice',
+            Icons.check_circle_rounded,
+            () => untimed ? _go(_state.copyWith(stage: _Stage.pickPastTime, message: '¿A qué hora, más o menos?', expression: LeafExpression.question)) : _registerPast(task, done: true),
+          ),
+          ('past-missed', task.isEvent ? 'No asistí · no realizado' : 'No la hice · no realizada', Icons.cancel_outlined, () => _registerPast(task, done: false)),
+          ('past-other', 'Elegir otro día', Icons.calendar_month_rounded, () => _askDay(task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes))),
+        ]);
+      case _Stage.pickPastTime:
+        return Center(child: TimeWheels(keyPrefix: 'past', minute: _pastMinute.value, onChanged: (minute) => _pastMinute.value = minute));
       case _Stage.askEventTimes:
         return EventTimesStep(key: const ValueKey('event-times'), task: task, onChanged: (hour, minute, duration) => _eventTimes.value = (hour, minute, duration));
       case _Stage.askFlex:
@@ -1152,7 +1288,13 @@ class _PlanConversationState extends State<PlanConversation> {
           icon: Icons.calendar_month_rounded,
           onTap: () => _askDay(task.withoutSchedule()),
         );
-        if (options.isEmpty) return other;
+        final own = _state.days.length == 1 && !task.isEvent && _state.moving == null
+            ? Padding(
+                padding: EdgeInsets.only(bottom: context.px(DesignSizes.optionGap)),
+                child: ConversationChoice(key: const ValueKey('placements-own-time'), label: 'Poner otra hora', icon: Icons.schedule_rounded, onTap: () => _chooseOwnTime(task, _state.days.first)),
+              )
+            : null;
+        if (options.isEmpty) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?own, other]);
         final best = options.reduce((a, b) => a.score >= b.score ? a : b);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1172,6 +1314,7 @@ class _PlanConversationState extends State<PlanConversation> {
                   onChoose: () => _choosePlacement(task, options[i]),
                 ),
               ),
+            ?own,
             other,
           ],
         );
@@ -1205,7 +1348,6 @@ class _PlanConversationState extends State<PlanConversation> {
           ],
           mine: (check.start, check.end, TimeFormat.clock(check.start)),
           warn: !check.free,
-          twoRows: true,
         );
         final scoreLine = pillars == null || task.isEvent || !check.free
             ? null
@@ -1227,7 +1369,7 @@ class _PlanConversationState extends State<PlanConversation> {
                         key: const ValueKey('check-why'),
                         onTap: why,
                         child: Text(
-                          '  ·  Ver por qué',
+                          'Ver por qué',
                           style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12.5, decoration: TextDecoration.underline),
                         ),
                       ),

@@ -141,7 +141,10 @@ class _TypeToggleState extends State<TypeToggle> {
 /// «¿Qué vas a crear?»: tres botones juntos, pegados a la barra, para elegir
 /// con el pulgar. Nada viene elegido.
 class TypePick extends StatelessWidget {
-  const TypePick({super.key, required this.onChoose, this.message, this.category});
+  const TypePick({super.key, required this.onChoose, this.message, this.category, this.day});
+
+  /// Desde un día: «¿Qué vas a agregar hoy?».
+  final String? day;
 
   /// Desde una categoría: «¿Qué vas a agregar a Estudio?».
   final String? category;
@@ -161,6 +164,12 @@ class TypePick extends StatelessWidget {
             TextSpan(
               children: message != null
                   ? [TextSpan(text: message)]
+                  : day != null
+                  ? [
+                      const TextSpan(text: '¿Qué vas a agregar '),
+                      TextSpan(text: day == 'Hoy' || day == 'Mañana' || day == 'Ayer' ? day!.toLowerCase() : 'el ${day!.toLowerCase()}', style: const TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+                      const TextSpan(text: '?'),
+                    ]
                   : category == null
                   ? const [TextSpan(text: '¿Qué vas a crear?')]
                   : [
@@ -171,7 +180,7 @@ class TypePick extends StatelessWidget {
             ),
             key: const ValueKey('type-pick-message'),
             textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: context.px(10)),
+            style: AppText.caption.copyWith(color: message == null ? moody.textPrimary : AppColors.flame, fontWeight: FontWeight.w800, fontSize: context.px(11.5)),
           ),
           SizedBox(height: context.px(6)),
           FittedBox(

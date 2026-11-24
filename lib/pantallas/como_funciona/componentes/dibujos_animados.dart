@@ -282,7 +282,7 @@ class CrossingDrawing extends StatelessWidget {
                   left: w * (.28 + .34 * move),
                   width: w * .36,
                   top: context.px(80 - 40 * hit),
-                  child: block('Estudiar', hit > .9 && move < .1 ? const Color(0xFFEE8516) : AppColors.leaf),
+                  child: block('Estudiar', hit > .9 && move < .1 ? const Color(0xFFF79A12) : AppColors.leaf),
                 ),
               ],
             ),
@@ -309,7 +309,7 @@ class RingDrawing extends StatelessWidget {
           : value >= .55
           ? ('Mejorable', const Color(0xFFD29A0E))
           : value >= .4
-          ? ('Regular', const Color(0xFFEE8516))
+          ? ('Regular', const Color(0xFFF79A12))
           : ('No muy bien', const Color(0xFFDC5656));
       return Center(
         child: SizedBox.square(

@@ -75,6 +75,15 @@ class AccountScreen extends StatelessWidget {
             ),
             SettingsRow(key: const ValueKey('settings-appearance'), icon: Icons.contrast_rounded, color: const Color(0xFF64748B), title: 'Apariencia', value: themeLabel(prefs.themeMode), onTap: () => showAppearance(context)),
             SettingsRow(
+              key: const ValueKey('time-format'),
+              icon: Icons.schedule_rounded,
+              color: const Color(0xFF38B6F1),
+              title: 'Hora de 24 h',
+              summary: prefs.use24Hours ? '15:00' : '3:00 p.m.',
+              trailing: Switch(value: prefs.use24Hours, onChanged: (value) => _setHours(prefs, controller, value)),
+              onTap: () => _setHours(prefs, controller, !prefs.use24Hours),
+            ),
+            SettingsRow(
               key: const ValueKey('sounds-switch'),
               icon: Icons.music_note_rounded,
               color: const Color(0xFFC46BC0),
@@ -136,6 +145,11 @@ class AccountScreen extends StatelessWidget {
     );
   }
 
+  static Future<void> _setHours(DevicePreferences prefs, AppController controller, bool value) async {
+    await prefs.setUse24Hours(value);
+    await controller.notifications?.refreshTexts(controller.tasks);
+  }
+
   /// La contraseña nunca pasa por la app: Firebase envía un enlace al correo
   /// para cambiarla. Con Google se cambia en la cuenta de Google.
   static Future<void> _changePassword(BuildContext context, SessionController session) async {
@@ -161,12 +175,11 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
-/// C&A6: Apariencia en una ventana, sobre la cuenta: tema y formato de hora.
+/// C&A6: Apariencia en una ventana, sobre la cuenta.
 Future<void> showAppearance(BuildContext context) => showDialog<void>(
   context: context,
   builder: (context) {
     final prefs = context.watch<DevicePreferences>();
-    final controller = context.read<AppController>();
     final moody = context.moody;
     Widget option(ThemeMode mode, IconData icon) {
       final on = prefs.themeMode == mode;
@@ -216,26 +229,6 @@ Future<void> showAppearance(BuildContext context) => showDialog<void>(
             ),
             const SizedBox(height: 14),
             Row(children: [option(ThemeMode.system, Icons.contrast_rounded), option(ThemeMode.light, Icons.light_mode_rounded), option(ThemeMode.dark, Icons.dark_mode_rounded)]),
-            const SizedBox(height: 16),
-            Text(
-              'Formato de hora',
-              style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            SegmentedButton<bool>(
-              key: const ValueKey('time-format'),
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: const [
-                ButtonSegment(value: true, label: Text('24 h')),
-                ButtonSegment(value: false, label: Text('12 h')),
-              ],
-              selected: {prefs.use24Hours},
-              onSelectionChanged: (value) async {
-                await prefs.setUse24Hours(value.first);
-                await controller.notifications?.refreshTexts(controller.tasks);
-              },
-            ),
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerRight,

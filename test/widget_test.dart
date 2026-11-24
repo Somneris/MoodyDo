@@ -1,5 +1,6 @@
 // Cubre: la interfaz: captura, planificación con la esfera, completar, energía,
 // perfil y calendario (casos 1-9, 18-20, 25, 29-30, 35).
+import 'package:moodydo/comun/componentes/boton_con_relieve.dart';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
@@ -425,9 +426,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('wake-normal')));
     await tester.pump();
     expect(find.text('Hoy empiezas con\n85 % de energía'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 2900));
     expect(find.text('¡Dale con toda!'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     final log = (await harness.logs.loadAll()).single;
@@ -573,11 +574,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('navigation-Progreso')));
       await tester.pumpAndSettle();
       await _openSettings(tester);
-      await tester.tap(find.byKey(const ValueKey('settings-appearance')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('12 h'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('appearance-close')));
+      await tester.tap(find.byKey(const ValueKey('time-format')));
       await tester.pumpAndSettle();
       await _back(tester);
       await tester.pumpAndSettle();
@@ -1089,7 +1086,7 @@ void main() {
       await _pressOrb(tester);
       await _settlePlanning(tester);
 
-      expect(find.textContaining('A esa hora ya tienes: «Reunión»'), findsOneWidget);
+      expect(find.textContaining('A esa hora ya tienes: Reunión'), findsOneWidget);
       await _tapKey(tester, 'conflict-other');
       await _finishPlan(tester);
       final tasks = await harness.tasks.loadTasks();
@@ -1105,11 +1102,54 @@ void main() {
 
       await _openTodayTask(tester, 'Cita fija');
       await _tapKey(tester, 'detail-reschedule');
-      expect(find.text('«Cita fija» es fija'), findsOneWidget);
+      expect(find.text('Cita fija es fija'), findsOneWidget);
       await tester.tap(find.text('Dejarla como está'));
       await tester.pumpAndSettle();
       expect(find.text('¿Cuándo quieres hacer esta actividad?'), findsNothing);
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 15);
+    });
+
+    testWidgets('a task can be moved to an earlier time of today', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.addScheduled(title: 'Lectura', hour: 20, flexibility: TaskSchedulingFlexibility.reprogrammable);
+      await _pumpApp(tester, harness);
+      await _openTodayTask(tester, 'Lectura');
+      await _tapKey(tester, 'detail-reschedule');
+      await _settlePlanning(tester);
+      await _tapKey(tester, 'day-today');
+      await _tapKey(tester, 'placements-own-time');
+      await _tapKey(tester, 'time-apply');
+      await _settlePlanning(tester);
+      if (find.byKey(const ValueKey('plan-save')).evaluate().isNotEmpty) await _tapKey(tester, 'plan-save');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect((await harness.tasks.loadTasks()).single.scheduledHour, lessThan(20));
+    });
+
+    testWidgets('something done on a past day is recorded, not scheduled', (tester) async {
+      final harness = _Harness();
+      await harness.withAvailability();
+      await harness.addScheduled(title: 'Lectura', hour: 15, flexibility: TaskSchedulingFlexibility.reprogrammable);
+      await _pumpApp(tester, harness);
+      await _openTodayTask(tester, 'Lectura');
+      await _tapKey(tester, 'detail-reschedule');
+      await _settlePlanning(tester);
+      await _tapKey(tester, 'day-past');
+      await _tapKey(tester, 'date-apply');
+      await _settlePlanning(tester);
+      expect(find.text('¿La hiciste?'), findsOneWidget);
+      await _tapKey(tester, 'past-done');
+      await _tapKey(tester, 'past-time-apply');
+      await _tapKey(tester, 'feeling-good');
+      await _tapKey(tester, 'feeling-done');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      final task = (await harness.tasks.loadTasks()).single;
+      expect(task.isCompleted, isTrue);
+      expect(task.scheduledDate, DateTime(2026, 10, 18), reason: 'queda en ayer');
+      expect(task.completedAt!.day, 18);
+      expect(task.energyAfterTask, isNull, reason: 'no gasta la energía de hoy');
     });
 
     testWidgets('23. rescheduling is the same conversation: the day, the part of the day, a place and the move counted', (tester) async {
@@ -1173,7 +1213,7 @@ void main() {
       await _fillRequired(tester, category: 'Trabajo');
       await _pressOrb(tester);
       await _settlePlanning(tester);
-      expect(find.textContaining('A esa hora ya tienes: «Reunión»'), findsOneWidget, reason: 'de 18 a 23 se cruza con la reunión de las 19');
+      expect(find.textContaining('A esa hora ya tienes: Reunión'), findsOneWidget, reason: 'de 18 a 23 se cruza con la reunión de las 19');
       expect(find.byKey(const ValueKey('conflict-keep')), findsOneWidget);
       expect(find.byKey(const ValueKey('conflict-move')), findsOneWidget);
       expect(find.byKey(const ValueKey('conflict-other')), findsOneWidget);
@@ -1238,7 +1278,8 @@ void main() {
       final harness = _Harness();
       await harness.withAvailability();
       await _pumpApp(tester, harness);
-      await _openToday(tester);
+      await tester.tap(find.byKey(const ValueKey('navigation-Agenda')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('agenda-add')));
       await tester.pumpAndSettle();
       await _type(tester, 'Leer el capítulo');
@@ -1332,11 +1373,11 @@ void main() {
       expect(played, [AppSound.pop], reason: 'una burbuja al tocar; lo demás, al terminar');
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue, reason: 'ya está completada');
       expect(find.byKey(const ValueKey('feeling-message')), findsOneWidget, reason: 'vuelve la ventana');
-      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('feeling-done'))).onPressed, isNull, reason: 'hay que elegir una carita');
+      expect(tester.widget<ReliefButton>(find.byKey(const ValueKey('feeling-done'))).onPressed, isNull, reason: 'hay que elegir una carita');
       expect(find.text('No sé'), findsOneWidget, reason: 'la rueda empieza en «No sé»');
 
       await _finishCompletion(tester, 'feeling-good', minutes: 120);
-      expect(played, [AppSound.pop, AppSound.complete, AppSound.streak, AppSound.streak], reason: 'completada, la racha del día y, al cerrarla, el logro');
+      expect(played, [AppSound.pop, AppSound.complete, AppSound.energyDown, AppSound.streak, AppSound.streak], reason: 'completada, la racha del día y, al cerrarla, el logro');
       await _closeAchievement(tester);
       expect(find.byKey(const ValueKey('feeling-message')), findsNothing);
 
@@ -1417,7 +1458,7 @@ void main() {
       await _pumpApp(tester, harness);
 
       await _completeToday(tester, 'Reunión');
-      expect(find.text('Asististe a «Reunión»'), findsOneWidget);
+      expect(find.text('Asististe a Reunión'), findsOneWidget);
       await _finishCompletion(tester, 'feeling-same');
       await _closeAchievement(tester);
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue);
@@ -1446,7 +1487,7 @@ void main() {
       expect(find.byKey(const ValueKey('detail-complete')), findsOneWidget);
       expect(find.text('Eliminar: nunca ocurrió'), findsOneWidget);
       await _tapKey(tester, 'detail-not-attended');
-      expect(find.text('¿Qué pasó con «Reunión»?'), findsOneWidget);
+      expect(find.text('¿Qué pasó con Reunión?'), findsOneWidget);
       await _tapKey(tester, 'missed-cancelled');
       final task = (await harness.tasks.loadTasks()).single;
       expect(task.resolution, TaskResolution.cancelled, reason: '«Se canceló» no cuenta en tu contra');
@@ -1515,7 +1556,7 @@ void main() {
       await _pumpApp(tester, harness);
 
       await _tapKey(tester, 'notice-overdue');
-      expect(find.text('¿Hiciste «Vencida»?'), findsOneWidget);
+      expect(find.text('¿Hiciste Vencida?'), findsOneWidget);
       expect((await harness.tasks.loadTasks()).single.isClosed, isFalse);
       await tester.tap(find.byKey(const ValueKey('overdue-cancel')));
       await tester.pumpAndSettle();
@@ -1591,7 +1632,7 @@ void main() {
       var task = (await harness.tasks.loadTasks()).single;
       expect(task.resolution, before.resolution, reason: 'nada cambió');
       expect(task.reagendaCount, before.reagendaCount);
-      expect(find.text('¿Hiciste «Vencida»?'), findsOneWidget, reason: 'vuelve la pregunta con sus tres opciones');
+      expect(find.text('¿Hiciste Vencida?'), findsOneWidget, reason: 'vuelve la pregunta con sus tres opciones');
 
       await tester.tap(find.byKey(const ValueKey('overdue-not-done')));
       await _settlePlanning(tester);
@@ -1795,7 +1836,7 @@ void main() {
     await _fillRequired(tester, category: 'Deberes personales');
     await _pressOrb(tester);
     await _settlePlanning(tester);
-    expect(find.textContaining('A esa hora tienes tu rutina «Taller»'), findsOneWidget);
+    expect(find.textContaining('A esa hora tienes tu rutina Taller'), findsOneWidget);
     expect(find.byKey(const ValueKey('conflict-keep')), findsOneWidget, reason: 'se permite guardar de todas formas, pero no se recomienda');
     await _closeSession(tester);
     await _tapKey(tester, 'input-cancel');
@@ -1884,6 +1925,8 @@ void main() {
     expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('range-save'))).onPressed, isNull, reason: 'faltan datos');
     await tester.enterText(find.byKey(const ValueKey('range-name')), 'Almuerzo');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('routine-icon-pick')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('routine-icon-food')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('range-start-hour')), findsOneWidget, reason: 'las ruedas ya están a la vista');
@@ -1907,7 +1950,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
-    // Tutorial: se recorre y termina con el mensaje final.
+    // Tutorial: se presenta, se recorre y termina con el mensaje final.
+    expect(find.text('Te voy a explicar lo básico'), findsOneWidget);
+    await _tapKey(tester, 'tutorial-next');
+    await _tapKey(tester, 'tutorial-back');
+    expect(find.text('Te voy a explicar lo básico'), findsOneWidget, reason: 'se puede volver');
+    await _tapKey(tester, 'tutorial-next');
     expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'primero hay que hacerlo');
     Future<void> next() => _tapKey(tester, 'tutorial-next');
     await _tapKey(tester, 'tutorial-write');
@@ -2144,16 +2192,20 @@ void main() {
       expect(saved.history.preferenceChanges, 1);
     });
 
-    testWidgets('C&A2b: a category can be removed while at least three remain', (tester) async {
+    testWidgets('C&A2b: a category can be removed while at least two remain', (tester) async {
       final harness = await openProfile(tester);
       await _openPreference(tester, 'pref-categories');
       await tester.tap(find.byKey(const ValueKey('category-row-Trabajo')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('category-archive')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-row-Ocio y recreación')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('category-archive')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('category-row-Estudio')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('category-archive')), findsNothing, reason: 'con 3 ya no se puede');
+      expect(find.byKey(const ValueKey('category-archive')), findsNothing, reason: 'con 2 ya no se puede');
       await tester.tap(find.byKey(const ValueKey('style-apply')));
       await tester.pumpAndSettle();
       expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('pref-save'))).onPressed, isNull, reason: 'ya se guardó; el botón es para el orden');
@@ -2181,7 +2233,7 @@ void main() {
       final estudio = categories.firstWhere((c) => c.name == 'Estudio');
       expect(estudio.colorValue, CategoryStyle.palette[4].toARGB32());
       expect(estudio.icon, 'reading');
-      expect(TaskLabels.categoryColor('Estudio'), CategoryStyle.palette[4], reason: 'se usa en toda la app');
+      expect(TaskLabels.categoryColor('Estudio'), CategoryStyle.tone(CategoryStyle.palette[4]), reason: 'se usa en toda la app');
       expect(categories.any((c) => c.name == 'Deporte' && !c.archived), isTrue);
     });
 
@@ -2392,7 +2444,7 @@ void main() {
       await tester.pumpAndSettle();
       final bar = find.byKey(const ValueKey('task-input-bar'));
       expect(bar.hitTestable(), findsNothing, reason: 'en la Agenda no hay barra');
-      expect(find.byKey(const ValueKey('agenda-add')), findsNothing, reason: 'en el mes se toca un día');
+      expect(find.byKey(const ValueKey('agenda-add')), findsOneWidget, reason: 'también en el mes');
       await tester.tap(find.byKey(const ValueKey('agenda-week')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('agenda-add')));

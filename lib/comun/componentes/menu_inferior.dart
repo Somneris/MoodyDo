@@ -1,14 +1,11 @@
 // Qué hace: 0 · La navegación flotante: Agenda, Moody y Progreso.
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
-// Depende de: comun/componentes/aviso_breve.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart
-import 'dart:async';
+// Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../diseno/escala.dart';
-import 'aviso_breve.dart';
 import '../diseno/tema.dart';
 
 /// Destino de navegación principal.
@@ -47,7 +44,12 @@ class MoodyBottomNav extends StatelessWidget {
 
   static double _pill(BuildContext context) => context.px(47);
 
-  static double _margin(BuildContext context) => math.max(MediaQuery.viewPaddingOf(context).bottom * .7, context.px(8));
+  static double _margin(BuildContext context) => () {
+    final system = MediaQuery.viewPaddingOf(context).bottom;
+    // Con botones (atrás, inicio y recientes) el menú va entero por encima;
+    // con gestos puede acercarse a la línea.
+    return system >= 34 ? system + context.px(5) : math.max(system * .7, context.px(8));
+  }();
 
   /// Lo que ocupa desde el borde de abajo: las páginas dejan este espacio al
   /// final y la barra de escribir se apoya encima, sin tocarla.
@@ -78,20 +80,18 @@ class MoodyBottomNav extends StatelessWidget {
               child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: radius,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: dark
-                          ? [const Color(0xFF202A40), const Color(0xFF10151F), const Color(0xFF0F1E26)]
-                          : [const Color(0xFFF3F8FF), Colors.white, const Color(0xFFF0FBF7)],
+                    // La luz está en el centro, detrás de Moody.
+                    gradient: RadialGradient(
+                      radius: 3.2,
+                      colors: dark ? const [Color(0xFF24324F), Color(0xFF131A27), Color(0xFF0E131C)] : const [Colors.white, Color(0xFFF7FAFF), Color(0xFFF1F6FF)],
+                      stops: const [0, .55, 1],
                     ),
                   ),
                   child: LayoutBuilder(
                     builder: (context, box) {
                       final slot = box.maxWidth / destinations.length;
                       final width = math.min(slot - context.px(8), context.px(68));
-                      return _MenuNotice(
-                        child: Stack(
+                      return Stack(
                         children: [
                           // El indicador se desliza hasta el destino.
                           AnimatedPositioned(
@@ -130,7 +130,6 @@ class MoodyBottomNav extends StatelessWidget {
                             ),
                           ),
                         ],
-                        ),
                       );
                     },
                   ),
@@ -268,88 +267,4 @@ class SectionTransition extends StatelessWidget {
     },
     child: child,
   );
-}
-
-/// Por un momento, el menú dice lo que acaba de pasar («Nota guardada») en el
-/// lugar de sus iconos: no tapa nada y los toques siguen funcionando.
-class _MenuNotice extends StatefulWidget {
-  const _MenuNotice({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_MenuNotice> createState() => _MenuNoticeState();
-}
-
-class _MenuNoticeState extends State<_MenuNotice> {
-  BriefNotice? _notice;
-  bool _shown = false;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    menuNoticeHosts++;
-    menuNotice.addListener(_onNotice);
-  }
-
-  @override
-  void dispose() {
-    menuNoticeHosts--;
-    menuNotice.removeListener(_onNotice);
-    menuNotice.value = null;
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _onNotice() {
-    final notice = menuNotice.value;
-    if (notice == null || !mounted) return;
-    _timer?.cancel();
-    setState(() {
-      _notice = notice;
-      _shown = true;
-    });
-    _timer = Timer(notice.duration, () {
-      if (mounted) setState(() => _shown = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
-    final green = context.moody.isDark ? const Color(0xFF43E2A6) : AppColors.leafDeep;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        AnimatedOpacity(duration: duration, opacity: _shown ? .06 : 1, child: widget.child),
-        if (_notice != null)
-          IgnorePointer(
-            child: AnimatedOpacity(
-              key: const ValueKey('menu-notice'),
-              duration: duration,
-              opacity: _shown ? 1 : 0,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: context.px(16)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.check_circle_rounded, color: green, size: context.px(14)),
-                    SizedBox(width: context.px(6)),
-                    Flexible(
-                      child: Text(
-                        _notice!.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.pill.copyWith(color: context.moody.textPrimary, fontSize: context.px(10.5)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

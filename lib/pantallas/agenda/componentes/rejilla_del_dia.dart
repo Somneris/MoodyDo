@@ -137,7 +137,7 @@ class DayGrid extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => onOpenRoutine?.call(routine),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: routine.end - routine.start < 45 ? 0 : 3),
                           decoration: BoxDecoration(color: routineColors(context).$1, borderRadius: BorderRadius.circular(10)),
                           child: _BlockRow(
                             start: TimeFormat.clockMinutes(routine.start),
@@ -303,7 +303,7 @@ class _GridBlock extends StatelessWidget {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 3))),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          padding: EdgeInsets.symmetric(horizontal: 7, vertical: (task.hasKnownDuration ? task.durationMinutes! : 30) < 45 ? 0 : 3),
           child: _BlockRow(
             start: task.scheduledStart == null ? null : TimeFormat.clock(task.scheduledStart!),
             end: task.hasKnownDuration && task.scheduledEnd != null ? TimeFormat.clock(task.scheduledEnd!) : null,
@@ -364,17 +364,20 @@ class _BlockRow extends StatelessWidget {
       final time = AppText.caption.copyWith(color: timeColor, fontWeight: FontWeight.w700, fontSize: context.px(7), height: 1.15);
       final tall = box.maxHeight >= context.px(7) * 1.15 * 2 + 2;
       final narrow = box.maxWidth < context.px(84);
-      final lines = math.max(1, (box.maxHeight / (style.fontSize! * 1.35)).floor());
+      // Si el bloque es bajo, la letra se ajusta y va centrada: nunca se corta.
+      final size = math.min(style.fontSize!, box.maxHeight / 1.25);
+      final lines = math.max(1, (box.maxHeight / (size * 1.35)).floor());
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: lines == 1 ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           if (start != null && !narrow) ...[
             SizedBox(
               width: context.px(TimeFormat.use24Hours ? 23 : 34),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.topLeft,
+                alignment: lines == 1 ? Alignment.centerLeft : Alignment.topLeft,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(start!, maxLines: 1, style: time),
@@ -386,7 +389,7 @@ class _BlockRow extends StatelessWidget {
             SizedBox(width: context.px(4)),
           ],
           Expanded(
-            child: Text(title, maxLines: math.min(lines, 3), overflow: TextOverflow.ellipsis, style: style),
+            child: Text(title, maxLines: math.min(lines, 3), overflow: TextOverflow.ellipsis, style: style.copyWith(fontSize: size, height: 1.2)),
           ),
           ?trailing,
         ],

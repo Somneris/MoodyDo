@@ -63,7 +63,7 @@ class _NotesScreenState extends State<NotesScreen> {
       addNote: true,
       children: [
         if (notes.isEmpty)
-          const ListEmpty(title: 'Aún no tienes notas', message: 'Escríbela aquí, elige «Nota» en la barra o «Sin fecha» al planificar.')
+          const ListEmpty(title: 'Aún no tienes notas', message: 'Escríbela aquí, elige Nota en la barra o Sin fecha al planificar.')
         else
           ListGroup(
             key: const ValueKey('notes-list'),

@@ -14,6 +14,9 @@ LIB = os.path.join(ROOT, 'lib')
 SKIP = {'firebase_options.dart'}
 
 DOCS = {
+    'comun/componentes/emoji.dart': ('0 · Los emojis de Windows (Fluent, licencia MIT) que reemplazan a los iconos de caritas, racha, logros y semana.', None),
+    'comun/componentes/boton_con_relieve.dart': ('0 · El botón con relieve y sus colores: la base de todos los botones.', None),
+    'demostracion/escenario_de_dos_meses.dart': ('Dos meses de uso inventados para la cuenta de prueba (los exporta tool/export_two_months.dart).', None),
     'comun/componentes/calendario.dart': ('0 · El calendario del mes para elegir un día, sin salir de donde se está.', None),
     'comun/componentes/cambio_rodante.dart': ('0 · El cambio de texto que rueda hacia arriba (titulares, meses, preguntas).', None),
     'comun/componentes/expresion_de_moody.dart': ('0 · Las expresiones de Moody (pregunta, aviso, bien…).', None),

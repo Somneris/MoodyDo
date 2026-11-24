@@ -121,6 +121,9 @@ class InputBarState extends State<InputBar> {
   /// La categoría desde la que se abrió: «¿Qué vas a agregar a Estudio?».
   String? _into;
 
+  /// El día desde el que se abrió.
+  DateTime? _intoDay;
+
   /// Se quitó el día con su ✕.
   bool _noDate = false;
 
@@ -183,9 +186,11 @@ class InputBarState extends State<InputBar> {
   /// Abre la barra para escribir (el «+» de la Agenda).
   ///
   /// Desde una lista, la categoría (o la nota) ya viene elegida.
-  void open({String? category, bool note = false}) {
+  void open({String? category, bool note = false, DateTime? day}) {
     setState(() {
       _into = category;
+      _intoDay = day;
+      if (day != null) _overrides[TaskField.date] = Task(id: null, title: '', scheduledDate: day);
       if (category != null) _overrides[TaskField.category] = Task(id: null, title: '', category: category);
       if (note) _chosen = EntryKind.note;
     });
@@ -264,6 +269,7 @@ class InputBarState extends State<InputBar> {
       _durationUnknown = false;
       _noDate = false;
       _into = null;
+      _intoDay = null;
     });
     _publishSlot(null);
   }
@@ -435,11 +441,14 @@ class InputBarState extends State<InputBar> {
               duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
               curve: Curves.easeOutCubic,
               alignment: Alignment.bottomCenter,
+              // Sin recorte: la luz del tipo no se apaga al abrir una variable.
+              clipBehavior: Clip.none,
               child: _picking
                   ? TypePick(
                       key: const ValueKey('type-pick'),
                       message: _message,
                       category: _into,
+                      day: _intoDay == null ? null : TaskLabels.day(_intoDay!, today: widget.now?.call()),
                       onChoose: (kind) {
                         _choose(kind);
                         _focusNode.requestFocus();
@@ -455,8 +464,7 @@ class InputBarState extends State<InputBar> {
                           color: MoodySurface.card(context).withValues(alpha: .94),
                           borderRadius: BorderRadius.circular(context.px(22)),
                           border: Border.all(color: _kind.color.withValues(alpha: .45), width: 1.2),
-                          // La luz del tipo va aquí, no en la barra: así no tapa nada.
-                          boxShadow: [
+                                          boxShadow: [
                             ...?MoodySurface.shadow(context),
                             BoxShadow(color: _kind.color.withValues(alpha: context.moody.isDark ? .38 : .3), blurRadius: context.px(26), spreadRadius: -context.px(4)),
                           ],
@@ -569,8 +577,10 @@ class InputBarState extends State<InputBar> {
     return AnimatedContainer(
       key: const ValueKey('task-input-bar'),
       duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
-      // El borde fino de vidrio.
-      decoration: base.copyWith(border: Border.all(color: moody.isDark ? Colors.white.withValues(alpha: .16) : AppColors.electricBlue.withValues(alpha: .18), width: 1.2)),
+      // El borde fino de vidrio; con un tipo elegido, su color y su luz.
+      decoration: base.copyWith(
+        boxShadow: _chosen == null || !_active ? base.boxShadow : [...?base.boxShadow, BoxShadow(color: _kind.color.withValues(alpha: moody.isDark ? .38 : .3), blurRadius: context.px(22), spreadRadius: -context.px(4))],
+        border: _chosen != null && _active ? Border.all(color: _kind.color.withValues(alpha: .45), width: 1.2) : Border.all(color: moody.isDark ? Colors.white.withValues(alpha: .16) : AppColors.electricBlue.withValues(alpha: .18), width: 1.2)),
       padding: context.pad(4, 4, 4, 4),
       child: Row(
         // Los botones quedan centrados aunque el texto ocupe varias líneas.

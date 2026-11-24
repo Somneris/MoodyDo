@@ -16,9 +16,13 @@
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart,
 //   comun/navegacion/abrir_sesion_con_moody.dart, modelos/actividad.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
-//   servicios/formato_de_hora.dart, servicios/vibracion.dart
+//   servicios/formato_de_hora.dart, servicios/sonidos.dart,
+//   servicios/vibracion.dart
 // Notas: También las preguntas de un toque a pantalla completa
 //   (showSessionQuestion).
+import 'dart:async';
+
+import '../../servicios/sonidos.dart';
 import 'package:flutter/material.dart';
 import '../navegacion/abrir_sesion_con_moody.dart';
 
@@ -114,6 +118,7 @@ class _SessionScaffoldState extends State<SessionScaffold> {
   Future<void> _close() async {
     if (widget.confirmClose) {
       Haptics.selection();
+      unawaited(Sounds.play(AppSound.notice));
       final leave = await showMoodyConfirm(
         context,
         key: const ValueKey('session-leave'),
@@ -229,11 +234,10 @@ class _SessionScaffoldState extends State<SessionScaffold> {
                                   ),
                                 SizedBox(height: context.px(6)),
                                 RollingSwitcher(
-                                  child: Text(
-                                    widget.message,
+                                  child: Text.rich(
+                                    boldSpan(widget.message, AppText.headline.copyWith(color: Colors.white, fontSize: context.px(DesignSizes.question), height: 1.24, fontWeight: FontWeight.w700), underline: true),
                                     key: widget.messageKey ?? ValueKey('session-message-${widget.message}'),
                                     textAlign: TextAlign.center,
-                                    style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(DesignSizes.question), height: 1.24, fontWeight: FontWeight.w700),
                                   ),
                                 ),
                                 if (widget.detail != null)
@@ -550,12 +554,11 @@ class MoodyOption extends StatelessWidget {
                       SizedBox(width: context.px(8)),
                       ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: context.px(132)),
-                        child: Text(
-                          detail!,
+                        child: Text.rich(
+                          boldSpan(detail!, AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(DesignSizes.optionDetail)), color: moody.textPrimary),
                           maxLines: 2,
                           textAlign: TextAlign.right,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(DesignSizes.optionDetail)),
                         ),
                       ),
                     ],

@@ -1,15 +1,18 @@
 // Qué hace: 0 · Encabezado (VS6): energía y racha a la izquierda, título al centro,
 //   campana y cuenta a la derecha.
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
-// Depende de: comun/componentes/anillo_de_energia.dart, comun/diseno/escala.dart,
-//   comun/diseno/movimiento.dart, comun/diseno/tema.dart,
-//   comun/navegacion/abrir_sesion_con_moody.dart, estado/controlador_de_la_app.dart
+// Depende de: comun/componentes/anillo_de_energia.dart,
+//   comun/componentes/emoji.dart, comun/diseno/escala.dart, comun/diseno/tema.dart,
+//   comun/navegacion/abrir_sesion_con_moody.dart,
+//   estado/controlador_de_la_app.dart,
+//   pantallas/progreso/componentes/icono_brillante.dart
+import '../../pantallas/progreso/componentes/icono_brillante.dart';
+import 'emoji.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'dart:math' as math;
 import '../navegacion/abrir_sesion_con_moody.dart';
-import '../diseno/movimiento.dart';
 import '../../estado/controlador_de_la_app.dart' show EnergySpend;
 import '../diseno/escala.dart';
 import '../diseno/tema.dart';
@@ -169,7 +172,7 @@ class StreakPill extends StatefulWidget {
   State<StreakPill> createState() => _StreakPillState();
 }
 
-class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
+class _StreakPillState extends State<StreakPill> with SingleTickerProviderStateMixin {
   /// Los días que se muestran: esperan a que termine la animación de la energía.
   late int _shown = widget.days;
   late final AnimationController _bump = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -192,25 +195,7 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
     final up = widget.days > _shown;
     _shown = widget.days;
     if (up && !MediaQuery.disableAnimationsOf(context)) _bump.forward(from: 0);
-    _flicker();
     if (build) setState(() {});
-  }
-
-  late final AnimationController _flick = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _flicker();
-  }
-
-  void _flicker() {
-    final animate = _shown > 0 && MotionScope.ambientOf(context);
-    if (animate && !_flick.isAnimating) {
-      _flick.repeat(reverse: true);
-    } else if (!animate) {
-      _flick.stop();
-    }
   }
 
   @override
@@ -218,7 +203,6 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
     holdCelebrations.removeListener(_update);
     streakReleased.removeListener(_update);
     _bump.dispose();
-    _flick.dispose();
     super.dispose();
   }
 
@@ -264,19 +248,11 @@ class _StreakPillState extends State<StreakPill> with TickerProviderStateMixin {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedBuilder(
-                  animation: _flick,
-                  builder: (context, child) => Transform.rotate(
-                    angle: -.07 * _flick.value,
-                    alignment: Alignment.bottomCenter,
-                    child: Transform.scale(scale: 1 + .1 * _flick.value, alignment: Alignment.bottomCenter, child: child),
-                  ),
-                  child: Icon(
-                    Icons.local_fire_department_rounded,
-                    size: context.px(13),
-                    color: on ? const Color(0xFFFFA040) : Colors.white.withValues(alpha: .45),
-                    shadows: on ? const [Shadow(color: Color(0xFFFF8A28), blurRadius: 8)] : null,
-                  ),
+                SizedBox.square(
+                  dimension: context.px(15),
+                  child: on
+                      ? OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: GlowingIcon(icon: Icons.local_fire_department_rounded, color: AppColors.flame, size: context.px(15), flame: true, still: true))
+                      : MoodyEmoji(Icons.local_fire_department_rounded, size: context.px(15), dim: true),
                 ),
                 SizedBox(width: context.px(2)),
                 Text(

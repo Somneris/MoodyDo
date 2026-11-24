@@ -369,11 +369,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         title: '¿Qué es lo más importante para ti?',
         why: 'Arrastra para ordenar tus categorías por prioridad. Compararé ese orden con lo que realmente haces.',
         onPrimary: CategoryRules.validate(a.categories) == null ? () => _go(2) : null,
-        hint: CategoryRules.active(a.categories).length <= CategoryRules.minActive
-            ? 'Necesito al menos ${CategoryRules.minActive} categorías: con menos no puedo comparar a qué le dedicas tu tiempo.'
+        hint: CategoryRules.active(a.categories).length < CategoryRules.minActive
+            ? 'Necesito al menos ${CategoryRules.minActive} categorías para continuar: con menos no puedo comparar a qué le dedicas tu tiempo.'
             : null,
         children: [
           CategoryOrderEditor(
+            allowBelow: true,
             categories: a.categories,
             onChanged: (next) => update(() => a.categories = next),
           ),
@@ -425,6 +426,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             showAdd: false,
             emptyLabel: 'Aún no hay ninguna.',
             onChanged: () => update(() {}),
+          ),
+          SizedBox(height: context.px(10)),
+          Container(
+            key: const ValueKey('routines-note'),
+            padding: context.pad(12, 10, 12, 10),
+            decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
+            child: Text(
+              'Por ejemplo: almuerzo, clases, trabajo, gimnasio o el tiempo en el bus. Puedes cambiarlas cuando quieras en Tu cuenta › Rutinas.',
+              textAlign: TextAlign.center,
+              style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11), height: 1.4),
+            ),
           ),
         ],
       ),

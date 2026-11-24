@@ -3,7 +3,7 @@
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: algoritmo/indicadores_de_progreso.dart,
 //   algoritmo/racha_y_logros.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/hoja_de_actividades.dart,
+//   comun/componentes/emoji.dart, comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
@@ -11,6 +11,7 @@
 //   estado/controlador_de_la_app.dart,
 //   pantallas/progreso/componentes/icono_brillante.dart,
 //   servicios/formato_de_hora.dart, paquete provider
+import '../../../comun/componentes/emoji.dart';
 import '../componentes/icono_brillante.dart';
 import 'package:flutter/material.dart';
 
@@ -54,15 +55,14 @@ class StreakPage extends StatelessWidget {
     final hero = Column(
       key: const ValueKey('streak-hero'),
       children: [
-        // Sobre un círculo blanco, la llama se distingue del fondo naranja.
         Container(
           width: context.px(74),
           height: context.px(74),
-          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: on ? 1 : .22)),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .2)),
           alignment: Alignment.center,
           child: on
               ? GlowingIcon(icon: Icons.local_fire_department_rounded, color: AppColors.flame, size: context.px(42), flame: true)
-              : Icon(Icons.local_fire_department_rounded, color: Colors.white.withValues(alpha: .75), size: context.px(42)),
+              : MoodyEmoji(Icons.local_fire_department_rounded, size: context.px(42), dim: true),
         ),
         SizedBox(height: context.px(4)),
         Text(
@@ -87,21 +87,21 @@ class StreakPage extends StatelessWidget {
       ],
     );
 
-    final bestStreak = MoodyCard(
+    final bestStreak = _BestCard(
+      colors: const [Color(0xFFFFA63D), Color(0xFFFF6A2B)],
       key: const ValueKey('streak-best'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const IconBubble(icon: Icons.local_fire_department_rounded, color: AppColors.flame, size: 40),
+          const MoodyEmoji(Icons.local_fire_department_rounded, size: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Mejor racha: ${summary.bestStreak} ${summary.bestStreak == 1 ? 'día' : 'días'}', style: AppText.cardTitle.copyWith(color: moody.textPrimary)),
+                Text('Mejor racha: ${summary.bestStreak} ${summary.bestStreak == 1 ? 'día' : 'días'}', style: AppText.cardTitle.copyWith(color: Colors.white)),
                 Text(
                   on && summary.currentStreak >= summary.bestStreak ? '¡Es la que llevas ahora!' : 'La más larga hasta hoy',
-                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                  style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .92)),
                 ),
               ],
             ),
@@ -110,9 +110,9 @@ class StreakPage extends StatelessWidget {
       ),
     );
 
-    final best = MoodyCard(
+    final best = _BestCard(
+      colors: const [Color(0xFFFFB020), Color(0xFFF98A12)],
       key: const ValueKey('streak-best-day'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: bestDay == null
           ? null
           : () => showActivityList(
@@ -129,7 +129,7 @@ class StreakPage extends StatelessWidget {
             ),
       child: Row(
         children: [
-          const IconBubble(icon: Icons.emoji_events_rounded, color: AppColors.amber, size: 40),
+          const MoodyEmoji(Icons.emoji_events_rounded, size: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -137,7 +137,7 @@ class StreakPage extends StatelessWidget {
               children: [
                 Text(
                   bestDay == null ? 'Aún no hay un mejor día' : 'Mejor día: ${TaskLabels.day(bestDay, today: today)}',
-                  style: AppText.cardTitle.copyWith(color: moody.textPrimary),
+                  style: AppText.cardTitle.copyWith(color: Colors.white),
                 ),
                 Text(
                   [
@@ -145,12 +145,12 @@ class StreakPage extends StatelessWidget {
                       '${indicators.bestDayTasks.length} ${indicators.bestDayTasks.length == 1 ? 'actividad' : 'actividades'}',
                     if (bestDay == null) 'Completa algo y aparecerá aquí',
                   ].join(' · '),
-                  style: AppText.caption.copyWith(color: moody.textSecondary),
+                  style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .92)),
                 ),
               ],
             ),
           ),
-          if (bestDay != null) Icon(Icons.chevron_right_rounded, color: moody.textMuted),
+          if (bestDay != null) Icon(Icons.chevron_right_rounded, color: Colors.white),
         ],
       ),
     );
@@ -192,6 +192,8 @@ class StreakPage extends StatelessWidget {
       listKey: const ValueKey('page-title-Racha'),
       title: 'Tu racha',
       tone: StageTone.orange,
+      // Viva cuando está encendida; apagada, más sobria.
+      color: on ? const Color(0xFFFF8A1F) : (moody.isDark ? const Color(0xFF9A6A2E) : const Color(0xFFE0A860)),
       hero: 172,
       children: [
         hero,
@@ -211,6 +213,31 @@ class StreakPage extends StatelessWidget {
           style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)),
         ),
       ],
+    );
+  }
+}
+
+/// Una tarjeta con degradado: el mejor día y la mejor racha.
+class _BestCard extends StatelessWidget {
+  const _BestCard({super.key, required this.colors, required this.child, this.onTap});
+
+  final List<Color> colors;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(context.px(18));
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: .45), blurRadius: context.px(16), spreadRadius: -context.px(4), offset: Offset(0, context.px(4)))],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(borderRadius: radius, onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: child)),
+      ),
     );
   }
 }
@@ -270,12 +297,11 @@ class _Weeks extends StatelessWidget {
                         height: size,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: active.contains(day) ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFB04D), AppColors.flame]) : null,
-                          color: active.contains(day) ? null : moody.textPrimary.withValues(alpha: day.isAfter(today) ? .03 : .07),
+                          color: active.contains(day) ? const Color(0xFFFFB020).withValues(alpha: .28) : moody.textPrimary.withValues(alpha: day.isAfter(today) ? .03 : .07),
                           border: day == today && !active.contains(day) ? Border.all(color: AppColors.flame, width: 1.6) : null,
                         ),
                         child: active.contains(day)
-                            ? Icon(Icons.local_fire_department_rounded, size: size * .62, color: Colors.white, semanticLabel: 'Cumplido')
+                            ? Semantics(label: 'Cumplido', child: MoodyEmoji(Icons.local_fire_department_rounded, size: size * .72))
                             : null,
                       ),
                     ],
@@ -352,7 +378,7 @@ class _Milestone extends StatelessWidget {
                       color: unlocked ? AppColors.amber.withValues(alpha: 0.18) : moody.surfaceSunken,
                       border: Border.all(color: color, width: 2),
                     ),
-                    child: Icon(unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded, color: color, size: 24),
+                    child: MoodyEmoji(unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded, color: color, size: 28, dim: !unlocked),
                   ),
                   Expanded(child: Container(height: 3, color: last ? Colors.transparent : line)),
                 ],
@@ -398,11 +424,7 @@ Future<void> _showAchievement(BuildContext context, Achievement achievement, Dat
         Column(
           key: const ValueKey('achievement-detail'),
           children: [
-            Icon(
-              unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
-              size: 48,
-              color: unlocked ? AppColors.amber : moody.textMuted,
-            ),
+            MoodyEmoji(unlocked ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded, size: 56, dim: !unlocked),
             const SizedBox(height: 8),
             Text('Cómo conseguirlo', style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),

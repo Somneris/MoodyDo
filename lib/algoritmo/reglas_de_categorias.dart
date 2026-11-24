@@ -13,7 +13,7 @@ import '../modelos/categoria.dart';
 class CategoryRules {
   CategoryRules._();
 
-  static const minActive = 3;
+  static const minActive = 2;
   static const maxActive = 10;
 
   /// Parte que recibe de entrada una categoría nueva.
@@ -85,14 +85,15 @@ class CategoryRules {
   }
 
   /// Archiva una categoría y reparte su porcentaje. Devuelve `null` si dejaría
-  /// menos de [minActive] activas.
+  /// menos de [minActive] activas (salvo con [below]: quien lo usa no deja seguir).
   static List<CategoryPreference>? archive(
     List<CategoryPreference> categories,
-    String name,
-  ) {
+    String name, {
+    bool below = false,
+  }) {
     final actives = active(categories);
     final target = _find(actives, name);
-    if (actives.length <= minActive || target == null) return null;
+    if ((actives.length <= minActive && !below) || target == null) return null;
     final others = actives.where((category) => category.name != target.name).toList();
     final shares = _distribute(100, [for (final other in others) other.sharePercent]);
     final byName = {

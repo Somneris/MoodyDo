@@ -1,7 +1,7 @@
 // Qué hace: 0 · El marco de la app: encabezado, luz, las tres secciones, la barra y
 //   la navegación (VS1).
 // Usado por: pantallas/entrada/pantallas/puerta_de_entrada.dart
-// Depende de: comun/componentes/encabezado.dart,
+// Depende de: comun/componentes/emoji.dart, comun/componentes/encabezado.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/menu_inferior.dart,
 //   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
 //   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
@@ -19,6 +19,7 @@
 //   servicios/notificaciones_del_sistema.dart, servicios/vibracion.dart,
 //   sincronizacion/traer_datos_de_invitado.dart, paquete provider
 // Notas: Bloquea la barra mientras falta «¿Qué tal dormiste?» (R1).
+import '../../../comun/componentes/emoji.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -223,6 +224,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    warmUpEmojis(context);
     final controller = context.read<AppController>();
     if (_celebrated == controller) return;
     _celebrated?.unlockedAchievement.removeListener(_celebrate);
@@ -415,13 +417,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
 
   /// Muestra la barra en la Agenda y la abre (con la hora, si viene de un
   /// espacio del día).
-  void _writeInAgenda(DateTime? start, {String? category, bool note = false}) {
+  void _writeInAgenda(DateTime? start, {String? category, bool note = false, DateTime? day}) {
     _agendaWriting.value = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final bar = _inputBarKey.currentState;
       if (bar == null) return;
       if (start == null) {
-        bar.open(category: category, note: note);
+        bar.open(category: category, note: note, day: day);
       } else {
         bar.startAt(start);
       }
@@ -502,7 +504,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
           InsideAgenda(
             light: _agendaLight,
             scroll: _agendaScroll,
-            onAdd: ({category, note = false}) => _writeInAgenda(null, category: category, note: note),
+            onAdd: ({category, note = false, day}) => _writeInAgenda(null, category: category, note: note, day: day),
             child: Navigator(
               key: _agenda,
               observers: _agendaObservers,
@@ -515,7 +517,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
                   openDay: _dayRequest,
                   creatingAt: _creatingAt,
                   onCreateAt: _writeInAgenda,
-                  onAdd: () => _writeInAgenda(null),
+                  onAdd: (day) => _writeInAgenda(null, day: day),
                 ),
               ),
             ),
@@ -580,7 +582,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
           );
 
     final inputBar = Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, keyboard > 0 ? 8 : 10),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, keyboard > 0 ? 8 : 2),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
@@ -725,7 +727,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
     final stages = [
       first,
       _homeWide.value ? StageValues(home, .95, .68, .5, 1.3, home, 1) : StageValues(home, MainScreen.bands[1], .45, .5, 1, home, 1),
-      StageValues(progress, MainScreen.bands[2], .5, .5, 1, progress, 1),
+      StageValues(progress, MainScreen.bands[2], .5, .5, 1, progress, 0),
     ];
     final at = _light.value.clamp(0.0, 2.0);
     final low = at.floor().clamp(0, 1);
@@ -789,7 +791,7 @@ class _LockedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(

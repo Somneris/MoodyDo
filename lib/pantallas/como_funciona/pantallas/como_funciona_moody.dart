@@ -40,7 +40,7 @@ class HowSection {
   Color get color => switch (id) {
     'planificar' => AppColors.electricBlue,
     'reprogramar' => AppColors.amber,
-    'atrasadas' => const Color(0xFFEE8516),
+    'atrasadas' => const Color(0xFFF79A12),
     'cruces' => AppColors.red,
     'energia' => AppColors.leaf,
     'progreso' => const Color(0xFF8660EE),
@@ -58,18 +58,18 @@ const List<HowSection> kHowSections = [
     HowBlock('Qué comparo', ['Los huecos libres de los días y jornadas que pediste. Cada hueco lleva su nota de 0 a 10.']),
     HowBlock('Te recomiendo la mayor nota', [
       'Si pediste una jornada y otra es 1 punto mejor o más, te dejo la tuya pero te recomiendo la otra.',
-      'Si no cabe en lo que pediste, nunca me quedo en «no puedo»: te digo qué lo ocupa y te propongo otra jornada, otro día o mover algo.',
+      'Si no cabe en lo que pediste, nunca me quedo en un no puedo: te digo qué lo ocupa y te propongo otra jornada, otro día o mover algo.',
     ], rule: true),
     HowBlock('Si tú das la hora', ['La reviso. Si está a menos de 1 punto de la mejor, te digo si hay una mejor y cuánto; si tu hora es la mejor, te doy la razón; y si hay un lugar 1 punto mejor, te lo propongo y decides.']),
   ]),
   HowSection('reprogramar', Icons.update_rounded, 'Cuando reprogramas', [
     HowBlock('La misma nota, dos diferencias', ['Busco en los próximos 7 días, desde ahora.', 'Nunca te propongo el lugar actual, porque es el que quieres cambiar.'], rule: true),
-    HowBlock('El espacio que queda libre', ['Si le sirve a otra tarea, te la propongo. Si quedan casi iguales, te digo «cualquiera de estas», y si caben dos juntas, también te lo ofrezco.']),
+    HowBlock('El espacio que queda libre', ['Si le sirve a otra tarea, te la propongo. Si quedan casi iguales, te digo que cualquiera de estas sirve, y si caben dos juntas, también te lo ofrezco.']),
   ]),
   HowSection('atrasadas', Icons.alarm_rounded, 'Con las atrasadas', [
     HowBlock('Tres momentos', [
       'A tiempo: hasta 1 h después de que termina. La marcas con tu carita y el tiempo.',
-      'Sin marcar: desde esa hora hasta la medianoche. Te pregunto «¿La hiciste?».',
+      'Sin marcar: desde esa hora hasta la medianoche. Te pregunto si la hiciste.',
       'Atrasada: desde las 00:00 del día siguiente.',
     ]),
     HowBlock('Primero pregunto', ['Solo tú sabes si la hiciste, así que no recomiendo nada. Solo si eliges reagendar te recomiendo cuándo, y hoy es una de las opciones.'], rule: true),
@@ -92,7 +92,7 @@ const List<HowSection> kHowSections = [
       'Baja con las horas hasta 5 % a tu hora de dormir, a la mitad de velocidad en tus franjas productivas.',
       'Cada tarea completada resta 3 % y cada evento 6 %, más 2 % por hora. Lo aburrido resta más.',
     ]),
-    HowBlock('Si respondes «Cansado»', [
+    HowBlock('Si respondes que estás cansado', [
       'Hazla hoy si vence hoy o mañana, o si es alta y no hay un lugar mejor antes de su límite.',
       'Muévela si es baja o media y hay un lugar al menos 1 punto mejor en los próximos 3 días.',
     ], rule: true),
@@ -112,13 +112,13 @@ const List<HowSection> kHowSections = [
     HowBlock('Por categoría y jornada', ['Cuánto cumples. Es el pilar del historial y empieza a contar desde 5 registros.']),
     HowBlock('Tu gasto real y tus duraciones', [
       'Cuánta energía te gastan las tareas de cada categoría, según tu carita y tu tiempo.',
-      'Si sueles tardar más de lo que planeas. Solo uso tiempos que tú diste: si eliges «No sé», no invento nada.',
+      'Si sueles tardar más de lo que planeas. Solo uso tiempos que tú diste: si eliges No sé, no invento nada.',
     ]),
     HowBlock('Cuánto guardo', ['Todo se guarda 60 días con detalle; lo más antiguo se resume en el historial y en tu racha.'], rule: true),
   ]),
   HowSection('pilares', Icons.calculate_rounded, 'Los 9 pilares y sus puntos', [
     HowBlock('Dos pasos', ['Descarto lo imposible (tu sueño, tus rutinas, lo ocupado y lo que ya pasó) y califico lo que queda de 0 a 10.']),
-    HowBlock('Cómo se lee la nota', ['La mejor es la recomendada; «posible» si queda a menos de 1 punto; «menos conveniente» si queda a 1 punto o más. Si dos empatan, gana la más temprana.']),
+    HowBlock('Cómo se lee la nota', ['La mejor es la recomendada; posible si queda a menos de 1 punto; menos conveniente si queda a 1 punto o más. Si dos empatan, gana la más temprana.']),
     HowBlock('¿Y la satisfacción?', ['Entra por la energía: lo que te aburre gasta 1,5 veces más. Por eso mando lo aburrido a tus horas con más energía.']),
   ]),
 ];
@@ -242,8 +242,8 @@ Widget _drawing(String id) => switch (id) {
   'atrasadas' => const FlowDrawing(
     steps: [
       (Icons.check_circle_rounded, 'A tiempo: hasta 1 h después', AppColors.leaf),
-      (Icons.help_rounded, 'Sin marcar: «¿La hiciste?»', AppColors.amber),
-      (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFEE8516)),
+      (Icons.help_rounded, 'Sin marcar: te pregunto si la hiciste', AppColors.amber),
+      (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFF79A12)),
     ],
   ),
   'cruces' => const CrossingDrawing(),
@@ -290,7 +290,7 @@ class _Intro extends StatelessWidget {
       key: ValueKey('how-intro'),
       steps: [
         (Icons.edit_rounded, 'Me escribes qué tienes que hacer', AppColors.electricBlue),
-        (Icons.filter_alt_rounded, 'Descarto lo imposible: sueño, rutinas y lo ocupado', Color(0xFFEE8516)),
+        (Icons.filter_alt_rounded, 'Descarto lo imposible: sueño, rutinas y lo ocupado', Color(0xFFF79A12)),
         (Icons.calculate_rounded, 'Comparo lo que queda con 8 pilares y le pongo nota', Color(0xFF8660EE)),
         (Icons.auto_awesome_rounded, 'Te recomiendo el mejor lugar y por qué', AppColors.leaf),
         (Icons.person_rounded, 'Tú decides, y aprendo de cómo te fue', Color(0xFF17A2B8)),

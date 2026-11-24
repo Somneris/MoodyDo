@@ -66,6 +66,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/images/
+    - assets/emoji/
 
   # Nunito va incluida en la app (licencia OFL, assets/fonts/OFL.txt) para que
   # la tipografía funcione sin conexión.

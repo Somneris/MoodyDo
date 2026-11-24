@@ -3,6 +3,10 @@
 // Usado por: main.dart, pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart
 // Depende de: servicios/formato_de_hora.dart, servicios/guardar_actividades.dart
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -42,6 +46,7 @@ class DevicePreferences extends ChangeNotifier {
       _soundsEnabled = json['soundsEnabled'] as bool? ?? true;
       _use24Hours = json['use24Hours'] as bool? ?? true;
       notifyListeners();
+      unawaited(_tellSystem());
     } catch (error) {
       debugPrint('Preferencias del dispositivo ilegibles: $error');
     }
@@ -50,6 +55,7 @@ class DevicePreferences extends ChangeNotifier {
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;
     notifyListeners();
+    unawaited(_tellSystem());
     await _save();
   }
 
@@ -70,6 +76,16 @@ class DevicePreferences extends ChangeNotifier {
     _soundsEnabled = enabled;
     notifyListeners();
     await _save();
+  }
+
+  /// Android recuerda el tema para abrir la app ya en claro u oscuro.
+  Future<void> _tellSystem() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await const MethodChannel('moodydo/theme').invokeMethod<void>('setNight', _themeMode.name);
+    } catch (_) {
+      // Sin el canal (pruebas), no pasa nada.
+    }
   }
 
   Future<void> _save() async {

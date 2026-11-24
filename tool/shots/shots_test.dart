@@ -1,6 +1,8 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/pantallas/cuenta/componentes/editor_de_categorias.dart';
+import 'package:moodydo/comun/componentes/aviso_breve.dart';
 import 'package:moodydo/pantallas/crear/componentes/campos_y_selectores.dart';
 import 'package:moodydo/pantallas/cuenta/componentes/editor_de_rutina.dart';
 import 'package:moodydo/pantallas/progreso/componentes/ventana_racha_del_dia.dart';
@@ -405,6 +407,8 @@ void main() {
 
     showTutorial(context);
     await tester.pumpAndSettle();
+    await shot(tester, '50a-tutorial-inicio');
+    await tap('tutorial-next');
     await tap('tutorial-write');
     await tester.pump(const Duration(seconds: 2));
     await shot(tester, '50-tutorial-escribir');
@@ -451,6 +455,14 @@ void main() {
     await tester.pumpAndSettle();
     showDateDialog(context, initial: DateTime(2026, 11, 12), first: DateTime(2026, 11, 11));
     await shot(tester, '62-calendario');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    showCategorySheet(context, category: controller.profile.categories.first);
+    await shot(tester, '63-categoria');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    showBriefNotice(context, 'Categoría guardada.');
+    await shot(tester, '64-aviso');
   });
 
   testWidgets('primera apertura', (tester) async {

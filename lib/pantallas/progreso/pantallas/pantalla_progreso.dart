@@ -231,6 +231,7 @@ class _Indicators extends StatelessWidget {
                       ? 'tu mejor: ${streak.bestStreak}'
                       : (streak.currentStreak > 0 ? '¡tu mejor racha!' : 'completa algo hoy'),
                   label: 'Racha',
+                  flame: true,
                   off: streak.currentStreak == 0,
                   onTap: openStreak,
                 ),

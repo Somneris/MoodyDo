@@ -137,7 +137,7 @@ class SleepTimesEditor extends StatelessWidget {
             ),
             SizedBox(height: context.px(8)),
             () {
-              Widget wheels(String which, int minute, ValueChanged<int> onMove) => TimeWheels(keyPrefix: '$keyPrefix-$which', minute: minute, compact: TimeFormat.use24Hours, onChanged: onMove);
+              Widget wheels(String which, int minute, ValueChanged<int> onMove) => TimeWheels(keyPrefix: '$keyPrefix-$which', minute: minute, compact: true, onChanged: onMove);
               final first = wheels('from', from, (minute) {
                 final (a, b) = _ordered(minute, to, movedFrom: true);
                 onPick(a, b);
@@ -152,7 +152,7 @@ class SleepTimesEditor extends StatelessWidget {
               );
               return FittedBox(
                 fit: BoxFit.scaleDown,
-                child: TimeFormat.use24Hours ? Row(mainAxisSize: MainAxisSize.min, children: [first, and, second]) : Column(mainAxisSize: MainAxisSize.min, children: [first, and, second]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [first, and, second]),
               );
             }(),
           ],

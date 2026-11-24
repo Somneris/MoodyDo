@@ -2,9 +2,11 @@
 //   franja y las ruedas.
 // Usado por: pantallas/planificar/pantallas/conversacion.dart
 // Depende de: algoritmo/espacios_libres.dart,
-//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
-//   servicios/formato_de_hora.dart
+//   comun/componentes/cambio_rodante.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, modelos/actividad.dart, servicios/formato_de_hora.dart
+import 'dart:math' as math;
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'package:flutter/material.dart';
 import '../../../algoritmo/espacios_libres.dart';
@@ -99,11 +101,14 @@ class _TimeStepState extends State<TimeStep> {
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    'Ese espacio lo ocupa «${clash.title}», de ${TimeFormat.clock(clash.scheduledStart!)} a ${TimeFormat.clock(clash.scheduledEnd!)}.',
+                  child: Text.rich(
+                    boldSpan(
+                      'Ese espacio lo ocupa **${clash.title}**, de ${TimeFormat.clock(clash.scheduledStart!)} a ${TimeFormat.clock(clash.scheduledEnd!)}.',
+                      AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w700),
+                      color: context.moody.textPrimary,
+                    ),
                     key: const ValueKey('time-clash'),
                     textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w800),
                   ),
                 ),
         ),
@@ -115,10 +120,8 @@ class _TimeStepState extends State<TimeStep> {
 /// El día como una franja: de despertar a dormir, con lo ocupado en gris, el
 /// hueco libre teñido y la actividad que se ubica.
 class DayLane extends StatelessWidget {
-  const DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn, this.twoRows = false});
+  const DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn});
 
-  /// Lo que había arriba y lo propio abajo (al revisar una hora).
-  final bool twoRows;
   final DateTime day;
   final int wake;
   final int bed;
@@ -133,7 +136,10 @@ class DayLane extends StatelessWidget {
     final from = wake;
     final to = bed > wake ? bed : 24 * 60;
     double at(DateTime t) => ((t.difference(day).inMinutes - from) / (to - from)).clamp(0.0, 1.0);
+    final marks = {from, if (from < 11 * 60) 12 * 60, if (to > 19 * 60) 18 * 60, to};
     String label(int minutes) => TimeFormat.clock(day.add(Duration(minutes: minutes)));
+    // Dos filas solo si una cosa queda encima de otra.
+    final stacked = busy.any((t) => t.scheduledStart!.isBefore(mine.$2) && t.scheduledEnd!.isAfter(mine.$1));
     final mineColor = warn ? AppColors.amber : AppColors.leaf;
     return Container(
       key: const ValueKey('time-lane'),
@@ -142,14 +148,14 @@ class DayLane extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: context.px(warn || twoRows ? 48 : 24),
+            height: context.px(stacked ? 48 : 25),
             child: LayoutBuilder(
               builder: (context, box) {
                 final width = box.maxWidth;
                 // Si se cruza, lo propio va en una segunda fila para no taparse.
                 Widget block(DateTime a, DateTime b, {required Widget child, required BoxDecoration decoration, Key? key}) {
                   final w = ((at(b) - at(a)) * width).clamp(key == null ? 6.0 : 40.0, width);
-                  final second = (warn || twoRows) && key != null;
+                  final second = stacked && key != null;
                   return AnimatedPositioned(
                     key: key,
                     duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
@@ -169,9 +175,17 @@ class DayLane extends StatelessWidget {
                   style: AppText.caption.copyWith(color: color, fontSize: context.px(8.5), fontWeight: FontWeight.w800),
                 );
                 return Container(
-                  decoration: BoxDecoration(color: MoodySurface.background(context), borderRadius: BorderRadius.circular(context.px(6))),
+                  decoration: BoxDecoration(color: moody.isDark ? const Color(0xFF1B2431) : MoodySurface.background(context), borderRadius: BorderRadius.circular(context.px(6))),
                   child: Stack(
                     children: [
+                      // Una línea por hora; las que llevan número, más marcadas.
+                      for (var h = (from / 60).ceil(); h * 60 < to; h++)
+                        Positioned(
+                          left: (h * 60 - from) / (to - from) * width,
+                          top: 0,
+                          bottom: 0,
+                          child: Container(width: 1, color: moody.textPrimary.withValues(alpha: marks.contains(h * 60) ? .22 : .08)),
+                        ),
                       if (gap case final gap?)
                         block(
                           gap.start,
@@ -184,11 +198,11 @@ class DayLane extends StatelessWidget {
                           t.scheduledStart!,
                           t.scheduledEnd!,
                           decoration: BoxDecoration(
-                            color: moody.surfaceSunken,
+                            color: moody.isDark ? const Color(0xFF2C3849) : moody.surfaceSunken,
                             borderRadius: BorderRadius.circular(5),
                             border: Border.all(color: moody.stroke),
                           ),
-                          child: tiny(t.title, moody.textSecondary),
+                          child: tiny(t.title, moody.isDark ? const Color(0xFFDCE6F5) : moody.textSecondary),
                         ),
                       block(
                         mine.$1,
@@ -200,7 +214,7 @@ class DayLane extends StatelessWidget {
                           border: Border.all(color: mineColor, width: 1.4),
                           boxShadow: [BoxShadow(color: mineColor.withValues(alpha: .35), blurRadius: 10)],
                         ),
-                        child: tiny(mine.$3, warn ? AppColors.amber : AppColors.leafDeep),
+                        child: tiny(mine.$3, warn ? (moody.isDark ? AppColors.amber : const Color(0xFFA86A00)) : (moody.isDark ? const Color(0xFF7DF0C0) : AppColors.leafDeep)),
                       ),
                     ],
                   ),
@@ -209,20 +223,26 @@ class DayLane extends StatelessWidget {
             ),
           ),
           SizedBox(height: context.px(3)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final (i, m) in [from, if (from < 12 * 60) 12 * 60, if (to > 18 * 60) 18 * 60, to].indexed) ...[
-                if (i > 0) const Spacer(),
-                Flexible(
-                  flex: 4,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(label(m % (24 * 60)), maxLines: 1, style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(8))),
-                  ),
-                ),
-              ],
-            ],
+          // Cada número, justo debajo de su línea.
+          SizedBox(
+            height: context.px(11),
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (final m in marks)
+                    Positioned(
+                      left: ((m - from) / (to - from) * box.maxWidth - context.px(18)).clamp(0.0, math.max(0.0, box.maxWidth - context.px(36))),
+                      width: context.px(36),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: m == from ? Alignment.centerLeft : (m == to ? Alignment.centerRight : Alignment.center),
+                        child: Text(label(m % (24 * 60)), maxLines: 1, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(8))),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

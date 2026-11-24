@@ -8,7 +8,11 @@
 //   comun/diseno/tema.dart, comun/navegacion/flujos.dart,
 //   estado/controlador_de_la_app.dart, modelos/actividad.dart,
 //   modelos/categoria.dart, pantallas/energia/componentes/grafica_de_energia.dart,
-//   servicios/formato_de_hora.dart, servicios/vibracion.dart, paquete provider
+//   servicios/formato_de_hora.dart, servicios/sonidos.dart,
+//   servicios/vibracion.dart, paquete provider
+import 'dart:async';
+
+import '../../../servicios/sonidos.dart';
 import '../componentes/grafica_de_energia.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -135,38 +139,50 @@ class EnergyPage extends StatelessWidget {
   }
 }
 
-/// El anillo grande con el porcentaje, sobre la luz.
+/// El anillo grande con el porcentaje: el color dice cuánta queda.
 class _EnergyDial extends StatelessWidget {
   const _EnergyDial({required this.energy});
 
   final double? energy;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: context.px(104),
-    child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: (energy ?? 0) / 100),
-      duration: AppMotion.duration(context, const Duration(milliseconds: 900)),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, _) => Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox.expand(
-            child: CircularProgressIndicator(value: value, strokeWidth: context.px(7), strokeCap: StrokeCap.round, color: Colors.white, backgroundColor: Colors.white.withValues(alpha: .24)),
-          ),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: energy == null ? '–' : '${(value * 100).round()}'),
-                if (energy != null) TextSpan(text: ' %', style: TextStyle(fontSize: context.px(14))),
-              ],
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: (energy ?? 0) / 100),
+    duration: AppMotion.duration(context, const Duration(milliseconds: 900)),
+    curve: Curves.easeInOutCubic,
+    builder: (context, value, _) {
+      final dark = context.moody.isDark;
+      final base = energyColor(energy == null ? null : value * 100);
+      final color = dark ? Color.lerp(base, Colors.white, .12)! : base;
+      return Container(
+        width: context.px(112),
+        height: context.px(112),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: dark ? const Color(0xFF0B111B) : Colors.white,
+          boxShadow: [BoxShadow(color: color.withValues(alpha: dark ? .55 : .4), blurRadius: context.px(26), spreadRadius: -context.px(2))],
+        ),
+        padding: EdgeInsets.all(context.px(9)),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(value: value, strokeWidth: context.px(8), strokeCap: StrokeCap.round, color: color, backgroundColor: color.withValues(alpha: .16)),
             ),
-            key: const ValueKey('energy-panel-value'),
-            style: AppText.metric.copyWith(color: Colors.white, fontSize: context.px(32), fontWeight: FontWeight.w900, height: 1),
-          ),
-        ],
-      ),
-    ),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: energy == null ? '–' : '${(value * 100).round()}'),
+                  if (energy != null) TextSpan(text: ' %', style: TextStyle(fontSize: context.px(14))),
+                ],
+              ),
+              key: const ValueKey('energy-panel-value'),
+              style: AppText.metric.copyWith(color: color, fontSize: context.px(32), fontWeight: FontWeight.w900, height: 1),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -297,6 +313,7 @@ class _RestCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(context.px(13)),
                             onTap: () async {
                               Haptics.success();
+                              unawaited(Sounds.play(AppSound.energyUp));
                               final controller = context.read<AppController>();
                               await controller.registerRest(kind, minutes);
                               if (context.mounted) AppFlows.showResult(context, const ActionResult('Descanso registrado.'));

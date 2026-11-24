@@ -94,7 +94,7 @@ void main() {
     await notifications.reconcile([task('a', hour: 9), task('later', hour: 9, day: 3)]);
     final morning = scheduler.scheduled[NotificationService.overdueMorningId]!;
     expect(morning.$2, DateTime(2026, 11, 3, 9));
-    expect(morning.$1, '¿Pudiste hacer «Tarea a»?');
+    expect(morning.$1, '¿Pudiste hacer Tarea a?');
     expect(scheduler.payloads[NotificationService.overdueMorningId], 'a');
 
     await notifications.reconcile([task('a', hour: 9, done: true)]);

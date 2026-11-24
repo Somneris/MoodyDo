@@ -173,8 +173,8 @@ class PlanExplainer {
       facts.add(ExplanationFact(
         kind: FactKind.before,
         tone: demanding && gap < 30 ? FactTone.negative : FactTone.neutral,
-        text: 'Antes tienes «${before.title}» (${_range(before)})${demanding ? ', que es exigente' : ''}.',
-        short: demanding ? 'vienes de «${before.title}», que es exigente' : 'antes tienes «${before.title}»',
+        text: 'Antes tienes ${before.title} (${_range(before)})${demanding ? ', que es exigente' : ''}.',
+        short: demanding ? 'vienes de ${before.title}, que es exigente' : 'antes tienes ${before.title}',
         weight: demanding ? 6 : 2,
       ));
     } else {
@@ -192,16 +192,16 @@ class PlanExplainer {
         facts.add(ExplanationFact(
           kind: FactKind.importantFirst,
           tone: FactTone.positive,
-          text: 'Va antes de «${after.title}» (${_range(after)}), que es exigente: así lo importante queda hecho primero.',
-          short: 'va antes de «${after.title}», que es exigente',
+          text: 'Va antes de ${after.title} (${_range(after)}), que es exigente: así lo importante queda hecho primero.',
+          short: 'va antes de ${after.title}, que es exigente',
           weight: 7,
         ));
       } else {
         facts.add(ExplanationFact(
           kind: FactKind.after,
           tone: demanding ? FactTone.negative : FactTone.neutral,
-          text: 'Después tienes «${after.title}» a las ${TimeFormat.clock(after.scheduledStart!)}${demanding ? ', que es exigente' : ''}.',
-          short: demanding ? 'después tienes «${after.title}», que es exigente' : 'después tienes «${after.title}»',
+          text: 'Después tienes ${after.title} a las ${TimeFormat.clock(after.scheduledStart!)}${demanding ? ', que es exigente' : ''}.',
+          short: demanding ? 'después tienes ${after.title}, que es exigente' : 'después tienes ${after.title}',
           weight: demanding ? 5 : 1,
         ));
       }
@@ -293,7 +293,7 @@ class PlanExplainer {
       facts.add(ExplanationFact(
         kind: FactKind.dayLoad,
         tone: FactTone.positive,
-        text: sameDay.isEmpty ? 'Ese día no tienes nada más.' : 'Ese día solo tienes «${sameDay.single.title}».',
+        text: sameDay.isEmpty ? 'Ese día no tienes nada más.' : 'Ese día solo tienes ${sameDay.single.title}.',
         short: 'ese día está tranquilo',
         weight: 3,
       ));

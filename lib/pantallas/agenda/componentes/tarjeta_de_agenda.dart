@@ -42,7 +42,7 @@ class AgendaItem {
 
 /// El naranja de lo atrasado, el mismo en claro y en oscuro. Va de fondo con
 /// letra blanca; es el naranja de la app, un poco más hondo para que se lea.
-const lateFill = Color(0xFFEE8516);
+const lateFill = Color(0xFFF79A12);
 
 /// Fondo y letra de las rutinas: siempre los mismos, discretos pero legibles.
 (Color, Color) routineColors(BuildContext context) => context.moody.isDark ? (const Color(0xFF2B3443), const Color(0xFFD3DAE6)) : (const Color(0xFFDFE5EE), const Color(0xFF3E4A5C));

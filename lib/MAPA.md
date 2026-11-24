@@ -28,6 +28,9 @@
 | El formato de la hora (12 o 24) | `servicios/formato_de_hora.dart` |
 | El calendario para elegir día | `comun/componentes/calendario.dart` |
 | Lo que se abre dentro de la Agenda | `comun/navegacion/dentro_de_agenda.dart` |
+| Los botones | `comun/componentes/boton_con_relieve.dart` |
+| Los emojis | `comun/componentes/emoji.dart` y `assets/emoji/` |
+| Registrar algo de un día pasado | `planificar/pantallas/conversacion.dart` y `registerPast` en `estado/controlador_de_la_app.dart` |
 | Colores y letra | `comun/diseno/tema.dart` |
 | La luz de arriba | `comun/diseno/luz_de_fondo.dart` |
 | El mensaje corto («Nota guardada») | `comun/componentes/aviso_breve.dart` |

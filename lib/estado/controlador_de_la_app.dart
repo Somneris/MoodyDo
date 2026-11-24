@@ -841,6 +841,7 @@ class AppController extends ChangeNotifier {
   ///
   /// AV4: con la nota por pilares, un lugar ese día al menos 1 punto mejor.
   PlanOption? betterSlotFor(Task task) {
+    if (_settings.keptTimes.contains(_keptKey(task))) return null;
     final current = task.scheduledStart;
     final place = placementAdvisor.betterPlace(
       task: task,
@@ -860,6 +861,46 @@ class AppController extends ChangeNotifier {
       reason: mine == null ? '' : 'tiene ${place.pillars.label} frente a ${mine.label}',
       slot: AvailableSlot(start: place.gap.start, end: place.gap.start.add(Duration(minutes: minutes))),
     );
+  }
+
+  static String _keptKey(Task task) => '${task.id}@${task.scheduledStart?.toIso8601String()}';
+
+  /// La persona mantuvo su hora sabiendo que había otra mejor: no se le insiste
+  /// con esa hora (si la mueve, sí).
+  Future<void> keepOwnTime(Task task) async {
+    if (task.id == null || task.scheduledStart == null) return;
+    final kept = [..._settings.keptTimes.where((key) => key != _keptKey(task)), _keptKey(task)];
+    _settings = _settings.copyWith(keptTimes: kept.length > 60 ? kept.sublist(kept.length - 60) : kept);
+    notifyListeners();
+    await _saveSettingsQuietly();
+  }
+
+  /// Registra algo de un día que ya pasó: hecho (con cómo fue) o no hecho. No
+  /// gasta la energía de hoy ni cuenta como reprogramación.
+  Future<PlanOutcome> registerPast(Task draft, {required bool done, TaskEnergyFeedback? feedback, int? minutes, int? satisfaction}) async {
+    final day = draft.scheduledDate;
+    if (day == null) return const PlanOutcome.error('Falta el día.');
+    final before = _tasks.map((task) => task.id).toSet();
+    final existing = taskById(draft.id);
+    final placed = draft.copyWith(isNote: false, generatedByAlgorithm: false, clearAiReason: true);
+    final saved = existing == null ? await addTask(placed) : await updateTask(placed);
+    if (!saved.ok) return PlanOutcome.error(saved.message);
+    final task = existing == null ? _tasks.firstWhere((t) => !before.contains(t.id)) : taskById(existing.id)!;
+    if (!done) {
+      final result = await resolveOverdue(task, OverdueAnswer.notDone);
+      return result.ok ? PlanOutcome('Anotada.', task: taskById(task.id)) : PlanOutcome.error(result.message);
+    }
+    final start = task.scheduledStart;
+    final at = start == null || task.allDay ? DateTime(day.year, day.month, day.day, 12) : start.add(Duration(minutes: minutes ?? task.durationMinutes ?? 0));
+    final result = await recordAttempt(
+      task,
+      feedback: feedback ?? TaskEnergyFeedback.normal,
+      actualDurationMinutes: minutes,
+      actualSatisfaction: satisfaction,
+      doneAt: at,
+      past: true,
+    );
+    return result.ok ? PlanOutcome('Registrada.', task: taskById(task.id)) : PlanOutcome.error(result.message);
   }
 
   /// EN1: con poca energía, qué hacer hoy y qué mover, con la nota por pilares.
@@ -1240,6 +1281,7 @@ class AppController extends ChangeNotifier {
     int? actualSatisfaction,
     TaskAttemptOutcome outcome = TaskAttemptOutcome.completed,
     DateTime? doneAt,
+    bool past = false,
   }) async {
     // Una tarea sin hora dice a qué hora se hizo, más o menos.
     final at = doneAt != null && !doneAt.isAfter(now) ? doneAt : now;
@@ -1255,8 +1297,8 @@ class AppController extends ChangeNotifier {
       actualSatisfaction: actualSatisfaction,
       lastAttemptOutcome: outcome,
       feedbackEventId: ProfileLearning.feedbackKey(task, at),
-      energyBeforeTask: completed ? energyBeforeValue : null,
-      energyAfterTask: completed ? (energyBeforeValue - spend).clamp(0, 100).toDouble() : null,
+      energyBeforeTask: completed && !past ? energyBeforeValue : null,
+      energyAfterTask: completed && !past ? (energyBeforeValue - spend).clamp(0, 100).toDouble() : null,
       confirmedAt: completed ? at : null,
       statsRecorded: completed ? true : null,
       clearActualDurationMinutes: actualDurationMinutes == null,
@@ -1272,7 +1314,7 @@ class AppController extends ChangeNotifier {
     final saved = await updateTask(updated, message: message);
     if (!saved.ok) return AttemptResult.error(saved.message);
 
-    if (completed && spend > 0) lastSpend.value = EnergySpend(spend, ++_spendCount);
+    if (completed && !past && spend > 0) lastSpend.value = EnergySpend(spend, ++_spendCount);
 
     final learning = profileLearning.processFeedback(
       task: updated,

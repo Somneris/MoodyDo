@@ -1,5 +1,5 @@
 // Qué hace: Respuesta táctil escasa e intencional, que se puede desactivar.
-// Usado por: comun/componentes/botones_y_tarjetas.dart,
+// Usado por: comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/calendario.dart, comun/componentes/carrete_deslizable.dart,
 //   comun/componentes/ruedas_de_hora.dart, comun/componentes/sesion_con_moody.dart,
 //   comun/navegacion/flujos.dart, main.dart,
@@ -19,7 +19,6 @@
 //   pantallas/entrada/pantallas/tutorial.dart,
 //   pantallas/listas/pantallas/pantalla_listas.dart,
 //   pantallas/moody/componentes/avisos.dart,
-//   pantallas/moody/componentes/titular.dart,
 //   pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart,
 //   pantallas/planificar/pantallas/ver_por_que.dart,

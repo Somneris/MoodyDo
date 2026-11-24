@@ -2,12 +2,14 @@
 //   variables y acciones.
 // Usado por: comun/navegacion/flujos.dart
 // Depende de: algoritmo/recomendar_al_planificar.dart,
-//   comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/agenda/componentes/piezas_del_detalle.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   servicios/formato_de_hora.dart, servicios/vibracion.dart
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
@@ -195,10 +197,9 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
     final List<Widget> actions;
     if (_confirmDelete) {
       actions = [
-        Text(
-          '¿Eliminar «${_base.title}»? Esta acción no se puede deshacer.',
+        Text.rich(
+          boldSpan('¿Eliminar **${_base.title}**? Esta acción no se puede deshacer.', AppText.body.copyWith(color: AppColors.red), color: moody.textPrimary),
           textAlign: TextAlign.center,
-          style: AppText.body.copyWith(color: AppColors.red),
         ),
         const SizedBox(height: 10),
         SheetButton(
@@ -395,7 +396,6 @@ Future<TaskDetailResult?> showTaskDetail(
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: context.moody.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
   builder: (_) => TaskDetailPanel(task: task, now: now, categories: categories, justCreated: justCreated, better: better, onSave: onSave, onReopen: onReopen),
 );

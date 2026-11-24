@@ -38,7 +38,7 @@ extension StageToneColor on StageTone {
   Color colorFor(bool dark) => switch (this) {
     StageTone.green => dark ? const Color(0xFF14B07A) : const Color(0xFF12A872),
     StageTone.blue => dark ? const Color(0xFF2F6BFF) : const Color(0xFF2D7CFF),
-    StageTone.orange => dark ? const Color(0xFFE0760C) : const Color(0xFFEE8516),
+    StageTone.orange => dark ? const Color(0xFFF08C14) : const Color(0xFFF9A01B),
     StageTone.purple => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
     StageTone.white => dark ? const Color(0xFF5F7FB8) : const Color(0xFFBFD3F2),
   };
@@ -247,9 +247,9 @@ class _StagePainter extends CustomPainter {
             ).createShader(rect),
         );
       }
-      // El encabezado fijo conserva el color.
+      // El encabezado fijo: en claro conserva el color; en oscuro, el fondo.
       if (pinned > 0 && moved > 0) {
-        final solid = dark ? Color.lerp(background, v.top, .34)! : v.top;
+        final solid = dark ? background : v.top;
         canvas.drawRect(Rect.fromLTWH(0, 0, size.width, pinned), Paint()..color = solid.withValues(alpha: (moved / 60).clamp(0.0, 1.0)));
       }
     }

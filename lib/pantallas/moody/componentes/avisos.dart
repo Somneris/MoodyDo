@@ -1,9 +1,11 @@
 // Qué hace: 1 · Los avisos de abajo (AV1–AV7): su tarjeta, sus botones y el
 //   carrete.
 // Usado por: pantallas/moody/pantallas/pantalla_moody.dart
-// Depende de: comun/componentes/carrete_deslizable.dart, comun/diseno/escala.dart,
+// Depende de: comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/carrete_deslizable.dart, comun/diseno/escala.dart,
 //   comun/diseno/movimiento.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, servicios/vibracion.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
 import 'package:flutter/material.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/tema.dart';
@@ -98,7 +100,7 @@ class NoticeCard extends StatelessWidget {
     final glow = notice.good
         ? AppColors.leaf
         : notice.important
-        ? const Color(0xFFEE8516)
+        ? AppColors.amber
         : AppColors.electricBlue;
     final card = Container(
       margin: EdgeInsets.symmetric(horizontal: context.px(14)),
@@ -196,30 +198,39 @@ class _NoticeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    final (Color fg, Color? border) = switch (action.style) {
-      NoticeActionStyle.good => (AppColors.leafDeep, AppColors.leaf.withValues(alpha: .5)),
-      NoticeActionStyle.warn => (moody.isDark ? AppColors.amber : const Color(0xFFC46A00), AppColors.amber.withValues(alpha: .5)),
-      NoticeActionStyle.plain => (moody.textPrimary, moody.stroke),
-      NoticeActionStyle.text => (moody.textSecondary, null),
-    };
-    return Material(
-      color: action.style == NoticeActionStyle.text ? Colors.transparent : MoodySurface.background(context),
-      shape: StadiumBorder(side: border == null ? BorderSide.none : BorderSide(color: border)),
-      child: InkWell(
-        key: action.key == null ? null : ValueKey<String>(action.key!),
-        customBorder: const StadiumBorder(),
-        onTap: () {
+    final text = Text(
+      action.label,
+      style: AppText.pill.copyWith(fontSize: context.px(11)),
+    );
+    final key = action.key == null ? null : ValueKey<String>(action.key!);
+    if (action.style == NoticeActionStyle.text) {
+      return TextButton(
+        key: key,
+        onPressed: () {
           Haptics.selection();
           action.onTap();
         },
-        child: Padding(
-          padding: context.pad(13, 7, 13, 7),
-          child: Text(
-            action.label,
-            style: AppText.pill.copyWith(color: fg, fontSize: context.px(11)),
-          ),
-        ),
+        style: TextButton.styleFrom(foregroundColor: context.moody.textSecondary, padding: context.pad(10, 7, 10, 7)),
+        child: text,
+      );
+    }
+    final colors = switch (action.style) {
+      NoticeActionStyle.good => reliefSoftGreen(context),
+      NoticeActionStyle.warn => reliefSoftAmber(context),
+      _ => reliefPlain(context),
+    };
+    return ReliefButton(
+      key: key,
+      onPressed: action.onTap,
+      face: colors.face,
+      lip: colors.lip,
+      border: colors.border,
+      radius: 11,
+      lipHeight: 2.6,
+      padding: context.pad(13, 7, 13, 7),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: colors.ink),
+        child: Text(action.label, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11))),
       ),
     );
   }

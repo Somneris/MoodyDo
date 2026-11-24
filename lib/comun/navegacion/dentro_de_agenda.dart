@@ -35,7 +35,7 @@ class InsideAgenda extends InheritedWidget {
   final ValueNotifier<double> scroll;
 
   /// Abre la barra para crear; desde una categoría, ya viene elegida.
-  final void Function({String? category, bool note}) onAdd;
+  final void Function({String? category, bool note, DateTime? day}) onAdd;
 
   static InsideAgenda? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InsideAgenda>();
 

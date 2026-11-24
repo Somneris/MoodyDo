@@ -269,8 +269,8 @@ class PlanAdvisor {
     final load = sameDay.isEmpty
         ? '$dayName lo tienes libre.'
         : sameDay.length == 1
-        ? '$dayName solo tienes «${sameDay.single.title}».'
-        : '$dayName tienes ${sameDay.length} actividades: ${sameDay.take(3).map((task) => '«${task.title}»').join(', ')}${sameDay.length > 3 ? '…' : ''}.';
+        ? '$dayName solo tienes ${sameDay.single.title}.'
+        : '$dayName tienes ${sameDay.length} actividades: ${sameDay.take(3).map((task) => '${task.title}').join(', ')}${sameDay.length > 3 ? '…' : ''}.';
     if (picked.isEmpty) {
       return PlanDecision(status: PlanStatus.noRoom, message: '$load No encuentro un espacio ni ese día ni los de al lado.');
     }
@@ -495,14 +495,14 @@ class PlanAdvisor {
       final alternatives = _alternatives(base, requested, windows, others, profile, now, energy, margin, const {});
       return PlanDecision(
         status: PlanStatus.conflictFixed,
-        message: 'A esa hora tienes tu rutina «$routine». Te propongo otros momentos, aunque puedes agendarla igual.',
+        message: 'A esa hora tienes tu rutina $routine. Te propongo otros momentos, aunque puedes agendarla igual.',
         notices: notices,
         options: [
           ...alternatives.take(_maxOptions - 1),
           PlanOption(
             kind: PlanOptionKind.requested,
             label: 'Agendar de todas formas · ${_formatSlot(slot)}',
-            reason: 'Coincide con tu rutina «$routine».',
+            reason: 'Coincide con tu rutina $routine.',
             slot: slot,
             outsideHours: 'routine',
           ),
@@ -828,15 +828,15 @@ class PlanAdvisor {
     final gap = slot.start.difference(previous.scheduledEnd!).inMinutes;
     if (gap >= memory.marginFor(previous.category)) return null;
     return (previous.importance ?? 0) >= 3
-        ? 'Antes tienes «${previous.title}». ¿Crees que terminas a tiempo?'
-        : 'Justo antes tienes «${previous.title}»; quedarían $gap min.';
+        ? 'Antes tienes ${previous.title}. ¿Crees que terminas a tiempo?'
+        : 'Justo antes tienes ${previous.title}; quedarían $gap min.';
   }
 
   String? _nextNotice(Task draft, Task? next, AvailableSlot slot, int margin) {
     if (next == null) return null;
     final gap = next.scheduledStart!.difference(slot.end).inMinutes;
     if (gap >= margin) return null;
-    return 'Después tienes «${next.title}»; te conviene dejar unos $margin min y quedarían $gap.';
+    return 'Después tienes ${next.title}; te conviene dejar unos $margin min y quedarían $gap.';
   }
 
   ({bool overloaded}) _dayLoad(Task draft, List<Task> others, UserProfile profile, DateTime day) {
@@ -907,7 +907,7 @@ class PlanAdvisor {
       final before = slotGenerator.generate(task: task, profile: profile, agenda: others, now: now);
       final after = slotGenerator.generate(task: task, profile: profile, agenda: withDraft, now: now);
       if (before.isNotEmpty && after.isEmpty) {
-        return '«${task.title}» se quedaría sin espacio antes de su fecha límite.';
+        return '${task.title} se quedaría sin espacio antes de su fecha límite.';
       }
     }
     return null;

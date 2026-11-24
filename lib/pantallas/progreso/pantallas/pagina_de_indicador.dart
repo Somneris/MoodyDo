@@ -1,10 +1,11 @@
 // Qué hace: 9 · Páginas de los indicadores (PI1–PI3).
 // Usado por: pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/hoja_de_actividades.dart,
+//   comun/componentes/emoji.dart, comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/progreso/componentes/icono_brillante.dart
+import '../../../comun/componentes/emoji.dart';
 import 'package:flutter/material.dart';
 
 
@@ -69,7 +70,7 @@ class IndicatorPage extends StatelessWidget {
       hero: explanation == null ? 118 : 168,
       children: [
         Center(
-          child: Icon(icon, color: Colors.white, size: context.px(54)),
+          child: MoodyEmoji(icon, color: Colors.white, size: context.px(58)),
         ),
         SizedBox(height: context.px(6)),
         Center(

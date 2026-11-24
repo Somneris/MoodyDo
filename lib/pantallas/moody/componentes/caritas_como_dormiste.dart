@@ -1,7 +1,8 @@
 // Qué hace: 1 · Las tres caritas de «¿Qué tal dormiste?» (R1).
 // Usado por: pantallas/moody/pantallas/pantalla_moody.dart
-// Depende de: algoritmo/curva_de_energia.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, modelos/registro_diario.dart
+// Depende de: algoritmo/curva_de_energia.dart, comun/componentes/emoji.dart,
+//   comun/diseno/escala.dart, comun/diseno/tema.dart, modelos/registro_diario.dart
+import '../../../comun/componentes/emoji.dart';
 import 'package:flutter/material.dart';
 import '../../../algoritmo/curva_de_energia.dart';
 import '../../../modelos/registro_diario.dart';
@@ -88,7 +89,8 @@ class _FloatingFaceState extends State<_FloatingFace> with SingleTickerProviderS
               color: Colors.white.withValues(alpha: .22),
               border: Border.all(color: Colors.white.withValues(alpha: .35)),
             ),
-            child: Icon(widget.icon, color: Colors.white, size: context.px(24)),
+            alignment: Alignment.center,
+            child: MoodyEmoji(widget.icon, color: Colors.white, size: context.px(30)),
           ),
         ),
         SizedBox(height: context.px(4)),

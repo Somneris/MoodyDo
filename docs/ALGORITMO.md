@@ -237,7 +237,7 @@ Al crear un evento, la barra ya exige el día, el inicio y el fin (o «todo el d
    - Sí: revisa esa hora (paso 5).
    - No, y es hoy o mañana: recomienda directamente (paso 3).
    - No, y es un día más lejano: pregunta si se puede mover (paso 4).
-3. **La recomendación, sin preguntar antes la jornada.** Moody compara las jornadas que quedan y muestra la mejor primero, por ejemplo «Te recomiendo mañana por la noche», con su nota y su porqué. Las otras jornadas y «Otro día» van en la misma lista. Al elegir una, la persona marca la hora con las ruedas o elige «Sin hora». Si ella escribió la jornada («mañana en la tarde»), se respeta; otra se recomienda solo si es al menos 1 punto mejor.
+3. **La recomendación, sin preguntar antes la jornada.** Moody compara las jornadas que quedan y muestra la mejor primero, por ejemplo «Te recomiendo mañana por la noche», con su nota y su porqué. Las otras jornadas y «Otro día» van en la misma lista. Al elegir una, la persona marca la hora con las ruedas o elige «Sin hora». También puede poner otra hora. Si el día o la hora ya pasaron, no se agenda: se pregunta si la hizo y se registra, sin gastar la energía de hoy. Si ella escribió la jornada («mañana en la tarde»), se respeta; otra se recomienda solo si es al menos 1 punto mejor.
 4. **Día lejano:** «¿Se puede hacer antes del martes?» con tres respuestas: **solo ese día**, **antes o ese día**, **ese día o después**. Con margen, busca en esos días y muestra hasta tres ubicaciones en un mini calendario de la semana; la recomendada brilla.
 5. **Con día y hora:** si está libre, lo dice con sus vecinos. Si es importante y la hora es mala (poca energía, después de algo exigente, fuera de sus franjas), recomienda otra jornada; la persona decide.
 

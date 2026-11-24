@@ -2,8 +2,12 @@
 //   partículas, hallazgos y logros.
 // Usado por: pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/movimiento.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart, servicios/vibracion.dart
+// Depende de: comun/componentes/emoji.dart, comun/diseno/escala.dart,
+//   comun/diseno/movimiento.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, pantallas/progreso/componentes/icono_brillante.dart,
+//   servicios/vibracion.dart
+import '../../../comun/componentes/emoji.dart';
+import 'icono_brillante.dart';
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
@@ -15,10 +19,10 @@ import '../../../comun/diseno/tema.dart';
 
 /// La carita de la calidad según su palabra.
 IconData qualityFace(String? label) => switch (label) {
-  'Muy bien' => Icons.sentiment_very_satisfied_rounded,
-  'Bien' => Icons.sentiment_satisfied_alt_rounded,
-  'Mejorable' => Icons.sentiment_neutral_rounded,
-  'Regular' => Icons.sentiment_dissatisfied_rounded,
+  'Muy bien' => Icons.mood_rounded,
+  'Bien' => Icons.sentiment_very_satisfied_rounded,
+  'Mejorable' => Icons.sentiment_dissatisfied_rounded,
+  'Regular' => Icons.mood_bad_rounded,
   'No muy bien' => Icons.sentiment_very_dissatisfied_rounded,
   _ => Icons.spa_rounded,
 };
@@ -115,11 +119,10 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         children: [
-          // El color de fondo ya dice cómo va; el icono, siempre blanco.
           AnimatedBuilder(
             animation: _float,
             builder: (context, child) => Transform.translate(offset: Offset(0, -5 * Curves.easeInOut.transform(_float.value)), child: child),
-            child: Icon(qualityFace(widget.label), size: context.px(58), color: Colors.white),
+            child: MoodyEmoji(qualityFace(widget.label), size: context.px(62), color: Colors.white),
           ),
           const SizedBox(height: 10),
           Text(widget.label ?? 'Conociéndote', style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(30), fontWeight: FontWeight.w900)),
@@ -143,19 +146,20 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
 
 /// El color de cada nivel: tiñe la luz de Progreso y la tarjeta de la semana.
 Color qualityColor(String? label, bool dark) => switch (label) {
-  'Muy bien' => dark ? const Color(0xFF14B07A) : const Color(0xFF12A872),
-  'Bien' => dark ? const Color(0xFF2F8BFF) : const Color(0xFF2D8CFF),
-  'Mejorable' => dark ? const Color(0xFFC79A12) : const Color(0xFFD29A0E),
-  'Regular' => dark ? const Color(0xFFE0760C) : const Color(0xFFEE8516),
-  'No muy bien' => dark ? const Color(0xFFD14B4B) : const Color(0xFFDC5656),
+  'Muy bien' => dark ? const Color(0xFF1FD394) : const Color(0xFF12A872),
+  'Bien' => dark ? const Color(0xFF4AA0FF) : const Color(0xFF2D8CFF),
+  'Mejorable' => dark ? const Color(0xFFF2C230) : const Color(0xFFE3A90F),
+  'Regular' => dark ? const Color(0xFFFFA62B) : const Color(0xFFF9A01B),
+  'No muy bien' => dark ? const Color(0xFFFF6B6B) : const Color(0xFFE85C5C),
   _ => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
 };
 
 /// Un indicador secundario: la palabra y el icono, del color de su estado, que
 /// también ilumina la tarjeta por fuera.
 class SideIndicator extends StatelessWidget {
-  const SideIndicator({super.key, required this.icon, required this.color, required this.word, required this.detail, required this.label, required this.onTap, this.off = false});
+  const SideIndicator({super.key, required this.icon, required this.color, required this.word, required this.detail, required this.label, required this.onTap, this.off = false, this.flame = false});
 
+  final bool flame;
   final IconData icon;
   final Color color;
   final String word;
@@ -169,18 +173,18 @@ class SideIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final shown = off ? const Color(0xFF7F93B2) : color;
+    final shown = off ? const Color(0xFF8FA6CC) : color;
     final radius = BorderRadius.circular(context.px(18));
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [BoxShadow(color: shown.withValues(alpha: off ? .22 : .42), blurRadius: context.px(20), spreadRadius: -context.px(5), offset: Offset(0, context.px(3)))],
+        boxShadow: [BoxShadow(color: shown.withValues(alpha: off ? .34 : .72), blurRadius: context.px(24), spreadRadius: -context.px(3), offset: Offset(0, context.px(2)))],
       ),
       child: Material(
         color: MoodySurface.card(context),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: shown.withValues(alpha: off ? .22 : .4)),
+          side: BorderSide(color: shown.withValues(alpha: off ? .35 : .75), width: 1.4),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -190,7 +194,14 @@ class SideIndicator extends StatelessWidget {
             child: Column(
               children: [
                 const SizedBox(width: double.infinity),
-                Icon(icon, color: shown, size: context.px(24)),
+                // La racha viva, con la misma llama y chispas de «Tu racha».
+                if (flame && !off)
+                  SizedBox(
+                    height: context.px(34),
+                    child: OverflowBox(maxHeight: double.infinity, maxWidth: double.infinity, child: GlowingIcon(icon: icon, color: shown, size: context.px(30), flame: true)),
+                  )
+                else
+                  SizedBox(height: context.px(34), child: Center(child: MoodyEmoji(icon, color: shown, size: context.px(29), dim: off))),
                 SizedBox(height: context.px(3)),
                 FittedBox(
                   fit: BoxFit.scaleDown,

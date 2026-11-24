@@ -38,7 +38,7 @@ const kPillarTable = [
     ('Baja, cualquier día', .75),
   ]),
   PillarInfo('Jornada pedida', Icons.wb_sunny_rounded, AppColors.amber, 1.5, [('Es la que pediste', 1.5), ('No pediste ninguna', .75), ('Es otra', 0)]),
-  PillarInfo('Fecha límite', Icons.event_busy_rounded, Color(0xFFEE8516), 1, [('2 días antes o más', 1), ('El día antes', .6), ('El mismo día', .3), ('Sin límite', .5)]),
+  PillarInfo('Fecha límite', Icons.event_busy_rounded, Color(0xFFF79A12), 1, [('2 días antes o más', 1), ('El día antes', .6), ('El mismo día', .3), ('Sin límite', .5)]),
   PillarInfo('No juntar lo exigente', Icons.hiking_rounded, Color(0xFF8660EE), 1, [('Nada exigente cerca', 1), ('Justo después de algo exigente', .5), ('Entre dos cosas exigentes', .25)]),
   PillarInfo('Carga del día', Icons.calendar_today_rounded, AppColors.electricBlue, .75, [('0 a 2 actividades', .75), ('3 o 4 actividades', .45), ('5 o más, o 6 horas', .15)]),
   PillarInfo('Tu historial', Icons.history_rounded, Color(0xFF17A2B8), .75, [('Cumples 70 % o más en esa jornada', .75), ('De 40 a 69 %', .45), ('Menos de 40 %', .15), ('Menos de 5 registros', .4)]),

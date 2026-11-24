@@ -14,6 +14,7 @@
 //   comun/componentes/pagina_de_lista.dart,
 //   comun/componentes/sesion_con_moody.dart,
 //   comun/navegacion/destinos_de_animacion.dart, comun/navegacion/flujos.dart,
+//   demostracion/escenario_de_dos_meses.dart,
 //   demostracion/escenario_de_un_mes.dart,
 //   demostracion/escenario_de_una_semana.dart, estado/controlador_de_la_app.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart,

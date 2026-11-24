@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('auth-banner')), findsOneWidget);
     expect(find.text('Correo o contraseña incorrectos'), findsOneWidget);
-    expect(find.textContaining('restablece tu contraseña'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-offer-register')), findsOneWidget, reason: 'puede que la cuenta no exista');
   });
 
   testWidgets('E3 and E3b: the reset link is sent and confirmed', (tester) async {

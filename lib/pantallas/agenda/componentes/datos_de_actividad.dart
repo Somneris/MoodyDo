@@ -2,10 +2,11 @@
 //   actividad.
 // Usado por: pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/piezas_del_detalle.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart,
-//   pantallas/crear/componentes/campos_y_selectores.dart,
+// Depende de: comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/emoji.dart, comun/diseno/escala.dart, comun/diseno/tema.dart,
+//   modelos/actividad.dart, pantallas/crear/componentes/campos_y_selectores.dart,
 //   servicios/formato_de_hora.dart
+import '../../../comun/componentes/emoji.dart';
 import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
@@ -60,7 +61,7 @@ class TaskMetaRow extends StatelessWidget {
         if (satisfaction != null)
           Tooltip(
             message: satisfaction.label,
-            child: Icon(satisfaction.icon, size: size + 1, color: satisfaction.color),
+            child: MoodyEmoji(satisfaction.icon, size: size + 1, color: satisfaction.color),
           ),
       ],
     );

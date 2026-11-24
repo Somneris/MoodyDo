@@ -52,7 +52,7 @@ if (config.projectId !== 'moodydo-783ef') {
   process.exit(1);
 }
 
-const scenario = JSON.parse(readFileSync(join(root, 'build/seed/week_scenario.json'), 'utf8'));
+const scenario = JSON.parse(readFileSync(join(root, process.env.MOODYDO_SCENARIO ?? 'build/seed/week_scenario.json'), 'utf8'));
 const app = initializeApp(config);
 const auth = getAuth(app);
 const db = getFirestore(app);

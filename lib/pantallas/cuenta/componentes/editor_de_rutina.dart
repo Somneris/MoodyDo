@@ -5,8 +5,10 @@
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, modelos/perfil.dart, servicios/formato_de_hora.dart
+//   comun/componentes/hojas_y_ventanas.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/tema.dart, modelos/perfil.dart,
+//   servicios/formato_de_hora.dart
+import '../../../comun/componentes/hojas_y_ventanas.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import '../../../modelos/perfil.dart';
@@ -123,8 +125,79 @@ const kRoutineIcons = <String, IconData>{
   'rest': Icons.bedtime_rounded,
   'pet': Icons.pets_rounded,
   'calm': Icons.self_improvement_rounded,
+  'home': Icons.home_rounded,
+  'shop': Icons.shopping_cart_rounded,
+  'music': Icons.music_note_rounded,
+  'book': Icons.menu_book_rounded,
+  'health': Icons.medication_rounded,
+  'family': Icons.family_restroom_rounded,
   'other': Icons.repeat_rounded,
 };
+
+/// Cómo se llama cada icono en la lista.
+const _iconNames = <String, String>{
+  'food': 'Comida',
+  'study': 'Estudio',
+  'work': 'Trabajo',
+  'bus': 'Transporte',
+  'sport': 'Deporte',
+  'rest': 'Descanso',
+  'pet': 'Mascota',
+  'calm': 'Meditar',
+  'home': 'Casa',
+  'shop': 'Compras',
+  'music': 'Música',
+  'book': 'Lectura',
+  'health': 'Salud',
+  'family': 'Familia',
+  'other': 'Otra',
+};
+
+/// La lista de iconos de una rutina.
+class _IconList extends StatelessWidget {
+  const _IconList({required this.selected});
+
+  final String? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    const color = Color(0xFF17A2B8);
+    return SheetScaffold(
+      title: 'Elige un icono',
+      children: [
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: context.px(6),
+          crossAxisSpacing: context.px(6),
+          childAspectRatio: 1.25,
+          children: [
+            for (final MapEntry(:key, :value) in kRoutineIcons.entries)
+              Material(
+                color: key == selected ? color.withValues(alpha: .18) : moody.surfaceSunken,
+                borderRadius: BorderRadius.circular(context.px(14)),
+                child: InkWell(
+                  key: ValueKey('routine-icon-$key'),
+                  borderRadius: BorderRadius.circular(context.px(14)),
+                  onTap: () => Navigator.pop(context, key),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(value, size: context.px(20), color: key == selected ? color : moody.textSecondary),
+                      SizedBox(height: context.px(3)),
+                      Text(_iconNames[key] ?? '', style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(9.5))),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 /// Resultado del panel: el rango guardado o la orden de eliminarlo.
 class RangeEditResult {
@@ -144,7 +217,6 @@ Future<RangeEditResult?> showRangeEditor(
   isScrollControlled: true,
   useSafeArea: true,
   useRootNavigator: true,
-  backgroundColor: context.moody.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
   builder: (_) => _RangeEditor(range: range, withName: withName),
 );
@@ -234,29 +306,41 @@ class _RangeEditorState extends State<_RangeEditor> {
                   onChanged: (_) => setState(() {}),
                   textAlign: TextAlign.center,
                   textCapitalization: TextCapitalization.sentences,
-                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(18)),
-                  decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: '¿Qué actividad es?'),
+                  style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(21)),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: '¿Qué actividad es?',
+                    hintStyle: AppText.headline.copyWith(color: moody.textMuted, fontSize: context.px(21)),
+                  ),
                 ),
                 SizedBox(height: context.px(4)),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: context.px(4),
-                  runSpacing: context.px(4),
-                  children: [
-                    for (final MapEntry(:key, :value) in kRoutineIcons.entries)
-                      InkResponse(
-                        key: ValueKey('routine-icon-$key'),
-                        radius: context.px(14),
-                        onTap: () => setState(() => _icon = _icon == key ? null : key),
-                        child: AnimatedContainer(
-                          duration: AppMotion.duration(context, const Duration(milliseconds: 160)),
-                          width: context.px(25),
-                          height: context.px(25),
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: _icon == key ? const Color(0xFF17A2B8) : moody.surfaceSunken),
-                          child: Icon(value, size: context.px(13), color: _icon == key ? Colors.white : moody.textSecondary),
-                        ),
+                // El icono: se elige aparte, en una lista.
+                Center(
+                  child: InkWell(
+                    key: const ValueKey('routine-icon-pick'),
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () async {
+                      FocusScope.of(context).unfocus();
+                      final picked = await showMoodySheet<String>(context, builder: (context) => _IconList(selected: _icon));
+                      if (picked != null && mounted) setState(() => _icon = picked);
+                    },
+                    child: Container(
+                      padding: context.pad(10, 6, 12, 6),
+                      decoration: BoxDecoration(color: const Color(0xFF17A2B8).withValues(alpha: .14), borderRadius: BorderRadius.circular(99)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_icon == null ? Icons.add_rounded : routineIcon(_name.text, _icon), size: context.px(15), color: const Color(0xFF17A2B8)),
+                          SizedBox(width: context.px(5)),
+                          Text(_icon == null ? 'Elegir icono' : 'Cambiar icono', style: AppText.pill.copyWith(color: const Color(0xFF17A2B8), fontSize: context.px(10.5))),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ],
               label('¿A qué hora?'),

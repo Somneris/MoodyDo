@@ -83,7 +83,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         _busy = false;
         switch (error.code) {
           case 'wrong-password' || 'invalid-credential' || 'user-mismatch' || 'user-not-found':
-            _passwordError = 'La contraseña no es correcta. Revísala o usa «¿Olvidaste tu contraseña?» al iniciar sesión.';
+            _passwordError = 'La contraseña no es correcta. Revísala o restablécela al iniciar sesión.';
           case 'too-many-requests':
             _banner = ('Demasiados intentos', 'Espera unos minutos e inténtalo otra vez. No se borró nada.');
           case 'network-request-failed':

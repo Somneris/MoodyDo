@@ -1,5 +1,6 @@
 // Qué hace: Registro diario de energía y ánimo, con la fecha local como clave.
-// Usado por: demostracion/escenario_de_un_mes.dart,
+// Usado por: demostracion/escenario_de_dos_meses.dart,
+//   demostracion/escenario_de_un_mes.dart,
 //   demostracion/escenario_de_una_semana.dart, demostracion/modo_demostracion.dart,
 //   estado/controlador_de_la_app.dart,
 //   pantallas/moody/componentes/caritas_como_dormiste.dart,

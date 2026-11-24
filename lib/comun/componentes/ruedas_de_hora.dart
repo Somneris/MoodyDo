@@ -5,7 +5,8 @@
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/pantallas/ajustes_de_notificaciones.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
-//   pantallas/planificar/componentes/paso_de_la_hora.dart
+//   pantallas/planificar/componentes/paso_de_la_hora.dart,
+//   pantallas/planificar/pantallas/conversacion.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/superficies.dart,
 //   comun/diseno/tema.dart, servicios/formato_de_hora.dart,
 //   servicios/vibracion.dart

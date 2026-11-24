@@ -23,7 +23,7 @@ Future<OverdueAnswer?> showOverdueDialog(BuildContext context, Task task, {DateT
   return showSessionQuestion<OverdueAnswer>(
     context,
     eyebrow: days <= 0 ? 'Sin marcar' : 'Atrasada',
-    message: '¿Hiciste «${task.title}»?',
+    message: '¿Hiciste **${task.title}**?',
     detail: task.reagendaCount > 0 ? '$since Ya la habías movido antes.' : since,
     orb: OrbMood.alert,
     tone: StageTone.orange,
@@ -44,12 +44,12 @@ Future<SlowDownChoice?> showSlowDownDialog(BuildContext context, Task next, {req
   context,
   eyebrow: 'Energía ${energy.round()} %',
   message: 'Te queda poca energía. ¿Movemos algo para mañana y descansas?',
-  detail: 'Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %) y aún tienes «${next.title}».',
+  detail: 'Tu energía es ${EnergyCurve.levelWord(energy)} (${energy.round()} %) y aún tienes **${next.title}**.',
   orb: OrbMood.alert,
   tone: StageTone.orange,
   work: next,
   options: [
-    SessionOption('slow-reorganize', 'Mover «${next.title}»', SlowDownChoice.reorganize, icon: Icons.event_repeat_rounded, recommended: (next.importance ?? 2) < 3),
+    SessionOption('slow-reorganize', 'Mover ${next.title}', SlowDownChoice.reorganize, icon: Icons.event_repeat_rounded, recommended: (next.importance ?? 2) < 3),
     SessionOption('slow-rest', 'Tomar un descanso', SlowDownChoice.rest, icon: Icons.self_improvement_rounded),
     const SessionOption('slow-continue', 'Sigo como voy', null, icon: Icons.bolt_rounded),
   ],

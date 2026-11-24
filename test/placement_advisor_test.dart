@@ -115,7 +115,7 @@ void main() {
 
   test('describing a day uses its real activities', () {
     final agenda = [task('Clase', hour: 8, day: 11), task('Turno', hour: 14, day: 11)];
-    expect(advisor.describeDay(DateTime(2026, 11, 11), agenda, now), 'El miércoles 11 tienes 2 actividades: «Clase», «Turno».');
+    expect(advisor.describeDay(DateTime(2026, 11, 11), agenda, now), 'El miércoles 11 tienes 2 actividades: Clase, Turno.');
     expect(advisor.describeDay(DateTime(2026, 11, 12), agenda, now), 'El jueves 12 lo tienes libre.');
   });
 

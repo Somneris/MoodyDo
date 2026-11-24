@@ -117,23 +117,32 @@ class _WarnRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: Material(
-      color: Color.alphaBlend(AppColors.amber.withValues(alpha: .14), context.moody.surfaceRaised),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.amber.withValues(alpha: .55))),
-      child: InkWell(
-        key: const ValueKey('lists-overdue'),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Haptics.selection();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(
-            children: [
-              Expanded(child: Text('Por resolver', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: context.px(9.8)))),
-              Text('$count ›', style: AppText.pill.copyWith(color: const Color(0xFFC46A00), fontSize: context.px(9.8))),
-            ],
+        gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFFFFA51F), Color(0xFFFF7F1F)]),
+        boxShadow: [BoxShadow(color: const Color(0xFFFF8A1F).withValues(alpha: .4), blurRadius: context.px(14), spreadRadius: -context.px(4), offset: Offset(0, context.px(3)))],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('lists-overdue'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Haptics.selection();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                Icon(Icons.error_rounded, color: Colors.white, size: context.px(14)),
+                SizedBox(width: context.px(8)),
+                Expanded(child: Text('Por resolver', style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11), fontWeight: FontWeight.w900))),
+                Text('$count', style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11), fontWeight: FontWeight.w900)),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
           ),
         ),
       ),
@@ -150,7 +159,7 @@ class _Group extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     return Container(
-      decoration: BoxDecoration(color: moody.isDark ? moody.surfaceRaised : MoodySurface.card(context), borderRadius: BorderRadius.circular(18), border: moody.isDark ? Border.all(color: moody.stroke) : null, boxShadow: MoodySurface.shadow(context)),
+      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(18), boxShadow: MoodySurface.shadow(context)),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [

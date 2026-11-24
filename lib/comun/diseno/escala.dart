@@ -1,9 +1,9 @@
 // Qué hace: 0 · Las proporciones del artifact: cada medida en px del teléfono del
 //   artifact (256 × 554) se multiplica por la escala de la pantalla real.
 // Usado por: comun/componentes/anillo_de_energia.dart,
-//   comun/componentes/aviso_breve.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/calendario.dart, comun/componentes/encabezado.dart,
-//   comun/componentes/hoja_de_actividades.dart,
+//   comun/componentes/aviso_breve.dart, comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/calendario.dart,
+//   comun/componentes/encabezado.dart, comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/menu_inferior.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/componentes/ruedas_de_hora.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/luz_de_fondo.dart,

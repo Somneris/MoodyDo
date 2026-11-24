@@ -318,7 +318,7 @@ class _FieldCirclesState extends State<FieldCircles> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 6), children[i]],
+              for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(width: context.px(5)), children[i]],
             ],
           ),
         ),
@@ -330,14 +330,14 @@ class _FieldCirclesState extends State<FieldCircles> {
       final half = (children.length + 1) ~/ 2;
       Widget line(Iterable<Widget> items) => Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: [for (final (i, item) in items.indexed) ...[if (i > 0) const SizedBox(width: 6), item]],
+        children: [for (final (i, item) in items.indexed) ...[if (i > 0) SizedBox(width: context.px(5)), item]],
       );
       return LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: box.maxWidth),
-            child: Column(children: [line(children.take(half)), const SizedBox(height: 6), line(children.skip(half))]),
+            child: Column(children: [line(children.take(half)), SizedBox(height: context.px(5)), line(children.skip(half))]),
           ),
         ),
       );
@@ -348,7 +348,7 @@ class _FieldCirclesState extends State<FieldCircles> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700),
+        style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10.5), fontWeight: FontWeight.w800),
       ),
     );
     switch (circle) {
@@ -371,7 +371,7 @@ class _FieldCirclesState extends State<FieldCircles> {
                 ),
               FieldOption(
                 key: const ValueKey('field-date'),
-                icon: Icons.calendar_month_rounded,
+                icon: Icons.event_rounded,
                 text: custom ? TaskLabels.day(date, today: widget.now) : 'Otro día',
                 selected: custom || _calendar,
                 onTap: () => setState(() => _calendar = !_calendar),

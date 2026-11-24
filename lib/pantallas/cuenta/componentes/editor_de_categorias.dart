@@ -27,7 +27,10 @@ import '../../../comun/diseno/tema.dart';
 ///
 /// El orden de la lista es la prioridad: ya no hay porcentajes.
 class CategoryOrderEditor extends StatelessWidget {
-  const CategoryOrderEditor({super.key, required this.categories, required this.onChanged, this.onRename, this.onEdited});
+  const CategoryOrderEditor({super.key, required this.categories, required this.onChanged, this.onRename, this.onEdited, this.allowBelow = false});
+
+  /// Se puede quedar por debajo del mínimo (quien lo usa no deja seguir).
+  final bool allowBelow;
 
   /// Se creó, cambió o quitó una categoría (no solo el orden).
   final ValueChanged<List<CategoryPreference>>? onEdited;
@@ -48,7 +51,7 @@ class CategoryOrderEditor extends StatelessWidget {
   }
 
   Future<void> _edit(BuildContext context, CategoryPreference? category) async {
-    final result = await editCategory(context, categories, category, rename: onRename);
+    final result = await editCategory(context, categories, category, rename: onRename, onboarding: allowBelow);
     if (result == null) return;
     onChanged(result.categories);
     onEdited?.call(result.categories);
@@ -125,11 +128,12 @@ Future<({List<CategoryPreference> categories, String? name})?> editCategory(
   List<CategoryPreference> categories,
   CategoryPreference? category, {
   Future<ActionResult> Function(String from, String to)? rename,
+  bool onboarding = false,
 }) async {
-  final result = await showCategorySheet(context, category: category, canArchive: category != null && CategoryRules.active(categories).length > CategoryRules.minActive);
+  final result = await showCategorySheet(context, category: category, canArchive: category != null && (onboarding || CategoryRules.active(categories).length > CategoryRules.minActive));
   if (result == null) return null;
   if (result.archive && category != null) {
-    final next = CategoryRules.archive(categories, category.name);
+    final next = CategoryRules.archive(categories, category.name, below: onboarding);
     return next == null ? null : (categories: next, name: null);
   }
   var next = categories;
@@ -176,7 +180,6 @@ Future<CategoryEdit?> showCategorySheet(BuildContext context, {CategoryPreferenc
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: MoodySurface.background(context),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(context.px(24)))),
   builder: (_) => _CategorySheet(category: category, canArchive: canArchive),
 );
@@ -193,7 +196,7 @@ class _CategorySheet extends StatefulWidget {
 
 class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
-  late int _color = (widget.category == null ? CategoryStyle.palette.first : CategoryStyle.colorFor(widget.category!)).toARGB32();
+  late int _color = (widget.category == null ? CategoryStyle.palette.first : CategoryStyle.rawColorFor(widget.category!)).toARGB32();
   late String _icon = widget.category?.icon ?? CategoryStyle.defaultIcon(widget.category?.name);
 
   @override
@@ -205,7 +208,7 @@ class _CategorySheetState extends State<_CategorySheet> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final color = Color(_color);
+    final color = CategoryStyle.tone(Color(_color));
     final creating = widget.category == null;
     final ready = !creating || _name.text.trim().isNotEmpty;
     Widget label(String text) => Padding(
@@ -257,9 +260,13 @@ class _CategorySheetState extends State<_CategorySheet> {
               ],
             ),
             label('Color'),
-            Wrap(
-              spacing: context.px(8),
-              runSpacing: context.px(8),
+            // Dos filas completas.
+            GridView.count(
+              crossAxisCount: 8,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: context.px(6),
+              crossAxisSpacing: context.px(5),
               children: [
                 for (var i = 0; i < CategoryStyle.palette.length; i++)
                   InkWell(
@@ -271,7 +278,7 @@ class _CategorySheetState extends State<_CategorySheet> {
                       height: context.px(24),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: CategoryStyle.palette[i],
+                        color: CategoryStyle.tone(CategoryStyle.palette[i]),
                         border: Border.all(color: CategoryStyle.palette[i].toARGB32() == _color ? moody.textPrimary : Colors.transparent, width: 2.5),
                       ),
                     ),

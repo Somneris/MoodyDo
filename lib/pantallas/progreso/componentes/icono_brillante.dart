@@ -1,8 +1,12 @@
 // Qué hace: 9 · El icono y la cifra que brillan en los indicadores.
-// Usado por: pantallas/progreso/componentes/ventana_racha_del_dia.dart,
+// Usado por: comun/componentes/encabezado.dart,
+//   pantallas/progreso/componentes/indicadores_principales.dart,
+//   pantallas/progreso/componentes/ventana_racha_del_dia.dart,
 //   pantallas/progreso/pantallas/pagina_de_indicador.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: comun/diseno/movimiento.dart, comun/diseno/tema.dart
+// Depende de: comun/componentes/emoji.dart, comun/diseno/movimiento.dart,
+//   comun/diseno/tema.dart
+import '../../../comun/componentes/emoji.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../comun/diseno/movimiento.dart';
@@ -12,7 +16,10 @@ import '../../../comun/diseno/tema.dart';
 /// [flame] el halo pulsa en ámbar y naranja y suben chispas, como una llama.
 /// Con [dim] queda gris y quieto (la racha apagada).
 class GlowingIcon extends StatefulWidget {
-  const GlowingIcon({super.key, required this.icon, required this.color, this.size = 40, this.flame = false, this.dim = false, this.phase = 0});
+  const GlowingIcon({super.key, required this.icon, required this.color, this.size = 40, this.flame = false, this.dim = false, this.phase = 0, this.still = false});
+
+  /// Sin subir y bajar (el encabezado).
+  final bool still;
 
   final IconData icon;
   final Color color;
@@ -56,7 +63,7 @@ class _GlowingIconState extends State<GlowingIcon> with SingleTickerProviderStat
       builder: (context, _) {
         final t = (_time.value + widget.phase) % 1;
         final wave = math.sin(t * 2 * math.pi);
-        final float = widget.dim ? 0.0 : wave * size * 0.07;
+        final float = widget.dim || widget.still ? 0.0 : wave * size * 0.07;
         final glow = widget.dim ? 0.0 : (widget.flame ? 0.55 + 0.35 * (0.5 + 0.5 * math.sin(t * 4 * math.pi)) : 0.35 + 0.15 * wave);
         final color = widget.dim ? context.moody.textMuted : widget.color;
         return Transform.translate(
@@ -66,17 +73,7 @@ class _GlowingIconState extends State<GlowingIcon> with SingleTickerProviderStat
             child: CustomPaint(
               painter: _HaloPainter(color: color, glow: glow, flame: widget.flame && !widget.dim, t: t),
               child: Center(
-                child: widget.flame && !widget.dim
-                    ? ShaderMask(
-                        blendMode: BlendMode.srcIn,
-                        shaderCallback: (rect) => const LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [AppColors.red, AppColors.flame, AppColors.amber, Color(0xFFFFF1B8)],
-                        ).createShader(rect),
-                        child: Icon(widget.icon, size: size),
-                      )
-                    : Icon(widget.icon, size: size, color: color),
+                child: MoodyEmoji(widget.icon, size: size, color: color, dim: widget.dim),
               ),
             ),
           ),
@@ -118,10 +115,10 @@ class _HaloPainter extends CustomPainter {
     for (var i = 0; i < 6; i++) {
       final seed = (math.sin(i * 12.9898) * 43758.5453) % 1;
       final phase = (t * (0.8 + 0.3 * (i % 3)) + seed.abs()) % 1;
-      final x = center.dx + (seed - 0.5) * radius * 0.9 + math.sin(phase * 6 + i) * 3;
+      final x = center.dx + (seed - 0.5) * radius * 1.1 + math.sin(phase * 6 + i) * radius * .08;
       final y = center.dy + radius * 0.35 - phase * radius * 1.1;
       final fade = math.sin(phase * math.pi);
-      canvas.drawCircle(Offset(x, y), 1.6 + (i % 2), Paint()..color = AppColors.amber.withValues(alpha: 0.8 * fade));
+      canvas.drawCircle(Offset(x, y), (1.6 + (i % 2)) * (radius / 36).clamp(.45, 1.4), Paint()..color = const Color(0xFFFFD166).withValues(alpha: 0.9 * fade));
     }
   }
 

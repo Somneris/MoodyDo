@@ -1,6 +1,7 @@
 // Qué hace: Escenario reproducible de la semana del 9 al 15 de noviembre de 2026,
 //   con todos los casos de prueba.
-// Usado por: demostracion/modo_demostracion.dart
+// Usado por: demostracion/escenario_de_dos_meses.dart,
+//   demostracion/modo_demostracion.dart
 // Depende de: modelos/actividad.dart, modelos/categoria.dart, modelos/perfil.dart,
 //   modelos/registro_diario.dart
 // Notas: Dart puro. Los ids empiezan por week2026-: repetir la carga no duplica. La

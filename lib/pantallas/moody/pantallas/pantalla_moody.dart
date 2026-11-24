@@ -57,7 +57,7 @@ const kBusyMinutes = 360;
 const kOnTimeWindow = Duration(hours: 1);
 
 /// Cuánto dura el saludo al abrir la app.
-const kGreetingDuration = Duration(seconds: 10);
+const kGreetingDuration = Duration(seconds: 3);
 
 /// El saludo según la hora: días desde las 3:00, tardes desde las 12:00 y
 /// noches desde las 19:00.
@@ -175,12 +175,12 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
     });
     _introTimers
       ..add(
-        Timer(const Duration(milliseconds: 1500), () {
+        Timer(const Duration(milliseconds: 2800), () {
           if (mounted) setState(() => _intro = 1);
         }),
       )
       ..add(
-        Timer(const Duration(milliseconds: 3000), () {
+        Timer(const Duration(milliseconds: 5200), () {
           if (mounted) setState(() => _intro = null);
         }),
       );
@@ -201,7 +201,10 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
       ],
     );
     if (accepted == null || !mounted) return;
-    if (!accepted) return _confirm('Mantuviste las $current.', 'AV4-${task.id}');
+    if (!accepted) {
+      unawaited(context.read<AppController>().keepOwnTime(task));
+      return _confirm('Mantuviste las $current.', 'AV4-${task.id}');
+    }
     final result = await context.read<AppController>().applyPlanOption(task, better);
     if (!mounted) return;
     if (!result.ok) return AppFlows.showResult(context, result);
@@ -461,7 +464,10 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
             ],
             actions: [
               NoticeAction('Ver la recomendación', NoticeActionStyle.good, () => _showBetter(task, better, '$day a las ${TimeFormat.clock(slot.start)}'), key: 'notice-better'),
-              NoticeAction('Mantener', NoticeActionStyle.text, () => _confirm('Mantuviste las ${TimeFormat.clock(task.scheduledStart!)}.', 'AV4-${task.id}')),
+              NoticeAction('Mantener', NoticeActionStyle.text, () {
+                unawaited(controller.keepOwnTime(task));
+                _confirm('Mantuviste las ${TimeFormat.clock(task.scheduledStart!)}.', 'AV4-${task.id}');
+              }),
             ],
           ),
         );

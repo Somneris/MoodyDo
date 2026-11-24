@@ -76,9 +76,9 @@ class NotificationSettingsScreen extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _LeadWheel(key: const ValueKey('lead-first'), label: '1.º aviso', value: first, onChanged: (v) => controller.setLeads(v, v == null ? null : second)),
+            _LeadWheel(key: const ValueKey('lead-first'), label: '1.º aviso', value: first, without: second, onChanged: (v) => controller.setLeads(v, v == null ? null : second)),
             SizedBox(width: context.px(6)),
-            _LeadWheel(key: const ValueKey('lead-second'), label: '2.º aviso', value: second, enabled: first != null, onChanged: (v) => controller.setLeads(first, v)),
+            _LeadWheel(key: const ValueKey('lead-second'), label: '2.º aviso', value: second, enabled: first != null, without: first, onChanged: (v) => controller.setLeads(first, v)),
           ],
         ),
         SizedBox(height: context.px(12)),
@@ -93,7 +93,7 @@ class NotificationSettingsScreen extends StatelessWidget {
           row(
             Icons.eco_rounded,
             AppColors.electricBlue,
-            'Ideas de Moody',
+            'Moody',
             small: 'Lo que encontré y tus logros',
             trailing: Switch(key: const ValueKey('ideas-switch'), value: controller.moodyIdeas, onChanged: (v) => controller.setNoticeSwitches(ideas: v)),
           ),
@@ -114,7 +114,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                     margin: EdgeInsets.only(left: context.px(6)),
                     padding: context.pad(6, 1, 6, 1),
                     decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC46A00), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
+                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC98200), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
                   )
                 : null,
             trailing: Switch(value: controller.markReminderOn, onChanged: null),
@@ -127,7 +127,10 @@ class NotificationSettingsScreen extends StatelessWidget {
 
 /// `.wheel` del artifact: un aviso antes, con «Ninguno» arriba.
 class _LeadWheel extends StatelessWidget {
-  const _LeadWheel({super.key, required this.label, required this.value, required this.onChanged, this.enabled = true});
+  const _LeadWheel({super.key, required this.label, required this.value, required this.onChanged, this.enabled = true, this.without});
+
+  /// El otro aviso: esos minutos no se pueden repetir.
+  final int? without;
 
   final String label;
   final int? value;
@@ -136,17 +139,19 @@ class _LeadWheel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final options = [for (final option in kLeadOptions) if (option == null || option != without) option];
     return Opacity(
       opacity: enabled ? 1 : .4,
       child: IgnorePointer(
         ignoring: !enabled,
         child: MoodyWheel(
+          key: ValueKey('lead-wheel-$without'),
           label: label,
           width: 96,
           fontSize: 13,
-          controller: FixedExtentScrollController(initialItem: kLeadOptions.indexOf(value).clamp(0, kLeadOptions.length - 1)),
-          items: [for (final option in kLeadOptions) leadLabel(option)],
-          onChanged: (i) => onChanged(kLeadOptions[i]),
+          controller: FixedExtentScrollController(initialItem: options.indexOf(value).clamp(0, options.length - 1)),
+          items: [for (final option in options) leadLabel(option)],
+          onChanged: (i) => onChanged(options[i]),
         ),
       ),
     );

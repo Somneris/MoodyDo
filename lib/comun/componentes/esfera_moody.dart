@@ -229,12 +229,12 @@ class OrbPainter extends CustomPainter {
     canvas.save();
     canvas.translate(c.dx, c.dy + math.sin(t * 1.3) * r * .06);
     canvas.rotate(-.35 + math.sin(t * .9) * .07);
-    _leaf(canvas, r * .46, t);
+    _leaf(canvas, r * .46);
     canvas.restore();
     dots(true);
   }
 
-  void _leaf(Canvas canvas, double l, double t) {
+  void _leaf(Canvas canvas, double l) {
     final path = Path()
       ..moveTo(0, l)
       ..cubicTo(l * .95, l * .45, l * .85, -l * .55, l * .12, -l * 1.02)
@@ -246,7 +246,7 @@ class OrbPainter extends CustomPainter {
       l * 1.55,
       Paint()
         ..shader = RadialGradient(
-          colors: [(onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: .5), (onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: 0)],
+          colors: [(onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: .72), (onBand || ink ? Colors.white : const Color(0xFF50FFB4)).withValues(alpha: 0)],
           stops: const [.3, 1],
         ).createShader(Rect.fromCircle(center: Offset.zero, radius: l * 1.55)),
     );
@@ -256,7 +256,7 @@ class OrbPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD8FFE9), Color(0xFF38D594), Color(0xFF0A7A50)],
+          colors: [Color(0xFFEFFFF6), Color(0xFF4FEBAB), Color(0xFF14A06C)],
           stops: [0, .45, 1],
         ).createShader(bounds),
     );
@@ -286,16 +286,6 @@ class OrbPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeWidth = math.max(.9, l * .07)
         ..color = const Color(0xE60A5A3C),
-    );
-    // La luz que recorre la hoja.
-    final ang = t * 1.4;
-    final h = Offset(math.cos(ang) * l * .55, math.sin(ang) * l * .8);
-    canvas.drawCircle(
-      h,
-      l * .9,
-      Paint()
-        ..blendMode = BlendMode.plus
-        ..shader = RadialGradient(colors: [Colors.white.withValues(alpha: .55), Colors.white.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: h, radius: l * .9)),
     );
   }
 

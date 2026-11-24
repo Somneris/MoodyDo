@@ -53,7 +53,7 @@ class AgendaScreen extends StatefulWidget {
   const AgendaScreen({super.key, required this.onCreateAt, this.creatingAt, this.openDay, this.onAdd});
 
   /// El «+» de la semana y del día: abre la barra para escribir.
-  final VoidCallback? onAdd;
+  final ValueChanged<DateTime?>? onAdd;
 
   /// Pide abrir un día desde fuera (por ejemplo, «Ver» en el reposo).
   final ValueListenable<DayRequest?>? openDay;
@@ -229,12 +229,12 @@ class _AgendaScreenState extends State<AgendaScreen> {
     return Stack(
       children: [
         Positioned.fill(child: _views(context, controller, day)),
-        // `.plus`: en la semana y en el día (en el mes se toca un día).
-        if (add != null && (day != null || _week))
+        // `.plus`: en el día, ya viene con ese día.
+        if (add != null)
           Positioned(
             right: context.px(16),
             bottom: context.px(6) + MediaQuery.paddingOf(context).bottom,
-            child: AddButton(onTap: add),
+            child: AddButton(onTap: () => add(day)),
           ),
       ],
     );

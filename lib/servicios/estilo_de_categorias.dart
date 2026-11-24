@@ -1,7 +1,7 @@
 // Qué hace: Color e icono de cada categoría, los mismos en el formulario, el perfil
 //   y el calendario.
 // Usado por: comun/componentes/botones_y_tarjetas.dart,
-//   estado/controlador_de_la_app.dart,
+//   estado/controlador_de_la_app.dart, main.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart
 // Depende de: modelos/categoria.dart
 // Notas: Estático; AppController lo configura con las categorías del perfil.
@@ -29,7 +29,24 @@ class CategoryStyle {
     Color(0xFF7FAE3A), // lima
     Color(0xFF4B50CF), // índigo
     Color(0xFF64748B), // pizarra
+    Color(0xFFFF8A3D), // naranja
+    Color(0xFFE8B41A), // amarillo
+    Color(0xFFF0616D), // coral
+    Color(0xFFF06CA8), // rosa
+    Color(0xFF2CC9A7), // menta
+    Color(0xFF38B6F1), // cielo
+    Color(0xFFA9744F), // café
+    Color(0xFFA33BD6), // violeta
   ];
+
+  /// Si la app está en oscuro: los mismos colores, con otro tono.
+  static bool dark = false;
+
+  /// El color ajustado al fondo: más claro sobre negro, más hondo sobre blanco.
+  static Color tone(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return dark ? hsl.withLightness(hsl.lightness.clamp(.58, .78)).toColor() : hsl.withLightness(hsl.lightness.clamp(.30, .60)).toColor();
+  }
 
   /// La paleta anterior, en el mismo orden: quien ya había elegido un color ve
   /// el que lo reemplaza, sin tocar lo guardado.
@@ -105,13 +122,16 @@ class CategoryStyle {
   }
 
   /// El color y el icono de una categoría que aún puede no estar guardada.
-  static Color colorFor(CategoryPreference category) => category.colorValue == null ? defaultColor(category.name) : _current(category.colorValue!);
+  static Color colorFor(CategoryPreference category) => tone(rawColorFor(category));
+
+  /// El color elegido, sin ajustar (para guardarlo).
+  static Color rawColorFor(CategoryPreference category) => category.colorValue == null ? defaultColor(category.name) : _current(category.colorValue!);
 
   static IconData iconFor(CategoryPreference category) => icons[category.icon ?? defaultIcon(category.name)] ?? Icons.label_rounded;
 
   static Color colorOf(String? name) {
     final chosen = name == null ? null : _chosen[_key(name)]?.colorValue;
-    return chosen == null ? defaultColor(name) : _current(chosen);
+    return tone(chosen == null ? defaultColor(name) : _current(chosen));
   }
 
   static IconData iconOf(String? name) {

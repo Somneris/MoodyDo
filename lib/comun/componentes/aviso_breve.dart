@@ -1,6 +1,6 @@
 // Qué hace: 0 · El mensaje corto de lo que acaba de pasar: lo dice el menú por un
 //   momento; los errores, una línea fina arriba.
-// Usado por: comun/componentes/menu_inferior.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/navegacion/flujos.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/pantalla_cuenta.dart
 // Depende de: comun/diseno/escala.dart, comun/diseno/tema.dart
@@ -18,28 +18,15 @@ class BriefNotice {
   final String text;
   final bool error;
 
-  Duration get duration => Duration(milliseconds: error ? 3600 : 1900);
+  Duration get duration => Duration(milliseconds: error ? 3600 : 2400);
 }
-
-/// Lo que muestra el menú de abajo por un momento, en el lugar de sus iconos.
-final menuNotice = ValueNotifier<BriefNotice?>(null);
-
-/// Cuántos menús pueden mostrarlo (0: la pantalla no tiene menú).
-int menuNoticeHosts = 0;
 
 OverlayEntry? _entry;
 
-/// Dice en pocas palabras lo que pasó. Lo bueno lo dice el menú; los errores, o
-/// si el menú no está a la vista, una línea fina arriba que no tapa los toques.
+/// Dice en pocas palabras lo que pasó, arriba, donde se ve y sin tapar toques.
 void showBriefNotice(BuildContext context, String text, {bool error = false}) {
   final notice = BriefNotice(text, error: error);
   final root = Navigator.maybeOf(context, rootNavigator: true);
-  final covered = root?.canPop() ?? false;
-  final keyboard = View.maybeOf(context)?.viewInsets.bottom ?? 0;
-  if (!error && menuNoticeHosts > 0 && !covered && keyboard == 0) {
-    menuNotice.value = notice;
-    return;
-  }
   final overlay = root?.overlay;
   if (overlay == null) return;
   if (_entry?.mounted ?? false) _entry!.remove();
@@ -93,13 +80,15 @@ class _TopNoticeState extends State<_TopNotice> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.notice.error ? const Color(0xFFB9590A) : const Color(0xFF12805A);
+    final color = widget.notice.error ? const Color(0xFFD9701A) : const Color(0xFF0F9D68);
     final duration = AppMotion.duration(context, const Duration(milliseconds: 280));
     return Positioned(
       left: 0,
       right: 0,
       top: 0,
-      child: IgnorePointer(
+      child: Material(
+        type: MaterialType.transparency,
+        child: IgnorePointer(
         child: SafeArea(
           child: AnimatedSlide(
             duration: duration,
@@ -111,19 +100,33 @@ class _TopNoticeState extends State<_TopNotice> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Container(
-                  margin: context.pad(24, 4, 24, 0),
-                  padding: context.pad(12, 6, 12, 6),
-                  decoration: BoxDecoration(color: color.withValues(alpha: .96), borderRadius: BorderRadius.circular(context.px(14))),
-                  child: Text(
-                    widget.notice.text,
-                    textAlign: TextAlign.center,
-                    style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(10), decoration: TextDecoration.none),
+                  key: const ValueKey('brief-notice'),
+                  margin: context.pad(20, 6, 20, 0),
+                  padding: context.pad(13, 9, 15, 9),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(context.px(16)),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: context.px(16), offset: Offset(0, context.px(4)))],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(widget.notice.error ? Icons.error_rounded : Icons.check_circle_rounded, color: Colors.white, size: context.px(15)),
+                      SizedBox(width: context.px(7)),
+                      Flexible(
+                        child: Text(
+                          widget.notice.text,
+                          style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(11), decoration: TextDecoration.none),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }

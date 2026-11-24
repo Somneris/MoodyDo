@@ -2,12 +2,12 @@
 //   «Ver».
 // Usado por: pantallas/moody/pantallas/pantalla_moody.dart,
 //   pantallas/planificar/pantallas/conversacion.dart
-// Depende de: comun/componentes/cambio_rodante.dart,
-//   comun/componentes/esfera_moody.dart, comun/diseno/escala.dart,
-//   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
-//   servicios/vibracion.dart
+// Depende de: comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
+//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
+//   comun/diseno/tema.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
 import 'package:flutter/material.dart';
-import '../../../servicios/vibracion.dart';
 import '../../../comun/diseno/tema.dart';
 import '../../../comun/diseno/luz_de_fondo.dart';
 import '../../../comun/diseno/escala.dart';
@@ -94,29 +94,22 @@ class GlassButton extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white.withValues(alpha: .2),
-    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: .35))),
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: onTap == null
-          ? null
-          : () {
-              Haptics.selection();
-              onTap!();
-            },
-      child: Padding(
-        padding: context.pad(12, 4, 12, 4),
-        child: Text(
-          label,
-          style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(10)),
-        ),
-      ),
+  Widget build(BuildContext context) => ReliefButton(
+    onPressed: onTap,
+    face: Colors.white.withValues(alpha: .22),
+    lip: Colors.white.withValues(alpha: .16),
+    border: Colors.white.withValues(alpha: .34),
+    radius: 11,
+    lipHeight: 2.4,
+    padding: context.pad(14, 5, 14, 5),
+    child: Text(
+      label,
+      style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(10.5)),
     ),
   );
 }
 
-/// La línea de tiempo corta de R2 (se agota en 3 s).
+/// La línea de tiempo corta de R2 (se agota en 5 s).
 class TimerLine extends StatelessWidget {
   const TimerLine({super.key});
 
@@ -128,7 +121,7 @@ class TimerLine extends StatelessWidget {
       height: 3,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
-        duration: AppMotion.duration(context, const Duration(seconds: 3)),
+        duration: AppMotion.duration(context, const Duration(milliseconds: 5200)),
         builder: (context, v, _) => ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: Stack(

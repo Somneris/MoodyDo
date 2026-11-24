@@ -2,13 +2,15 @@
 //   completar y progreso.
 // Usado por: pantallas/entrada/pantallas/tutorial.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
+//   comun/componentes/emoji.dart, comun/componentes/ruedas_de_hora.dart,
+//   comun/diseno/escala.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/progreso/componentes/indicadores_principales.dart,
 //   servicios/formato_de_hora.dart, servicios/interprete_de_texto.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart
+import '../../../comun/componentes/emoji.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -181,7 +183,7 @@ class _FieldsPracticeState extends State<FieldsPractice> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: context.px(12), color: color),
+              MoodyEmoji(icon, size: context.px(15), color: color),
               SizedBox(width: context.px(4)),
               Flexible(child: Text(text, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(10.5)))),
             ],
@@ -229,7 +231,8 @@ class _FieldsPracticeState extends State<FieldsPractice> {
                       color: color?.withValues(alpha: .2),
                       border: Border.all(color: _open == i ? AppColors.electricBlue : (color ?? moody.textMuted), width: _open == i ? 2 : 1.3),
                     ),
-                    child: Icon(icon, size: context.px(17), color: color ?? moody.textMuted),
+                    alignment: Alignment.center,
+                      child: color == null ? Icon(icon, size: context.px(17), color: moody.textMuted) : MoodyEmoji(icon, size: context.px(19), color: color),
                   ),
                 ),
               ),
@@ -510,6 +513,10 @@ class _CompletePracticeState extends State<CompletePractice> {
                       ],
                     ),
                     if (done) ...[
+                      SizedBox(height: context.px(12)),
+                      Text('¿Cuánto tardaste?', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(14))),
+                      SizedBox(height: context.px(6)),
+                      DurationWheels(keyPrefix: 'tutorial-duration', minutes: null, onChanged: (_) {}),
                       SizedBox(height: context.px(10)),
                       TweenAnimationBuilder<double>(
                         key: ValueKey('tutorial-energy-$_face'),
@@ -574,6 +581,7 @@ class _ProgressPracticeState extends State<ProgressPractice> {
                   word: _streak ? '1 día' : '0 días',
                   detail: _streak ? '¡la encendiste!' : 'tócala',
                   label: 'Racha',
+                  flame: true,
                   off: !_streak,
                   onTap: () => _tap(() => _streak = true),
                 ),

@@ -1,7 +1,8 @@
 // Qué hace: 0 · Lenguaje visual: colores, tipografías y el tema claro y oscuro.
 // Usado por: comun/componentes/anillo_de_energia.dart,
-//   comun/componentes/aviso_breve.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/calendario.dart, comun/componentes/cambio_rodante.dart,
+//   comun/componentes/aviso_breve.dart, comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/calendario.dart,
+//   comun/componentes/cambio_rodante.dart,
 //   comun/componentes/carrete_deslizable.dart, comun/componentes/encabezado.dart,
 //   comun/componentes/hoja_de_actividades.dart,
 //   comun/componentes/hojas_y_ventanas.dart, comun/componentes/menu_inferior.dart,
@@ -366,7 +367,7 @@ class AppTheme {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: moody.surface,
+        backgroundColor: moody.background,
         surfaceTintColor: Colors.transparent,
         modalBarrierColor: moody.backgroundDeep.withValues(alpha: 0.6),
         showDragHandle: true,
@@ -408,11 +409,13 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.electricBlue,
+          backgroundColor: AppColors.leaf,
           foregroundColor: Colors.white,
           textStyle: AppText.pill.copyWith(fontFamily: family),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: const StadiumBorder(),
+          elevation: 3,
+          shadowColor: const Color(0xFF07885A),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -424,8 +427,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: moody.textPrimary,
-          side: BorderSide(color: moody.stroke),
-          shape: const StadiumBorder(),
+          side: BorderSide(color: moody.stroke, width: 1.6),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: AppText.pill.copyWith(fontFamily: family),
         ),
       ),

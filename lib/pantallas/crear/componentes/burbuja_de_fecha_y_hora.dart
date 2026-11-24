@@ -22,7 +22,7 @@ class WhenSegment {
   final Key? clearKey;
 }
 
-/// `.wb` del artifact: una sola burbuja con las partes separadas por una línea.
+/// El día, la hora y la duración: una burbuja cada uno.
 class WhenBubble extends StatelessWidget {
   const WhenBubble({super.key, required this.segments});
 
@@ -31,27 +31,16 @@ class WhenBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final tone = AppColors.electricBlue;
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Container(
-        decoration: BoxDecoration(
-          color: tone.withValues(alpha: .13),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: tone.withValues(alpha: .28)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: IntrinsicHeight(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, part) in segments.indexed) ...[
-                if (i > 0) VerticalDivider(width: 1, thickness: 1, color: tone.withValues(alpha: .28)),
-                _SegmentView(part: part, ink: part.missing ? AppColors.amber : (part.empty ? moody.textMuted : part.color ?? moody.textPrimary)),
-              ],
-            ],
-          ),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, part) in segments.indexed) ...[
+            if (i > 0) SizedBox(width: context.px(5)),
+            _SegmentView(part: part, ink: part.missing ? AppColors.amber : (part.empty ? moody.textMuted : part.color ?? moody.textPrimary)),
+          ],
+        ],
       ),
     );
   }
@@ -65,22 +54,28 @@ class _SegmentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppText.pill.copyWith(color: ink, fontSize: context.px(9.5), fontWeight: part.empty ? FontWeight.w700 : FontWeight.w800);
+    final moody = context.moody;
+    // Sobre negro, los mismos colores más claros.
+    final ink = moody.isDark && !part.empty && !part.missing ? Color.lerp(this.ink, Colors.white, .34)! : this.ink;
+    final style = AppText.pill.copyWith(color: ink, fontSize: context.px(10.5), fontWeight: part.empty ? FontWeight.w700 : FontWeight.w800);
+    final tone = part.missing ? AppColors.amber : (part.empty ? moody.textMuted : part.color ?? AppColors.electricBlue);
+    final radius = BorderRadius.circular(99);
     return InkWell(
       key: part.key,
+      borderRadius: radius,
       onTap: part.onTap,
-      child: Container(
-        padding: context.pad(6, 4, part.onClear == null ? 6 : 3, 4),
-        decoration: part.open
-            ? BoxDecoration(
-                border: Border.all(color: AppColors.electricBlue, width: 1.5),
-                borderRadius: BorderRadius.circular(999),
-              )
-            : null,
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+        padding: context.pad(9, 6, part.onClear == null ? 9 : 6, 6),
+        decoration: BoxDecoration(
+          color: tone.withValues(alpha: part.empty ? .08 : .15),
+          borderRadius: radius,
+          border: Border.all(color: part.open ? AppColors.electricBlue : tone.withValues(alpha: part.empty ? .3 : .45), width: part.open ? 1.8 : 1.2),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (part.icon != null && !part.empty) ...[Icon(part.icon, size: context.px(9.5), color: ink), SizedBox(width: context.px(2))],
+            if (part.icon != null && !part.empty) ...[Icon(part.icon, size: context.px(10.5), color: ink), SizedBox(width: context.px(3))],
             Text(part.text, maxLines: 1, style: style),
             if (part.onClear != null)
               InkResponse(

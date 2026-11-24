@@ -1,9 +1,14 @@
 // Qué hace: 0 · El cambio de texto que rueda hacia arriba (titulares, meses,
 //   preguntas).
 // Usado por: comun/componentes/sesion_con_moody.dart,
+//   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
+//   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
-//   pantallas/moody/componentes/titular.dart
+//   pantallas/moody/componentes/titular.dart,
+//   pantallas/planificar/componentes/paso_de_la_hora.dart,
+//   pantallas/planificar/pantallas/conversacion.dart,
+//   pantallas/planificar/pantallas/ver_por_que.dart
 // Depende de: comun/diseno/tema.dart
 import 'package:flutter/material.dart';
 
@@ -52,10 +57,10 @@ class RollingSwitcher extends StatelessWidget {
 }
 
 /// «Te sugiero las **14:00**»: lo que va entre ** se ve en negrita.
-TextSpan boldSpan(String text, TextStyle style) {
+TextSpan boldSpan(String text, TextStyle style, {Color color = Colors.white, bool underline = false}) {
   final parts = text.split('**');
   return TextSpan(
     style: style,
-    children: [for (final (i, part) in parts.indexed) TextSpan(text: part, style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w900, color: Colors.white) : null)],
+    children: [for (final (i, part) in parts.indexed) TextSpan(text: part, style: i.isOdd ? TextStyle(fontWeight: FontWeight.w900, color: color, decoration: underline ? TextDecoration.underline : null, decorationColor: color.withValues(alpha: .6), decorationThickness: 1.4) : null)],
   );
 }

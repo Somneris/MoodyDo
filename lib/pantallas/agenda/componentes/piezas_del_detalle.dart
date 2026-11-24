@@ -1,8 +1,10 @@
 // Qué hace: 7 · Piezas del detalle: el botón y quién eligió el horario.
 // Usado por: pantallas/agenda/pantallas/detalle_de_actividad.dart
-// Depende de: algoritmo/recomendar_al_planificar.dart, comun/diseno/escala.dart,
+// Depende de: algoritmo/recomendar_al_planificar.dart,
+//   comun/componentes/boton_con_relieve.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
 import 'package:flutter/material.dart';
 import '../../../comun/diseno/escala.dart';
 import '../../../algoritmo/recomendar_al_planificar.dart';
@@ -21,21 +23,14 @@ class SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moody = context.moody;
-    // Verde tranquilo: se ve cuál es el principal sin robarle la vista al título.
-    final background = color ?? (solid ? (moody.isDark ? const Color(0xFF155E45) : const Color(0xFF1C8F66)) : moody.surfaceSunken);
-    final foreground = color != null || solid ? Colors.white : moody.textPrimary;
-    return Material(
-      color: background,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-          child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: foreground, fontSize: context.px(9.8))),
-        ),
-      ),
+    final colors = color != null ? reliefRed(context) : (solid ? reliefGreen(context) : reliefPlain(context));
+    return ReliefButton(
+      label: label,
+      onPressed: onTap,
+      face: colors.face,
+      lip: colors.lip,
+      border: colors.border,
+      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11), fontWeight: FontWeight.w800)),
     );
   }
 }

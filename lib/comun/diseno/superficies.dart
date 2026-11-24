@@ -1,8 +1,7 @@
 // Qué hace: 0 · Las superficies: fondo, tarjetas y relleno marcado; en claro las
 //   tarjetas son blancas y flotan.
-// Usado por: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/pagina_de_lista.dart, comun/componentes/ruedas_de_hora.dart,
-//   comun/componentes/sesion_con_moody.dart,
+// Usado por: comun/componentes/pagina_de_lista.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/componentes/sesion_con_moody.dart,
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,

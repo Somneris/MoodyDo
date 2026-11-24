@@ -39,11 +39,12 @@ class _Step {
 }
 
 final List<_Step> _steps = [
-  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe algo con día u hora, por ejemplo «Estudiar mañana a las 9».', (done) => WritePractice(onDone: done)),
+  const _Step(OrbMood.ask, StageTone.blue, 'Te voy a explicar lo básico', 'Son unos pasos cortos: lo pruebas tú y listo.', null),
+  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe algo con día u hora, por ejemplo **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.green, 'Dime tres cosas', 'Toca cada círculo y elige: categoría, importancia y cómo te sientes con ella.', (done) => FieldsPractice(onDone: done)),
-  _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca «Calificar» para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
+  _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca **Calificar** para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.blue, 'Te recomiendo y tú eliges la hora', 'Toca mi recomendación, mueve las ruedas y guarda.', (done) => PlanPractice(onDone: done)),
-  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo y dime cómo te fue.', (done) => CompletePractice(onDone: done)),
+  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo, dime **cómo te fue** y **cuánto tardaste**. La duración no es obligatoria, pero ayuda mucho: así sé en qué inviertes el tiempo y cuánto.', (done) => CompletePractice(onDone: done)),
   _Step(OrbMood.learn, StageTone.purple, 'Mira cómo vas', 'Toca la racha y después la calidad.', (done) => ProgressPractice(onDone: done)),
   const _Step(OrbMood.rest, StageTone.blue, '¡Listo! Comencemos a organizar tu agenda', 'Ya sabes lo necesario. Lo demás te lo voy contando.', null),
 ];
@@ -57,6 +58,9 @@ class TutorialScreen extends StatefulWidget {
 
   /// Cuántos pasos hay antes del último.
   static int get steps => _steps.length - 1;
+
+  /// Cuántos de esos se practican (el primero solo saluda).
+  static int get practices => _steps.where((step) => step.practice != null).length;
 
   @override
   State<TutorialScreen> createState() => _TutorialScreenState();
@@ -83,18 +87,25 @@ class _TutorialScreenState extends State<TutorialScreen> {
     setState(() => _page++);
   }
 
+  void _back() {
+    Haptics.selection();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _page--);
+  }
+
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final step = _steps[_page];
-    final passed = _last || _done.contains(_page);
+    final passed = step.practice == null || _done.contains(_page);
+    final cheer = passed && step.practice != null;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: moody.background,
       body: LightStage(
         tone: step.tone,
-        band: _last ? 1 : .46,
-        cover: _last || _head == 0 ? null : MediaQuery.paddingOf(context).top + _head,
+        band: step.practice == null ? 1 : .46,
+        cover: step.practice == null || _head == 0 ? null : MediaQuery.paddingOf(context).top + _head,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -108,9 +119,15 @@ class _TutorialScreenState extends State<TutorialScreen> {
                     child: Column(
                       children: [
                         Padding(
-                          padding: context.pad(12, 6, 6, 0),
+                          padding: context.pad(6, 6, 6, 0),
                           child: Row(
                             children: [
+                              IconButton(
+                                key: const ValueKey('tutorial-back'),
+                                tooltip: 'Anterior',
+                                onPressed: _page == 0 ? null : _back,
+                                icon: Icon(Icons.chevron_left_rounded, color: Colors.white.withValues(alpha: _page == 0 ? .25 : 1)),
+                              ),
                               Expanded(
                                 child: Row(
                                   children: [
@@ -135,26 +152,26 @@ class _TutorialScreenState extends State<TutorialScreen> {
                             ],
                           ),
                         ),
-                        if (!keyboard) MoodyOrb(mood: passed && !_last ? OrbMood.done : step.mood, size: context.px(_last ? 96 : 56), onBand: !moody.isDark),
+                        if (!keyboard) MoodyOrb(mood: cheer ? OrbMood.done : step.mood, size: context.px(step.practice == null ? 96 : 56), onBand: !moody.isDark),
                         Padding(
                           padding: context.pad(20, 8, 20, 4),
                           child: Column(
                             children: [
                               RollingSwitcher(
+                                // Al lograrlo, el título grande lo celebra.
                                 child: Text(
-                                  step.headline,
-                                  key: ValueKey('tutorial-head-$_page'),
+                                  cheer ? '¡Lo hiciste bien!' : step.headline,
+                                  key: ValueKey('tutorial-head-$_page-$cheer'),
                                   textAlign: TextAlign.center,
-                                  style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(19), fontWeight: FontWeight.w800, height: 1.2),
+                                  style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(cheer ? 25 : 19), fontWeight: FontWeight.w800, height: 1.2),
                                 ),
                               ),
                               SizedBox(height: context.px(5)),
                               RollingSwitcher(
-                                child: Text(
-                                  passed && !_last ? '¡Lo hiciste bien!' : step.task,
-                                  key: ValueKey('tutorial-task-$_page-$passed'),
+                                child: Text.rich(
+                                  boldSpan(cheer ? 'Toca Siguiente para continuar.' : step.task, AppText.body.copyWith(color: Colors.white.withValues(alpha: .94), fontWeight: FontWeight.w600, fontSize: context.px(12), height: 1.35)),
+                                  key: ValueKey('tutorial-task-$_page-$cheer'),
                                   textAlign: TextAlign.center,
-                                  style: AppText.body.copyWith(color: Colors.white.withValues(alpha: .94), fontWeight: passed ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(11.5), height: 1.35),
                                 ),
                               ),
                             ],
@@ -187,7 +204,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   ),
                   Padding(
                     padding: context.pad(13, 6, 13, 14),
-                    child: MoodyButton(key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'), label: _last ? 'Comenzar' : 'Siguiente', onPressed: passed ? _next : null),
+                    child: MoodyButton(key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'), label: _last ? 'Comenzar' : (_page == 0 ? 'Empezar' : 'Siguiente'), onPressed: passed ? _next : null),
                   ),
                 ],
               ),

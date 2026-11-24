@@ -83,7 +83,7 @@ class SettingsGroup extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       // `.group`: blanco y flotante en claro, como los avisos.
-      decoration: BoxDecoration(color: moody.isDark ? moody.surfaceRaised : MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), border: moody.isDark ? Border.all(color: moody.stroke) : null, boxShadow: MoodySurface.shadow(context)),
+      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(15)), boxShadow: MoodySurface.shadow(context)),
       child: Column(
         children: [
           for (final (i, child) in children.indexed) ...[if (i > 0) Divider(height: 1, indent: 58, color: moody.stroke), child],

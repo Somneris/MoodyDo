@@ -1,11 +1,17 @@
 // Qué hace: 6 · Completar (AG6, AG6b, MK2): la hoja con caritas, cuánto tardó y a
 //   qué hora, y el gasto de energía.
 // Usado por: comun/navegacion/flujos.dart,
-//   pantallas/entrada/componentes/practicas_del_tutorial.dart
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
+//   pantallas/planificar/pantallas/conversacion.dart
 // Depende de: algoritmo/curva_de_energia.dart,
+//   comun/componentes/boton_con_relieve.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/emoji.dart,
 //   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
 //   comun/diseno/movimiento.dart, comun/diseno/tema.dart, modelos/actividad.dart,
 //   servicios/vibracion.dart
+import '../../../comun/componentes/boton_con_relieve.dart';
+import '../../../comun/componentes/emoji.dart';
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import '../../../comun/componentes/ruedas_de_hora.dart';
 import 'dart:math' as math;
 
@@ -137,7 +143,7 @@ class _FloatingFaceState extends State<FloatingFace> with SingleTickerProviderSt
                       if (selected) BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 18, spreadRadius: 1),
                     ],
                   ),
-                  child: Icon(widget.icon, color: color, size: widget.size),
+                  child: MoodyEmoji(widget.icon, color: color, size: widget.size),
                 ),
               ),
               const SizedBox(height: 8),
@@ -160,7 +166,10 @@ class _FloatingFaceState extends State<FloatingFace> with SingleTickerProviderSt
 }
 
 class _CompletionDialog extends StatefulWidget {
-  const _CompletionDialog({required this.task, this.now});
+  const _CompletionDialog({required this.task, this.now, this.askHour = true});
+
+  /// Preguntar la hora si no tenía.
+  final bool askHour;
 
   final Task task;
   final DateTime? now;
@@ -199,7 +208,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
   late int _doneHour = _now.hour;
   late int _doneMinuteIndex = (_now.minute ~/ 5).clamp(0, 11);
 
-  bool get _untimed => widget.task.scheduledStart == null || widget.task.allDay;
+  bool get _untimed => widget.askHour && (widget.task.scheduledStart == null || widget.task.allDay);
 
   int? get _minutes {
     final hours = _hours;
@@ -252,8 +261,8 @@ class _CompletionDialogState extends State<_CompletionDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              task.isEvent ? 'Asististe a «${task.title}»' : '¡Bien hecho! ${task.title} está lista',
+            Text.rich(
+              boldSpan(task.isEvent ? 'Asististe a **${task.title}**' : '¡Bien hecho! **${task.title}** está lista', const TextStyle(), color: moody.textPrimary),
               key: const ValueKey('feeling-message'),
               textAlign: TextAlign.center,
               maxLines: 2,
@@ -327,40 +336,44 @@ class _CompletionDialogState extends State<_CompletionDialog> {
               children: [
                 Expanded(
                   flex: 4,
-                  child: OutlinedButton(
-                    key: const ValueKey('feeling-cancel'),
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.symmetric(vertical: context.px(10)),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(color: moody.stroke),
-                      backgroundColor: moody.surfaceSunken,
-                    ),
-                    onPressed: () => Navigator.pop(context, const FeelingResult.cancel()),
-                    child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(11))),
-                  ),
+                  child: () {
+                    final colors = reliefPlain(context);
+                    return ReliefButton(
+                      key: const ValueKey('feeling-cancel'),
+                      onPressed: () => Navigator.pop(context, const FeelingResult.cancel()),
+                      face: colors.face,
+                      lip: colors.lip,
+                      border: colors.border,
+                      padding: context.pad(6, 11, 6, 11),
+                      child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11))),
+                    );
+                  }(),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 5,
-                  child: FilledButton(
-                    key: const ValueKey('feeling-done'),
-                    onPressed: face == null ? null : _finish,
-                    style: FilledButton.styleFrom(
-                      padding: EdgeInsets.symmetric(vertical: context.px(10)),
-                      shape: const StadiumBorder(),
-                      backgroundColor: AppColors.leafDeep,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text.rich(
-                      TextSpan(children: [
-                        TextSpan(text: task.isEvent ? 'Asistí' : 'Terminada'),
-                        if (face != null)
-                          TextSpan(text: ' · ⚡ −${spend.round()} %', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      ]),
-                      key: const ValueKey('feeling-spend'),
-                      style: AppText.pill.copyWith(fontSize: context.px(11), color: face == null ? null : Colors.white),
-                    ),
-                  ),
+                  child: () {
+                    final colors = reliefGreen(context);
+                    return ReliefButton(
+                      key: const ValueKey('feeling-done'),
+                      onPressed: face == null ? null : _finish,
+                      face: colors.face,
+                      lip: colors.lip,
+                      padding: context.pad(6, 11, 6, 11),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: task.isEvent ? 'Asistí' : 'Terminada'),
+                            if (face != null) TextSpan(text: ' · ⚡ −${spend.round()} %', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        key: const ValueKey('feeling-spend'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: AppText.pill.copyWith(fontSize: context.px(11.5), fontWeight: FontWeight.w800, color: face == null ? moody.textMuted : Colors.white),
+                      ),
+                    );
+                  }(),
                 ),
               ],
             ),
@@ -403,13 +416,12 @@ class _WheelGroup extends StatelessWidget {
 
 /// La hoja de completar, que sube desde abajo: caritas, tiempo real y el
 /// gasto de energía.
-Future<FeelingResult?> showFeelingDialog(BuildContext context, Task task, {DateTime? now}) => showModalBottomSheet<FeelingResult>(
+Future<FeelingResult?> showFeelingDialog(BuildContext context, Task task, {DateTime? now, bool askHour = true}) => showModalBottomSheet<FeelingResult>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
   // Tocar fuera cancela: la actividad vuelve a estar pendiente.
   useSafeArea: true,
-  backgroundColor: context.moody.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-  builder: (_) => _CompletionDialog(task: task, now: now),
+  builder: (_) => _CompletionDialog(task: task, now: now, askHour: askHour),
 );

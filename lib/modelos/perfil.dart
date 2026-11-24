@@ -10,6 +10,7 @@
 //   algoritmo/recomendar_lugar.dart, algoritmo/reglas_por_pilares.dart,
 //   comun/componentes/hoja_de_actividades.dart,
 //   demostracion/cargar_datos_de_prueba.dart,
+//   demostracion/escenario_de_dos_meses.dart,
 //   demostracion/escenario_de_un_mes.dart,
 //   demostracion/escenario_de_una_semana.dart, estado/controlador_de_la_app.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,

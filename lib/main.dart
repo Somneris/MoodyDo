@@ -7,10 +7,11 @@
 //   estado/controlador_de_sesion.dart, estado/preferencias_del_dispositivo.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart,
 //   servicios/almacenamiento_en_memoria.dart, servicios/cerrar_teclado.dart,
-//   servicios/formato_de_hora.dart, servicios/guardar_actividades.dart,
-//   servicios/notificaciones_del_sistema.dart, servicios/sonidos.dart,
-//   servicios/vibracion.dart, sincronizacion/iniciar_firebase.dart, paquete
-//   provider
+//   servicios/estilo_de_categorias.dart, servicios/formato_de_hora.dart,
+//   servicios/guardar_actividades.dart, servicios/notificaciones_del_sistema.dart,
+//   servicios/sonidos.dart, servicios/vibracion.dart,
+//   sincronizacion/iniciar_firebase.dart, paquete provider
+import 'servicios/estilo_de_categorias.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   // De borde a borde: la app pinta también detrás de la barra del sistema, así
   // no queda una franja negra abajo.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // El tema se lee antes del primer cuadro: abre ya en claro u oscuro.
   if (kWeekDemo) {
     final clock = testClock()!;
     runApp(MoodyDo(
@@ -54,10 +56,14 @@ Future<void> main() async {
     ));
     return;
   }
+  final device = SharedPreferencesTaskStorage();
+  final prefs = DevicePreferences(device);
+  await prefs.load();
   final backend = await initFirebase();
   final notifications = await LocalNotificationScheduler.create();
   runApp(MoodyDo(
-    deviceStorage: SharedPreferencesTaskStorage(),
+    deviceStorage: device,
+    preferences: prefs,
     backend: backend,
     notificationScheduler: notifications,
     clock: testClock(),
@@ -76,7 +82,11 @@ class MoodyDo extends StatelessWidget {
     this.controller,
     this.notificationScheduler,
     this.ambientMotion = true,
+    this.preferences,
   });
+
+  /// Las preferencias ya leídas.
+  final DevicePreferences? preferences;
 
   /// Almacenamiento del dispositivo; cada sesión usa un prefijo propio.
   final TaskStorage deviceStorage;
@@ -98,7 +108,7 @@ class MoodyDo extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => DevicePreferences(deviceStorage)..load()),
+        ChangeNotifierProvider(create: (_) => preferences ?? (DevicePreferences(deviceStorage)..load())),
         ChangeNotifierProvider(
           create: (_) => SessionController(
             device: deviceStorage,
@@ -132,6 +142,7 @@ class MoodyDo extends StatelessWidget {
               builder: (context, child) {
                 // Los selectores de hora del sistema siguen la misma preferencia.
                 final dark = Theme.of(context).brightness == Brightness.dark;
+                CategoryStyle.dark = dark;
                 final navigator = AnnotatedRegion<SystemUiOverlayStyle>(
                   value: SystemUiOverlayStyle(
                     statusBarColor: Colors.transparent,

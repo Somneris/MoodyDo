@@ -72,9 +72,9 @@ class Placement {
   /// «antes de Gimnasio», «entre Clase y Gimnasio», «después de Clase» o
   /// «con la jornada libre».
   String get position {
-    if (before != null && after != null) return 'entre «${before!.title}» y «${after!.title}»';
-    if (after != null) return 'antes de «${after!.title}»';
-    if (before != null) return 'después de «${before!.title}»';
+    if (before != null && after != null) return 'entre **${before!.title}** y **${after!.title}**';
+    if (after != null) return 'antes de **${after!.title}**';
+    if (before != null) return 'después de **${before!.title}**';
     return 'con la jornada libre';
   }
 
@@ -419,7 +419,7 @@ class PlacementAdvisor {
         final days = [for (var i = 0; i < 7; i++) DateTime(today.year, today.month, today.day + i)];
         final spots = placementsFor(task: other, days: days, agenda: agenda, profile: profile, now: now, limit: 1, todayStart: todayStart, todaySpent: todaySpent);
         if (spots.isNotEmpty) {
-          return ConflictAdvice(ConflictChoice.moveOther, 2, '«${other.title}» es flexible, no es más importante y tiene otro buen lugar.');
+          return ConflictAdvice(ConflictChoice.moveOther, 2, '**${other.title}** es flexible, no es más importante y tiene otro buen lugar.');
         }
       }
     }
@@ -441,8 +441,8 @@ class PlacementAdvisor {
       ..sort((a, b) => (a.scheduledStart ?? a.scheduledDate!).compareTo(b.scheduledStart ?? b.scheduledDate!));
     final label = _dayPhrase(day, DateTime(now.year, now.month, now.day));
     if (items.isEmpty) return '$label lo tienes libre.';
-    if (items.length == 1) return '$label solo tienes «${items.single.title}».';
-    return '$label tienes ${items.length} actividades: ${items.take(3).map((t) => '«${t.title}»').join(', ')}${items.length > 3 ? '…' : ''}.';
+    if (items.length == 1) return '$label solo tienes ${items.single.title}.';
+    return '$label tienes ${items.length} actividades: ${items.take(3).map((t) => '${t.title}').join(', ')}${items.length > 3 ? '…' : ''}.';
   }
 
   static String? _routineAt(UserProfile profile, DateTime start, DateTime end) {

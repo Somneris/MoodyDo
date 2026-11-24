@@ -237,12 +237,14 @@ void main() {
       expect(CategoryRules.add(list, 'Una más'), isNull);
     });
 
-    test('archivar conserva la categoría, reparte su parte y respeta el mínimo de 3', () {
+    test('archivar conserva la categoría, reparte su parte y respeta el mínimo de 2', () {
       var list = CategoryRules.defaults();
       list = CategoryRules.archive(list, 'Trabajo')!;
       expect(list.firstWhere((c) => c.name == 'Trabajo').archived, isTrue);
       expect(total(list), 100);
-      expect(CategoryRules.archive(list, 'Estudio'), isNull);
+      list = CategoryRules.archive(list, 'Estudio')!;
+      expect(CategoryRules.archive(list, 'Ocio y recreación'), isNull);
+      expect(CategoryRules.archive(list, 'Ocio y recreación', below: true), isNotNull, reason: 'al configurar sí; no deja continuar');
     });
 
     test('añadir una archivada la reactiva', () {

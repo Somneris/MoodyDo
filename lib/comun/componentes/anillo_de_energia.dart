@@ -2,7 +2,8 @@
 // Usado por: comun/componentes/encabezado.dart, comun/navegacion/flujos.dart
 // Depende de: algoritmo/curva_de_energia.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, estado/controlador_de_la_app.dart,
-//   pantallas/energia/componentes/grafica_de_energia.dart
+//   pantallas/energia/componentes/grafica_de_energia.dart, servicios/sonidos.dart
+import '../../servicios/sonidos.dart';
 import '../../pantallas/energia/componentes/grafica_de_energia.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -49,6 +50,7 @@ class EnergyRing extends StatefulWidget {
 class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateMixin {
   /// 0–0.3 espera la ficha; 0.3–0.5 crece y brilla; 0.5–0.85 baja; 0.85–1 vuelve.
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  Timer? _sound;
   double? _from;
   int? _lastSpend;
 
@@ -77,11 +79,15 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
     _from = (now + spend.amount).clamp(0, 100).toDouble();
     if (MediaQuery.disableAnimationsOf(context)) return;
     _anim.forward(from: 0);
+    // El sonido baja con el número (del 50 al 85 % de la animación).
+    _sound?.cancel();
+    _sound = Timer(_anim.duration! * .5, () => unawaited(Sounds.play(AppSound.energyDown)));
   }
 
   @override
   void dispose() {
     widget.spend?.removeListener(_onSpend);
+    _sound?.cancel();
     _anim.dispose();
     super.dispose();
   }
@@ -130,8 +136,28 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
                         focus: widget.focus,
                         glow: glow,
                       ),
-                      child: Center(
-                        child: Text(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          // En la franja productiva: un sol pequeño en la esquina.
+                          if (widget.focus)
+                            Positioned(
+                              right: -context.px(3),
+                              bottom: -context.px(3),
+                              child: Container(
+                                key: const ValueKey('energy-focus'),
+                                width: context.px(13),
+                                height: context.px(13),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF6FF0FF), Color(0xFF1E9BFF)]),
+                                  border: Border.all(color: Colors.white, width: 1.2),
+                                ),
+                                child: Icon(Icons.bolt_rounded, size: context.px(9), color: Colors.white),
+                              ),
+                            ),
+                          Text(
                           value,
                           key: const ValueKey('header-energy-value'),
                           maxLines: 1,
@@ -141,6 +167,7 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
                             shadows: glow > 0 ? [Shadow(color: color.withValues(alpha: 0.8 * glow), blurRadius: 10)] : null,
                           ),
                         ),
+                        ],
                       ),
                     ),
                   ),
@@ -198,14 +225,16 @@ class _RingPainter extends CustomPainter {
           ..color = color,
       );
     }
+    // En la franja productiva, un segundo aro de cian a azul.
     if (focus) {
+      final rect = Rect.fromCircle(center: center, radius: radius + 3.2);
       canvas.drawCircle(
         center,
-        radius + 2.5,
+        radius + 3.2,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = AppColors.cyan.withValues(alpha: 0.7),
+          ..strokeWidth = 1.8
+          ..shader = const SweepGradient(colors: [Color(0xFF8CF6FF), Color(0xFF1E9BFF), Color(0x001E9BFF), Color(0xFF8CF6FF)], stops: [0, .4, .7, 1]).createShader(rect),
       );
     }
   }

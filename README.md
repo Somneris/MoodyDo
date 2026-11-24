@@ -62,6 +62,32 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: botones con relieve, emojis, registrar lo pasado y cuenta con dos meses (23-nov-2026)
+
+La suite queda en verde (447 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. Sonidos, notificaciones, franja de botones y pantalla de carga están por comprobar en el teléfono.
+
+### Lo nuevo
+
+- **Registrar un día que ya pasó:** al crear o reprogramar se puede elegir un día pasado (o una hora de hoy que ya pasó). No se agenda: pregunta si se hizo y lo anota. No gasta la energía de hoy ni cuenta como reprogramación.
+- **Reprogramar a cualquier hora de hoy.** Antes el hueco se empujaba siempre hacia después de la hora actual. Ahora sirve entero y hay «Poner otra hora».
+- **Si se mantiene la hora** sabiendo que había otra mejor, Moody no insiste con esa actividad y esa hora.
+- **Cuenta de prueba con dos meses:** `lib/demostracion/escenario_de_dos_meses.dart`, `tool/export_two_months.dart` y `tool/seed_test_account.mjs`. Las credenciales no están en el repositorio.
+
+### Correcciones
+
+- **Detalle en claro con la app en oscuro** (al abrir una notificación): el fondo se tomaba antes de leer el tema. El tema se lee antes del primer cuadro, y Android 12 o posterior lo usa también en la pantalla de carga.
+- **Menú sobre los botones del teléfono:** con botones de navegación va entero por encima.
+- **Dos avisos iguales:** el segundo ya no ofrece los minutos del primero. El orden no importa (se ordenan solos).
+- **Actividades cortas en el día:** el texto ya no se corta.
+- **Correo sin cuenta:** al fallar el inicio de sesión se ofrece crearla. Firebase no distingue entre contraseña errada y cuenta inexistente cuando protege los correos.
+
+### Diseño
+
+- Botones con relieve (`boton_con_relieve.dart`) y emojis Fluent de Microsoft (MIT, `assets/emoji/LICENSE.txt`).
+- El mismo ámbar en claro y en oscuro; 16 colores de categoría con tono según el fondo; mensajes breves arriba; referencias a actividades en negrita, sin comillas.
+- La línea del día marca las horas y solo usa dos filas si algo se encima. Energía con su color por nivel y marca de franja productiva. Sonidos al bajar y subir la energía.
+- Tutorial con inicio, retroceso y duración. Configuración: mínimo de 2 categorías, se puede borrar por debajo pero no continuar.
+
 ## Reporte: conversación directa, listas dentro de la Agenda y tutorial interactivo (23-nov-2026)
 
 La suite queda en verde (445 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. La fluidez, los sonidos y las notificaciones en el teléfono están por comprobar.

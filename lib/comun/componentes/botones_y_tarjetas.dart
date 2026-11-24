@@ -47,19 +47,17 @@
 //   pantallas/progreso/pantallas/pagina_de_indicador.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart,
 //   pantallas/progreso/pantallas/tu_racha.dart
-// Depende de: comun/diseno/escala.dart, comun/diseno/superficies.dart,
+// Depende de: comun/componentes/boton_con_relieve.dart, comun/diseno/escala.dart,
 //   comun/diseno/tema.dart, modelos/actividad.dart,
-//   servicios/estilo_de_categorias.dart, servicios/formato_de_hora.dart,
-//   servicios/vibracion.dart
+//   servicios/estilo_de_categorias.dart, servicios/formato_de_hora.dart
+import 'boton_con_relieve.dart';
 import 'package:flutter/material.dart';
 
 import '../../servicios/estilo_de_categorias.dart';
 
 import '../../modelos/actividad.dart';
 import '../../servicios/formato_de_hora.dart';
-import '../../servicios/vibracion.dart';
 import '../diseno/escala.dart';
-import '../diseno/superficies.dart';
 import '../diseno/tema.dart';
 
 /// Tarjeta base de MoodyDo: simple, con sombra suave y, si es interactiva, un
@@ -156,107 +154,9 @@ class _PressableState extends State<Pressable> {
   }
 }
 
-/// Botón principal con relieve: un borde inferior sólido que se hunde al
-/// presionarlo. Reservado para la acción más importante de cada pantalla.
-class PrimaryButton extends StatefulWidget {
-  const PrimaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.color = AppColors.electricBlue,
-    this.shade = AppColors.blueShade,
-    this.loading = false,
-  });
-
-  /// Variante verde, para confirmar y completar.
-  const PrimaryButton.green({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.loading = false,
-  }) : color = AppColors.leaf,
-       shade = AppColors.leafDeep;
-
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData? icon;
-  final Color color;
-  final Color shade;
-  final bool loading;
-
-  @override
-  State<PrimaryButton> createState() => _PrimaryButtonState();
-}
-
-class _PrimaryButtonState extends State<PrimaryButton> {
-  static const _lip = 4.0;
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null && !widget.loading;
-    final moody = context.moody;
-    final face = enabled ? widget.color : moody.stroke;
-    final lip = enabled ? widget.shade : moody.textMuted.withValues(alpha: 0.35);
-    final sunk = _down && enabled;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTap: enabled ? widget.onPressed : null,
-        child: AnimatedContainer(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 70)),
-          margin: EdgeInsets.only(top: sunk ? _lip : 0),
-          padding: EdgeInsets.only(bottom: sunk ? 0 : _lip),
-          decoration: BoxDecoration(color: lip, borderRadius: BorderRadius.circular(16)),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-            decoration: BoxDecoration(color: face, borderRadius: BorderRadius.circular(16)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (widget.loading)
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
-                  )
-                else ...[
-                  if (widget.icon != null) ...[
-                    Icon(widget.icon, size: 19, color: enabled ? Colors.white : moody.textMuted),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      widget.label,
-                      textAlign: TextAlign.center,
-                      style: AppText.pill.copyWith(
-                        color: enabled ? Colors.white : moody.textMuted,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Los botones del artifact.
 enum MoodyButtonKind {
-  /// `.primary`: la acción principal; oscuro en claro y blanco en oscuro.
+  /// `.primary`: la acción principal, verde.
   primary,
 
   /// `.secondary`: una salida más; la superficie de las tarjetas.
@@ -269,8 +169,7 @@ enum MoodyButtonKind {
   link,
 }
 
-/// Un botón a todo el ancho, en forma de píldora, con las medidas del
-/// artifact. Con [glow] brilla del color de la luz de la pantalla.
+/// Un botón a todo el ancho, con relieve y las medidas del artifact.
 class MoodyButton extends StatelessWidget {
   const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.loading = false});
 
@@ -290,7 +189,6 @@ class MoodyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final enabled = onPressed != null && !loading;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
     if (kind == MoodyButtonKind.link) {
       return Center(
         child: TextButton(
@@ -300,51 +198,29 @@ class MoodyButton extends StatelessWidget {
         ),
       );
     }
-    final (Color fill, Color ink) = switch (kind) {
-      MoodyButtonKind.primary => (moody.isDark ? const Color(0xFF17694D) : const Color(0xFF1C8F66), Colors.white),
-      MoodyButtonKind.recommended => (Color.alphaBlend(AppColors.leaf.withValues(alpha: .14), MoodySurface.card(context)), moody.textPrimary),
-      _ => (MoodySurface.card(context), moody.textPrimary),
+    final colors = switch (kind) {
+      MoodyButtonKind.primary => reliefGreen(context),
+      MoodyButtonKind.recommended => reliefSoftGreen(context),
+      _ => reliefPlain(context),
     };
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(999),
-      side: kind == MoodyButtonKind.recommended ? BorderSide(color: green, width: 1.5) : BorderSide.none,
-    );
-    return Opacity(
-      opacity: enabled ? 1 : .4,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: shape,
-          shadows: kind == MoodyButtonKind.primary ? null : MoodySurface.shadow(context),
-        ),
-        child: Material(
-          color: fill,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: enabled
-                ? () {
-                    Haptics.selection();
-                    onPressed!();
-                  }
-                : null,
-            child: Padding(
-              padding: context.pad(14, 11, 14, 11),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (loading)
-                    SizedBox.square(dimension: context.px(13), child: CircularProgressIndicator(strokeWidth: 2, color: ink))
-                  else ...[
-                    if (icon != null) ...[Icon(icon, size: context.px(13), color: ink), SizedBox(width: context.px(6))],
-                    Flexible(
-                      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: ink, fontSize: context.px(DesignSizes.button), fontWeight: FontWeight.w800)),
-                    ),
-                  ],
-                ],
-              ),
+    final ink = enabled ? colors.ink : moody.textMuted;
+    return ReliefButton(
+      onPressed: enabled ? onPressed : null,
+      face: colors.face,
+      lip: colors.lip,
+      border: colors.border,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (loading)
+            SizedBox.square(dimension: context.px(13), child: CircularProgressIndicator(strokeWidth: 2, color: ink))
+          else ...[
+            if (icon != null) ...[Icon(icon, size: context.px(13), color: ink), SizedBox(width: context.px(6))],
+            Flexible(
+              child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: ink, fontSize: context.px(DesignSizes.button), fontWeight: FontWeight.w800)),
             ),
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
