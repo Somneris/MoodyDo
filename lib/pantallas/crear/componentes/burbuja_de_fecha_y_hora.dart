@@ -57,7 +57,7 @@ class _SegmentView extends StatelessWidget {
     final moody = context.moody;
     // Sobre negro, los mismos colores más claros.
     final ink = moody.isDark && !part.empty && !part.missing ? Color.lerp(this.ink, Colors.white, .34)! : this.ink;
-    final style = AppText.pill.copyWith(color: ink, fontSize: context.px(10.5), fontWeight: part.empty ? FontWeight.w700 : FontWeight.w800);
+    final style = AppText.pill.copyWith(color: ink, fontSize: context.px(9.2), fontWeight: part.empty ? FontWeight.w700 : FontWeight.w800);
     final tone = part.missing ? AppColors.amber : (part.empty ? moody.textMuted : part.color ?? AppColors.electricBlue);
     final radius = BorderRadius.circular(99);
     return InkWell(
@@ -66,7 +66,7 @@ class _SegmentView extends StatelessWidget {
       onTap: part.onTap,
       child: AnimatedContainer(
         duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
-        padding: context.pad(9, 6, part.onClear == null ? 9 : 6, 6),
+        padding: context.pad(7, 4, part.onClear == null ? 7 : 5, 4),
         decoration: BoxDecoration(
           color: tone.withValues(alpha: part.empty ? .08 : .15),
           borderRadius: radius,
@@ -75,7 +75,7 @@ class _SegmentView extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (part.icon != null && !part.empty) ...[Icon(part.icon, size: context.px(10.5), color: ink), SizedBox(width: context.px(3))],
+            if (part.icon != null && !part.empty) ...[Icon(part.icon, size: context.px(9.5), color: ink), SizedBox(width: context.px(3))],
             Text(part.text, maxLines: 1, style: style),
             if (part.onClear != null)
               InkResponse(

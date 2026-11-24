@@ -24,6 +24,7 @@ final _emoji = <IconData, String>{
   Icons.sentiment_satisfied_alt_rounded: 'sonrisa',
   Icons.sentiment_neutral_rounded: 'neutral',
   Icons.sentiment_dissatisfied_rounded: 'confuso',
+  Icons.sick_rounded: 'molesta',
   Icons.mood_bad_rounded: 'triste',
   Icons.sentiment_very_dissatisfied_rounded: 'agobio',
   Icons.local_fire_department_rounded: 'fuego',

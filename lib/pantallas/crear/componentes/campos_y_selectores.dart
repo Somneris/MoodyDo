@@ -31,7 +31,7 @@ enum FieldGroup { category, time, energy, priority, satisfaction }
 enum SatisfactionLevel {
   enjoy('Me entusiasma', 5, Mood.happy, Icons.sentiment_very_satisfied_rounded, AppColors.leaf),
   neutral('Me da igual', 3, Mood.neutral, Icons.sentiment_neutral_rounded, AppColors.electricBlue),
-  hard('Me cuesta', 1, Mood.tired, Icons.sentiment_dissatisfied_rounded, AppColors.flame);
+  hard('Me cuesta', 1, Mood.tired, Icons.sick_rounded, AppColors.flame);
 
   const SatisfactionLevel(this.label, this.score, this.mood, this.icon, this.color);
 

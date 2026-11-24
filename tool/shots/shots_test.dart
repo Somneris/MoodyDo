@@ -209,6 +209,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pick-task')));
     await tester.enterText(field, 'Estudiar cálculo mañana a las 9');
     await shot(tester, '07b-tarea');
+    for (final (key, name, pick) in const [('field-category', 'categoria', 'category-Estudio'), ('field-when', 'dia', 'when-tomorrow'), ('field-priority', 'importancia', 'priority-2'), ('field-satisfaction', 'satisfaccion', 'satisfaction-hard')]) {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      await shot(tester, '07d-$name');
+      await tester.tap(find.byKey(ValueKey(pick)));
+      await tester.pumpAndSettle();
+    }
+    await shot(tester, '07e-lista');
     await tester.tap(find.byKey(const ValueKey('type-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('type-event')));

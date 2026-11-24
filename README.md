@@ -64,7 +64,7 @@ Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra
 
 ## Reporte: botones con relieve, emojis, registrar lo pasado y cuenta con dos meses (23-nov-2026)
 
-La suite queda en verde (447 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. Sonidos, notificaciones, franja de botones y pantalla de carga están por comprobar en el teléfono.
+La suite queda en verde (448 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. Sonidos, notificaciones, franja de botones y pantalla de carga están por comprobar en el teléfono.
 
 ### Lo nuevo
 

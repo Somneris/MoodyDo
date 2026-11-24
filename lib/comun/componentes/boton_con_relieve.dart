@@ -18,7 +18,7 @@ import '../diseno/tema.dart';
 /// Un botón con relieve: un rectángulo redondeado con un borde inferior que se
 /// hunde al presionarlo. Es la base de todos los botones de la app.
 class ReliefButton extends StatefulWidget {
-  const ReliefButton({super.key, required this.onPressed, required this.face, required this.lip, required this.child, this.border, this.padding, this.radius = 13, this.lipHeight = 3.2, this.label});
+  const ReliefButton({super.key, required this.onPressed, required this.face, required this.lip, required this.child, this.border, this.padding, this.radius = 12, this.lipHeight = 2.6, this.label});
 
   final VoidCallback? onPressed;
   final Color face;
@@ -80,7 +80,7 @@ class _ReliefButtonState extends State<ReliefButton> {
               borderRadius: radius,
               border: enabled && widget.border != null ? Border.all(color: widget.border!, width: 1.6) : null,
             ),
-            child: Padding(padding: widget.padding ?? context.pad(14, 11, 14, 11), child: widget.child),
+            child: Padding(padding: widget.padding ?? context.pad(14, 8, 14, 8), child: widget.child),
           ),
         ),
       ),

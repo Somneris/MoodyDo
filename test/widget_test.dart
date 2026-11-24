@@ -1109,6 +1109,16 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 15);
     });
 
+    testWidgets('choosing the day by hand keeps the written hour', (tester) async {
+      final harness = _Harness();
+      await harness.ready();
+      await _pumpApp(tester, harness);
+      await _type(tester, 'Leer mañana a las 9');
+      await _tapKey(tester, 'field-when');
+      await _tapKey(tester, 'when-after');
+      expect(find.text('9:00'), findsOneWidget, reason: 'no pasa a las 21');
+    });
+
     testWidgets('a task can be moved to an earlier time of today', (tester) async {
       final harness = _Harness();
       await harness.withAvailability();

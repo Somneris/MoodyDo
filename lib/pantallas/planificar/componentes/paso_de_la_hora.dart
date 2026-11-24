@@ -80,7 +80,7 @@ class _TimeStepState extends State<TimeStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DayLane(day: _day, wake: widget.wake, bed: widget.bed, busy: _busy, gap: widget.gap, mine: (_start, _end, clock), warn: clash != null),
+        DayLane(day: _day, wake: widget.wake, bed: widget.bed, busy: _busy, gap: widget.gap, mine: (_start, _end, clock), warn: clash != null, event: widget.task.isEvent),
         const SizedBox(height: 12),
         Center(
           child: TimeWheels(
@@ -120,7 +120,10 @@ class _TimeStepState extends State<TimeStep> {
 /// El día como una franja: de despertar a dormir, con lo ocupado en gris, el
 /// hueco libre teñido y la actividad que se ubica.
 class DayLane extends StatelessWidget {
-  const DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn});
+  const DayLane({super.key, required this.day, required this.wake, required this.bed, required this.busy, this.gap, required this.mine, required this.warn, this.event = false});
+
+  /// Lo que se ubica es un evento.
+  final bool event;
 
   final DateTime day;
   final int wake;
@@ -154,7 +157,7 @@ class DayLane extends StatelessWidget {
                 final width = box.maxWidth;
                 // Si se cruza, lo propio va en una segunda fila para no taparse.
                 Widget block(DateTime a, DateTime b, {required Widget child, required BoxDecoration decoration, Key? key}) {
-                  final w = ((at(b) - at(a)) * width).clamp(key == null ? 6.0 : 40.0, width);
+                  final w = ((at(b) - at(a)) * width).clamp(key == null ? 6.0 : 22.0, width);
                   final second = stacked && key != null;
                   return AnimatedPositioned(
                     key: key,
@@ -163,16 +166,14 @@ class DayLane extends StatelessWidget {
                     width: w,
                     top: context.px(second ? 26 : 2),
                     height: context.px(20),
-                    child: Container(decoration: decoration, padding: EdgeInsets.symmetric(horizontal: context.px(4)), alignment: Alignment.centerLeft, child: child),
+                    child: Container(decoration: decoration, padding: EdgeInsets.symmetric(horizontal: context.px(1.5)), alignment: Alignment.center, child: child),
                   );
                 }
 
-                Text tiny(String text, Color color) => Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  softWrap: false,
-                  style: AppText.caption.copyWith(color: color, fontSize: context.px(8.5), fontWeight: FontWeight.w800),
+                // Un título no cabe aquí: solo si es tarea o evento.
+                Widget kind(bool event, Color color) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Icon(event ? Icons.calendar_today_rounded : Icons.check_circle_outline_rounded, size: context.px(11), color: color),
                 );
                 return Container(
                   decoration: BoxDecoration(color: moody.isDark ? const Color(0xFF1B2431) : MoodySurface.background(context), borderRadius: BorderRadius.circular(context.px(6))),
@@ -202,7 +203,7 @@ class DayLane extends StatelessWidget {
                             borderRadius: BorderRadius.circular(5),
                             border: Border.all(color: moody.stroke),
                           ),
-                          child: tiny(t.title, moody.isDark ? const Color(0xFFDCE6F5) : moody.textSecondary),
+                          child: kind(t.isEvent, moody.isDark ? const Color(0xFFDCE6F5) : moody.textSecondary),
                         ),
                       block(
                         mine.$1,
@@ -214,7 +215,7 @@ class DayLane extends StatelessWidget {
                           border: Border.all(color: mineColor, width: 1.4),
                           boxShadow: [BoxShadow(color: mineColor.withValues(alpha: .35), blurRadius: 10)],
                         ),
-                        child: tiny(mine.$3, warn ? (moody.isDark ? AppColors.amber : const Color(0xFFA86A00)) : (moody.isDark ? const Color(0xFF7DF0C0) : AppColors.leafDeep)),
+                        child: kind(event, warn ? (moody.isDark ? AppColors.amber : const Color(0xFFA86A00)) : (moody.isDark ? const Color(0xFF7DF0C0) : AppColors.leafDeep)),
                       ),
                     ],
                   ),

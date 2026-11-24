@@ -344,7 +344,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                       face: colors.face,
                       lip: colors.lip,
                       border: colors.border,
-                      padding: context.pad(6, 11, 6, 11),
+                      padding: context.pad(6, 8, 6, 8),
                       child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11))),
                     );
                   }(),
@@ -360,7 +360,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                       onPressed: face == null ? null : _finish,
                       face: colors.face,
                       lip: colors.lip,
-                      padding: context.pad(6, 11, 6, 11),
+                      padding: context.pad(6, 8, 6, 8),
                       child: Text.rich(
                         TextSpan(
                           children: [

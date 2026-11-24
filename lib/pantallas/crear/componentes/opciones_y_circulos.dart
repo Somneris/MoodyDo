@@ -24,19 +24,19 @@ class FieldOption extends StatelessWidget {
     final accent = color ?? AppColors.electricBlue;
     return Material(
       color: selected ? accent.withValues(alpha: 0.16) : moody.surfaceSunken,
-      borderRadius: BorderRadius.circular(context.px(14)),
+      borderRadius: BorderRadius.circular(context.px(12)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(context.px(14)),
+        borderRadius: BorderRadius.circular(context.px(12)),
         onTap: onTap,
         child: Padding(
-          padding: context.pad(11, 8, 12, 8),
+          padding: context.pad(8, 5, 9, 5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[MoodyEmoji(icon!, size: context.px(16), color: accent), SizedBox(width: context.px(5))],
+              if (icon != null) ...[MoodyEmoji(icon!, size: context.px(12.5), color: accent), SizedBox(width: context.px(4))],
               Text(
                 text,
-                style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(11.5), fontWeight: selected ? FontWeight.w900 : FontWeight.w700),
+                style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(9.5), fontWeight: selected ? FontWeight.w900 : FontWeight.w700),
               ),
             ],
           ),
@@ -63,7 +63,7 @@ class FieldIconCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final size = context.px(30);
+    final size = context.px(27);
     final filled = color != null;
     final ink = missing ? AppColors.amber : (color ?? moody.textMuted);
     return Tooltip(
@@ -88,7 +88,7 @@ class FieldIconCircle extends StatelessWidget {
             ),
             alignment: Alignment.center,
             // Con valor, la carita es su emoji; vacía, solo el contorno.
-            child: filled ? MoodyEmoji(icon, size: context.px(16), color: ink) : Icon(icon, size: context.px(14), color: ink),
+            child: filled ? MoodyEmoji(icon, size: context.px(15), color: ink) : Icon(icon, size: context.px(13), color: ink),
           ),
         ),
       ),

@@ -263,6 +263,7 @@ class InputBarState extends State<InputBar> {
     _focusNode.unfocus();
     setState(() {
       _overrides.clear();
+      _keptTime = null;
       _chosen = null;
       _message = null;
       _showMissing = false;
@@ -357,14 +358,40 @@ class InputBarState extends State<InputBar> {
     );
     setState(() {
       fields.forEach(_overrides.remove);
+      if (fields.contains(TaskField.time)) _keptTime = null;
       then();
       _message = null;
     });
     if (_fromSlot) _publishSlot(_draftFrom(_interpretation).scheduledStart);
   }
 
+  /// La hora escrita que se conservó al quitar el día.
+  String? _keptTime;
+
+  void _keepTime(Task base, Interpretation interpretation) {
+    final part = interpretation.partOf(TextPartKind.time);
+    if (part == null || base.scheduledHour == null || _overrides.containsKey(TaskField.time)) return;
+    _keptTime = part.text;
+    _overrides[TaskField.time] = Task(id: null, title: '', scheduledHour: base.scheduledHour, scheduledMinute: base.scheduledMinute);
+  }
+
+  /// Al escribir otra hora, manda lo escrito.
+  void _onText() => setState(() {
+    _message = null;
+    if (_keptTime != null && _interpretation.partOf(TextPartKind.time)?.text != _keptTime) {
+      _overrides.remove(TaskField.time);
+      _keptTime = null;
+    }
+  });
+
   /// La ✕ del día: borra solo el día («mañana»); la hora se queda.
-  void _clearDate(Interpretation interpretation) => _clear(interpretation, const [TextPartKind.date], const [TaskField.date, TaskField.allDay], () => _noDate = true);
+  void _clearDate(Interpretation interpretation) {
+    final base = _draftFrom(interpretation);
+    _clear(interpretation, const [TextPartKind.date], const [TaskField.date, TaskField.allDay], () {
+      _noDate = true;
+      _keepTime(base, interpretation);
+    });
+  }
 
   /// La ✕ de la hora: borra solo la hora («a las 9»); el día se queda.
   void _clearTime(Interpretation interpretation) {
@@ -393,6 +420,8 @@ class InputBarState extends State<InputBar> {
       final base = _draftFrom(interpretation);
       if (kind == TextPartKind.time && field != TaskField.time && base.scheduledHour != null) _overrides[TaskField.time] = base;
       if (kind == TextPartKind.date && base.scheduledDate != null && field != TaskField.date) _overrides[TaskField.date] = base;
+      // Sin el día escrito, «a las 9» podría entenderse como las 21: se conserva.
+      if (kind == TextPartKind.date) _keepTime(base, interpretation);
       final text = InputInterpreterService.removePart(_controller.text, part);
       _controller.value = TextEditingValue(
         text: text,
@@ -400,6 +429,7 @@ class InputBarState extends State<InputBar> {
       );
     }
     setState(() {
+      if (field == TaskField.time) _keptTime = null;
       _overrides[field] = updated;
       // Elegir una hora también fija la fecha usada.
       if (field == TaskField.time && updated.scheduledDate != null) _overrides[TaskField.date] = updated;
@@ -611,7 +641,7 @@ class InputBarState extends State<InputBar> {
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _submit(),
                   onTapOutside: (_) => _focusNode.unfocus(),
-                  onChanged: (_) => setState(() => _message = null),
+                  onChanged: (_) => _onText(),
                   style: AppText.body.copyWith(color: moody.textPrimary, fontSize: context.px(11.5)),
                   decoration: InputDecoration(
                     hintText: _kind == EntryKind.note ? 'Escribe tu nota' : kInputHint,

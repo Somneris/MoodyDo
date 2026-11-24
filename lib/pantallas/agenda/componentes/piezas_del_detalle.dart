@@ -33,7 +33,7 @@ class SheetButton extends StatelessWidget {
       face: colors.face,
       lip: colors.lip,
       border: colors.border,
-      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11), fontWeight: FontWeight.w800)),
+      child: Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(10.5), fontWeight: FontWeight.w800)),
     );
   }
 }

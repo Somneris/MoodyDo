@@ -1348,6 +1348,7 @@ class _PlanConversationState extends State<PlanConversation> {
           ],
           mine: (check.start, check.end, TimeFormat.clock(check.start)),
           warn: !check.free,
+          event: task.isEvent,
         );
         final scoreLine = pillars == null || task.isEvent || !check.free
             ? null

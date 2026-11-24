@@ -324,22 +324,30 @@ class _FieldCirclesState extends State<FieldCircles> {
         ),
       ),
     );
-    // Dos filas, para que se vean casi todas de una vez.
-    Widget rows(List<Widget> children) {
-      if (children.length < 4) return row(children);
-      final half = (children.length + 1) ~/ 2;
-      Widget line(Iterable<Widget> items) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [for (final (i, item) in items.indexed) ...[if (i > 0) SizedBox(width: context.px(5)), item]],
+    // Dos filas: cada opción va a la más corta. Si pasan un poco del ancho se
+    // encogen; si son muchas más, se desplazan.
+    Widget rows(List<FieldOption> options) {
+      final lines = [<Widget>[], <Widget>[]];
+      final widths = [0.0, 0.0];
+      for (final option in options) {
+        final at = widths[0] <= widths[1] ? 0 : 1;
+        if (lines[at].isNotEmpty) lines[at].add(SizedBox(width: context.px(5)));
+        lines[at].add(option);
+        widths[at] += context.px(option.text.length * 5.4 + 40);
+      }
+      final both = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(mainAxisSize: MainAxisSize.min, children: lines[0]),
+          SizedBox(height: context.px(5)),
+          Row(mainAxisSize: MainAxisSize.min, children: lines[1]),
+        ],
       );
       return LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: box.maxWidth),
-            child: Column(children: [line(children.take(half)), SizedBox(height: context.px(5)), line(children.skip(half))]),
-          ),
-        ),
+        builder: (context, box) {
+          if ((widths[0] > widths[1] ? widths[0] : widths[1]) <= box.maxWidth * 1.3) return Center(child: FittedBox(fit: BoxFit.scaleDown, child: both));
+          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: both);
+        },
       );
     }
 
@@ -361,8 +369,9 @@ class _FieldCirclesState extends State<FieldCircles> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row([
-              for (final (value, text, key) in quick)
+            rows([
+              // Hoy y mañana arriba; pasado mañana y otro día abajo.
+              for (final (value, text, key) in [quick[0], quick[2], quick[1]])
                 FieldOption(
                   key: ValueKey(key),
                   text: text,
@@ -452,7 +461,7 @@ class _FieldCirclesState extends State<FieldCircles> {
             ),
         ]);
       case _Circle.satisfaction:
-        return row([
+        return rows([
           for (final level in SatisfactionLevel.values)
             FieldOption(
               key: ValueKey('satisfaction-${level.name}'),
