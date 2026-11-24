@@ -1,8 +1,7 @@
 // Qué hace: 12 · Sonidos: complete al tocar Completar o «Sí, la hice»; confirm al
 //   guardar con tu hora; accept al guardar la recomendación de Moody; notice cuando
 //   Moody pregunta por poca energía; streak con un logro o la racha.
-// Usado por: comun/componentes/anillo_de_energia.dart,
-//   comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
+// Usado por: comun/componentes/sesion_con_moody.dart, comun/navegacion/flujos.dart,
 //   main.dart, pantallas/energia/pantallas/tu_energia.dart,
 //   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/entrada/pantallas/tutorial.dart,
@@ -28,8 +27,7 @@ enum AppSound {
   /// Reabrir algo cerrado.
   reopen('sounds/reopen.wav'),
 
-  /// La energía baja (al completar) y sube (al descansar), con el número.
-  energyDown('sounds/energy_down.wav'),
+  /// La energía sube (al descansar), con el número.
   energyUp('sounds/energy_up.wav');
 
   const AppSound(this.asset);
@@ -52,7 +50,7 @@ class Sounds {
   static AudioPlayer? _energy;
 
   static Future<void> _playAsset(AppSound sound) async {
-    final energy = sound == AppSound.energyDown || sound == AppSound.energyUp;
+    final energy = sound == AppSound.energyUp;
     final audio = energy ? (_energy ??= AudioPlayer()..setPlayerMode(PlayerMode.lowLatency)) : (_audio ??= AudioPlayer()..setPlayerMode(PlayerMode.lowLatency));
     await audio.stop();
     await audio.play(AssetSource(sound.asset), volume: 0.7);

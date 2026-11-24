@@ -135,7 +135,7 @@ class _LowEnergyPlanState extends State<_LowEnergyPlan> {
                       Expanded(child: Text(d.task.title, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(11.5)))),
                       Text(
                         d.today ? 'Hazla hoy' : _when(d.moveTo!.gap.start),
-                        style: AppText.pill.copyWith(color: d.today ? (moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64)) : AppColors.electricBlue, fontSize: context.px(10.5)),
+                        style: AppText.pill.copyWith(color: d.today ? (moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675)) : AppColors.electricBlue, fontSize: context.px(10.5)),
                       ),
                     ],
                   ),

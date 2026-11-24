@@ -17,9 +17,11 @@
 //   algoritmo/nota_por_pilares.dart, algoritmo/recomendar_al_planificar.dart,
 //   algoritmo/reglas_por_pilares.dart, comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/aviso_breve.dart, comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/esfera_moody.dart, comun/componentes/sesion_con_moody.dart,
-//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/movimiento.dart, comun/navegacion/abrir_sesion_con_moody.dart,
+//   comun/componentes/emoji.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/hojas_y_ventanas.dart,
+//   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/movimiento.dart,
+//   comun/diseno/tema.dart, comun/navegacion/abrir_sesion_con_moody.dart,
 //   comun/navegacion/destinos_de_animacion.dart, estado/controlador_de_la_app.dart,
 //   modelos/actividad.dart, pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
@@ -67,7 +69,10 @@ import '../diseno/escala.dart';
 import '../diseno/movimiento.dart';
 import '../componentes/sesion_con_moody.dart';
 import '../../pantallas/agenda/pantallas/detalle_de_actividad.dart';
-import '../componentes/botones_y_tarjetas.dart' show MoodyButtonKind, TaskLabels;
+import '../componentes/botones_y_tarjetas.dart' show MoodyButton, MoodyButtonKind, TaskLabels;
+import '../componentes/emoji.dart';
+import '../componentes/hojas_y_ventanas.dart';
+import '../diseno/tema.dart';
 
 /// Flujos de interacción reutilizados por varias pantallas. Coordinan hojas,
 /// confirmaciones y mensajes; las reglas viven en [AppController].
@@ -217,6 +222,74 @@ class AppFlows {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EnergyPage()));
   }
 
+  /// Sin energía: mover lo pendiente, descansar (si aún puede recuperar algo) o
+  /// irse a dormir.
+  static Future<void> askExhausted(BuildContext context) async {
+    final controller = _controller(context);
+    final pending = controller.movableToday.length;
+    final canRest = controller.restLeft >= 1;
+    unawaited(Sounds.play(AppSound.notice));
+    final choice = await showMoodyDialog<String>(
+      context,
+      maxWidth: 380,
+      builder: (context) {
+        final moody = context.moody;
+        return SingleChildScrollView(
+          key: const ValueKey('exhausted'),
+          padding: context.pad(18, 8, 18, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: MoodyEmoji(Icons.bedtime_rounded, size: context.px(54))),
+              SizedBox(height: context.px(8)),
+              Text('Ya fue suficiente por hoy', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(17))),
+              SizedBox(height: context.px(5)),
+              Text(
+                canRest ? 'Se te acabó la energía. Tómate un descanso o ve a dormir.' : 'Ya descansaste lo que hoy te podía ayudar. No trabajes más: ve a dormir.',
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)),
+              ),
+              SizedBox(height: context.px(14)),
+              if (pending > 0) ...[
+                MoodyButton(key: const ValueKey('exhausted-move'), label: pending == 1 ? 'Pasar lo pendiente para mañana' : 'Pasar las $pending pendientes para mañana', onPressed: () => Navigator.pop(context, 'move')),
+                SizedBox(height: context.px(6)),
+                MoodyButton.secondary(key: const ValueKey('exhausted-choose'), label: 'Elegir qué mover', onPressed: () => Navigator.pop(context, 'choose')),
+                SizedBox(height: context.px(6)),
+              ],
+              if (canRest) ...[
+                MoodyButton.secondary(key: const ValueKey('exhausted-rest'), label: 'Tomar un descanso', onPressed: () => Navigator.pop(context, 'rest')),
+                SizedBox(height: context.px(4)),
+              ],
+              MoodyButton.link(key: const ValueKey('exhausted-sleep'), label: 'Me voy a dormir', onPressed: () => Navigator.pop(context, 'sleep')),
+            ],
+          ),
+        );
+      },
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'move':
+        final moved = await controller.moveTodayToTomorrow();
+        if (context.mounted) showResult(context, ActionResult(moved == 1 ? 'Quedó para mañana.' : 'Quedaron $moved para mañana.'));
+      case 'choose':
+        await lowEnergyPlan(context);
+      case 'rest':
+        await showMoodySheet<void>(
+          context,
+          builder: (sheet) => SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: sheet.pad(10, 0, 10, 6),
+              child: RestCard(recovered: EnergyCurve.restMaxPerDay - controller.restLeft, onRested: () => Navigator.of(sheet).maybePop()),
+            ),
+          ),
+        );
+      case 'sleep':
+        showResult(context, const ActionResult('Descansa. Mañana seguimos.'));
+    }
+  }
+
   /// Con poca energía cerca de la hora de dormir y cosas pendientes, propone
   /// descansar o mover algo (una vez por día). Nunca bloquea ni mueve nada
   /// por su cuenta.
@@ -358,6 +431,11 @@ class AppFlows {
       holdCelebrations.value = false;
     }
     if (!context.mounted) return;
+    // Se quedó en cero: no le conviene seguir.
+    if ((controller.displayedEnergy ?? 100) < .5) {
+      await askExhausted(context);
+      return;
+    }
     await maybeAskLowEnergy(context);
   }
 

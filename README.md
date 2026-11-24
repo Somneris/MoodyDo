@@ -62,6 +62,18 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: botones tranquilos, energía agotada y franja del sistema (23-nov-2026)
+
+La suite queda en verde (449 pruebas). Se revisó con capturas en claro y en oscuro. La franja de botones y las animaciones están por comprobar en el teléfono.
+
+- **Botones:** degradado suave del color de la pantalla, sin relieve; al presionar se encogen y se iluminan. El relieve queda solo para celebrar (la racha y los logros).
+- **Energía agotada (5 % o menos):** Moody lo dice en rojo y propone pasar lo pendiente a mañana, descansar o dormir. Al completar algo y quedar en 0, sale la misma ventana. Si ya se descansó el máximo del día (16 %, una hora), solo propone dormir o mover. Lo fijo no se mueve.
+- **«Ver por qué» de la mejor hora:** compara con los demás huecos del día y dice qué pilar los deja por debajo.
+- **Eventos:** al asistir ya no se pide la duración.
+- **Franja del sistema:** con botones de navegación queda negra y la app termina encima; con gestos, la app llega hasta abajo.
+- **Colores:** naranja en lugar de café, verdes más claros, listas con la hora sin resaltar y la hoja en lo que recomendó Moody. El rayo marca la franja productiva en el encabezado, en Moody y en «Tu energía».
+- **Sonido:** se quitó el de la energía que baja.
+
 ## Reporte: botones con relieve, emojis, registrar lo pasado y cuenta con dos meses (23-nov-2026)
 
 La suite queda en verde (448 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño. Sonidos, notificaciones, franja de botones y pantalla de carga están por comprobar en el teléfono.

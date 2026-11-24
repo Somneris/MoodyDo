@@ -24,10 +24,10 @@ class ModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
-    const amber = Color(0xFFC98200);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
+    const amber = Color(0xFFFF8A1F);
     final warn = !module.good;
-    final glow = module.code == 'PM9' ? null : (warn ? const Color(0xFFF79A12) : AppColors.leaf);
+    final glow = module.code == 'PM9' ? null : (warn ? const Color(0xFFFF8A1F) : AppColors.leaf);
     final tone = warn ? (moody.isDark ? AppColors.amber : amber) : green;
     return Container(
       padding: context.pad(12, 12, 12, 12),

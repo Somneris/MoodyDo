@@ -114,7 +114,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                     margin: EdgeInsets.only(left: context.px(6)),
                     padding: context.pad(6, 1, 6, 1),
                     decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFC98200), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
+                    child: Text('Temporal', style: AppText.caption.copyWith(color: const Color(0xFFFF8A1F), fontWeight: FontWeight.w800, fontSize: context.px(8.5))),
                   )
                 : null,
             trailing: Switch(value: controller.markReminderOn, onChanged: null),

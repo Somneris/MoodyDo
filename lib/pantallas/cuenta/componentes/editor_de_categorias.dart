@@ -216,9 +216,9 @@ class _CategorySheetState extends State<_CategorySheet> {
       child: Text(text, style: AppText.caption.copyWith(color: moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
     );
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
       child: SingleChildScrollView(
-        padding: context.pad(14, 10, 14, 16),
+        padding: context.pad(14, 10, 14, 18),
         child: Column(
           key: const ValueKey('category-sheet'),
           crossAxisAlignment: CrossAxisAlignment.stretch,

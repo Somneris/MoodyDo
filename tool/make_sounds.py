@@ -166,5 +166,4 @@ if __name__ == '__main__':
     aviso()
     burbuja()
     reabrir()
-    deslizar('energy_down.wav', 81, 64)
     deslizar('energy_up.wav', 64, 81)

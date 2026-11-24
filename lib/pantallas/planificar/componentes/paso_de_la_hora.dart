@@ -179,14 +179,6 @@ class DayLane extends StatelessWidget {
                   decoration: BoxDecoration(color: moody.isDark ? const Color(0xFF1B2431) : MoodySurface.background(context), borderRadius: BorderRadius.circular(context.px(6))),
                   child: Stack(
                     children: [
-                      // Una línea por hora; las que llevan número, más marcadas.
-                      for (var h = (from / 60).ceil(); h * 60 < to; h++)
-                        Positioned(
-                          left: (h * 60 - from) / (to - from) * width,
-                          top: 0,
-                          bottom: 0,
-                          child: Container(width: 1, color: moody.textPrimary.withValues(alpha: marks.contains(h * 60) ? .22 : .08)),
-                        ),
                       if (gap case final gap?)
                         block(
                           gap.start,
@@ -215,7 +207,7 @@ class DayLane extends StatelessWidget {
                           border: Border.all(color: mineColor, width: 1.4),
                           boxShadow: [BoxShadow(color: mineColor.withValues(alpha: .35), blurRadius: 10)],
                         ),
-                        child: kind(event, warn ? (moody.isDark ? AppColors.amber : const Color(0xFFA86A00)) : (moody.isDark ? const Color(0xFF7DF0C0) : AppColors.leafDeep)),
+                        child: kind(event, warn ? (moody.isDark ? AppColors.amber : const Color(0xFFF07A12)) : (moody.isDark ? const Color(0xFF7DF0C0) : AppColors.leafDeep)),
                       ),
                     ],
                   ),

@@ -92,7 +92,7 @@ class TaskTile extends StatelessWidget {
                             padding: EdgeInsets.only(left: 5),
                             child: Tooltip(
                               message: 'Horario recomendado por MoodyDo',
-                              child: Icon(Icons.auto_awesome_rounded, size: 13, color: AppColors.electricBlue),
+                              child: Icon(Icons.eco_rounded, size: 14, color: AppColors.leaf),
                             ),
                           ),
                         ),
@@ -101,7 +101,7 @@ class TaskTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
-                    fontSize: context.px(10.5),
+                    fontSize: context.px(11),
                     fontWeight: FontWeight.w900,
                     color: done ? moody.textMuted : moody.textPrimary,
                     decoration: done ? TextDecoration.lineThrough : null,
@@ -142,7 +142,7 @@ class TaskTile extends StatelessWidget {
   }
 }
 
-/// La hora en un chip de color, fácil de ver de un vistazo.
+/// La hora, tranquila: lo que resalta es el título.
 class _TimeChip extends StatelessWidget {
   const _TimeChip({super.key, required this.text, required this.done, required this.event, this.note = false});
 
@@ -156,13 +156,8 @@ class _TimeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final color = done ? moody.textMuted : (note ? const Color(0xFF8660EE) : event ? AppColors.electricBlue : AppColors.leafDeep);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.08)]),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -173,7 +168,7 @@ class _TimeChip extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.caption.copyWith(color: done ? moody.textMuted : moody.textPrimary, fontSize: context.px(7.6), fontWeight: FontWeight.w800),
+              style: AppText.caption.copyWith(color: done ? moody.textMuted : moody.textSecondary, fontSize: context.px(8), fontWeight: FontWeight.w500),
             ),
           ),
         ],

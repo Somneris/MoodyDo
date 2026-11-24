@@ -32,14 +32,15 @@ import 'escala.dart';
 import 'tema.dart';
 
 /// Colores de la luz según lo que pasa.
-enum StageTone { blue, green, orange, purple, white }
+enum StageTone { blue, green, orange, purple, white, red }
 
 extension StageToneColor on StageTone {
   Color colorFor(bool dark) => switch (this) {
     StageTone.green => dark ? const Color(0xFF14B07A) : const Color(0xFF12A872),
     StageTone.blue => dark ? const Color(0xFF2F6BFF) : const Color(0xFF2D7CFF),
-    StageTone.orange => dark ? const Color(0xFFF08C14) : const Color(0xFFF9A01B),
+    StageTone.orange => dark ? const Color(0xFFF08C14) : const Color(0xFFFF9A2E),
     StageTone.purple => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
+    StageTone.red => dark ? const Color(0xFFE5484F) : const Color(0xFFF0585E),
     StageTone.white => dark ? const Color(0xFF5F7FB8) : const Color(0xFFBFD3F2),
   };
 }

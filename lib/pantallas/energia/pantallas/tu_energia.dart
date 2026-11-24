@@ -2,6 +2,7 @@
 //   descansos y cómo se calcula.
 // Usado por: comun/navegacion/flujos.dart
 // Depende de: algoritmo/curva_de_energia.dart,
+//   comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
@@ -10,6 +11,7 @@
 //   modelos/categoria.dart, pantallas/energia/componentes/grafica_de_energia.dart,
 //   servicios/formato_de_hora.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart, paquete provider
+import '../../../comun/componentes/anillo_de_energia.dart' show FocusBolt;
 import 'dart:async';
 
 import '../../../servicios/sonidos.dart';
@@ -57,7 +59,9 @@ class EnergyPage extends StatelessWidget {
         ? StageTone.blue
         : energy >= 35
         ? StageTone.green
-        : StageTone.orange;
+        : energy >= 15
+        ? StageTone.orange
+        : StageTone.red;
     Widget card(List<Widget> children, {Key? key}) => Container(
       key: key,
       margin: EdgeInsets.only(bottom: context.px(9)),
@@ -71,7 +75,7 @@ class EnergyPage extends StatelessWidget {
       key: const ValueKey('energy-panel'),
       title: 'Tu energía',
       tone: tone,
-      hero: 168,
+      hero: awake && focus ? 190 : 168,
       children: [
         SizedBox(height: context.px(4)),
         Center(child: _EnergyDial(energy: energy)),
@@ -81,12 +85,30 @@ class EnergyPage extends StatelessWidget {
           textAlign: TextAlign.center,
           style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(17), fontWeight: FontWeight.w800),
         ),
+        // El mismo rayo del encabezado: estás en tu franja productiva.
+        if (awake && focus)
+          Center(
+            child: Container(
+              key: const ValueKey('energy-focus-chip'),
+              margin: EdgeInsets.only(top: context.px(5)),
+              padding: context.pad(6, 3, 10, 3),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const FocusBolt(size: 15),
+                  SizedBox(width: context.px(5)),
+                  Text('Estás en tu franja productiva', style: AppText.pill.copyWith(color: Colors.white, fontSize: context.px(10))),
+                ],
+              ),
+            ),
+          ),
         SizedBox(height: context.px(3)),
         Text(
           !awake
               ? 'Estás en tu horario de sueño.'
               : focus
-              ? 'Franja productiva: ahora baja a la mitad, ${_rate(rate)} % por hora.'
+              ? 'Tu energía baja a la mitad: ${_rate(rate)} % por hora.'
               : 'Ahora baja ${_rate(rate)} % por hora.',
           key: const ValueKey('energy-rate'),
           textAlign: TextAlign.center,
@@ -123,7 +145,7 @@ class EnergyPage extends StatelessWidget {
           for (final task in spends) _SpendRow(task: task),
           if (rest > 0) _EnergyRow(icon: Icons.self_improvement_rounded, color: AppColors.leaf, label: 'Descansos', value: '+${rest.round()} %'),
         ]),
-        _RestCard(recovered: rest),
+        RestCard(recovered: rest),
         card(key: const ValueKey('energy-explanation'), [
           title('Cómo la calculo'),
           SizedBox(height: context.px(5)),
@@ -263,12 +285,15 @@ class _SpendRow extends StatelessWidget {
 }
 
 /// Registrar un descanso con un toque: cuánto duró y cuánto recupera.
-class _RestCard extends StatelessWidget {
-  const _RestCard({required this.recovered});
+class RestCard extends StatelessWidget {
+  const RestCard({super.key, required this.recovered, this.onRested});
+
+  /// Después de registrar uno.
+  final VoidCallback? onRested;
 
   final double recovered;
 
-  static const _options = [
+  static const options = [
     (RestKind.pause, 15, 'Pausa corta'),
     (RestKind.pause, 30, 'Pausa larga'),
     (RestKind.nap, 30, 'Siesta'),
@@ -297,12 +322,12 @@ class _RestCard extends StatelessWidget {
           ),
           if (left >= 1) ...[
             SizedBox(height: context.px(9)),
-            for (var i = 0; i < _options.length; i += 2)
+            for (var i = 0; i < options.length; i += 2)
               Padding(
                 padding: EdgeInsets.only(bottom: i == 0 ? context.px(6) : 0),
                 child: Row(
                   children: [
-                    for (final (j, (kind, minutes, label)) in _options.skip(i).take(2).indexed) ...[
+                    for (final (j, (kind, minutes, label)) in options.skip(i).take(2).indexed) ...[
                       if (j > 0) SizedBox(width: context.px(6)),
                       Expanded(
                         child: Material(
@@ -316,6 +341,7 @@ class _RestCard extends StatelessWidget {
                               unawaited(Sounds.play(AppSound.energyUp));
                               final controller = context.read<AppController>();
                               await controller.registerRest(kind, minutes);
+                              onRested?.call();
                               if (context.mounted) AppFlows.showResult(context, const ActionResult('Descanso registrado.'));
                             },
                             child: Padding(

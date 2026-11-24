@@ -26,7 +26,7 @@ class SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = color != null ? reliefRed(context) : (mark != null ? reliefOf(mark!) : (solid ? reliefPrimary(context) : reliefPlain(context)));
+    final colors = color != null ? reliefRed(context) : (mark != null ? reliefOf(context, mark!) : (solid ? reliefPrimary(context) : reliefPlain(context)));
     return ReliefButton(
       label: label,
       onPressed: onTap,

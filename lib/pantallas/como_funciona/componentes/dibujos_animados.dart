@@ -237,7 +237,7 @@ class _EnergyPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3.5
         ..strokeCap = StrokeCap.round
-        ..shader = const LinearGradient(colors: [AppColors.electricBlue, AppColors.leaf, Color(0xFFC9752E), AppColors.red]).createShader(Offset.zero & size),
+        ..shader = const LinearGradient(colors: [AppColors.electricBlue, AppColors.leaf, Color(0xFFFF9A3D), AppColors.red]).createShader(Offset.zero & size),
     );
     final head = Offset(end * size.width, h * (1 - _energy(end)));
     canvas.drawCircle(head, 9, Paint()..color = AppColors.leaf.withValues(alpha: .25));
@@ -282,7 +282,7 @@ class CrossingDrawing extends StatelessWidget {
                   left: w * (.28 + .34 * move),
                   width: w * .36,
                   top: context.px(80 - 40 * hit),
-                  child: block('Estudiar', hit > .9 && move < .1 ? const Color(0xFFF79A12) : AppColors.leaf),
+                  child: block('Estudiar', hit > .9 && move < .1 ? const Color(0xFFFF8A1F) : AppColors.leaf),
                 ),
               ],
             ),
@@ -309,7 +309,7 @@ class RingDrawing extends StatelessWidget {
           : value >= .55
           ? ('Mejorable', const Color(0xFFD29A0E))
           : value >= .4
-          ? ('Regular', const Color(0xFFF79A12))
+          ? ('Regular', const Color(0xFFFF8A1F))
           : ('No muy bien', const Color(0xFFDC5656));
       return Center(
         child: SizedBox.square(

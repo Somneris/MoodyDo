@@ -1,4 +1,5 @@
-// Qué hace: 0 · El botón con relieve y sus colores: la base de todos los botones.
+// Qué hace: 0 · El botón de toda la app (degradado suave; con relieve solo al
+//   celebrar) y sus colores.
 // Usado por: comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/sesion_con_moody.dart,
 //   pantallas/agenda/componentes/piezas_del_detalle.dart,
@@ -15,23 +16,26 @@ import '../../servicios/vibracion.dart';
 import '../diseno/escala.dart';
 import '../diseno/tema.dart';
 
-/// Un botón con relieve: un rectángulo redondeado con un borde inferior que se
-/// hunde al presionarlo. Es la base de todos los botones de la app.
+/// La base de todos los botones: un rectángulo redondeado con un degradado
+/// suave. Al presionarlo se encoge y se ilumina; si el dedo se va, vuelve.
+///
+/// Con [relief] lleva el borde inferior que se hunde: solo para celebrar (la
+/// racha y los logros).
 class ReliefButton extends StatefulWidget {
-  const ReliefButton({super.key, required this.onPressed, required this.face, required this.lip, required this.child, this.border, this.padding, this.radius = 12, this.lipHeight = 2.6, this.label});
+  const ReliefButton({super.key, required this.onPressed, required this.face, required this.child, this.lip, this.border, this.padding, this.radius = 13, this.label, this.relief = false});
 
   final VoidCallback? onPressed;
   final Color face;
 
-  /// El borde de abajo.
-  final Color lip;
+  /// El borde de abajo, con [relief].
+  final Color? lip;
   final Color? border;
   final EdgeInsets? padding;
 
   /// En px del artifact.
   final double radius;
-  final double lipHeight;
   final String? label;
+  final bool relief;
   final Widget child;
 
   @override
@@ -48,11 +52,48 @@ class _ReliefButtonState extends State<ReliefButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    final moody = context.moody;
-    final lip = context.px(widget.lipHeight);
+    final dark = context.moody.isDark;
     final radius = BorderRadius.circular(context.px(widget.radius));
-    final sunk = _down && enabled;
-    final flat = moody.isDark ? const Color(0xFF1C2430) : const Color(0xFFE4E8EE);
+    final down = _down && enabled;
+    final flat = dark ? const Color(0xFF141A24) : const Color(0xFFEDF0F4);
+    final face = enabled ? widget.face : flat;
+    final padded = Padding(padding: widget.padding ?? context.pad(14, 8.5, 14, 8.5), child: widget.child);
+    final duration = AppMotion.duration(context, Duration(milliseconds: down ? 80 : 220));
+    final Widget body;
+    if (widget.relief) {
+      final lip = context.px(3);
+      body = AnimatedContainer(
+        duration: AppMotion.duration(context, const Duration(milliseconds: 70)),
+        margin: EdgeInsets.only(top: down ? lip : 0),
+        padding: EdgeInsets.only(bottom: down ? 0 : lip),
+        decoration: BoxDecoration(color: widget.lip ?? Color.lerp(face, Colors.black, .3), borderRadius: radius),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: face, borderRadius: radius),
+          child: padded,
+        ),
+      );
+    } else {
+      // Iluminado mientras se presiona.
+      Color lit(Color color, double by) => Color.lerp(color, Colors.white, by)!.withValues(alpha: (color.a + (down ? .12 : 0)).clamp(0.0, 1.0));
+      body = AnimatedScale(
+        scale: down ? .965 : 1,
+        duration: duration,
+        curve: down ? Curves.easeOut : Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: duration,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [lit(face, (dark ? .07 : .35) + (down ? .10 : 0)), lit(face, down ? .10 : 0)],
+            ),
+            border: Border.all(color: (widget.border ?? Colors.transparent).withValues(alpha: enabled ? (widget.border?.a ?? 0) : 0), width: 1),
+          ),
+          child: padded,
+        ),
+      );
+    }
     return Semantics(
       button: true,
       enabled: enabled,
@@ -69,29 +110,17 @@ class _ReliefButtonState extends State<ReliefButton> {
                 widget.onPressed!();
               }
             : null,
-        child: AnimatedContainer(
-          duration: AppMotion.duration(context, const Duration(milliseconds: 70)),
-          margin: EdgeInsets.only(top: sunk ? lip : 0),
-          padding: EdgeInsets.only(bottom: sunk ? 0 : lip),
-          decoration: BoxDecoration(color: enabled ? widget.lip : (moody.isDark ? const Color(0xFF141A24) : const Color(0xFFD3D9E2)), borderRadius: radius),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: enabled ? widget.face : flat,
-              borderRadius: radius,
-              border: enabled && widget.border != null ? Border.all(color: widget.border!, width: 1.6) : null,
-            ),
-            child: Padding(padding: widget.padding ?? context.pad(14, 8, 14, 8), child: widget.child),
-          ),
-        ),
+        child: body,
       ),
     );
   }
 }
 
-/// Los colores de cada clase de botón: cara, borde de abajo, contorno y letra.
-typedef ReliefColors = ({Color face, Color lip, Color? border, Color ink});
+/// Los colores de un botón: cara, borde de abajo (solo con relieve), contorno
+/// y letra.
+typedef ReliefColors = ({Color face, Color? lip, Color? border, Color ink});
 
-/// El color de la luz de la pantalla: en claro, el botón principal lo sigue.
+/// El color de la luz de la pantalla, que el botón principal sigue.
 class ButtonTone extends InheritedWidget {
   const ButtonTone({super.key, required this.color, required super.child});
 
@@ -103,39 +132,43 @@ class ButtonTone extends InheritedWidget {
   bool updateShouldNotify(ButtonTone old) => old.color != color;
 }
 
-/// Un botón de ese color, con su borde más hondo.
-ReliefColors reliefOf(Color color) => (face: color, lip: Color.lerp(color, Colors.black, .3)!, border: null, ink: Colors.white);
-
-/// La acción principal: blanca sobre negro; en claro, del color de la pantalla
-/// (azul si no tiene uno).
-ReliefColors reliefPrimary(BuildContext context) => context.moody.isDark
-    ? (face: const Color(0xFFF4F7FC), lip: const Color(0xFFA9B6CA), border: null, ink: const Color(0xFF0B111B))
-    : reliefOf(ButtonTone.of(context) ?? reliefBlue);
-
 const reliefBlue = Color(0xFF2D7CFF);
 
-/// El verde: solo para marcar algo como hecho.
-ReliefColors reliefGreen(BuildContext context) => (face: const Color(0xFF12C27E), lip: const Color(0xFF07885A), border: null, ink: Colors.white);
+/// Un botón tranquilo de ese color: se ve cuál es, sin robarle la vista al
+/// título.
+ReliefColors reliefOf(BuildContext context, Color color) {
+  if (context.moody.isDark) {
+    return (face: Color.lerp(const Color(0xFF0E1420), color, .34)!, lip: null, border: color.withValues(alpha: .30), ink: Color.lerp(color, Colors.white, .74)!);
+  }
+  final hsl = HSLColor.fromColor(color);
+  return (face: Color.lerp(Colors.white, color, .20)!, lip: null, border: color.withValues(alpha: .26), ink: hsl.withLightness(hsl.lightness.clamp(.30, .46)).toColor());
+}
+
+/// Lleno, con relieve: celebrar.
+ReliefColors reliefCelebrate(Color color) => (face: color, lip: Color.lerp(color, Colors.black, .28), border: null, ink: Colors.white);
+
+/// La acción principal, del color de la pantalla (azul si no tiene uno).
+ReliefColors reliefPrimary(BuildContext context) => reliefOf(context, ButtonTone.of(context) ?? reliefBlue);
+
+/// El verde: marcar algo como hecho.
+ReliefColors reliefGreen(BuildContext context) => reliefOf(context, AppColors.leaf);
 
 /// Blanco (o casi negro en oscuro), para las demás salidas.
 ReliefColors reliefPlain(BuildContext context) => context.moody.isDark
-    ? (face: const Color(0xFF151B26), lip: const Color(0xFF2A3342), border: const Color(0xFF2A3342), ink: context.moody.textPrimary)
-    : (face: Colors.white, lip: const Color(0xFFDDE3EB), border: const Color(0xFFDDE3EB), ink: context.moody.textPrimary);
+    ? (face: const Color(0xFF131925), lip: null, border: const Color(0x1FFFFFFF), ink: context.moody.textPrimary)
+    : (face: Colors.white, lip: null, border: const Color(0xFFE2E7EE), ink: context.moody.textPrimary);
 
 /// Verde suave, con contorno: lo recomendado.
-ReliefColors reliefSoftGreen(BuildContext context) => context.moody.isDark
-    ? (face: const Color(0xFF0D2A22), lip: const Color(0xFF0B7A53), border: const Color(0xFF15A874), ink: context.moody.textPrimary)
-    : (face: const Color(0xFFE4F8EF), lip: const Color(0xFF8FDCBB), border: const Color(0xFF12B877), ink: context.moody.textPrimary);
+ReliefColors reliefSoftGreen(BuildContext context) {
+  final colors = reliefOf(context, AppColors.leaf);
+  return (face: colors.face, lip: null, border: AppColors.leaf.withValues(alpha: .75), ink: context.moody.textPrimary);
+}
 
 /// Azul suave: ver algo.
-ReliefColors reliefSoftBlue(BuildContext context) => context.moody.isDark
-    ? (face: const Color(0xFF0E1F3F), lip: const Color(0xFF1E4FA8), border: const Color(0xFF3B82F6), ink: const Color(0xFFCFE0FF))
-    : (face: const Color(0xFFE6F0FF), lip: const Color(0xFFA9C9FF), border: const Color(0xFF5C9BFF), ink: const Color(0xFF1450C8));
+ReliefColors reliefSoftBlue(BuildContext context) => reliefOf(context, reliefBlue);
 
-/// Ámbar suave: lo que quedó atrasado.
-ReliefColors reliefSoftAmber(BuildContext context) => context.moody.isDark
-    ? (face: const Color(0xFF2B2110), lip: const Color(0xFF8A5F12), border: const Color(0xFFB9821F), ink: AppColors.amber)
-    : (face: const Color(0xFFFFF4DC), lip: const Color(0xFFF2CB79), border: const Color(0xFFF2BE4F), ink: const Color(0xFFB87400));
+/// Naranja suave: lo que quedó atrasado.
+ReliefColors reliefSoftAmber(BuildContext context) => reliefOf(context, const Color(0xFFFF8A1F));
 
 /// Rojo: lo que no se puede deshacer.
-ReliefColors reliefRed(BuildContext context) => (face: AppColors.red, lip: const Color(0xFFB3283A), border: null, ink: Colors.white);
+ReliefColors reliefRed(BuildContext context) => reliefOf(context, AppColors.red);

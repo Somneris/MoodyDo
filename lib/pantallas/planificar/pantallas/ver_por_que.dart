@@ -72,7 +72,7 @@ class PlacementCard extends StatelessWidget {
         : gap < PlacementAdvisor.recommendGap
         ? 'Posible'
         : 'Menos conveniente';
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     final base = MoodySurface.card(context);
     final radius = BorderRadius.circular(context.px(15));
     final title = '${dayLabel(placement.day, today)} ${placement.part.phrase.replaceFirst('en la ', 'por la ')}';
@@ -177,15 +177,17 @@ String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase(
 /// «Ver por qué»: la nota de cada opción, con la recomendada marcada, y la
 /// suma de la elegida pilar por pilar. Si no es la recomendada, al lado va
 /// cuánto le falta en cada pilar.
-Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today}) => openMoodySession<void>(context, (_) => _WhySheet(options: options, initial: selected, best: best, today: today));
+Future<void> showWhy(BuildContext context, {required List<Placement> options, required int selected, required int best, required DateTime today, bool check = false}) => openMoodySession<void>(context, (_) => _WhySheet(options: options, initial: selected, best: best, today: today, check: check));
 
 /// CD1 y CD2: una sesión morada, con Moody explicando. Arriba, la nota de cada
 /// opción (la recomendada marcada); debajo, la suma de la elegida pilar por
 /// pilar. Si no es la recomendada, a la derecha va cuánto le falta en cada
 /// pilar. Lo que da igual en todas va en gris.
 class _WhySheet extends StatefulWidget {
-  const _WhySheet({required this.options, required this.initial, required this.best, required this.today});
+  const _WhySheet({required this.options, required this.initial, required this.best, required this.today, this.check = false});
 
+  /// La persona puso la hora y es la mejor del día.
+  final bool check;
   final List<Placement> options;
   final int initial;
   final int best;
@@ -198,7 +200,28 @@ class _WhySheet extends StatefulWidget {
 class _WhySheetState extends State<_WhySheet> {
   late int _selected = widget.initial;
 
-  String _place(Placement option) => '${PlacementCard.dayLabel(option.day, widget.today)} ${option.part.phrase.replaceFirst('en la ', 'por la ')}';
+  String _place(Placement option) => '${widget.check && identical(option, widget.options[widget.best]) ? 'Tu hora · ' : ''}${PlacementCard.dayLabel(option.day, widget.today)} ${option.part.phrase.replaceFirst('en la ', 'por la ')}';
+
+  /// Por qué ninguna otra hora de ese día es mejor.
+  String _noneBetter() {
+    final mine = widget.options[widget.best];
+    final others = [for (final (i, o) in widget.options.indexed) if (i != widget.best) o];
+    if (others.isEmpty) return 'Ese día no hay otro hueco libre donde quepa, así que tu hora es la mejor.';
+    final next = others.reduce((a, b) => a.score >= b.score ? a : b);
+    final at = 'la de las ${TimeFormat.clock(next.gap.start)}';
+    if (next.score >= mine.score) return 'Comparé los demás huecos libres de ese día. Ninguno la supera: el más parecido es $at, con la misma nota (${next.pillars.label}).';
+    var lost = mine.pillars.pillars.first;
+    var gap = 0.0;
+    for (final p in mine.pillars.pillars) {
+      final difference = p.points - next.pillars.pillar(p.number).points;
+      if (difference > gap) {
+        gap = difference;
+        lost = p;
+      }
+    }
+    final why = gap == 0 ? '' : ' Pierde sobre todo en **${lost.name.toLowerCase()}**: ${next.pillars.pillar(lost.number).reason}.';
+    return 'Comparé los demás huecos libres de ese día y ninguno llega a tu **${mine.pillars.label}**. El que más se acerca es $at, con **${next.pillars.label}**.$why';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -206,14 +229,14 @@ class _WhySheetState extends State<_WhySheet> {
     final chosen = widget.options[_selected];
     final best = widget.options[widget.best];
     final compare = _selected != widget.best;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     // Los pilares que dan lo mismo en todas las opciones no deciden.
     bool same(int number) => widget.options.every((o) => o.pillars.pillar(number).points == chosen.pillars.pillar(number).points);
     String delta(double value) => value == 0 ? '0' : '${value > 0 ? '+' : '−'}${formatScore(value.abs())}';
     return SessionScaffold(
       key: const ValueKey('why-sheet'),
       eyebrow: PlacementCard.dayLabel(best.day, widget.today),
-      message: compare ? 'Por qué quedó debajo' : 'Por qué te recomiendo ${best.part.phrase.replaceFirst('en la ', 'la ')}',
+      message: compare ? 'Por qué quedó debajo' : widget.check ? 'Por qué tu hora es la mejor' : 'Por qué te recomiendo ${best.part.phrase.replaceFirst('en la ', 'la ')}',
       orb: OrbMood.learn,
       tone: StageTone.purple,
       band: .30,
@@ -222,6 +245,14 @@ class _WhySheetState extends State<_WhySheet> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.check)
+            Container(
+              key: const ValueKey('why-none-better'),
+              margin: EdgeInsets.only(bottom: context.px(8)),
+              padding: context.pad(12, 10, 12, 10),
+              decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(14)), boxShadow: MoodySurface.shadow(context)),
+              child: Text.rich(boldSpan(_noneBetter(), AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11), height: 1.4), color: moody.textPrimary)),
+            ),
           // `.score`: la nota de cada opción.
           for (final (i, option) in widget.options.indexed)
             Padding(
@@ -309,7 +340,7 @@ class _WhySheetState extends State<_WhySheet> {
           if (delta != null)
             SizedBox(
               width: context.px(36),
-              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFC98200) : moody.textMuted, fontSize: context.px(10))),
+              child: Text(delta, textAlign: TextAlign.right, style: AppText.pill.copyWith(color: delta.startsWith('−') ? const Color(0xFFFF8A1F) : moody.textMuted, fontSize: context.px(10))),
             ),
         ],
       ),

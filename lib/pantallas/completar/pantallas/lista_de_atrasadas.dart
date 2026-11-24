@@ -105,7 +105,7 @@ class _OverdueListSessionState extends State<OverdueListSession> {
                                       shown.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppText.body.copyWith(color: pending ? AppColors.electricBlue : moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11.5)),
+                                      style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(12)),
                                     ),
                                     SizedBox(height: context.px(3)),
                                     Row(
@@ -115,7 +115,7 @@ class _OverdueListSessionState extends State<OverdueListSession> {
                                             TaskLabels.when(original),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: AppText.caption.copyWith(color: pending ? const Color(0xFFD9730C) : moody.textMuted, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
+                                            style: AppText.caption.copyWith(color: pending ? const Color(0xFFFF8A1F) : moody.textMuted, fontWeight: FontWeight.w600, fontSize: context.px(10)),
                                           ),
                                         ),
                                         TaskMiniIcons(task: shown),

@@ -469,6 +469,10 @@ void main() {
     await shot(tester, '63-categoria');
     Navigator.of(context, rootNavigator: true).pop();
     await tester.pumpAndSettle();
+    AppFlows.askExhausted(context);
+    await shot(tester, '65-agotada');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
     showBriefNotice(context, 'Categoría guardada.');
     await shot(tester, '64-aviso');
   });

@@ -985,8 +985,27 @@ class _PlanConversationState extends State<PlanConversation> {
       before: check.before,
       after: check.after,
     );
-    final options = [mine, if (best != null && best.score > pillars.total) best];
-    showWhy(context, options: options, selected: 0, best: options.length - 1, today: _today);
+    final better = best != null && best.score > pillars.total;
+    if (better) {
+      showWhy(context, options: [mine, best], selected: 0, best: 1, today: _today);
+      return;
+    }
+    // Ninguna es mejor: se muestran las demás del día para ver por qué.
+    final others = _advisor
+        .placementsFor(
+          task: _state.task,
+          days: [day],
+          agenda: _controller.tasks,
+          profile: _controller.profile,
+          now: _now,
+          energyState: _controller.energyState,
+          limit: 3,
+          todayStart: _controller.morningEnergy,
+          todaySpent: _controller.spentToday,
+        )
+        .where((o) => o.part != mine.part && o.score <= mine.score)
+        .take(2);
+    showWhy(context, options: [mine, ...others], selected: 0, best: 0, today: _today, check: true);
   }
 
   /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
@@ -1101,7 +1120,7 @@ class _PlanConversationState extends State<PlanConversation> {
           if (canMove) ('conflict-move', moveLabel, () => _go(_state.copyWith(stage: _Stage.pickMove, message: '¿Cuál quieres mover?', expression: LeafExpression.question))),
           ('conflict-keep', advice?.choice == ConflictChoice.both ? 'Hacer las dos a la vez' : 'Guardar de todas formas', () => _save(task, check: check)),
         ]..sort((a, b) => (a.$1 == recommended ? 0 : 1).compareTo(b.$1 == recommended ? 0 : 1));
-        final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+        final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
         return [
           for (final (key, label, onTap) in options) ...[
             if (key == recommended)
@@ -1211,7 +1230,7 @@ class _PlanConversationState extends State<PlanConversation> {
               _state.moving == null
                   ? '${PlacementCard.dayLabel(moveBest.day, _today)} ${_partWords(moveBest.part)} · te sugiero las ${TimeFormat.clock(moveBest.gap.start)}'
                   : '${PlacementCard.dayLabel(moveBest.day, _today)} ${TimeFormat.clock(moveBest.gap.start)} · ${moveBest.position}',
-              Icons.auto_awesome_rounded,
+              Icons.eco_rounded,
               () => _go(
                 _state.copyWith(
                   stage: _Stage.pickTime,
@@ -1363,7 +1382,7 @@ class _PlanConversationState extends State<PlanConversation> {
                           ? (best == null || best.score <= pillars.total ? 'Ninguna hora de ese día es mejor (${pillars.label} de 10)' : 'Hay una mejor (${best.pillars.label}), pero esta no está nada mal (${pillars.label})')
                           : 'Tu hora: ${pillars.label} · la mía: ${check.better!.pillars.label}',
                       key: const ValueKey('check-score'),
-                      style: AppText.caption.copyWith(color: moody.textSecondary, fontWeight: FontWeight.w800, fontSize: 12.5),
+                      style: AppText.caption.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: 12.5),
                     ),
                     if (check.explanation != null)
                       InkWell(

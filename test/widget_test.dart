@@ -1109,6 +1109,20 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.scheduledHour, 15);
     });
 
+    testWidgets('with no energy left Moody says it was enough and moves what is pending', (tester) async {
+      final harness = _Harness()..now = DateTime(2026, 10, 19, 22);
+      await harness.ready();
+      await harness.logs.save(DailyLog(dateKey: DailyLog.keyFor(harness.now), energy: 0, updatedAt: harness.now));
+      await harness.addScheduled(title: 'Lectura', hour: 23, flexibility: TaskSchedulingFlexibility.reprogrammable);
+      await _pumpApp(tester, harness);
+      expect(find.text('Ya fue suficiente por hoy'), findsOneWidget);
+      await _tapKey(tester, 'home-see');
+      await _tapKey(tester, 'exhausted-move');
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect((await harness.tasks.loadTasks()).single.scheduledDate, DateTime(2026, 10, 20));
+    });
+
     testWidgets('choosing the day by hand keeps the written hour', (tester) async {
       final harness = _Harness();
       await harness.ready();
@@ -1387,7 +1401,7 @@ void main() {
       expect(find.text('No sé'), findsOneWidget, reason: 'la rueda empieza en «No sé»');
 
       await _finishCompletion(tester, 'feeling-good', minutes: 120);
-      expect(played, [AppSound.pop, AppSound.complete, AppSound.energyDown, AppSound.streak, AppSound.streak], reason: 'completada, la racha del día y, al cerrarla, el logro');
+      expect(played, [AppSound.pop, AppSound.complete, AppSound.streak, AppSound.streak], reason: 'completada, la racha del día y, al cerrarla, el logro');
       await _closeAchievement(tester);
       expect(find.byKey(const ValueKey('feeling-message')), findsNothing);
 
@@ -1469,6 +1483,7 @@ void main() {
 
       await _completeToday(tester, 'Reunión');
       expect(find.text('Asististe a Reunión'), findsOneWidget);
+      expect(find.byKey(const ValueKey('actual-duration')), findsNothing, reason: 'un evento ya tiene duración');
       await _finishCompletion(tester, 'feeling-same');
       await _closeAchievement(tester);
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue);

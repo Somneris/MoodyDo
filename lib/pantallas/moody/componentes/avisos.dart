@@ -227,7 +227,6 @@ class _NoticeButton extends StatelessWidget {
       lip: colors.lip,
       border: colors.border,
       radius: 11,
-      lipHeight: 2.6,
       padding: context.pad(12, 5, 12, 5),
       child: DefaultTextStyle.merge(
         style: TextStyle(color: colors.ink),

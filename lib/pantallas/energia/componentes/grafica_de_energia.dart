@@ -7,7 +7,7 @@ import '../../../algoritmo/curva_de_energia.dart';
 import '../../../comun/diseno/tema.dart';
 
 /// Café anaranjado de la escala de energía (hacia el 35 %).
-const kEnergyBrown = Color(0xFFC9752E);
+const kEnergyBrown = Color(0xFFFF9A3D);
 
 /// Color de un nivel de energía, en escala continua y sin alarmas: azul
 /// (100 %) → verde (65 %) → café anaranjado (35 %) → rojo solo cerca del 15 %.

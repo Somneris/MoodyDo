@@ -3,6 +3,7 @@
 //   (AV1–AV7).
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: algoritmo/recomendar_al_planificar.dart,
+//   comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
@@ -17,6 +18,7 @@
 //   pantallas/moody/componentes/caritas_como_dormiste.dart,
 //   pantallas/moody/componentes/titular.dart, servicios/formato_de_hora.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart, paquete provider
+import '../../../comun/componentes/anillo_de_energia.dart' show FocusBolt;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -196,7 +198,7 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
       detail: better.reason,
       work: task,
       options: [
-        SessionOption('better-accept', 'Pasarla a $when', true, icon: Icons.auto_awesome_rounded, recommended: true),
+        SessionOption('better-accept', 'Pasarla a $when', true, icon: Icons.eco_rounded, recommended: true),
         SessionOption('better-keep', 'Mantener las $current', false, icon: Icons.schedule_rounded),
       ],
     );
@@ -283,6 +285,17 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
         [const TextSpan(text: 'Ahora tienes '), _ref(task)],
         see: 'Ver',
         onSee: () => openToday(focusId: task.id),
+      );
+    } else if (controller.exhausted) {
+      final movable = controller.movableToday.length;
+      head = HomeHeadline(
+        'exhausted-$movable',
+        const [TextSpan(text: 'Ya fue suficiente por hoy')],
+        tiny: movable == 0 ? 'Te queda muy poca energía. Ve a dormir.' : 'Te queda muy poca energía. Te propongo dejar ${movable == 1 ? 'lo pendiente' : 'las $movable pendientes'} para otro día y dormir.',
+        see: movable == 0 ? 'Descansar' : 'Ver qué hago',
+        onSee: () => AppFlows.askExhausted(context),
+        tone: StageTone.red,
+        orb: OrbMood.alert,
       );
     } else if (open.length >= kBusyCount || plannedMinutes >= kBusyMinutes) {
       head = HomeHeadline(
@@ -587,6 +600,20 @@ class _MoodyScreenState extends State<MoodyScreen> with WidgetsBindingObserver {
                           head.tiny!,
                           textAlign: TextAlign.center,
                           style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .82), fontSize: context.px(10.5)),
+                        ),
+                      ),
+                    // En la franja productiva, el mismo rayo del encabezado.
+                    if (head.tiny == null && greeting == null && !head.timer && head.id != 'sleep' && controller.isLoaded && controller.energyCurve.inFocus(now))
+                      Padding(
+                        padding: EdgeInsets.only(top: context.px(7)),
+                        child: Row(
+                          key: const ValueKey('home-focus'),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const FocusBolt(size: 13),
+                            SizedBox(width: context.px(5)),
+                            Text('Estás en tu franja productiva', style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: .88), fontWeight: FontWeight.w700, fontSize: context.px(10.5))),
+                          ],
                         ),
                       ),
                     if (head.timer) TimerLine(key: ValueKey('timer-${head.id}')),

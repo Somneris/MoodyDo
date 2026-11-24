@@ -318,12 +318,13 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                       ],
                     ),
                   ),
-                  Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel])),
+                  if (!task.isEvent) Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel])),
                 ],
               )
-            else
+            else if (!task.isEvent)
               _WheelGroup(title: '¿Cuánto tardaste, aprox.?', wheels: [hoursWheel, minutesWheel]),
-            Padding(
+            // Un evento ya dice cuánto dura.
+            if (!task.isEvent) Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Si me dices cuánto tardaste, te aconsejo mejor.',
@@ -354,12 +355,13 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                   flex: 5,
                   child: () {
                     // Asistir es azul; completar, verde.
-                    final colors = task.isEvent ? reliefOf(reliefBlue) : reliefGreen(context);
+                    final colors = task.isEvent ? reliefOf(context, reliefBlue) : reliefGreen(context);
                     return ReliefButton(
                       key: const ValueKey('feeling-done'),
                       onPressed: face == null ? null : _finish,
                       face: colors.face,
                       lip: colors.lip,
+                      border: colors.border,
                       padding: context.pad(6, 8, 6, 8),
                       child: Text.rich(
                         TextSpan(
@@ -371,7 +373,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                         key: const ValueKey('feeling-spend'),
                         textAlign: TextAlign.center,
                         maxLines: 1,
-                        style: AppText.pill.copyWith(fontSize: context.px(11.5), fontWeight: FontWeight.w800, color: face == null ? moody.textMuted : Colors.white),
+                        style: AppText.pill.copyWith(fontSize: context.px(11.5), fontWeight: FontWeight.w800, color: face == null ? moody.textMuted : colors.ink),
                       ),
                     );
                   }(),

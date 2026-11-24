@@ -209,15 +209,10 @@ class _ListPageState extends State<ListPage> {
     if (inside != null) return Material(type: MaterialType.transparency, child: body);
     return Scaffold(
       backgroundColor: moody.background,
-      body: LightStage.agenda(
-        tone: widget.tone,
-        color: widget.color,
-        cover: _head == 0 ? null : cover,
-        band: LightStage.agendaBand(context),
-        scroll: _scroll,
-        pinned: pinned,
-        child: body,
-      ),
+      // Con algo grande al centro (la racha, la energía), la luz va detrás.
+      body: widget.hero > 0
+          ? LightStage(tone: widget.tone, color: widget.color, cover: _head == 0 ? null : cover, band: .5, glowWide: 1.25, rise: widget.color ?? widget.tone.colorFor(moody.isDark), riseSoft: true, scroll: _scroll, pinned: pinned, child: body)
+          : LightStage.agenda(tone: widget.tone, color: widget.color, cover: _head == 0 ? null : cover, band: LightStage.agendaBand(context), scroll: _scroll, pinned: pinned, child: body),
     );
   }
 }

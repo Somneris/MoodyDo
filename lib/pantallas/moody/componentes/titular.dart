@@ -96,11 +96,9 @@ class GlassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ReliefButton(
     onPressed: onTap,
-    face: Colors.white.withValues(alpha: .22),
-    lip: Colors.white.withValues(alpha: .16),
-    border: Colors.white.withValues(alpha: .34),
+    face: Colors.white.withValues(alpha: .16),
+    border: Colors.white.withValues(alpha: .24),
     radius: 11,
-    lipHeight: 2.4,
     padding: context.pad(14, 5, 14, 5),
     child: Text(
       label,

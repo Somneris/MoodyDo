@@ -92,7 +92,7 @@ class MainIndicator extends StatefulWidget {
 }
 
 class _MainIndicatorState extends State<MainIndicator> with SingleTickerProviderStateMixin {
-  late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
+  late final AnimationController _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
 
   @override
   void didChangeDependencies() {
@@ -121,7 +121,14 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
         children: [
           AnimatedBuilder(
             animation: _float,
-            builder: (context, child) => Transform.translate(offset: Offset(0, -5 * Curves.easeInOut.transform(_float.value)), child: child),
+            // Sube, se inclina un poco y crece: que se note vivo.
+            builder: (context, child) {
+              final t = Curves.easeInOut.transform(_float.value);
+              return Transform.translate(
+                offset: Offset(0, -context.px(7) * t),
+                child: Transform.rotate(angle: (t - .5) * .16, child: Transform.scale(scale: 1 + .06 * t, child: child)),
+              );
+            },
             child: MoodyEmoji(qualityFace(widget.label), size: context.px(62), color: Colors.white),
           ),
           const SizedBox(height: 10),
@@ -148,9 +155,9 @@ class _MainIndicatorState extends State<MainIndicator> with SingleTickerProvider
 Color qualityColor(String? label, bool dark) => switch (label) {
   'Muy bien' => dark ? const Color(0xFF1FD394) : const Color(0xFF12A872),
   'Bien' => dark ? const Color(0xFF4AA0FF) : const Color(0xFF2D8CFF),
-  'Mejorable' => dark ? const Color(0xFFF2C230) : const Color(0xFFE3A90F),
-  'Regular' => dark ? const Color(0xFFFFA62B) : const Color(0xFFF9A01B),
-  'No muy bien' => dark ? const Color(0xFFFF6B6B) : const Color(0xFFE85C5C),
+  'Mejorable' => dark ? const Color(0xFFFFB347) : const Color(0xFFFFA23D),
+  'Regular' => dark ? const Color(0xFFFF8F2E) : const Color(0xFFFF8A1F),
+  'No muy bien' => dark ? const Color(0xFFFF5F86) : const Color(0xFFFF5C80),
   _ => dark ? const Color(0xFF7A55E8) : const Color(0xFF8660EE),
 };
 
@@ -182,10 +189,7 @@ class SideIndicator extends StatelessWidget {
       ),
       child: Material(
         color: MoodySurface.card(context),
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: shown.withValues(alpha: off ? .35 : .75), width: 1.4),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

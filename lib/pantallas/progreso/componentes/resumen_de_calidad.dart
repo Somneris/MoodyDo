@@ -22,7 +22,7 @@ class QualitySummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final rate = quality.rate;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     return Container(
       key: const ValueKey('quality-summary'),
       padding: context.pad(14, 12, 14, 12),

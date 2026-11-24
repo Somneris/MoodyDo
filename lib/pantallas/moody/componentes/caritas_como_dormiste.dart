@@ -16,7 +16,7 @@ const kWakeFaces = [
   ('wake-tired', DailyMood.tired, EnergyCurve.morningTired, Icons.bedtime_rounded, kWakeTired, 'Cansado'),
 ];
 
-const kWakeTired = Color(0xFFC9752E);
+const kWakeTired = Color(0xFFFF9A3D);
 
 /// «¿Qué tal dormiste?»: tres caritas que flotan.
 class SleepFaces extends StatelessWidget {

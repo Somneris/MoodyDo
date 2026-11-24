@@ -80,7 +80,7 @@ class _TopNoticeState extends State<_TopNotice> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.notice.error ? const Color(0xFFD9701A) : const Color(0xFF0F9D68);
+    final color = widget.notice.error ? const Color(0xFFFF7F1F) : const Color(0xFF0F9D68);
     final duration = AppMotion.duration(context, const Duration(milliseconds: 280));
     return Positioned(
       left: 0,

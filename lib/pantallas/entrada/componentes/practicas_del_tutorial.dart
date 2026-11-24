@@ -345,7 +345,7 @@ class _PlanPracticeState extends State<PlanPractice> {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     if (_saved) {
       return Column(
         key: const ValueKey('tutorial-saved'),

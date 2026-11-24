@@ -11,6 +11,7 @@
 //   servicios/guardar_actividades.dart, servicios/notificaciones_del_sistema.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart,
 //   sincronizacion/iniciar_firebase.dart, paquete provider
+import 'package:flutter/foundation.dart';
 import 'servicios/estilo_de_categorias.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -68,6 +69,46 @@ Future<void> main() async {
     notificationScheduler: notifications,
     clock: testClock(),
   ));
+}
+
+/// El alto de la franja de botones (atrás, inicio y recientes); 0 con gestos,
+/// donde la app llega hasta abajo.
+double _buttonBar(BuildContext context) {
+  final bottom = MediaQuery.viewPaddingOf(context).bottom;
+  return defaultTargetPlatform == TargetPlatform.android && bottom >= 40 ? bottom : 0;
+}
+
+/// Con botones de navegación, la app termina encima de ellos y la franja queda
+/// negra.
+class _AboveButtons extends StatelessWidget {
+  const _AboveButtons({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = _buttonBar(context);
+    final media = MediaQuery.of(context);
+    double less(double value) => value > bar ? value - bar : 0;
+    // Siempre la misma forma: si cambia la franja, no se pierde el estado.
+    return ColoredBox(
+      color: Colors.black,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bar),
+        child: MediaQuery(
+          data: bar == 0
+              ? media
+              : media.copyWith(
+                  size: Size(media.size.width, media.size.height - bar),
+                  padding: media.padding.copyWith(bottom: less(media.padding.bottom)),
+                  viewPadding: media.viewPadding.copyWith(bottom: less(media.viewPadding.bottom)),
+                  viewInsets: media.viewInsets.copyWith(bottom: less(media.viewInsets.bottom)),
+                ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -150,11 +191,12 @@ class MoodyDo extends StatelessWidget {
                     systemNavigationBarColor: Colors.transparent,
                     systemNavigationBarDividerColor: Colors.transparent,
                     systemNavigationBarContrastEnforced: false,
-                    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+                    // Con botones van sobre una franja negra.
+                    systemNavigationBarIconBrightness: dark || _buttonBar(context) > 0 ? Brightness.light : Brightness.dark,
                   ),
                   child: MediaQuery(
                     data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: prefs.use24Hours),
-                    child: child ?? const SizedBox.shrink(),
+                    child: _AboveButtons(child: child ?? const SizedBox.shrink()),
                   ),
                 );
                 final demo = controller;

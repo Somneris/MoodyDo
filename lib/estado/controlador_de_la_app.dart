@@ -1587,6 +1587,44 @@ class AppController extends ChangeNotifier {
     await _saveSettingsQuietly();
   }
 
+  /// Con esto o menos, ya fue suficiente por hoy.
+  static const exhaustedEnergy = 5.0;
+
+  /// La energía se agotó (solo cuando ya se sabe cómo amaneció).
+  bool get exhausted => isLoaded && !needsDailyCheckIn && (displayedEnergy ?? 100) <= exhaustedEnergy;
+
+  /// Lo de hoy que aún se puede mover (lo fijo no).
+  List<Task> get movableToday => [for (final task in pendingToday) if (!task.isNote && !task.isCompleted && !(task.isEvent && task.isFixed)) task];
+
+  /// Lo que todavía puede recuperar hoy descansando.
+  double get restLeft => EnergyCurve.restMaxPerDay - ((todayLog?.restMinutes ?? 0) / 30 * EnergyCurve.restPer30).clamp(0, EnergyCurve.restMaxPerDay);
+
+  /// Pasa lo movible de hoy para mañana, cada cosa en un hueco libre (o sin
+  /// hora, si no hay). Devuelve cuántas movió.
+  Future<int> moveTodayToTomorrow() async {
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    var moved = 0;
+    for (final task in movableToday) {
+      final place = task.isEvent && task.scheduledStart != null
+          ? null
+          : placementAdvisor.placementsFor(task: task.withoutSchedule().copyWith(durationMinutes: task.durationMinutes), days: [tomorrow], agenda: _tasks, profile: _profile, now: now, limit: 1).firstOrNull;
+      final start = task.isEvent && task.scheduledStart != null ? DateTime(tomorrow.year, tomorrow.month, tomorrow.day, task.scheduledStart!.hour, task.scheduledStart!.minute) : place?.gap.start;
+      final result = await applyPlanOption(
+        task,
+        start == null
+            ? PlanOption(kind: PlanOptionKind.dateOnly, label: '', reason: '', date: tomorrow)
+            : PlanOption(
+                kind: PlanOptionKind.recommended,
+                label: '',
+                reason: 'Hoy ya no te quedaba energía.',
+                slot: AvailableSlot(start: start, end: start.add(Duration(minutes: task.durationMinutes ?? PlacementAdvisor.nominalMinutes))),
+              ),
+      );
+      if (result.ok) moved++;
+    }
+    return moved;
+  }
+
   /// Registra un descanso: suma a la energía de hoy y queda en la memoria.
   Future<void> registerRest(RestKind kind, int minutes) async {
     final stats = _restStats(kind);

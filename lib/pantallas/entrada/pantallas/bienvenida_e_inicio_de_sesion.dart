@@ -461,7 +461,7 @@ class AuthField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     return Padding(
       padding: EdgeInsets.only(bottom: context.px(8)),
       child: Column(
@@ -510,7 +510,7 @@ class AuthField extends StatelessWidget {
               padding: context.pad(6, 3, 6, 0),
               child: Wrap(
                 children: [
-                  Text(error!, style: AppText.caption.copyWith(color: const Color(0xFFC98200), fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
+                  Text(error!, style: AppText.caption.copyWith(color: const Color(0xFFFF8A1F), fontWeight: FontWeight.w800, fontSize: context.px(9.5))),
                   if (action case (final text, final onTap))
                     GestureDetector(
                       key: const ValueKey('auth-error-action'),
@@ -535,7 +535,7 @@ class _Check extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     return Row(
       children: [
         Icon(ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: context.px(10), color: ok ? green : moody.textMuted),

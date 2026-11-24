@@ -10,8 +10,8 @@
 //   comun/componentes/sesion_con_moody.dart,
 //   comun/diseno/estallido_al_completar.dart, comun/diseno/luz_de_fondo.dart,
 //   comun/diseno/superficies.dart, comun/navegacion/abrir_sesion_con_moody.dart,
-//   comun/navegacion/dentro_de_agenda.dart, main.dart,
-//   pantallas/agenda/componentes/controles_de_agenda.dart,
+//   comun/navegacion/dentro_de_agenda.dart, comun/navegacion/flujos.dart,
+//   main.dart, pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/datos_de_actividad.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/piezas_del_detalle.dart,
@@ -95,14 +95,14 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const Color electricBlue = Color(0xFF1E6BFF);
+  static const Color electricBlue = Color(0xFF2874FF);
   static const Color blueShade = Color(0xFF1450C8);
   static const Color blue = Color(0xFF3B82F6);
   static const Color cyan = Color(0xFF12B5D0);
   static const Color leaf = Color(0xFF12C27E);
-  static const Color leafDeep = Color(0xFF0A9E64);
+  static const Color leafDeep = Color(0xFF0FB371);
   static const Color flame = Color(0xFFFF7A1A);
-  static const Color amber = Color(0xFFFFB020);
+  static const Color amber = Color(0xFFFF9A2E);
   static const Color red = Color(0xFFF5475B);
 
   // Alias semánticos usados por los componentes.
@@ -189,7 +189,7 @@ class MoodyColors extends ThemeExtension<MoodyColors> {
     shadow: Color(0x14182E4D),
     highlight: Color(0x00FFFFFF),
     textPrimary: Color(0xFF101828),
-    textSecondary: Color(0xFF475467),
+    textSecondary: Color(0xFF56657D),
     textMuted: Color(0xFF98A2B3),
     glowBlue: Color(0xFFCFE0FF),
     // En claro, el segundo campo de luz es verde (degradados azul y verde).
@@ -409,12 +409,10 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: moody.isDark ? const Color(0xFFF4F7FC) : AppColors.electricBlue,
-          foregroundColor: moody.isDark ? const Color(0xFF0B111B) : Colors.white,
+          backgroundColor: moody.isDark ? const Color(0xFF1A3A78) : AppColors.electricBlue.withValues(alpha: .16),
+          foregroundColor: moody.isDark ? const Color(0xFFD5E4FF) : AppColors.electricBlue,
           textStyle: AppText.pill.copyWith(fontFamily: family),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          elevation: 3,
-          shadowColor: Colors.black,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),

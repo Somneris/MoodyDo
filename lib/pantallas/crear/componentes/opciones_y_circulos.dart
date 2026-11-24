@@ -84,7 +84,7 @@ class FieldIconCircle extends StatelessWidget {
               shape: BoxShape.circle,
               color: filled ? color!.withValues(alpha: .20) : Colors.transparent,
               border: Border.all(color: open ? AppColors.electricBlue : (missing ? AppColors.amber : (filled ? color!.withValues(alpha: .5) : moody.textMuted)), width: missing || open ? 1.6 : 1.2),
-              boxShadow: missing ? [BoxShadow(color: const Color(0xFFF79A12).withValues(alpha: .6), blurRadius: context.px(12), spreadRadius: -context.px(3))] : null,
+              boxShadow: missing ? [BoxShadow(color: const Color(0xFFFF8A1F).withValues(alpha: .6), blurRadius: context.px(12), spreadRadius: -context.px(3))] : null,
             ),
             alignment: Alignment.center,
             // Con valor, la carita es su emoji; vacía, solo el contorno.

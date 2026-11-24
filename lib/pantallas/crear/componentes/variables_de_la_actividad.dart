@@ -497,5 +497,5 @@ class _FieldCirclesState extends State<FieldCircles> {
   bool get isEventTask => task.isEvent;
 
   /// El mismo amarillo de la duración en el texto, legible sobre claro.
-  static Color _durationColor(BuildContext context) => context.moody.isDark ? AppColors.amber : const Color(0xFFB87400);
+  static Color _durationColor(BuildContext context) => context.moody.isDark ? AppColors.amber : const Color(0xFFFF8A1F);
 }

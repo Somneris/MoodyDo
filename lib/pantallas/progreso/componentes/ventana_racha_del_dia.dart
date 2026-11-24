@@ -68,7 +68,7 @@ Future<void> showStreakOfTheDay(BuildContext context, StreakSummary streak) {
         SizedBox(height: context.px(14)),
         SizedBox(
           width: double.infinity,
-          child: MoodyButton(key: const ValueKey('streak-continue'), label: '¡Vamos!', color: AppColors.flame, onPressed: () => Navigator.pop(context)),
+          child: MoodyButton(key: const ValueKey('streak-continue'), label: '¡Vamos!', color: AppColors.flame, celebrate: true, onPressed: () => Navigator.pop(context)),
         ),
       ];
     },

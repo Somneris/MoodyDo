@@ -134,7 +134,7 @@ class AccountHeader extends StatelessWidget {
                     Expanded(
                       child: FilledButton(
                         key: const ValueKey('guest-register'),
-                        style: FilledButton.styleFrom(shape: const StadiumBorder(), backgroundColor: AppColors.electricBlue),
+                        style: FilledButton.styleFrom(),
                         onPressed: () => SyncSection.openAuth(context, register: true),
                         child: const Text('Crear cuenta'),
                       ),
@@ -143,7 +143,7 @@ class AccountHeader extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton(
                         key: const ValueKey('guest-sign-in'),
-                        style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+                        style: OutlinedButton.styleFrom(),
                         onPressed: () => SyncSection.openAuth(context, register: false),
                         child: const Text('Iniciar sesión'),
                       ),

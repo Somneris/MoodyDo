@@ -511,7 +511,7 @@ class MoodyOption extends StatelessWidget {
     final radius = BorderRadius.circular(context.px(DesignSizes.optionRadius));
     final base = MoodySurface.card(context);
     final rec = recommended;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     return Container(
       decoration: BoxDecoration(
         borderRadius: radius,

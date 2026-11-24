@@ -40,7 +40,7 @@ class HowSection {
   Color get color => switch (id) {
     'planificar' => AppColors.electricBlue,
     'reprogramar' => AppColors.amber,
-    'atrasadas' => const Color(0xFFF79A12),
+    'atrasadas' => const Color(0xFFFF8A1F),
     'cruces' => AppColors.red,
     'energia' => AppColors.leaf,
     'progreso' => const Color(0xFF8660EE),
@@ -190,7 +190,7 @@ class _HowSectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF0B9A64);
+    final green = moody.isDark ? const Color(0xFF33D69A) : const Color(0xFF10B675);
     return ListPage(
       key: ValueKey('how-page-${section.id}'),
       title: section.title,
@@ -243,7 +243,7 @@ Widget _drawing(String id) => switch (id) {
     steps: [
       (Icons.check_circle_rounded, 'A tiempo: hasta 1 h después', AppColors.leaf),
       (Icons.help_rounded, 'Sin marcar: te pregunto si la hiciste', AppColors.amber),
-      (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFF79A12)),
+      (Icons.error_rounded, 'Atrasada: desde el día siguiente', Color(0xFFFF8A1F)),
     ],
   ),
   'cruces' => const CrossingDrawing(),
@@ -290,9 +290,9 @@ class _Intro extends StatelessWidget {
       key: ValueKey('how-intro'),
       steps: [
         (Icons.edit_rounded, 'Me escribes qué tienes que hacer', AppColors.electricBlue),
-        (Icons.filter_alt_rounded, 'Descarto lo imposible: sueño, rutinas y lo ocupado', Color(0xFFF79A12)),
+        (Icons.filter_alt_rounded, 'Descarto lo imposible: sueño, rutinas y lo ocupado', Color(0xFFFF8A1F)),
         (Icons.calculate_rounded, 'Comparo lo que queda con 8 pilares y le pongo nota', Color(0xFF8660EE)),
-        (Icons.auto_awesome_rounded, 'Te recomiendo el mejor lugar y por qué', AppColors.leaf),
+        (Icons.eco_rounded, 'Te recomiendo el mejor lugar y por qué', AppColors.leaf),
         (Icons.person_rounded, 'Tú decides, y aprendo de cómo te fue', Color(0xFF17A2B8)),
       ],
     ),

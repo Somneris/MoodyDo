@@ -78,9 +78,8 @@ class AccountScreen extends StatelessWidget {
               key: const ValueKey('time-format'),
               icon: Icons.schedule_rounded,
               color: const Color(0xFF38B6F1),
-              title: 'Hora de 24 h',
-              summary: prefs.use24Hours ? '15:00' : '3:00 p.m.',
-              trailing: Switch(value: prefs.use24Hours, onChanged: (value) => _setHours(prefs, controller, value)),
+              title: 'Formato de hora',
+              trailing: _HourSwitch(use24: prefs.use24Hours),
               onTap: () => _setHours(prefs, controller, !prefs.use24Hours),
             ),
             SettingsRow(
@@ -172,6 +171,48 @@ class AccountScreen extends StatelessWidget {
     } catch (_) {
       if (context.mounted) showBriefNotice(context, 'No se pudo enviar. Inténtalo más tarde.', error: true);
     }
+  }
+}
+
+/// 24 h | 12 h: el fondo se desliza de un lado al otro.
+class _HourSwitch extends StatelessWidget {
+  const _HourSwitch({required this.use24});
+
+  final bool use24;
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final duration = AppMotion.duration(context, const Duration(milliseconds: 260));
+    final width = context.px(34);
+    final height = context.px(19);
+    Widget side(String text, bool on) => SizedBox(
+      width: width,
+      height: height,
+      child: Center(
+        child: Text(text, style: AppText.pill.copyWith(color: on ? Colors.white : moody.textSecondary, fontSize: context.px(8.8))),
+      ),
+    );
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: moody.isDark ? Colors.white.withValues(alpha: .10) : const Color(0xFFE9EDF3), borderRadius: BorderRadius.circular(99)),
+      child: Stack(
+        children: [
+          AnimatedPositioned(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            left: use24 ? 0 : width,
+            width: width,
+            height: height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: AppColors.electricBlue, borderRadius: BorderRadius.circular(99)),
+            ),
+          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [side('24 h', use24), side('12 h', !use24)]),
+        ],
+      ),
+    );
   }
 }
 
