@@ -14,6 +14,11 @@ void main() {
     expect(topColorOf(v, size, background: white, dark: false, moved: 2000, pinned: 60), blue, reason: 'el encabezado fijo conserva el color');
   });
 
+  test('at the bottom it is the light that rises', () {
+    expect(bottomColorOf(v, background: white, dark: false, soft: false), blue);
+    expect(bottomColorOf(const StageValues(blue, .5, .5, .5, 1, blue, 0), background: white, dark: false, soft: true), white);
+  });
+
   test('in dark it is a tint between the background and the light', () {
     final top = topColorOf(v, size, background: black, dark: true);
     expect(top.b, greaterThan(black.b));

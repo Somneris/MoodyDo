@@ -142,7 +142,7 @@ class LightStage extends StatelessWidget {
             painter: _StagePainter(v, moody.background, dark, riseSoft, scroll, pinned),
           ),
         ),
-        if (kIsWeb) _BrowserBar(values: v, background: moody.background, dark: dark, scroll: scroll, pinned: pinned),
+        if (kIsWeb) _BrowserBar(values: v, background: moody.background, dark: dark, soft: riseSoft, scroll: scroll, pinned: pinned),
         child!,
       ],
     );
@@ -159,8 +159,9 @@ class LightStage extends StatelessWidget {
 
 /// En la web, la barra de estado del teléfono toma el color de la luz que se ve.
 class _BrowserBar extends StatefulWidget {
-  const _BrowserBar({required this.values, required this.background, required this.dark, required this.scroll, required this.pinned});
+  const _BrowserBar({required this.values, required this.background, required this.dark, required this.soft, required this.scroll, required this.pinned});
 
+  final bool soft;
   final StageValues values;
   final Color background;
   final bool dark;
@@ -202,15 +203,35 @@ class _BrowserBarState extends State<_BrowserBar> {
   void _paint() {
     if (!mounted || _open.last != this) return;
     final size = MediaQuery.sizeOf(context);
-    paintBrowserBar(topColorOf(widget.values, size, background: widget.background, dark: widget.dark, moved: widget.scroll?.value ?? 0, pinned: widget.pinned), widget.background);
+    paintBrowserBar(topColorOf(widget.values, size, background: widget.background, dark: widget.dark, moved: widget.scroll?.value ?? 0, pinned: widget.pinned), bottomColorOf(widget.values, background: widget.background, dark: widget.dark, soft: widget.soft));
   }
 
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _paint());
-    return const SizedBox.shrink();
+    if (!widget.dark || !hasBrowserBar()) return const SizedBox.shrink();
+    // En oscuro la luz es redonda: el color de la barra se funde con ella.
+    final top = topColorOf(widget.values, MediaQuery.sizeOf(context), background: widget.background, dark: true);
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: 110,
+          width: double.infinity,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, top.withValues(alpha: .55), top.withValues(alpha: 0)], stops: const [0, .4, 1]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
+
+/// El color que se ve en el borde de abajo.
+Color bottomColorOf(StageValues v, {required Color background, required bool dark, required bool soft}) =>
+    Color.alphaBlend(v.rise.withValues(alpha: (soft ? (dark ? .55 : .34) : 1) * v.riseAmount.clamp(0.0, 1.0)), background);
 
 /// El color que se ve en el borde de arriba.
 Color topColorOf(StageValues v, Size size, {required Color background, required bool dark, double moved = 0, double pinned = 0}) {

@@ -222,7 +222,8 @@ class MoodyDo extends StatelessWidget {
                 CategoryStyle.dark = dark;
                 final navigator = AnnotatedRegion<SystemUiOverlayStyle>(
                   value: SystemUiOverlayStyle(
-                    statusBarColor: Colors.transparent,
+                    // En la web, el color lo pone barra_del_navegador.dart.
+                    statusBarColor: kIsWeb ? null : Colors.transparent,
                     statusBarIconBrightness: Brightness.light,
                     systemNavigationBarColor: Colors.transparent,
                     systemNavigationBarDividerColor: Colors.transparent,
