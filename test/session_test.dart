@@ -130,7 +130,10 @@ void main() {
       expect(await session.signInWithGoogle(), isNull, reason: 'se cerró la ventana');
       expect(session.phase, SessionPhase.welcome);
       identity.googleAccount = const AuthUser(uid: 'g1', email: 'G@prueba.co', name: 'Gina', google: true, isNew: true);
-      expect(await session.signInWithGoogle(), isTrue);
+      expect(await session.signInWithGoogle(confirmNew: (_) async => false), isNull, reason: 'no quiso crearla');
+      expect(session.phase, SessionPhase.welcome);
+      expect(identity.currentUser, isNull);
+      expect(await session.signInWithGoogle(confirmNew: (_) async => true), isTrue);
       expect(session.phase, SessionPhase.active);
       expect(session.usesGoogle, isTrue);
       expect(await session.isGoogleEmail('g@prueba.co'), isTrue);

@@ -151,11 +151,21 @@ class SessionController extends ChangeNotifier {
     await _enter(user);
   }
 
-  /// Entra con Google; si no había cuenta, la crea. `true` si la creó, `false`
-  /// si ya existía y `null` si se cerró sin elegir.
-  Future<bool?> signInWithGoogle() async {
+  /// Entra con Google. Si no había cuenta, la crea cuando [confirmNew] dice que
+  /// sí. `true` si la creó, `false` si ya existía y `null` si no entró.
+  Future<bool?> signInWithGoogle({Future<bool> Function(String? email)? confirmNew}) async {
     final user = await _requireIdentity().signInWithGoogle();
     if (user == null) return null;
+    // Firebase solo dice que es nueva al entrar: si no la quiere, se quita.
+    if (user.isNew && confirmNew != null && !await confirmNew(user.email)) {
+      try {
+        await _requireIdentity().deleteUser();
+      } catch (error) {
+        debugPrint('No se pudo quitar la cuenta que no se quiso crear: $error');
+      }
+      await backend?.identity.signOut();
+      return null;
+    }
     _justRegistered = user.isNew;
     _justSignedIn = !user.isNew;
     if (user.isNew) _pendingName = user.name?.trim();

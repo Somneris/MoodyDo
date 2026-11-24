@@ -4,15 +4,15 @@
 // Usado por: pantallas/cuenta/componentes/estado_de_sincronizacion.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/entrada/pantallas/puerta_de_entrada.dart
-// Depende de: comun/componentes/aviso_breve.dart,
-//   comun/componentes/boton_con_relieve.dart,
+// Depende de: comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
-//   comun/diseno/escala.dart, comun/diseno/luz_de_fondo.dart,
-//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
-//   estado/controlador_de_sesion.dart, servicios/vibracion.dart,
-//   sincronizacion/contrato_de_la_nube.dart, paquete provider
+//   comun/componentes/hojas_y_ventanas.dart, comun/diseno/escala.dart,
+//   comun/diseno/luz_de_fondo.dart, comun/diseno/superficies.dart,
+//   comun/diseno/tema.dart, estado/controlador_de_sesion.dart,
+//   servicios/vibracion.dart, sincronizacion/contrato_de_la_nube.dart, paquete
+//   provider
 // Notas: La contraseña nunca se guarda: va directo a Firebase.
-import '../../../comun/componentes/aviso_breve.dart';
+import '../../../comun/componentes/hojas_y_ventanas.dart';
 import 'dart:math' as math;
 import '../../../comun/componentes/boton_con_relieve.dart';
 import 'package:flutter/material.dart';
@@ -266,10 +266,22 @@ class _AuthPanelState extends State<AuthPanel> {
     final session = context.read<SessionController>();
     final navigator = Navigator.of(context);
     try {
-      final created = await session.signInWithGoogle();
+      // Al crear la cuenta ya se sabe; al iniciar sesión, primero se pregunta.
+      final created = await session.signInWithGoogle(
+        confirmNew: _mode == AuthMode.signIn
+            ? (email) async => mounted && await showMoodyConfirm(
+                context,
+                key: const ValueKey('google-new'),
+                confirmKey: const ValueKey('google-new-yes'),
+                title: 'No tienes una cuenta en MoodyDo',
+                text: '¿Quieres crearla con ${email ?? 'tu cuenta de Google'}?',
+                confirm: 'Crear cuenta',
+                cancel: 'No, volver',
+              )
+            : null,
+      );
       if (created == null) return;
       Haptics.success();
-      if (created && _mode == AuthMode.signIn && mounted) showBriefNotice(context, 'No tenías cuenta en MoodyDo: la creé con tu correo de Google.');
       if (navigator.canPop()) navigator.pop();
     } on IdentityException catch (error) {
       if (mounted) setState(() => _show_(error));
