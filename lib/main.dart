@@ -12,6 +12,7 @@
 //   servicios/notificaciones_del_sistema.dart, servicios/sonidos.dart,
 //   servicios/vibracion.dart, sincronizacion/iniciar_firebase.dart, paquete
 //   connectivity_plus, paquete provider
+import 'dart:async';
 import 'servicios/barra_del_navegador.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -60,7 +61,10 @@ Future<void> main() async {
     ));
     return;
   }
-  if (kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => paintBrowserBar());
+  if (kIsWeb) {
+    prepareBrowserPage();
+    WidgetsBinding.instance.addPostFrameCallback((_) => paintBrowserBar());
+  }
   final device = SharedPreferencesTaskStorage();
   final prefs = DevicePreferences(device);
   await prefs.load();
@@ -124,21 +128,94 @@ class _AboveButtons extends StatelessWidget {
   }
 }
 
+/// La apariencia y el formato de hora van con la cuenta: al cargarla se aplican
+/// y, al cambiarlos, se guardan en ella.
+class _AccountPreferences extends StatefulWidget {
+  const _AccountPreferences({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_AccountPreferences> createState() => _AccountPreferencesState();
+}
+
+class _AccountPreferencesState extends State<_AccountPreferences> {
+  late final AppController _controller = context.read<AppController>();
+  late final DevicePreferences _prefs = context.read<DevicePreferences>();
+  void _save(Map<String, String> saved) => unawaited(_controller.savePreferences(saved));
+  Map<String, String>? _applied;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefs.onChanged = _save;
+    _controller.addListener(_apply);
+    _apply();
+  }
+
+  void _apply() {
+    final saved = _controller.profileLoaded ? _controller.profile.preferences : null;
+    if (saved == null || saved.isEmpty || mapEquals(saved, _applied)) return;
+    _applied = saved;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_prefs.applyFromAccount(saved));
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_apply);
+    if (_prefs.onChanged == _save) _prefs.onChanged = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// En la web, Flutter no sabe cuánto tapa la barra de estado del iPhone.
-class _BelowStatusBar extends StatelessWidget {
+class _BelowStatusBar extends StatefulWidget {
   const _BelowStatusBar({required this.child});
 
   final Widget child;
 
   @override
+  State<_BelowStatusBar> createState() => _BelowStatusBarState();
+}
+
+class _BelowStatusBarState extends State<_BelowStatusBar> {
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) addBrowserPanListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) removeBrowserPanListener(_moved);
+    super.dispose();
+  }
+
+  void _moved() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!kIsWeb) return child;
+    if (!kIsWeb) return widget.child;
     final media = MediaQuery.of(context);
     final inset = browserTopInset();
     final top = inset > media.padding.top ? inset : media.padding.top;
+    // Si el navegador ya subió la página, el teclado tapa menos.
+    final keyboard = media.viewInsets.bottom;
+    final left = keyboard == 0 ? 0.0 : (keyboard - browserPan()).clamp(0.0, keyboard);
     return MediaQuery(
-      data: media.copyWith(padding: media.padding.copyWith(top: top), viewPadding: media.viewPadding.copyWith(top: top)),
-      child: child,
+      data: media.copyWith(
+        padding: media.padding.copyWith(top: top),
+        viewPadding: media.viewPadding.copyWith(top: top),
+        viewInsets: media.viewInsets.copyWith(bottom: left),
+      ),
+      child: widget.child,
     );
   }
 }
@@ -249,7 +326,7 @@ class MoodyDo extends StatelessWidget {
                 return ChangeNotifierProvider<AppController>(
                   key: ValueKey(key),
                   create: (_) => session.buildController()..load(),
-                  child: navigator,
+                  child: _AccountPreferences(child: navigator),
                 );
               },
             );

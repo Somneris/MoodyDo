@@ -26,7 +26,30 @@ class DevicePreferences extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   bool _hapticsEnabled = true;
   bool _soundsEnabled = true;
-  bool _use24Hours = true;
+  bool _use24Hours = false;
+
+  /// Se cambió una preferencia: se guarda también en la cuenta.
+  ValueChanged<Map<String, String>>? onChanged;
+
+  Map<String, String> get asMap => {
+    'themeMode': _themeMode.name,
+    'use24Hours': '$_use24Hours',
+    'sounds': '$_soundsEnabled',
+    'haptics': '$_hapticsEnabled',
+  };
+
+  /// Las de la cuenta mandan sobre las de este teléfono.
+  Future<void> applyFromAccount(Map<String, String> saved) async {
+    if (saved.isEmpty || mapEquals(saved, asMap)) return;
+    _themeMode = ThemeMode.values.where((mode) => mode.name == saved['themeMode']).firstOrNull ?? _themeMode;
+    _use24Hours = switch (saved['use24Hours']) { 'true' => true, 'false' => false, _ => _use24Hours };
+    _soundsEnabled = saved['sounds'] == null ? _soundsEnabled : saved['sounds'] == 'true';
+    _hapticsEnabled = saved['haptics'] == null ? _hapticsEnabled : saved['haptics'] == 'true';
+    TimeFormat.use24Hours = _use24Hours;
+    notifyListeners();
+    unawaited(_tellSystem());
+    await _store();
+  }
 
   bool get use24Hours => _use24Hours;
   ThemeMode get themeMode => _themeMode;
@@ -44,7 +67,8 @@ class DevicePreferences extends ChangeNotifier {
       );
       _hapticsEnabled = json['hapticsEnabled'] as bool? ?? true;
       _soundsEnabled = json['soundsEnabled'] as bool? ?? true;
-      _use24Hours = json['use24Hours'] as bool? ?? true;
+      // 12 horas, salvo que se haya elegido 24.
+      _use24Hours = json['hoursChosen'] == true && json['use24Hours'] == true;
       notifyListeners();
       unawaited(_tellSystem());
     } catch (error) {
@@ -89,6 +113,11 @@ class DevicePreferences extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    await _store();
+    onChanged?.call(asMap);
+  }
+
+  Future<void> _store() async {
     try {
       await _storage.write(
         storageKey,
@@ -97,6 +126,7 @@ class DevicePreferences extends ChangeNotifier {
           'hapticsEnabled': _hapticsEnabled,
           'soundsEnabled': _soundsEnabled,
           'use24Hours': _use24Hours,
+          'hoursChosen': true,
         }),
       );
     } catch (error) {

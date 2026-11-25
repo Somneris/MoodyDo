@@ -21,7 +21,10 @@ import '../diseno/tema.dart';
 
 /// La rueda de toda la app. Lo elegido se ve grande; lo demás apenas asoma.
 class MoodyWheel extends StatefulWidget {
-  const MoodyWheel({super.key, required this.items, required this.controller, required this.onChanged, this.width = 52, this.looping = false, this.warn = false, this.label, this.fontSize = 15});
+  const MoodyWheel({super.key, required this.items, required this.controller, required this.onChanged, this.width = 52, this.looping = false, this.warn = false, this.dim = false, this.label, this.fontSize = 15});
+
+  /// En gris: todavía no se ha elegido nada.
+  final bool dim;
 
   final List<String> items;
   final FixedExtentScrollController controller;
@@ -85,7 +88,7 @@ class _MoodyWheelState extends State<MoodyWheel> {
                   fontFamily: family,
                   fontSize: context.px(i == _selected ? widget.fontSize : widget.fontSize * .74),
                   fontWeight: i == _selected ? FontWeight.w800 : FontWeight.w600,
-                  color: i == _selected ? (widget.warn ? AppColors.amber : moody.textPrimary) : moody.textMuted.withValues(alpha: .62),
+                  color: i == _selected ? (widget.warn ? AppColors.amber : widget.dim ? moody.textMuted : moody.textPrimary) : moody.textMuted.withValues(alpha: .62),
                 ),
               ),
             ),
@@ -107,12 +110,18 @@ class _MoodyWheelState extends State<MoodyWheel> {
   }
 }
 
-final _minuteLabels = [for (var m = 0; m < 60; m += 5) m.toString().padLeft(2, '0')];
+List<String> minuteLabels(int step) => [for (var m = 0; m < 60; m += step) m.toString().padLeft(2, '0')];
 
 /// Una hora del día: hora, minutos (de 5 en 5) y, con formato de 12 horas,
 /// a.m. o p.m. Al pasar de las 12, a.m./p.m. cambia solo.
 class TimeWheels extends StatefulWidget {
-  const TimeWheels({super.key, required this.minute, required this.onChanged, this.keyPrefix = 'time', this.warn = false, this.compact = false});
+  const TimeWheels({super.key, required this.minute, required this.onChanged, this.keyPrefix = 'time', this.warn = false, this.compact = false, this.step = 5, this.dim = false});
+
+  /// De cuánto en cuánto van los minutos.
+  final int step;
+
+  /// En gris: todavía no se ha elegido.
+  final bool dim;
 
   /// Minutos desde medianoche.
   final int minute;
@@ -130,7 +139,7 @@ class TimeWheels extends StatefulWidget {
 class _TimeWheelsState extends State<TimeWheels> {
   final _use24 = TimeFormat.use24Hours;
   late int _hour = widget.minute ~/ 60 % 24;
-  late int _five = widget.minute % 60 ~/ 5;
+  late int _five = widget.minute % 60 ~/ widget.step;
   late final _hours = FixedExtentScrollController(initialItem: _hour);
   late final _minutes = FixedExtentScrollController(initialItem: _five);
   late final _half = FixedExtentScrollController(initialItem: _hour >= 12 ? 1 : 0);
@@ -144,7 +153,7 @@ class _TimeWheelsState extends State<TimeWheels> {
   @override
   void didUpdateWidget(TimeWheels old) {
     super.didUpdateWidget(old);
-    final hour = widget.minute ~/ 60 % 24, five = widget.minute % 60 ~/ 5;
+    final hour = widget.minute ~/ 60 % 24, five = widget.minute % 60 ~/ widget.step;
     if (hour == _hour && five == _five) return;
     _hour = hour;
     _five = five;
@@ -168,7 +177,7 @@ class _TimeWheelsState extends State<TimeWheels> {
   }
 
   void _report() {
-    if (!_quiet) widget.onChanged(_hour * 60 + _five * 5);
+    if (!_quiet) widget.onChanged(_hour * 60 + _five * widget.step);
   }
 
   void _onHour(int index) {
@@ -178,7 +187,7 @@ class _TimeWheelsState extends State<TimeWheels> {
     if (!_use24 && (before >= 12) != (_hour >= 12) && _half.hasClients) {
       _quiet = true;
       _half.animateToItem(_hour >= 12 ? 1 : 0, duration: AppMotion.duration(context, const Duration(milliseconds: 220)), curve: Curves.easeOutCubic).whenComplete(() => _quiet = false);
-      widget.onChanged(_hour * 60 + _five * 5);
+      widget.onChanged(_hour * 60 + _five * widget.step);
       return;
     }
     _report();
@@ -195,6 +204,7 @@ class _TimeWheelsState extends State<TimeWheels> {
           key: ValueKey('${widget.keyPrefix}-hour'),
           width: big,
           warn: widget.warn,
+          dim: widget.dim,
           looping: !_use24,
           controller: _hours,
           items: _use24 ? [for (var h = 0; h < 24; h++) '$h'] : [for (var h = 0; h < 12; h++) '${TimeFormat.hour12(h)}'],
@@ -205,9 +215,10 @@ class _TimeWheelsState extends State<TimeWheels> {
           key: ValueKey('${widget.keyPrefix}-minute'),
           width: big,
           warn: widget.warn,
+          dim: widget.dim,
           looping: true,
           controller: _minutes,
-          items: _minuteLabels,
+          items: minuteLabels(widget.step),
           onChanged: (i) {
             if (_quiet) return;
             _five = i;
@@ -221,6 +232,7 @@ class _TimeWheelsState extends State<TimeWheels> {
             width: widget.compact ? 34 : 40,
             fontSize: 11.5,
             warn: widget.warn,
+            dim: widget.dim,
             controller: _half,
             items: const ['a.m.', 'p.m.'],
             onChanged: (i) {
@@ -239,7 +251,9 @@ class _TimeWheelsState extends State<TimeWheels> {
 
 /// Cuánto dura: horas y minutos (de 5 en 5), con las mismas ruedas.
 class DurationWheels extends StatefulWidget {
-  const DurationWheels({super.key, required this.minutes, required this.onChanged, this.keyPrefix = 'duration', this.maxHours = 15});
+  const DurationWheels({super.key, required this.minutes, required this.onChanged, this.keyPrefix = 'duration', this.maxHours = 15, this.step = 5});
+
+  final int step;
 
   final int? minutes;
 
@@ -254,7 +268,7 @@ class DurationWheels extends StatefulWidget {
 
 class _DurationWheelsState extends State<DurationWheels> {
   late int _hour = ((widget.minutes ?? 0) ~/ 60).clamp(0, widget.maxHours);
-  late int _five = (widget.minutes ?? 0) % 60 ~/ 5;
+  late int _five = (widget.minutes ?? 0) % 60 ~/ widget.step;
   late final _hours = FixedExtentScrollController(initialItem: _hour);
   late final _minutes = FixedExtentScrollController(initialItem: _five);
 
@@ -266,7 +280,7 @@ class _DurationWheelsState extends State<DurationWheels> {
   }
 
   void _report() {
-    final total = _hour * 60 + _five * 5;
+    final total = _hour * 60 + _five * widget.step;
     widget.onChanged(total == 0 ? null : total);
   }
 
@@ -290,7 +304,7 @@ class _DurationWheelsState extends State<DurationWheels> {
         label: 'Minutos',
         looping: true,
         controller: _minutes,
-        items: _minuteLabels,
+        items: minuteLabels(widget.step),
         onChanged: (i) {
           _five = i;
           _report();

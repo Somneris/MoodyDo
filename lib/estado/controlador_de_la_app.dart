@@ -1841,6 +1841,34 @@ class AppController extends ChangeNotifier {
     await _saveSettingsQuietly();
   }
 
+  /// Guarda en la cuenta la apariencia y el formato de hora.
+  Future<void> savePreferences(Map<String, String> preferences) async {
+    if (!_profileLoaded || mapEquals(_profile.preferences, preferences)) return;
+    try {
+      final updated = _profile.copyWith(preferences: preferences);
+      await profileRepository.saveProfile(updated);
+      _profile = updated;
+    } catch (error) {
+      debugPrint('No se pudieron guardar las preferencias en la cuenta: $error');
+    }
+  }
+
+  /// Qué decir después de guardar: solo dice que se guardó cuando ya está en la
+  /// nube; si no, por qué. El segundo valor es `true` si todavía falta subirlo.
+  Future<(String, bool)> confirmSaved({String done = 'Cambios guardados.'}) async {
+    final sync = this.sync;
+    if (sync == null) return (done, false);
+    try {
+      if (await sync.flush().timeout(const Duration(seconds: 8))) return (done, false);
+    } catch (_) {}
+    return (
+      sync.state.phase == SyncPhase.offline
+          ? 'Sin conexión: se guardó en el teléfono y se subirá cuando vuelva internet.'
+          : 'Se guardó en el teléfono, pero todavía no pude subirlo. Lo intento solo.',
+      true,
+    );
+  }
+
   /// Siguió el consejo de un módulo de Progreso.
   Future<void> recordAdviceFollowed() async {
     if (_settings.adviceFollowed) return;

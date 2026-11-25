@@ -8,6 +8,7 @@
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
 //   pantallas/energia/componentes/grafica_de_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart,
 //   pantallas/moody/componentes/caritas_como_dormiste.dart
 // Depende de: algoritmo/memoria_por_categoria.dart, modelos/actividad.dart,
 //   modelos/perfil.dart
@@ -24,7 +25,8 @@ import '../modelos/perfil.dart';
 /// - Baja en línea recta hasta [endOfDay] a la hora de acostarse (mitad del
 ///   margen). En sus franjas productivas (modo Focus) baja a la mitad de
 ///   velocidad; la pendiente se calcula para llegar igual a [endOfDay].
-/// - Completar resta su gasto: tarea [taskCost], evento [eventBase] más
+/// - Completar resta su gasto: tarea [taskCost] más [taskPerHour] por hora (si
+///   se sabe cuánto duró), evento [eventBase] más
 ///   [eventPerHour] por hora (máximo [eventMax]), multiplicado por la carita.
 /// - Un descanso suma [restPer30] cada 30 minutos, sin tope: quien durmió toda la tarde la recupera.
 ///
@@ -37,6 +39,7 @@ class EnergyCurve {
   static const endOfDay = 5.0;
   static const focusFactor = 0.5;
   static const taskCost = 3.0;
+  static const taskPerHour = 3.0;
   static const eventBase = 6.0;
   static const eventPerHour = 2.0;
   static const eventMax = 16.0;
@@ -58,9 +61,12 @@ class EnergyCurve {
   static double spend(Task task, TaskEnergyFeedback face, {int? actualMinutes}) =>
       (baseSpend(task, minutes: actualMinutes) * faceMultiplier(face)).clamp(0, eventMax * 1.5).toDouble();
 
-  /// Gasto sin carita: tarea fija, evento según su duración.
+  /// Gasto sin carita: crece con la duración, un poco más en las tareas.
   static double baseSpend(Task task, {int? minutes}) {
-    if (!task.isEvent) return taskCost;
+    if (!task.isEvent) {
+      final spent = minutes ?? task.durationMinutes;
+      return spent == null ? taskCost : (taskCost + taskPerHour * spent / 60).clamp(taskCost, eventMax).toDouble();
+    }
     final hours = (minutes ?? task.durationMinutes ?? 60) / 60;
     return (eventBase + eventPerHour * hours).clamp(eventBase, eventMax).toDouble();
   }

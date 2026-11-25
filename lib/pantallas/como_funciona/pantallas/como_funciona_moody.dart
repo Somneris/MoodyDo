@@ -107,7 +107,7 @@ const List<HowSection> kHowSections = [
     HowBlock('Tu energía sigue reglas fijas', [
       'Empiezas el día según cómo dormiste.',
       'Baja con las horas hasta 5 % a tu hora de dormir, a la mitad de velocidad en tus franjas productivas.',
-      'Cada tarea completada resta 3 % y cada evento 6 %, más 2 % por hora. Lo aburrido resta más.',
+      'Cada tarea completada resta 3 %, más 3 % por hora; cada evento, 6 % más 2 % por hora. Lo aburrido resta más.',
     ]),
     HowBlock('Si respondes que estás cansado', [
       'Hazla hoy si vence hoy o mañana, o si es alta y no hay un lugar mejor antes de su límite.',

@@ -96,7 +96,7 @@ void main() {
 
     expect(enough.energyCompatibility, greaterThan(insufficient.energyCompatibility));
     expect(enough.projectedEnergy, lessThanOrEqualTo(70), reason: 'la curva baja con las horas');
-    expect(enough.estimatedTaskEnergyCost, EnergyCurve.taskCost, reason: 'sin historial, el gasto base de una tarea');
+    expect(enough.estimatedTaskEnergyCost, EnergyCurve.taskCost + EnergyCurve.taskPerHour, reason: 'sin historial, el gasto de una tarea de una hora');
     expect(insufficient.energyCompatibility, lessThan(20));
     expect(insufficient.isTemporallyValid, isTrue, reason: 'la energía no descarta horarios');
   });

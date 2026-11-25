@@ -57,6 +57,8 @@ final _now = DateTime(2026, 10, 19, 8); // lunes 8:00
 /// registro de hoy hecho (salvo que la prueba indique lo contrario).
 class _Harness {
   _Harness({bool guest = true}) : storage = MemoryStorage() {
+    // Las pruebas leen las horas en 24; por defecto la app va en 12.
+    storage.values[DevicePreferences.storageKey] = jsonEncode({'use24Hours': true, 'hoursChosen': true});
     if (guest) {
       storage.values[SessionController.sessionKey] = jsonEncode({'mode': 'guest'});
     }
@@ -134,12 +136,18 @@ Future<void> _pumpApp(WidgetTester tester, _Harness harness, {Size size = const 
 /// En la ventana de completar: elige la carita, opcionalmente el tiempo real,
 /// y toca «Terminada».
 Future<void> _finishCompletion(WidgetTester tester, String face, {int? minutes}) async {
-  if (minutes != null) {
-    // Dos ruedas: horas (la primera es «No sé») y minutos de 5 en 5.
-    CupertinoPicker wheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
-    wheel('actual-duration').scrollController!.jumpToItem(minutes ~/ 60 + 1);
+  if (find.byKey(const ValueKey('done-now')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const ValueKey('done-now')));
     await tester.pumpAndSettle();
-    wheel('actual-minutes').scrollController!.jumpToItem(minutes % 60 ~/ 5);
+  }
+  if (minutes != null) {
+    CupertinoPicker wheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
+    wheel('actual-duration').scrollController!.jumpToItem(minutes ~/ 60);
+    await tester.pumpAndSettle();
+    wheel('actual-minutes').scrollController!.jumpToItem(minutes % 60);
+    await tester.pumpAndSettle();
+  } else if (find.byKey(const ValueKey('actual-unknown')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const ValueKey('actual-unknown')));
     await tester.pumpAndSettle();
   }
   await tester.tap(find.byKey(ValueKey(face)));
@@ -1204,6 +1212,7 @@ void main() {
       await _tapKey(tester, 'past-done');
       await _tapKey(tester, 'past-time-apply');
       await _tapKey(tester, 'feeling-good');
+      await _tapKey(tester, 'actual-unknown');
       await _tapKey(tester, 'feeling-done');
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
@@ -1388,11 +1397,12 @@ void main() {
       await _pumpApp(tester, harness);
       await _completeToday(tester, 'Escribir informe');
       expect(find.byKey(const ValueKey('feeling-message')), findsOneWidget);
-      // Mover los minutos pasa «No sé» a 0 horas.
+      // «No sé» vuelve las ruedas a cero; moverlas lo quita.
       CupertinoPicker wheel(String key) => tester.widget<CupertinoPicker>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(CupertinoPicker)));
-      wheel('actual-minutes').scrollController!.jumpToItem(3);
+      wheel('actual-minutes').scrollController!.jumpToItem(37);
       await tester.pumpAndSettle();
-      expect(wheel('actual-duration').scrollController!.selectedItem, 1);
+      await _tapKey(tester, 'actual-unknown');
+      expect(wheel('actual-minutes').scrollController!.selectedItem, 0);
       await tester.tapAt(const Offset(200, 40));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('feeling-message')), findsNothing);
@@ -1436,7 +1446,7 @@ void main() {
       expect((await harness.tasks.loadTasks()).single.isCompleted, isTrue, reason: 'ya está completada');
       expect(find.byKey(const ValueKey('feeling-message')), findsOneWidget, reason: 'vuelve la ventana');
       expect(tester.widget<ReliefButton>(find.byKey(const ValueKey('feeling-done'))).onPressed, isNull, reason: 'hay que elegir una carita');
-      expect(find.text('No sé'), findsOneWidget, reason: 'la rueda empieza en «No sé»');
+      expect(find.text('No sé'), findsOneWidget, reason: 'va en un botón, no en la rueda');
 
       await _finishCompletion(tester, 'feeling-good', minutes: 120);
       expect(played, [AppSound.pop, AppSound.complete, AppSound.streak, AppSound.streak], reason: 'completada, la racha del día y, al cerrarla, el logro');
@@ -1447,7 +1457,7 @@ void main() {
       expect(task.energyFeedback, TaskEnergyFeedback.good);
       expect(task.actualDurationMinutes, 120);
       expect(task.actualSatisfaction, 5, reason: 'la carita es la satisfacción real');
-      expect(task.energyBeforeTask! - task.energyAfterTask!, closeTo(EnergyCurve.taskCost, 0.001));
+      expect(task.energyBeforeTask! - task.energyAfterTask!, closeTo(EnergyCurve.taskCost + 2 * EnergyCurve.taskPerHour, 0.001), reason: 'dos horas gastan más');
       expect(task.statsRecorded, isTrue);
       expect(find.text('1 de 1 hechas'), findsOneWidget);
       var stats = (await harness.profiles.loadProfile())!.history.categoryStats.single;
@@ -1475,14 +1485,16 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget, reason: 'es una hoja que sube desde abajo');
       await tester.tap(find.byKey(const ValueKey('feeling-good')));
       await tester.pump();
-      expect(find.textContaining('Terminada · ⚡ −3 %', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Terminada · ⚡ −6 %', findRichText: true), findsOneWidget, reason: 'una hora planeada');
+      expect(tester.widget<ReliefButton>(find.byKey(const ValueKey('feeling-done'))).onPressed, isNull, reason: 'falta cuánto tardó');
       await tester.tap(find.byKey(const ValueKey('feeling-tired')));
       await tester.pump();
-      expect(find.textContaining('⚡ −5 %', findRichText: true), findsOneWidget, reason: 'más o menos gasta un 50 % más');
+      expect(find.textContaining('⚡ −9 %', findRichText: true), findsOneWidget, reason: 'más o menos gasta un 50 % más');
+      await _tapKey(tester, 'actual-unknown');
       await tester.tap(find.byKey(const ValueKey('feeling-done')));
       await tester.pumpAndSettle();
       final task = (await harness.tasks.loadTasks()).single;
-      expect(task.energyBeforeTask! - task.energyAfterTask!, closeTo(EnergyCurve.taskCost * 1.5, 0.001));
+      expect(task.energyBeforeTask! - task.energyAfterTask!, closeTo((EnergyCurve.taskCost + EnergyCurve.taskPerHour) * 1.5, 0.001));
       expect(task.actualDurationMinutes, isNull, reason: '«No sé» no registra el tiempo');
     });
 
@@ -2074,6 +2086,53 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('welcome-guest')));
     await tester.pumpAndSettle();
 
+    // Tutorial: se presenta, se recorre y termina con el mensaje final.
+    expect(find.text('Te voy a explicar lo básico'), findsOneWidget);
+    await _tapKey(tester, 'tutorial-next');
+    await _tapKey(tester, 'tutorial-back');
+    expect(find.text('Te voy a explicar lo básico'), findsOneWidget, reason: 'se puede volver');
+    await _tapKey(tester, 'tutorial-next');
+    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'primero hay que hacerlo');
+    await tester.enterText(find.byKey(const ValueKey('tutorial-field')), 'Estudiar mañana');
+    await tester.pumpAndSettle();
+    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'falta la hora');
+    Future<void> next() => _tapKey(tester, 'tutorial-next');
+    await _tapKey(tester, 'tutorial-write');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('¡Lo hiciste bien!'), findsOneWidget);
+    await next();
+    for (final key in ['tutorial-bar', 'tutorial-kind-task', 'tutorial-kind-event', 'tutorial-kind-note']) {
+      await _tapKey(tester, key);
+    }
+    await next();
+    for (final way in ['day', 'time', 'range', 'duration', 'deadline', 'routine']) {
+      if (find.byKey(ValueKey('tutorial-example-$way-0')).evaluate().isEmpty) await _tapKey(tester, 'tutorial-way-$way');
+      await _tapKey(tester, 'tutorial-example-$way-0');
+    }
+    await next();
+    for (final key in ['tutorial-category-Estudio', 'tutorial-importance-3', 'tutorial-feeling-enjoy']) {
+      await _tapKey(tester, key);
+    }
+    await next();
+    await _tapKey(tester, 'tutorial-score');
+    await next();
+    await _tapKey(tester, 'tutorial-recommended');
+    await _tapKey(tester, 'tutorial-save');
+    await next();
+    await _tapKey(tester, 'tutorial-check');
+    await _tapKey(tester, 'tutorial-feeling-good');
+    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'también el momento y la duración');
+    await _tapKey(tester, 'tutorial-moment-now');
+    await _tapKey(tester, 'tutorial-spent-unknown');
+    await next();
+    await _tapKey(tester, 'tutorial-streak');
+    await _tapKey(tester, 'tutorial-quality');
+    await next();
+    expect(find.text('¡Listo! Ahora cuéntame de ti'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tutorial-done')));
+    await tester.pumpAndSettle();
+
     // Nombre.
     expect(find.text('¿Cómo quieres que te llame?'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('onboarding-name')), 'Ana');
@@ -2159,38 +2218,6 @@ void main() {
     expect(find.text('Listo, comencemos'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-
-    // Tutorial: se presenta, se recorre y termina con el mensaje final.
-    expect(find.text('Te voy a explicar lo básico'), findsOneWidget);
-    await _tapKey(tester, 'tutorial-next');
-    await _tapKey(tester, 'tutorial-back');
-    expect(find.text('Te voy a explicar lo básico'), findsOneWidget, reason: 'se puede volver');
-    await _tapKey(tester, 'tutorial-next');
-    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'primero hay que hacerlo');
-    Future<void> next() => _tapKey(tester, 'tutorial-next');
-    await _tapKey(tester, 'tutorial-write');
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.text('¡Lo hiciste bien!'), findsOneWidget);
-    await next();
-    for (final key in ['tutorial-category-Estudio', 'tutorial-importance-3', 'tutorial-feeling-enjoy']) {
-      await _tapKey(tester, key);
-    }
-    await next();
-    await _tapKey(tester, 'tutorial-score');
-    await next();
-    await _tapKey(tester, 'tutorial-recommended');
-    await _tapKey(tester, 'tutorial-save');
-    await next();
-    await _tapKey(tester, 'tutorial-check');
-    await _tapKey(tester, 'tutorial-feeling-good');
-    await next();
-    await _tapKey(tester, 'tutorial-streak');
-    await _tapKey(tester, 'tutorial-quality');
-    await next();
-    expect(find.text('¡Listo! Comencemos a organizar tu agenda'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tutorial-done')));
     await tester.pumpAndSettle();
 
     final profile = (await harness.profiles.loadProfile())!;

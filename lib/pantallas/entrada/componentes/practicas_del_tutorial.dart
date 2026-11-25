@@ -1,15 +1,20 @@
 // Qué hace: 13 · Las prácticas del tutorial: escribir, variables, nota, hora,
 //   completar y progreso.
 // Usado por: pantallas/entrada/pantallas/tutorial.dart
-// Depende de: comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/emoji.dart, comun/componentes/ruedas_de_hora.dart,
-//   comun/diseno/escala.dart, comun/diseno/superficies.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart,
+// Depende de: algoritmo/curva_de_energia.dart,
+//   comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/emoji.dart,
+//   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
+//   pantallas/crear/componentes/selector_de_tipo.dart,
 //   pantallas/progreso/componentes/indicadores_principales.dart,
 //   servicios/formato_de_hora.dart, servicios/interprete_de_texto.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
+import '../../crear/componentes/selector_de_tipo.dart' show EntryKind;
+import '../../../algoritmo/curva_de_energia.dart';
 import '../../../comun/componentes/emoji.dart';
 import 'dart:async';
 
@@ -25,8 +30,8 @@ import '../../../servicios/formato_de_hora.dart';
 import '../../../servicios/interprete_de_texto.dart';
 import '../../../servicios/sonidos.dart';
 import '../../../servicios/vibracion.dart';
-import '../../completar/pantallas/hoja_como_te_fue.dart' show FloatingFace, kCompletionFaces;
-import '../../crear/componentes/campos_y_selectores.dart' show SatisfactionLevel;
+import '../../completar/pantallas/hoja_como_te_fue.dart' show FloatingFace, MomentPicker, SpentPicker, kCompletionFaces;
+import '../../crear/componentes/campos_y_selectores.dart' show SatisfactionLevel, formatDuration;
 import '../../progreso/componentes/indicadores_principales.dart' show SideIndicator;
 
 const _example = 'Estudiar mañana a las 9';
@@ -73,7 +78,10 @@ class _WritePracticeState extends State<WritePractice> {
   void _read() {
     setState(() {});
     final task = _interpreter.interpretWithParts(_field.text.trim().isEmpty ? ' ' : _field.text).task;
-    if (task.title.trim().length >= 3 && (task.scheduledDate != null || task.scheduledHour != null)) widget.onDone();
+    // Completo: qué, el día y la hora.
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    if (task.title.trim().length >= 3 && task.scheduledDate == tomorrow && task.scheduledHour != null && task.scheduledHour! % 12 == 9) widget.onDone();
   }
 
   /// Letra por letra, para verlo sin escribir.
@@ -124,9 +132,308 @@ class _WritePracticeState extends State<WritePractice> {
           controller: _field,
           onChanged: (_) => _read(),
           textCapitalization: TextCapitalization.sentences,
+          autofillHints: null,
           decoration: const InputDecoration(hintText: '¿Qué quieres guardar?'),
         ),
         MoodyButton.link(key: const ValueKey('tutorial-write'), label: 'Escríbelo por mí', onPressed: _write),
+      ],
+    );
+  }
+}
+
+/// 2 · Tocar la barra: tarea, evento o nota.
+class KindPractice extends StatefulWidget {
+  const KindPractice({super.key, required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<KindPractice> createState() => _KindPracticeState();
+}
+
+class _KindPracticeState extends State<KindPractice> {
+  bool _open = false;
+  EntryKind? _kind;
+  final _seen = <EntryKind>{};
+
+  static const _about = {
+    EntryKind.task: ('Algo puntual por hacer', 'Puede no tener hora ni duración. Yo te digo dónde ponerla.', 'Comprar el cuaderno'),
+    EntryKind.event: ('Tiene hora de inicio y de fin', 'Si escribes **de 8 a 9**, ya sé que es un evento.', 'Reunión mañana de 8 a 9'),
+    EntryKind.note: ('Algo para recordar', 'Sin fecha ni hora. La planificas cuando quieras.', 'Ideas para el regalo'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final kind = _kind;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (kind != null)
+          Padding(
+            key: ValueKey('tutorial-about-${kind.name}'),
+            padding: EdgeInsets.only(bottom: context.px(12)),
+            child: Column(
+              children: [
+                Icon(kind.icon, color: kind.color, size: context.px(24)),
+                SizedBox(height: context.px(4)),
+                Text('${kind.label}: ${_about[kind]!.$1.toLowerCase()}', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(15))),
+                SizedBox(height: context.px(3)),
+                Text.rich(boldSpan(_about[kind]!.$2, AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)), color: moody.textPrimary), textAlign: TextAlign.center),
+                SizedBox(height: context.px(4)),
+                Text(_about[kind]!.$3, textAlign: TextAlign.center, style: AppText.body.copyWith(color: kind.color, fontWeight: FontWeight.w800, fontSize: context.px(11.5))),
+              ],
+            ),
+          ),
+        AnimatedSize(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 240)),
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: EdgeInsets.only(bottom: context.px(10)),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: context.px(6),
+                    runSpacing: context.px(6),
+                    children: [
+                      for (final option in EntryKind.values)
+                        Material(
+                          color: option == kind ? option.color.withValues(alpha: .18) : moody.surfaceSunken,
+                          borderRadius: BorderRadius.circular(99),
+                          child: InkWell(
+                            key: ValueKey('tutorial-kind-${option.name}'),
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: () {
+                              Haptics.selection();
+                              setState(() {
+                                _kind = option;
+                                _seen.add(option);
+                              });
+                              if (_seen.length == EntryKind.values.length) widget.onDone();
+                            },
+                            child: Padding(
+                              padding: context.pad(11, 7, 11, 7),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(_seen.contains(option) ? Icons.check_circle_rounded : option.icon, size: context.px(14), color: option.color),
+                                  SizedBox(width: context.px(4)),
+                                  Text(option.label, style: AppText.pill.copyWith(color: moody.textPrimary, fontSize: context.px(11))),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        // La barra, como en Moody.
+        Material(
+          color: moody.surfaceSunken,
+          borderRadius: BorderRadius.circular(context.px(22)),
+          child: InkWell(
+            key: const ValueKey('tutorial-bar'),
+            borderRadius: BorderRadius.circular(context.px(22)),
+            onTap: () {
+              Haptics.selection();
+              setState(() => _open = true);
+            },
+            child: Padding(
+              padding: context.pad(12, 9, 9, 9),
+              child: Row(
+                children: [
+                  if (kind != null) ...[Icon(kind.icon, color: kind.color, size: context.px(16)), SizedBox(width: context.px(7))],
+                  Expanded(
+                    child: Text(_open ? (kind == null ? 'Elige una' : 'Ya puedes escribir') : 'Toca aquí: ¿Qué quieres guardar?', style: AppText.body.copyWith(color: moody.textMuted, fontSize: context.px(11.5))),
+                  ),
+                  Icon(Icons.arrow_upward_rounded, color: moody.textMuted, size: context.px(16)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 3 · Las formas de escribir: una de cada grupo.
+class WaysPractice extends StatefulWidget {
+  const WaysPractice({super.key, required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<WaysPractice> createState() => _WaysPracticeState();
+}
+
+/// Un grupo: su nombre, los ejemplos y cómo se reconoce.
+class _Way {
+  const _Way(this.id, this.icon, this.color, this.name, this.about, this.examples, this.matches);
+
+  final String id;
+  final IconData icon;
+  final Color color;
+  final String name;
+  final String about;
+  final List<String> examples;
+  final bool Function(Interpretation read) matches;
+}
+
+final _ways = <_Way>[
+  _Way('day', Icons.calendar_today_rounded, AppColors.electricBlue, 'El día', 'Hoy, mañana, un día de la semana o una fecha', const ['Comprar pan hoy', 'Llamar al banco pasado mañana', 'Pagar el recibo el viernes', 'Cita médica el 15 de enero', 'Regar las plantas en 3 días'], (r) => r.partOf(TextPartKind.date) != null && r.partOf(TextPartKind.time) == null && r.rule == null),
+  _Way('time', Icons.schedule_rounded, AppColors.leafDeep, 'La hora', 'Sin a. m. ni p. m. elijo la que todavía no ha pasado', const ['Estudiar mañana a las 9', 'Gimnasio hoy a las 6 pm', 'Leer mañana a las 8 y media de la noche', 'Almorzar mañana al mediodía'], (r) => r.partOf(TextPartKind.time) != null && !r.isRange && r.rule == null),
+  _Way('range', Icons.event_rounded, const Color(0xFF8660EE), 'De una hora a otra', 'Con inicio y fin, es un evento', const ['Reunión mañana de 8 a 9', 'Clase el lunes de 2 pm a 4 pm', 'Turno mañana desde las 7 hasta las 5'], (r) => r.isRange && r.rule == null),
+  _Way('duration', Icons.timelapse_rounded, AppColors.amber, 'Cuánto dura', 'Minutos u horas', const ['Leer mañana 30 minutos', 'Estudiar hoy durante 2 horas', 'Caminar mañana media hora'], (r) => r.partOf(TextPartKind.duration) != null),
+  _Way('deadline', Icons.flag_rounded, AppColors.red, 'Antes de un día', 'Es la fecha límite: busco un lugar antes', const ['Entregar el ensayo antes del lunes', 'Pagar la luz antes del 20 de enero'], (r) => r.partOf(TextPartKind.deadline) != null),
+  _Way('routine', Icons.repeat_rounded, const Color(0xFF17A2B8), 'Cada cuánto se repite', 'Se convierte en una rutina', const ['Gimnasio cada martes a las 6 pm', 'Sacar la basura todos los lunes', 'Almuerzo entre semana de 12 a 1', 'Pagar el arriendo cada 15', 'Meditar cada día a las 7'], (r) => r.rule != null),
+];
+
+class _WaysPracticeState extends State<WaysPractice> {
+  final _field = TextEditingController();
+  final _interpreter = InputInterpreterService();
+  final _tried = <String>{};
+  String? _open = 'day';
+  final _readKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  Interpretation get _reading => _interpreter.interpretWithParts(_field.text.trim().isEmpty ? ' ' : _field.text);
+
+  void _read() {
+    final read = _reading;
+    final before = _tried.length;
+    setState(() {
+      if (read.task.title.trim().length >= 3) _tried.addAll([for (final way in _ways) if (way.matches(read)) way.id]);
+      if (_tried.length > before) {
+        Haptics.selection();
+        // Se abre el siguiente que falta.
+        _open = _ways.where((way) => !_tried.contains(way.id)).firstOrNull?.id;
+      }
+    });
+    if (_tried.length == _ways.length) widget.onDone();
+  }
+
+  void _use(String text) {
+    _field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _read();
+    // Se sube a lo que entendí.
+    final read = _readKey.currentContext;
+    if (read != null) unawaited(Scrollable.ensureVisible(read, alignment: .1, duration: AppMotion.duration(context, const Duration(milliseconds: 300)), curve: Curves.easeOutCubic));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    final read = _reading;
+    final task = read.task;
+    final event = read.isRange;
+    final kind = event ? EntryKind.event : EntryKind.task;
+    final empty = _field.text.trim().isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(key: const ValueKey('tutorial-ways-read')),
+        TextField(
+          key: const ValueKey('tutorial-ways-field'),
+
+          controller: _field,
+          onChanged: (_) => _read(),
+          textCapitalization: TextCapitalization.sentences,
+          autofillHints: null,
+          decoration: const InputDecoration(hintText: '¿Qué quieres guardar?'),
+        ),
+        SizedBox(height: context.px(8)),
+        // Lo que se entendió.
+        Wrap(
+          key: _readKey,
+          alignment: WrapAlignment.center,
+          spacing: context.px(6),
+          runSpacing: context.px(6),
+          children: [
+            if (empty) Text('Aquí verás lo que entiendo', style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(10))),
+            if (!empty) ...[
+              _chip(context, kind.icon, read.rule != null ? '${kind.label} que se repite' : kind.label, kind.color),
+              if (read.rule != null) _chip(context, Icons.repeat_rounded, read.rule!.compact, const Color(0xFF17A2B8)),
+              if (read.rule == null && task.scheduledDate != null) _chip(context, Icons.calendar_today_rounded, TaskLabels.day(task.scheduledDate!), AppColors.electricBlue),
+              if (task.scheduledHour != null) _chip(context, Icons.schedule_rounded, TimeFormat.parts(task.scheduledHour!, task.scheduledMinute ?? 0), AppColors.leafDeep),
+              if (task.durationMinutes != null) _chip(context, Icons.timelapse_rounded, formatDuration(task.durationMinutes!), AppColors.amber),
+              if (task.deadline != null) _chip(context, Icons.flag_rounded, 'Antes de ${TaskLabels.day(task.deadline!).toLowerCase()}', AppColors.red),
+            ],
+          ],
+        ),
+        SizedBox(height: context.px(10)),
+        for (final way in _ways)
+          Padding(
+            padding: EdgeInsets.only(bottom: context.px(5)),
+            child: Material(
+              color: moody.surfaceSunken,
+              borderRadius: BorderRadius.circular(context.px(13)),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    key: ValueKey('tutorial-way-${way.id}'),
+                    onTap: () => setState(() => _open = _open == way.id ? null : way.id),
+                    child: Padding(
+                      padding: context.pad(10, 8, 10, 8),
+                      child: Row(
+                        children: [
+                          Icon(_tried.contains(way.id) ? Icons.check_circle_rounded : way.icon, size: context.px(15), color: _tried.contains(way.id) ? AppColors.leaf : way.color),
+                          SizedBox(width: context.px(7)),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(way.name, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(11.5))),
+                                Text(way.about, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5))),
+                              ],
+                            ),
+                          ),
+                          Icon(_open == way.id ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: context.px(15), color: moody.textMuted),
+                        ],
+                      ),
+                    ),
+                  ),
+                  AnimatedSize(
+                    duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                    alignment: Alignment.topCenter,
+                    child: _open != way.id
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: context.pad(8, 0, 8, 8),
+                            child: Wrap(
+                              spacing: context.px(5),
+                              runSpacing: context.px(5),
+                              children: [
+                                for (final (i, example) in way.examples.indexed)
+                                  Material(
+                                    color: MoodySurface.card(context),
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: InkWell(
+                                      key: ValueKey('tutorial-example-${way.id}-$i'),
+                                      borderRadius: BorderRadius.circular(99),
+                                      onTap: () => _use(example),
+                                      child: Padding(
+                                        padding: context.pad(9, 5, 9, 5),
+                                        child: Text(example, style: AppText.caption.copyWith(color: way.color, fontWeight: FontWeight.w700, fontSize: context.px(10))),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -438,18 +745,25 @@ class CompletePractice extends StatefulWidget {
 class _CompletePracticeState extends State<CompletePractice> {
   bool _asking = false;
   String? _face;
+  int? _moment;
+  int? _minutes;
+  bool _answered = false;
 
-  double get _spend => switch (kCompletionFaces.where((f) => f.$1 == _face).firstOrNull?.$2) {
-    TaskEnergyFeedback.good => 3,
-    TaskEnergyFeedback.normal => 4,
-    null => 0,
-    _ => 5,
-  };
+  TaskEnergyFeedback? get _feedback => kCompletionFaces.where((f) => f.$1 == _face).firstOrNull?.$2;
+
+  bool get _done => _face != null && _moment != null && _answered;
+
+  double get _spend => _feedback == null ? 0 : EnergyCurve.spend(Task(id: null, title: 'Estudiar'), _feedback!, actualMinutes: _minutes);
+
+  void _set(VoidCallback change) {
+    setState(change);
+    if (_done) widget.onDone();
+  }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final done = _face != null;
+    final done = _done;
     return Column(
       children: [
         Container(
@@ -465,7 +779,7 @@ class _CompletePracticeState extends State<CompletePractice> {
                       'Estudiar',
                       style: AppText.cardTitle.copyWith(color: done ? moody.textMuted : moody.textPrimary, fontSize: context.px(12), decoration: done ? TextDecoration.lineThrough : null),
                     ),
-                    Text('${TimeFormat.parts(9, 0)} · Estudio', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5))),
+                    Text('Hoy · Estudio', style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5))),
                   ],
                 ),
               ),
@@ -480,6 +794,30 @@ class _CompletePracticeState extends State<CompletePractice> {
             ],
           ),
         ),
+        // La energía, siempre a la vista.
+        if (_asking)
+          Padding(
+            padding: EdgeInsets.only(top: context.px(9)),
+            child: TweenAnimationBuilder<double>(
+              key: const ValueKey('tutorial-energy'),
+              tween: Tween(end: 80 - _spend),
+              duration: AppMotion.duration(context, const Duration(milliseconds: 700)),
+              curve: Curves.easeInOutCubic,
+              builder: (context, energy, _) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox.square(
+                    dimension: context.px(24),
+                    child: CircularProgressIndicator(value: energy / 100, strokeWidth: context.px(3), color: AppColors.leaf, backgroundColor: moody.textPrimary.withValues(alpha: .08)),
+                  ),
+                  SizedBox(width: context.px(7)),
+                  Flexible(
+                    child: Text(_face == null ? 'Tu energía: 80 %' : 'Tu energía baja a ${energy.round()} %', style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11))),
+                  ),
+                ],
+              ),
+            ),
+          ),
         AnimatedSize(
           duration: AppMotion.duration(context, const Duration(milliseconds: 280)),
           curve: Curves.easeOutCubic,
@@ -487,9 +825,9 @@ class _CompletePracticeState extends State<CompletePractice> {
               ? const SizedBox(width: double.infinity)
               : Column(
                   children: [
-                    SizedBox(height: context.px(12)),
-                    Text('¿Cómo te fue?', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(14))),
-                    SizedBox(height: context.px(8)),
+                    SizedBox(height: context.px(9)),
+                    Text('¿Cómo te fue?', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(13))),
+                    SizedBox(height: context.px(6)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -502,40 +840,30 @@ class _CompletePracticeState extends State<CompletePractice> {
                               color: face.$5,
                               label: face.$6,
                               phase: i / 3,
-                              size: context.px(30),
+                              size: context.px(26),
                               selected: _face == face.$1,
-                              onTap: () {
-                                setState(() => _face = face.$1);
-                                widget.onDone();
-                              },
+                              onTap: () => _set(() => _face = face.$1),
                             ),
                           ),
                       ],
                     ),
-                    if (done) ...[
-                      SizedBox(height: context.px(12)),
-                      Text('¿Cuánto tardaste?', style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(14))),
-                      SizedBox(height: context.px(6)),
-                      DurationWheels(keyPrefix: 'tutorial-duration', minutes: null, onChanged: (_) {}),
-                      SizedBox(height: context.px(10)),
-                      TweenAnimationBuilder<double>(
-                        key: ValueKey('tutorial-energy-$_face'),
-                        tween: Tween(begin: 80, end: 80 - _spend),
-                        duration: AppMotion.duration(context, const Duration(milliseconds: 900)),
-                        curve: Curves.easeInOutCubic,
-                        builder: (context, energy, _) => Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox.square(
-                              dimension: context.px(30),
-                              child: CircularProgressIndicator(value: energy / 100, strokeWidth: context.px(3.5), color: AppColors.leaf, backgroundColor: moody.textPrimary.withValues(alpha: .08)),
-                            ),
-                            SizedBox(width: context.px(8)),
-                            Flexible(child: Text('Tu energía baja a ${energy.round()} %', style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w700, fontSize: context.px(11)))),
-                          ],
+                    SizedBox(height: context.px(8)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: MomentPicker(keyPrefix: 'tutorial-moment', now: DateTime.now(), onChanged: (minute) => _set(() => _moment = minute))),
+                        SizedBox(width: context.px(6)),
+                        Expanded(
+                          child: SpentPicker(
+                            keyPrefix: 'tutorial-spent',
+                            onChanged: (minutes, answered) => _set(() {
+                              _minutes = minutes;
+                              _answered = answered;
+                            }),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ],
                 ),
         ),

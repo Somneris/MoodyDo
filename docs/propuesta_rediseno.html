@@ -704,18 +704,19 @@ p.small { font-size: .86rem; color: var(--ink-3) }
 .viewer .pan img { max-width: none; border-radius: 22px }
 .viewer .msg { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: .84rem; font-weight: 700 }
 .flowbox foreignObject, .viewer foreignObject { overflow: visible }
+.code-block { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: .8rem; line-height: 1.5; margin: 8px 0 14px }
 </style>
 
 <div class="wrap">
   <header class="hero">
     <div class="eyebrow">Manual de desarrollo · versión 9 · 24 de noviembre de 2026</div>
     <h1>El manual de MoodyDo</h1>
-    <p class="lede">Todo lo que hace la app y por qué. La primera parte (A a H) explica el sistema: subsistemas, momentos en que Moody recomienda, rutinas, energía, datos y cuentas. La segunda (0 a 13) recorre cada sección, con capturas reales y maquetas. <b>Toca cualquier flujo, captura o maqueta para abrirla sola</b>: ahí puedes acercar, mover y descargarla como imagen.</p>
+    <p class="lede">Todo lo que hace la app y por qué. La primera parte (A a I) explica el sistema: subsistemas, momentos en que Moody recomienda, rutinas, energía, datos y cuentas. La segunda (0 a 13) recorre cada sección, con capturas reales y maquetas. <b>Toca cualquier flujo, captura o maqueta para abrirla sola</b>: ahí puedes acercar, mover y descargarla como imagen.</p>
   </header>
 </div>
 
 <nav class="secnav" aria-label="Secciones"><div class="in"><div class="links" id="seclinks">
-  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#sistema">A · Sistema</a><a href="#momentos">B · Cuándo actúa</a><a href="#rutinas">C · Rutinas</a><a href="#energia">D · Energía</a><a href="#datos">E · Datos</a><a href="#cuentas">F · Cuentas</a><a href="#firebase">G · Firebase</a><a href="#versiones">H · Versiones</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Decisiones</a>
+  <a href="#inicio">Inicio</a><a href="#mapa">Mapa</a><a href="#sistema">A · Sistema</a><a href="#momentos">B · Cuándo actúa</a><a href="#rutinas">C · Rutinas</a><a href="#energia">D · Energía</a><a href="#datos">E · Datos</a><a href="#cuentas">F · Cuentas</a><a href="#firebase">G · Firebase</a><a href="#nube">H · Datos en la nube</a><a href="#versiones">I · Versiones</a><a href="#visual">0 · Visual</a><a href="#reposo">1 · Reposo</a><a href="#crear">2 · Escribir</a><a href="#planificar">3 · Planificar</a><a href="#eventos">4 · Eventos</a><a href="#reprogramar">5 · Reprogramar</a><a href="#atrasadas">6 · Marcar y atrasadas</a><a href="#agenda">7 · Agenda</a><a href="#listas">8 · Listas</a><a href="#progreso">9 · Progreso</a><a href="#cuenta">10 · Cuenta y ajustes</a><a href="#como">10b · Cómo funciona Moody</a><a href="#notificaciones">11 · Notificaciones</a><a href="#identidad">12 · Identidad</a><a href="#entrada">13 · Entrada</a><a href="#parati">Decisiones</a>
 </div><div class="toggle" role="group" aria-label="Tema de las maquetas"><button type="button" id="t-light">Claro</button><button type="button" id="t-dark">Oscuro</button></div></div></nav>
 <button class="totop" type="button" aria-label="Volver al inicio" onclick="window.scrollTo({top:0})">↑</button>
 
@@ -755,6 +756,16 @@ p.small { font-size: .86rem; color: var(--ink-3) }
     <div><span class="code">ID</span>Identidad: icono</div>
   </div>
 
+  <h3>Qué cambió en la versión 10</h3>
+  <ul class="plain">
+    <li><b>Primero el tutorial</b> y después la configuración inicial. Tiene dos pasos nuevos: tarea, evento o nota, y las formas de escribir.</li>
+    <li><b>Escribir:</b> «de 8 a 9» es un evento solo; también «desde… hasta», «entre… y», «de 2 pm a 4 pm», «a las 9 y media», «al mediodía», «en 3 días» y duraciones sin «durante» («30 minutos»). Si la hora de hoy ya pasó, la barra lo dice.</li>
+    <li><b>Completar:</b> «¿En qué momento?» con «Ahora» y «¿Cuánto tardaste?» con «No sé»; minutos de 1 en 1, en 12 o 24 horas, y nunca después de ahora. Hay que responder las dos.</li>
+    <li><b>Energía:</b> las tareas gastan 3 % más 3 % por hora que tomaron.</li>
+    <li><b>Guardar:</b> el aviso verde sale cuando ya está en la nube; si no, dice por qué.</li>
+    <li><b>Apariencia y formato de hora</b> se guardan en la cuenta. Por defecto, 12 horas.</li>
+    <li><b>Descripción</b> más amplia; la hoja crece con ella.</li>
+  </ul>
   <h3>Qué cambió en la versión 9</h3>
   <ul class="plain">
     <li><b>Rutinas</b> como tareas y eventos que se repiten, con choques por patrón (sección C).</li>
@@ -1003,7 +1014,7 @@ flowchart TD
       <tr><td>Al despertar</td><td>Superbién 100 %, normal 85 %, cansado 70 %; sin respuesta, 100 %</td></tr>
       <tr><td>Durante el día</td><td>Baja en línea recta hasta 5 % a tu hora de dormir</td></tr>
       <tr><td>En tus franjas productivas</td><td>Baja a la mitad de velocidad</td></tr>
-      <tr><td>Completar una tarea</td><td>−3 %</td></tr>
+      <tr><td>Completar una tarea</td><td>−3 % y −3 % por hora que tomó, hasta −16 %</td></tr>
       <tr><td>Asistir a un evento</td><td>−6 % y −2 % por hora, hasta −16 %</td></tr>
       <tr><td>Cómo te fue</td><td>Superbién ×1; normal ×1,25; me costó ×1,5</td></tr>
       <tr><td>Descansar</td><td>+8 % cada 30 min, hasta 100 %</td></tr>
@@ -1057,10 +1068,12 @@ flowchart TD
 flowchart TD
   A["Completar o Asistí"] --> B["Se marca al instante"]
   B --> C["¿Cómo te fue? · carita"]
-  C --> D{"¿Es una tarea?"}
+  C --> M{"¿Tenía hora?"}
+  M -->|No| N["¿En qué momento? · o Ahora · nunca después de ahora"] --> D
+  M -->|Sí| D{"¿Es una tarea?"}
   D -->|Sí| E["Cuánto tardaste · o No sé"]
   D -->|"No · ya tiene inicio y fin"| F
-  E --> F["Terminada"]
+  E --> F["Terminada · se activa al responder todo"]
   F --> G["El gasto vuela al anillo y la energía baja"]
   G --> H["Racha del día · si es la primera"]
   H --> I["Logros · uno tras otro"]
@@ -1196,8 +1209,8 @@ flowchart TD
   L --> M["Estoy cargando tu información"] --> O["Datos cargados"] --> R["Moody en reposo"]
   M -->|"Sin red"| P["Conéctate y la traigo"]
   M -->|"No tiene configuración"| Q
-  N --> Q["Configuración inicial"] --> R
-  D --> Q
+  N --> TU["Tutorial"] --> Q["Configuración inicial"] --> R
+  D --> TU
 </pre></div>
   <h3>Contraseña</h3>
   <div class="flowbox" data-name="contrasena"><pre class="mermaid">
@@ -1286,7 +1299,78 @@ flowchart TD
 </div>
 
 <div class="wrap">
-  <h2 id="versiones">H. Versiones y límites</h2>
+  <h2 id="nube">H. Lo que se guarda en la nube</h2>
+  <p>La estructura de Firestore. Cada persona tiene un documento con su perfil y dos colecciones. Solo puede leer y escribir lo suyo.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Ruta</th><th>Qué es</th></tr></thead>
+    <tbody>
+      <tr><td><code>users/{uid}</code></td><td>El perfil</td></tr>
+      <tr><td><code>users/{uid}/tasks/{id}</code></td><td>Cada actividad: tarea, evento, nota o repetición de una rutina</td></tr>
+      <tr><td><code>users/{uid}/dailyLogs/{aaaa-mm-dd}</code></td><td>La energía con que empezó cada día</td></tr>
+    </tbody>
+  </table></div>
+  <div class="flowbox" data-name="json-en-firebase"><pre class="mermaid">
+flowchart LR
+  U["users/{uid}"] --> P["profile · el perfil completo"]
+  U --> T["tasks/{id} · una por actividad"]
+  U --> L["dailyLogs/{fecha} · una por día"]
+  P --> PC["categories · sleepWindow · productivePeriods · routines · preferences · history"]
+  P --> H["history · categoryStats · restStats · achievementsUnlocked · deletedLog · outOfHoursLog"]
+  T --> TR["routineId · si es de una rutina"]
+</pre></div>
+  <h3><code>users/{uid}</code></h3>
+<pre class="code-block">{
+  "profile": {
+    "displayName": string,
+    "onboardingCompletedAt": fecha,
+    "categories": [{ "name", "sharePercent", "archived", "colorValue"?, "icon"? }],
+    "sleepWindow": { "bedtimeEarliest", "bedtimeLatest", "wakeEarliest", "wakeLatest" }   (minutos del día),
+    "productivePeriods": ["dawn" | "morning" | "afternoon" | "night" | "lateNight"],
+    "routines": [{ "id", "template": actividad, "rule": { "weekdays": [1–7], "monthDays": [1–31] }, "from": "aaaa-mm-dd", "skipped": ["aaaa-mm-dd"] }],
+    "preferences": { "themeMode", "use24Hours", "sounds", "haptics" },
+    "graceMinutes", "defaultMarginMinutes",
+    "history": {
+      "categoryStats": [{ "category", "completed", "completedLate", "notDone", "cancelled", "rescheduled",
+                          "durationSamples", "sumEstimatedMinutes", "sumActualMinutes", "investedMinutes",
+                          "energySpentSum", "energySpentCount", "satisfactionSum", "satisfactionCount",
+                          "completedByPeriod": { franja: n }, "missedByPeriod": { franja: n } }],
+      "restStats": [{ "kind", "count", "totalMinutes" }],
+      "achievementsUnlocked": { "id-del-logro": "aaaa-mm-dd" },
+      "archivedActiveDays": ["aaaa-mm-dd"], "archivedCompleted": n,
+      "deletedLog": [registro], "outOfHoursLog": [registro]
+    }
+  },
+  "profileUpdatedAtMs": número,
+  "schemaVersion": 1,
+  "syncedAt": hora del servidor
+}</pre>
+  <h3><code>tasks/{id}</code></h3>
+<pre class="code-block">{
+  "id", "title", "description"?,
+  "type": "task" | "event",  "isNote", "allDay",
+  "scheduledDate", "scheduledHour", "scheduledMinute", "durationMinutes", "deadline",
+  "schedulingFlexibility": "fixed" | "reprogrammable",
+  "category", "importance" (1–3), "satisfaction" (1–5),
+  "generatedByAlgorithm", "aiReason",
+  "status": "pending" | "completed", "completedAt", "resolution", "resolvedAt",
+  "energyFeedback", "actualDurationMinutes", "actualSatisfaction",
+  "energyBeforeTask", "energyAfterTask",
+  "rescheduleCount", "reagendaCount", "originalScheduledStart",
+  "routineId"?, "createdAt", "updatedAt",
+  "updatedAtMs": número, "deletedAtMs": número | null, "syncedAt": hora del servidor
+}</pre>
+  <h3><code>dailyLogs/{aaaa-mm-dd}</code></h3>
+<pre class="code-block">{ "dateKey", "energy", "mood", "skipped", "updatedAt", "updatedAtMs", "syncedAt" }</pre>
+  <ul class="plain">
+    <li><b>updatedAtMs</b> decide quién gana: una copia más vieja nunca reemplaza a una más nueva.</li>
+    <li><b>syncedAt</b> lo pone el servidor: es desde dónde descarga cada teléfono la próxima vez.</li>
+    <li><b>deletedAtMs</b> marca lo eliminado, para que los otros teléfonos también lo quiten.</li>
+    <li><b>Lo que no sube:</b> los minutos de descanso y las preferencias de cada teléfono que no son de la cuenta.</li>
+  </ul>
+</div>
+
+<div class="wrap">
+  <h2 id="versiones">I. Versiones y límites</h2>
   <div class="tbl"><table>
     <thead><tr><th></th><th>Android (APK)</th><th>Web (iPhone, Mac…)</th><th>PC con Windows</th></tr></thead>
     <tbody>
@@ -1746,7 +1830,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="atrasadas">6. Marcar, sin marcar y atrasadas</h2>
-  <div class="shots" data-shots="01c-atrasadas|Atrasadas;14-completar|¿Cómo te fue?"></div>
+  <div class="shots" data-shots="01c-atrasadas|Atrasadas;14-completar|¿Cómo te fue?;90-completar|Sin hora;91-completar-listo|Listo para terminar"></div>
   <p>Lo que se quiere es que marques <b>cuando terminas</b>, para que la carita y el tiempo sean reales. Por eso hay tres momentos:</p>
   <div class="tbl"><table>
     <thead><tr><th>Momento</th><th>Tareas con hora y eventos</th><th>Tareas sin hora</th><th>Qué pide al marcar</th></tr></thead>
@@ -1774,7 +1858,7 @@ flowchart TD
 
 <div class="wrap">
   <h2 id="agenda">7. Agenda</h2>
-  <div class="shots" data-shots="02-agenda-mes|Mes;03-agenda-semana|Semana;04-agenda-hoy|Día;13-detalle|Detalle"></div>
+  <div class="shots" data-shots="02-agenda-mes|Mes;03-agenda-semana|Semana;04-agenda-hoy|Día;13-detalle|Detalle;92-detalle|Con descripción"></div>
   <ul class="plain">
     <li><b>Mes:</b> se abre aquí, con celdas altas donde se leen los títulos y la hora de inicio.</li>
     <li><b>Arriba:</b> al lado va Semana, más el botón grande «Hoy», la flecha ‹ para volver y el botón «Listas» con su nombre.</li>
@@ -2139,7 +2223,7 @@ flowchart TD
 <div class="wide"><div class="idg" id="g-id"></div></div>
 <div class="wrap">
   <h2 id="entrada">13. Entrada y primeros pasos</h2>
-  <div class="shots" data-shots="44-inicial-0|Nombre;44-inicial-1|Prioridades;44-inicial-2|Descanso;44-inicial-3|Franjas;44-inicial-4|Rutinas;44-preparando|Preparando;50a-tutorial-inicio|Tutorial;50-tutorial-escribir|Práctica: escribir;53-tutorial-hora|Práctica: la hora;56-tutorial-fin|Fin"></div>
+  <div class="shots" data-shots="50a-tutorial-inicio|Tutorial;50b-tutorial-tipos|Tarea, evento o nota;50c-tutorial-formas|Formas de escribir;54-tutorial-completar|Completar;44-inicial-0|Nombre;44-inicial-1|Prioridades;44-inicial-2|Descanso;44-inicial-3|Franjas;44-inicial-4|Rutinas;44-preparando|Preparando;50a-tutorial-inicio|Tutorial;50-tutorial-escribir|Práctica: escribir;53-tutorial-hora|Práctica: la hora;56-tutorial-fin|Fin"></div>
   <p>Lo primero que ve una persona nueva. Tiene que explicar en una frase qué hace Moody y dejar entrar en pocos toques, sin ventanas emergentes: cada paso es una pantalla completa con la luz y la esfera, como las sesiones.</p>
   <h3>Crear cuenta e iniciar sesión</h3>
   <ul class="plain">
@@ -2161,6 +2245,16 @@ flowchart TD
       <tr><td>Demasiados intentos</td><td>Demasiados intentos. Espera unos minutos o restablece tu contraseña.</td><td>Aviso</td></tr>
     </tbody>
   </table></div>
+  <h3>Tutorial: va primero</h3>
+  <p>Al crear la cuenta o al probar sin cuenta, primero se aprende y después se configura. Cada paso se practica para poder seguir:</p>
+  <ol class="plain">
+    <li><b>Escribir</b> completo «Estudiar mañana a las 9»: con el día y la hora.</li>
+    <li><b>Tarea, evento o nota:</b> se toca la barra y cada una se explica.</li>
+    <li><b>Las formas de escribir:</b> una de cada grupo (día, hora, de una hora a otra, duración, antes de un día y rutina), con ejemplos para tocar.</li>
+    <li><b>Las tres variables</b>, la nota de cada hueco y elegir la hora.</li>
+    <li><b>Completar:</b> cómo te fue, en qué momento y cuánto tardó, viendo cómo baja la energía.</li>
+    <li><b>Progreso.</b></li>
+  </ol>
   <h3>Configuración inicial: Moody pregunta</h3>
   <p>Cinco preguntas, una por pantalla, con la esfera preguntando y «1 de 5» arriba. Cada respuesta se puede cambiar después en Cuenta y ajustes. Luego viene el tutorial y, el primer día, «¿Qué tal dormiste?» (R1).</p>
 </div>

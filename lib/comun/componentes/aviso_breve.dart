@@ -1,6 +1,6 @@
 // Qué hace: 0 · El mensaje corto de lo que acaba de pasar: lo dice el menú por un
 //   momento; los errores, una línea fina arriba.
-// Usado por: comun/navegacion/flujos.dart,
+// Usado por: comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/pantalla_cuenta.dart,
 //   pantallas/entrada/pantallas/confirmar_correo.dart

@@ -6,12 +6,13 @@
 //   comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, modelos/actividad.dart, modelos/rutina.dart,
-//   pantallas/agenda/componentes/piezas_del_detalle.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
+//   modelos/rutina.dart, pantallas/agenda/componentes/piezas_del_detalle.dart,
 //   pantallas/crear/componentes/campos_y_selectores.dart,
 //   pantallas/crear/componentes/opciones_y_circulos.dart,
 //   pantallas/crear/componentes/variables_de_la_actividad.dart,
 //   servicios/formato_de_hora.dart, servicios/vibracion.dart
+import '../../../comun/diseno/superficies.dart';
 import 'dart:async';
 import '../../../modelos/rutina.dart';
 import '../../crear/componentes/opciones_y_circulos.dart' show routineColor;
@@ -310,8 +311,11 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
       top: false,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        // Más allá de esto, se desplaza.
+        child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+          padding: EdgeInsets.fromLTRB(20, 8, 20, context.px(20)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -391,22 +395,31 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
                 ),
                 const SizedBox(height: 6),
               ],
-              TextField(
-                controller: _description,
-                onChanged: (_) => setState(() {}),
-                minLines: 1,
-                maxLines: 3,
-                textAlign: TextAlign.center,
-                textCapitalization: TextCapitalization.sentences,
-                style: AppText.body.copyWith(color: moody.textPrimary),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Añade una descripción',
-                  hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
+              // Crece con lo que se escribe; la hoja crece con ella.
+              Container(
+                margin: EdgeInsets.only(top: context.px(4)),
+                padding: context.pad(11, 8, 11, 8),
+                decoration: BoxDecoration(color: moody.isDark ? Colors.white.withValues(alpha: .05) : MoodySurface.background(context), borderRadius: BorderRadius.circular(context.px(14))),
+                child: TextField(
+                  key: const ValueKey('detail-description'),
+                  controller: _description,
+                  onChanged: (_) => setState(() {}),
+                  minLines: 3,
+                  maxLines: null,
+                  autofillHints: null,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppText.body.copyWith(color: moody.textPrimary, height: 1.4),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Añade una descripción',
+                    hintStyle: AppText.body.copyWith(color: moody.textMuted, fontStyle: FontStyle.italic),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
               ),
               if (!task.isNote && task.scheduledStart != null && !task.generatedByAlgorithm && widget.better != null) ...[
@@ -454,6 +467,7 @@ class _TaskDetailPanelState extends State<TaskDetailPanel> {
               for (final action in actions) Padding(padding: const EdgeInsets.only(bottom: 6), child: action),
             ],
           ),
+        ),
         ),
       ),
     );

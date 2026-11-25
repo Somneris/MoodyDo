@@ -185,7 +185,7 @@ class InputInterpreterService {
       }
       if (a < b) parts.add(TextPart(kind: kind, start: a, end: b, text: rawInput.substring(a, b)));
     }
-    return Interpretation(task, parts, rule: routine?.rule);
+    return Interpretation(task, parts, rule: routine?.rule, isRange: range != null);
   }
 
   /// Quita del texto la parte indicada y deja un solo espacio donde estaba.
@@ -260,33 +260,56 @@ class InputInterpreterService {
     return _Normalized(buffer.toString(), map, input.length);
   }
 
+  /// «de 8 a 9», «de 8:30 a. m. a 10 p. m.», «desde las 8 hasta las 9», «entre
+  /// las 8 y las 9».
   _RangeResult? _extractRange(String input) {
+    const time = r'(?:las?\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?';
     final match = RegExp(
-      r'\bde\s+(?:las?\s+)?(\d{1,2})(?::(\d{2}))?\s+a\s+(?:las?\s+)?(\d{1,2})(?::(\d{2}))?'
-      r'(\s+de\s+la\s+(?:ma[ñn]ana|tarde|noche))?',
+      '\\b(?:de|desde|entre)\\s+$time\\s*(?:\\ba\\b|hasta|y)\\s+$time'
+      r'(\s*de\s+la\s+(?:ma[ñn]ana|tarde|noche))?',
       caseSensitive: false,
     ).firstMatch(input);
     if (match == null) return null;
+    // «entre» va con «y»; «de 2 y 3» no es un rango.
+    final text = match.group(0)!.toLowerCase();
+    if (text.startsWith('entre') != RegExp(r'\d[^a-z]*(?:[ap]\.?\s*m\.?)?\s*\by\b').hasMatch(text)) return null;
     var start = int.parse(match.group(1)!);
     final startMinute = int.tryParse(match.group(2) ?? '') ?? 0;
-    var end = int.parse(match.group(3)!);
-    final endMinute = int.tryParse(match.group(4) ?? '') ?? 0;
-    final period = match.group(5)?.toLowerCase() ?? '';
+    var end = int.parse(match.group(4)!);
+    final endMinute = int.tryParse(match.group(5) ?? '') ?? 0;
     if (start > 23 || end > 23 || startMinute > 59 || endMinute > 59) return null;
-    if ((period.contains('tarde') || period.contains('noche')) && end < 12) {
-      end += 12;
-      if (start < 12 && start + 12 < end) start += 12;
+    final tail = match.group(7)?.toLowerCase() ?? '';
+    bool? pm(String? value) => value?.toLowerCase().startsWith('p');
+    var startPm = pm(match.group(3)), endPm = pm(match.group(6));
+    if (tail.contains('tarde') || tail.contains('noche')) endPm ??= true;
+    if (tail.contains('ma')) endPm ??= false;
+    int at(int hour, bool half) => hour > 12 ? hour : hour % 12 + (half ? 12 : 0);
+    if (endPm != null) end = at(end, endPm);
+    if (startPm != null) start = at(start, startPm);
+    // «de 8 a 9 p. m.»: las dos son de la noche, si así cuadra.
+    if (startPm == null && endPm != null && start <= 12) {
+      final late = at(start, true);
+      start = endPm && late * 60 + startMinute < end * 60 + endMinute ? late : at(start, false);
     }
-    final minutes = (end * 60 + endMinute) - (start * 60 + startMinute);
-    if (minutes <= 0) return null;
-    return _RangeResult(start, startMinute, minutes, match.group(0)!, ambiguous: period.isEmpty && start >= 1 && start <= 11 && end <= 12);
+    final written = startPm != null || endPm != null;
+    var minutes = (end * 60 + endMinute) - (start * 60 + startMinute);
+    // «de 7 a 5»: hasta las 5 de la tarde. Con a. m. o p. m., hasta el otro día.
+    if (minutes <= 0) {
+      if (written) {
+        minutes += 24 * 60;
+      } else if (start <= 12 && end < 12) {
+        minutes += 12 * 60;
+      }
+    }
+    if (minutes <= 0 || minutes > 18 * 60) return null;
+    return _RangeResult(start, startMinute, minutes, match.group(0)!.trimRight(), ambiguous: !written && start >= 1 && start <= 11 && end <= 12);
   }
 
   _DurationResult? _extractDuration(String input) {
     final half = RegExp(r'\b(?:durante\s+|por\s+)?media\s+hora\b', caseSensitive: false).firstMatch(input);
     if (half != null) return _DurationResult(30, half.group(0)!);
     final match = RegExp(
-      r'\b(?:durante|por)\s+(\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*'
+      r'(?<!\bcada )(?<!\ben )(?<!\bdentro de )\b(?:(?:durante|por)\s+)?(\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*'
       r'(horas?|h|minutos?|min)\b(\s+y\s+media)?',
       caseSensitive: false,
     ).firstMatch(input);
@@ -385,7 +408,7 @@ class InputInterpreterService {
     final now = _clock();
 
     final afterTomorrow = RegExp(
-      r'\bpasado\s+mañana\b',
+      r'\bpasado\s+ma[ñn]ana\b',
       caseSensitive: false,
     ).firstMatch(input);
 
@@ -397,7 +420,7 @@ class InputInterpreterService {
     }
 
     final tomorrow = RegExp(
-      r'(?<!de la )\bmañana\b',
+      r'(?<!de la )\bma[ñn]ana\b',
       caseSensitive: false,
     ).firstMatch(input);
 
@@ -415,6 +438,12 @@ class InputInterpreterService {
         DateTime(now.year, now.month, now.day),
         today.group(0)!,
       );
+    }
+
+    final inDays = RegExp(r'\b(?:en|dentro\s+de)\s+(\d{1,2}|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+d[ií]as?\b', caseSensitive: false).firstMatch(input);
+    if (inDays != null) {
+      final raw = inDays.group(1)!.toLowerCase();
+      return _DateResult(DateTime(now.year, now.month, now.day + (int.tryParse(raw) ?? _numberWords[raw]!)), inDays.group(0)!);
     }
 
     const weekdays = {
@@ -476,6 +505,19 @@ class InputInterpreterService {
 
   /// Detecta horas numéricas y expresiones comunes en español.
   _TimeResult _extractTime(String input) {
+    final noon = RegExp(r'\b(?:al?\s+)?(mediod[ií]a|medianoche)\b', caseSensitive: false).firstMatch(input);
+    if (noon != null) return _TimeResult(noon.group(1)!.toLowerCase() == 'medianoche' ? 0 : 12, 0, noon.group(0)!);
+
+    final quarter = RegExp(r'\ba\s+las?\s+(\d{1,2})\s+y\s+(media|cuarto)\b(\s+de\s+la\s+(?:ma[ñn]ana|tarde|noche))?', caseSensitive: false).firstMatch(input);
+    if (quarter != null) {
+      var hour = int.parse(quarter.group(1)!);
+      final period = quarter.group(3)?.toLowerCase();
+      if (hour <= 23) {
+        if (period != null && !period.contains('ma') && hour < 12) hour += 12;
+        return _TimeResult(hour, quarter.group(2)!.toLowerCase() == 'media' ? 30 : 15, quarter.group(0)!, ambiguous: period == null && hour >= 1 && hour <= 11);
+      }
+    }
+
     final natural = RegExp(
       r'\b(?:a\s+las?\s+)?(\d{1,2})(?::(\d{1,2}))?\s*'
       r'(a\.?\s*m\.?|p\.?\s*m\.?|de\s+la\s+(?:ma[ñn]ana|tarde|noche|madrugada))\b\.?',
@@ -725,7 +767,10 @@ class TextPart {
 
 /// Resultado de interpretar un texto: la tarea y las partes reconocidas.
 class Interpretation {
-  const Interpretation(this.task, this.parts, {this.rule});
+  const Interpretation(this.task, this.parts, {this.rule, this.isRange = false});
+
+  /// Dice de qué hora a qué hora: es un evento.
+  final bool isRange;
 
   /// Cada cuánto se repite, si el texto lo dice («cada martes»).
   final RoutineRule? rule;

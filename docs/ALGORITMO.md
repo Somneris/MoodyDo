@@ -332,7 +332,7 @@ Si una tarea se desmarca, lo que aportó a la memoria se resta. Así no quedan c
 | Al despertar | Lo que responda en «¿Cómo amaneciste?» (una vez al día, opcional): superbién 100 %, normal 85 %, cansado 70 %. Sin respuesta, 100 % |
 | Durante el día | Baja en línea recta hasta **5 %** a la hora de dormir |
 | **Modo Focus** (sus franjas productivas) | Baja a la **mitad** de velocidad |
-| Completar una tarea | **−3 %** |
+| Completar una tarea | **−3 %** más **−3 % por hora** que tomó, si se sabe (máximo −16 %) |
 | Asistir a un evento | **−6 %** más **−2 % por hora** (máximo −16 %) |
 | Cómo terminó | Superfeliz ×1; normal ×1,25; aburrida ×1,5 sobre el gasto |
 | Descansar | **+8 %** cada 30 minutos, sin tope diario (hasta llegar a 100 %); otro descanso, al gastar 15 % o a las 3 horas, y máximo 1 hora si faltan 3 o menos para dormir |

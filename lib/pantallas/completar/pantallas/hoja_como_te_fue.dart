@@ -178,49 +178,174 @@ class _CompletionDialog extends StatefulWidget {
   State<_CompletionDialog> createState() => _CompletionDialogState();
 }
 
-/// Minutos que se pueden elegir en la rueda de minutos.
-const List<int> kMinuteSteps = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+/// Un botón pequeño bajo una rueda («Ahora», «No sé»): casi no resalta.
+class _SmallChoice extends StatelessWidget {
+  const _SmallChoice({super.key, required this.label, required this.on, required this.onTap});
 
-class _CompletionDialogState extends State<_CompletionDialog> {
-  CompletionFace? _face;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
 
-  /// Horas tardadas: `null` es «No sé».
-  int? _hours;
-  int _minuteIndex = 0;
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Padding(
+      padding: EdgeInsets.only(top: context.px(4)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: () {
+          Haptics.selection();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+          padding: context.pad(10, 4, 10, 4),
+          decoration: BoxDecoration(color: on ? AppColors.electricBlue.withValues(alpha: .14) : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+          child: Text(label, style: AppText.caption.copyWith(color: on ? AppColors.electricBlue : moody.textMuted, fontWeight: on ? FontWeight.w800 : FontWeight.w600, fontSize: context.px(10))),
+        ),
+      ),
+    );
+  }
+}
+
+/// «¿En qué momento?»: en gris hasta que se elige; nunca después de ahora.
+class MomentPicker extends StatefulWidget {
+  const MomentPicker({super.key, required this.now, required this.onChanged, this.keyPrefix = 'done'});
+
+  final DateTime now;
+
+  /// Minutos desde medianoche.
+  final ValueChanged<int> onChanged;
+  final String keyPrefix;
+
+  @override
+  State<MomentPicker> createState() => _MomentPickerState();
+}
+
+class _MomentPickerState extends State<MomentPicker> {
+  int _minute = 0;
+  bool _chosen = false;
+  bool _isNow = false;
+
+  int get _max => widget.now.hour * 60 + widget.now.minute;
+
+  void _set(int minute, {bool isNow = false}) {
+    setState(() {
+      _minute = minute.clamp(0, _max);
+      _chosen = true;
+      _isNow = isNow;
+    });
+    widget.onChanged(_minute);
+  }
+
+  @override
+  Widget build(BuildContext context) => _WheelGroup(
+    title: '¿En qué momento?',
+    body: TimeWheels(keyPrefix: widget.keyPrefix, minute: _minute, step: 1, compact: true, dim: !_chosen, onChanged: _set),
+    choice: _SmallChoice(key: ValueKey('${widget.keyPrefix}-now'), label: 'Ahora', on: _isNow, onTap: () => _set(_max, isNow: true)),
+  );
+}
+
+/// «¿Cuánto tardaste?»: en gris hasta que se elige. «No sé» no registra nada.
+class SpentPicker extends StatefulWidget {
+  const SpentPicker({super.key, required this.onChanged, this.keyPrefix = 'actual'});
+
+  /// El tiempo (`null` si no se sabe) y si ya se respondió.
+  final void Function(int? minutes, bool answered) onChanged;
+  final String keyPrefix;
+
+  @override
+  State<SpentPicker> createState() => _SpentPickerState();
+}
+
+class _SpentPickerState extends State<SpentPicker> {
   final _hoursWheel = FixedExtentScrollController();
   final _minutesWheel = FixedExtentScrollController();
-  late final _doneHourWheel = FixedExtentScrollController(initialItem: _doneHour);
-  late final _doneMinuteWheel = FixedExtentScrollController(initialItem: _doneMinuteIndex);
+  int _hours = 0;
+  int _minutes = 0;
+  bool _unknown = false;
+  bool _quiet = false;
+
+  int get _total => _hours * 60 + _minutes;
 
   @override
   void dispose() {
     _hoursWheel.dispose();
     _minutesWheel.dispose();
-    if (_untimed) {
-      _doneHourWheel.dispose();
-      _doneMinuteWheel.dispose();
-    }
     super.dispose();
   }
 
-  /// A qué hora la hizo (solo sin hora): empieza en la hora actual.
+  void _moved(VoidCallback change) {
+    if (_quiet) return;
+    setState(() {
+      change();
+      _unknown = false;
+    });
+    widget.onChanged(_total == 0 ? null : _total, _total > 0);
+  }
+
+  void _noIdea() {
+    _quiet = true;
+    setState(() {
+      _unknown = true;
+      _hours = _minutes = 0;
+    });
+    _hoursWheel.jumpToItem(0);
+    _minutesWheel.jumpToItem(0);
+    _quiet = false;
+    widget.onChanged(null, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = _total == 0;
+    return _WheelGroup(
+      title: '¿Cuánto tardaste?',
+      body: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MoodyWheel(key: ValueKey('${widget.keyPrefix}-duration'), width: 46, dim: dim, controller: _hoursWheel, items: [for (var h = 0; h <= 15; h++) '$h h'], fontSize: 13, onChanged: (i) => _moved(() => _hours = i)),
+          SizedBox(width: context.px(3)),
+          MoodyWheel(key: ValueKey('${widget.keyPrefix}-minutes'), width: 52, dim: dim, controller: _minutesWheel, items: [for (final m in minuteLabels(1)) '$m min'], fontSize: 12, onChanged: (i) => _moved(() => _minutes = i)),
+        ],
+      ),
+      choice: _SmallChoice(key: ValueKey('${widget.keyPrefix}-unknown'), label: 'No sé', on: _unknown, onTap: _noIdea),
+    );
+  }
+}
+
+class _CompletionDialogState extends State<_CompletionDialog> {
+  CompletionFace? _face;
+
   late final DateTime _now = widget.now ?? DateTime.now();
-  late int _doneHour = _now.hour;
-  late int _doneMinuteIndex = (_now.minute ~/ 5).clamp(0, 11);
+
+  /// En qué momento la hizo (solo sin hora), en minutos desde medianoche.
+  int? _moment;
+
+  int? _minutes;
+
+  /// Ya dijo cuánto tardó, o que no sabe.
+  bool _answered = false;
 
   bool get _untimed => widget.askHour && (widget.task.scheduledStart == null || widget.task.allDay);
 
-  int? get _minutes {
-    final hours = _hours;
-    if (hours == null) return null;
-    final total = hours * 60 + kMinuteSteps[_minuteIndex];
-    return total == 0 ? null : total;
+  bool get _ready => _face != null && (!_untimed || _moment != null) && (widget.task.isEvent || _answered);
+
+  /// Lo que falta para terminar.
+  String? get _missing {
+    final moment = _untimed && _moment == null, spent = !widget.task.isEvent && !_answered;
+    if (_face == null) return 'Elige cómo te fue.';
+    if (moment && spent) return 'Dime en qué momento y cuánto tardaste.';
+    if (moment) return 'Dime en qué momento, o toca **Ahora**.';
+    if (spent) return 'Dime cuánto tardaste, o toca **No sé**.';
+    return null;
   }
 
   void _finish() {
     final face = _face;
-    if (face == null) return;
-    final done = _untimed ? DateTime(_now.year, _now.month, _now.day, _doneHour, kMinuteSteps[_doneMinuteIndex]) : null;
+    if (face == null || !_ready) return;
+    final moment = _moment;
+    final done = _untimed && moment != null ? DateTime(_now.year, _now.month, _now.day, moment ~/ 60, moment % 60) : null;
     Navigator.pop(context, FeelingResult(face.$2, actualMinutes: _minutes, actualSatisfaction: face.$3, doneAt: done));
   }
 
@@ -230,28 +355,11 @@ class _CompletionDialogState extends State<_CompletionDialog> {
     final task = widget.task;
     final face = _face;
     final spend = EnergyCurve.spend(task, face?.$2 ?? TaskEnergyFeedback.good, actualMinutes: _minutes);
-    final hoursWheel = MoodyWheel(
-      key: const ValueKey('actual-duration'),
-      label: 'Horas',
-      fontSize: 13,
-      items: ['No sé', for (var h = 0; h <= 12; h++) '$h'],
-      controller: _hoursWheel,
-      onChanged: (i) => setState(() => _hours = i == 0 ? null : i - 1),
-    );
-    final minutesWheel = MoodyWheel(
-      key: const ValueKey('actual-minutes'),
-      label: 'Minutos',
-      items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
-      controller: _minutesWheel,
-      // Mover los minutos ya dice algo: «No sé» pasa a 0 horas.
-      onChanged: (i) {
-        final unknown = _hours == null && i > 0;
-        setState(() {
-          _minuteIndex = i;
-          if (unknown) _hours = 0;
-        });
-        if (unknown) _hoursWheel.animateToItem(1, duration: AppMotion.duration(context, const Duration(milliseconds: 260)), curve: Curves.easeOutCubic);
-      },
+    final spent = SpentPicker(
+      onChanged: (minutes, answered) => setState(() {
+        _minutes = minutes;
+        _answered = answered;
+      }),
     );
     return SafeArea(
       top: false,
@@ -299,44 +407,27 @@ class _CompletionDialogState extends State<_CompletionDialog> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _WheelGroup(
-                      title: '¿A qué hora?',
-                      wheels: [
-                        MoodyWheel(
-                          key: const ValueKey('done-hour'),
-                          items: [for (var h = 0; h < 24; h++) '$h'],
-                          controller: _doneHourWheel,
-                          onChanged: (i) => setState(() => _doneHour = i),
-                        ),
-                        MoodyWheel(
-                          key: const ValueKey('done-minute'),
-                          items: [for (final m in kMinuteSteps) m.toString().padLeft(2, '0')],
-                          controller: _doneMinuteWheel,
-                          onChanged: (i) => setState(() => _doneMinuteIndex = i),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!task.isEvent) Expanded(child: _WheelGroup(title: '¿Cuánto tardaste?', wheels: [hoursWheel, minutesWheel])),
+                  Expanded(child: MomentPicker(now: _now, onChanged: (minute) => setState(() => _moment = minute))),
+                  if (!task.isEvent) ...[SizedBox(width: context.px(6)), Expanded(child: spent)],
                 ],
               )
-            else if (!task.isEvent)
-              _WheelGroup(title: '¿Cuánto tardaste, aprox.?', wheels: [hoursWheel, minutesWheel]),
             // Un evento ya dice cuánto dura.
-            if (!task.isEvent) Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Si me dices cuánto tardaste, te aconsejo mejor.',
-                textAlign: TextAlign.center,
-                style: AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)),
+            else if (!task.isEvent)
+              spent,
+            if (_missing != null)
+              Padding(
+                padding: EdgeInsets.only(top: context.px(4)),
+                child: Text.rich(
+                  boldSpan(_missing!, AppText.caption.copyWith(color: moody.textMuted, fontSize: context.px(9.5)), color: moody.textSecondary),
+                  key: const ValueKey('feeling-missing'),
+                  textAlign: TextAlign.center,
+                ),
               ),
-            ),
             SizedBox(height: context.px(10)),
             Row(
               children: [
                 Expanded(
-                  flex: 4,
+                  flex: 5,
                   child: () {
                     final colors = reliefPlain(context);
                     return ReliefButton(
@@ -346,7 +437,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                       lip: colors.lip,
                       border: colors.border,
                       padding: context.pad(6, 8, 6, 8),
-                      child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(task.isEvent ? 'Cancelar' : 'No he terminado', textAlign: TextAlign.center, maxLines: 1, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(11)))),
                     );
                   }(),
                 ),
@@ -358,7 +449,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                     final colors = task.isEvent ? reliefOf(context, reliefBlue) : reliefGreen(context);
                     return ReliefButton(
                       key: const ValueKey('feeling-done'),
-                      onPressed: face == null ? null : _finish,
+                      onPressed: _ready ? _finish : null,
                       face: colors.face,
                       lip: colors.lip,
                       border: colors.border,
@@ -373,7 +464,7 @@ class _CompletionDialogState extends State<_CompletionDialog> {
                         key: const ValueKey('feeling-spend'),
                         textAlign: TextAlign.center,
                         maxLines: 1,
-                        style: AppText.pill.copyWith(fontSize: context.px(11.5), fontWeight: FontWeight.w800, color: face == null ? moody.textMuted : colors.ink),
+                        style: AppText.pill.copyWith(fontSize: context.px(11.5), fontWeight: FontWeight.w800, color: _ready ? colors.ink : moody.textMuted),
                       ),
                     );
                   }(),
@@ -387,32 +478,22 @@ class _CompletionDialogState extends State<_CompletionDialog> {
   }
 }
 
-/// Un título pequeño y una o dos ruedas pequeñas, una al lado de la otra.
+/// Un título pequeño, sus ruedas y, debajo, el botón que casi no resalta.
 class _WheelGroup extends StatelessWidget {
-  const _WheelGroup({required this.title, required this.wheels});
+  const _WheelGroup({required this.title, required this.body, required this.choice});
 
   final String title;
-  final List<MoodyWheel> wheels;
+  final Widget body;
+  final Widget choice;
 
   @override
   Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
-      Text(title, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10))),
+      Text(title, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: context.moody.textSecondary, fontWeight: FontWeight.w800, fontSize: context.px(10))),
       const SizedBox(height: 4),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final wheel in wheels)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Column(
-                children: [
-                  wheel,
-                ],
-              ),
-            ),
-        ],
-      ),
+      FittedBox(fit: BoxFit.scaleDown, child: body),
+      choice,
     ],
   );
 }

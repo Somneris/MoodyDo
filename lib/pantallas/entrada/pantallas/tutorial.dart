@@ -42,11 +42,13 @@ class _Step {
 
 final List<_Step> _steps = [
   const _Step(OrbMood.ask, StageTone.blue, 'Te voy a explicar lo básico', 'Son unos pasos cortos: lo pruebas tú y listo.', null),
-  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe algo con día u hora, por ejemplo **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe completo **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.green, '¿Es tarea, evento o nota?', 'Así empieza cuando tocas la barra. Toca cada una para saber qué es.', (done) => KindPractice(onDone: done)),
+  _Step(OrbMood.learn, StageTone.blue, 'Puedes escribirlo de muchas formas', 'Prueba **una de cada grupo**: escríbela o tócala y mira lo que entiendo.', (done) => WaysPractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.green, 'Dime tres cosas', 'Toca cada círculo y elige: categoría, importancia y cómo te sientes con ella.', (done) => FieldsPractice(onDone: done)),
   _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca **Calificar** para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.blue, 'Te recomiendo y tú eliges la hora', 'Toca mi recomendación, mueve las ruedas y guarda.', (done) => PlanPractice(onDone: done)),
-  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo, dime **cómo te fue** y **cuánto tardaste**. La duración no es obligatoria, pero ayuda mucho: así sé en qué inviertes el tiempo y cuánto.', (done) => CompletePractice(onDone: done)),
+  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo y dime **cómo te fue**, **en qué momento** y **cuánto tardaste**. Mientras más tardas, más energía gastas.', (done) => CompletePractice(onDone: done)),
   _Step(OrbMood.learn, StageTone.purple, 'Mira cómo vas', 'Toca la racha y después la calidad.', (done) => ProgressPractice(onDone: done)),
   const _Step(OrbMood.rest, StageTone.blue, '¡Listo! Comencemos a organizar tu agenda', 'Ya sabes lo necesario. Lo demás te lo voy contando.', null),
 ];
@@ -54,7 +56,10 @@ final List<_Step> _steps = [
 /// C&A9 · El tutorial: se aprende haciendo. Cada paso se explica, se practica
 /// y, al lograrlo, deja pasar al siguiente. ✕ lo salta.
 class TutorialScreen extends StatefulWidget {
-  const TutorialScreen({super.key, required this.onDone});
+  const TutorialScreen({super.key, required this.onDone, this.beforeSetup = false});
+
+  /// Antes de la configuración inicial.
+  final bool beforeSetup;
 
   final VoidCallback onDone;
 
@@ -164,7 +169,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                               RollingSwitcher(
                                 // Al lograrlo, el título grande lo celebra.
                                 child: Text(
-                                  cheer ? '¡Lo hiciste bien!' : step.headline,
+                                  cheer ? '¡Lo hiciste bien!' : _last && widget.beforeSetup ? '¡Listo! Ahora cuéntame de ti' : step.headline,
                                   key: ValueKey('tutorial-head-$_page-$cheer'),
                                   textAlign: TextAlign.center,
                                   style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(cheer ? 25 : 19), fontWeight: FontWeight.w800, height: 1.2),
@@ -173,7 +178,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                               SizedBox(height: context.px(5)),
                               RollingSwitcher(
                                 child: Text.rich(
-                                  boldSpan(cheer ? 'Toca Siguiente para continuar.' : step.task, AppText.body.copyWith(color: Colors.white.withValues(alpha: .94), fontWeight: FontWeight.w600, fontSize: context.px(12), height: 1.35)),
+                                  boldSpan(cheer ? 'Toca Siguiente para continuar.' : _last && widget.beforeSetup ? 'Son cinco preguntas para conocerte. Todo se puede cambiar después.' : step.task, AppText.body.copyWith(color: Colors.white.withValues(alpha: .94), fontWeight: FontWeight.w600, fontSize: context.px(12), height: 1.35)),
                                   key: ValueKey('tutorial-task-$_page-$cheer'),
                                   textAlign: TextAlign.center,
                                 ),
@@ -208,7 +213,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   ),
                   Padding(
                     padding: context.pad(13, 6, 13, 14),
-                    child: MoodyButton(key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'), label: _last ? 'Comenzar' : (_page == 0 ? 'Empezar' : 'Siguiente'), onPressed: passed ? _next : null),
+                    child: MoodyButton(key: ValueKey(_last ? 'tutorial-done' : 'tutorial-next'), label: _last ? (widget.beforeSetup ? 'Continuar' : 'Comenzar') : (_page == 0 ? 'Empezar' : 'Siguiente'), onPressed: passed ? _next : null),
                   ),
                 ],
               ),

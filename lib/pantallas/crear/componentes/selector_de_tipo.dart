@@ -1,5 +1,6 @@
 // Qué hace: 2 · Elegir tarea, evento o nota.
-// Usado por: pantallas/crear/componentes/barra_de_crear.dart
+// Usado por: pantallas/crear/componentes/barra_de_crear.dart,
+//   pantallas/entrada/componentes/practicas_del_tutorial.dart
 // Depende de: comun/componentes/botones_y_tarjetas.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart, servicios/vibracion.dart
 import '../../../comun/componentes/botones_y_tarjetas.dart';

@@ -62,6 +62,17 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: tutorial primero, formas de escribir y completar (25-nov-2026)
+
+La suite queda en verde (480 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.
+
+- **Primero el tutorial**, después la configuración. Pasos nuevos: tarea, evento o nota, y las formas de escribir (una de cada grupo).
+- **Intérprete:** rangos con «de/desde/entre», con a. m. y p. m. y que pasan la medianoche; «de 7 a 5» va hasta las 5 de la tarde; un rango convierte la actividad en evento. También «y media», «y cuarto», «al mediodía», «en 3 días» y duraciones sin «durante».
+- **Completar:** «¿En qué momento?» (con «Ahora», sin pasar de la hora actual) y «¿Cuánto tardaste?» (con «No sé»), minutos de 1 en 1 y en el formato elegido. Las tareas gastan 3 % más 3 % por hora.
+- **Guardar:** el aviso verde sale al confirmar la nube; si no, explica por qué.
+- **Apariencia y formato de hora** viajan con la cuenta (`profile.preferences`). Por defecto, 12 horas.
+- **Web en iPhone:** el texto de ayuda del navegador ya no se superpone y la página no se corre al abrir el teclado.
+
 ## Web publicada (Firebase Hosting)
 
 `https://moodydo-783ef.firebaseapp.com`, en el plan Spark (sin facturación). Para actualizarla: `flutter build web --release --no-web-resources-cdn --pwa-strategy=none` y `firebase deploy --only hosting`. Para quitarla: `firebase hosting:disable`. Sin recordatorios del sistema.

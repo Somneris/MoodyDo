@@ -153,7 +153,7 @@ class EnergyPage extends StatelessWidget {
           SizedBox(height: context.px(5)),
           _EnergyRow(icon: Icons.wb_sunny_rounded, color: AppColors.amber, label: 'Empezaste el día con', value: '${start.round()} %'),
           _EnergyRow(icon: Icons.bedtime_rounded, color: const Color(0xFF7A55E8), label: 'Al acostarte (${TimeFormat.clockMinutes(bed % (24 * 60))})', value: '${EnergyCurve.endOfDay.round()} %'),
-          _EnergyRow(icon: Icons.check_rounded, color: AppColors.leafDeep, label: 'Cada tarea', value: '−${EnergyCurve.taskCost.round()} %'),
+          _EnergyRow(icon: Icons.check_rounded, color: AppColors.leafDeep, label: 'Cada tarea', value: '−${EnergyCurve.taskCost.round()} % y ${EnergyCurve.taskPerHour.round()} % por hora'),
           _EnergyRow(icon: Icons.calendar_today_rounded, color: AppColors.electricBlue, label: 'Cada evento', value: '−${EnergyCurve.eventBase.round()} % y ${EnergyCurve.eventPerHour.round()} % por hora'),
           SizedBox(height: context.px(3)),
           small('Si al terminar dices que fue normal, gasta un 25 % más; si fue más o menos, un 50 % más.'),

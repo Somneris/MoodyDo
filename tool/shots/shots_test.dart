@@ -1,6 +1,7 @@
 // Capturas de las pantallas para revisar el diseño (no es parte de la suite).
 // Uso: flutter test tool/shots/shots_test.dart --update-goldens
 // Las imágenes quedan en tool/shots/out/.
+import 'package:moodydo/pantallas/completar/pantallas/hoja_como_te_fue.dart';
 import 'package:moodydo/comun/componentes/encabezado.dart';
 import 'package:moodydo/comun/componentes/sin_conexion.dart';
 import 'package:moodydo/sincronizacion/sincronizar.dart';
@@ -461,6 +462,20 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await shot(tester, '50-tutorial-escribir');
     await tap('tutorial-next');
+    for (final key in ['tutorial-bar', 'tutorial-kind-task', 'tutorial-kind-event']) {
+      await tap(key);
+    }
+    await shot(tester, '50b-tutorial-tipos');
+    await tap('tutorial-kind-note');
+    await tap('tutorial-next');
+    await tap('tutorial-example-day-1');
+    await tap('tutorial-example-time-2');
+    await tap('tutorial-example-range-1');
+    await shot(tester, '50c-tutorial-formas');
+    for (final way in ['duration', 'deadline', 'routine']) {
+      await tap('tutorial-example-$way-0');
+    }
+    await tap('tutorial-next');
     await tap('tutorial-category-Estudio');
     await shot(tester, '51-tutorial-variables');
     await tap('tutorial-importance-3');
@@ -474,7 +489,9 @@ void main() {
     await tap('tutorial-save');
     await tap('tutorial-next');
     await tap('tutorial-check');
-    await tap('tutorial-feeling-good');
+    await tap('tutorial-feeling-tired');
+    await tap('tutorial-moment-now');
+    await tap('tutorial-spent-unknown');
     await shot(tester, '54-tutorial-completar');
     await tap('tutorial-next');
     await tap('tutorial-streak');
@@ -600,6 +617,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('offline-badge')), findsNothing);
     Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    showFeelingDialog(context, Task(id: 'z', title: 'Bañarme', category: 'Estudio'), now: controller.now);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('feeling-tired')));
+    await shot(tester, '90-completar');
+    await tester.tap(find.byKey(const ValueKey('done-now')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('actual-unknown')));
+    await shot(tester, '91-completar-listo');
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    showTaskDetail(context, Task(id: 'z', title: 'Entregar el ensayo', category: 'Estudio', importance: 2, satisfaction: 3, scheduledDate: controller.now, scheduledHour: 15, description: 'Revisar la introducción y las citas.\nImprimir dos copias.\nPedirle a Ana que lo lea.\nLlevarlo antes de las cinco a la oficina de la facultad, segundo piso.'), categories: controller.activeCategories, now: controller.now);
+    await shot(tester, '92-detalle');
+    Navigator.of(context, rootNavigator: true).pop();
     await tester.pumpAndSettle();
     showBriefNotice(context, 'Categoría guardada.');
     await shot(tester, '64-aviso');

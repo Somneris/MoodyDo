@@ -317,6 +317,7 @@ class _FieldCirclesState extends State<FieldCircles> {
                             ),
                           ),
                         // Las variables se cierran solas al elegir.
+                        if (_open == _Circle.when || _open == _Circle.time || _open == _Circle.duration) SizedBox(height: context.px(9)),
                         if (_open == _Circle.when || _open == _Circle.time || _open == _Circle.duration) Wrap(
                           alignment: WrapAlignment.center,
                           children: [

@@ -5,8 +5,9 @@
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,
 //   pantallas/principal/pantallas/pantalla_principal.dart
 // Depende de: algoritmo/choques_de_rutinas.dart,
-//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/emoji.dart,
-//   comun/componentes/esfera_moody.dart, comun/componentes/hojas_y_ventanas.dart,
+//   comun/componentes/aviso_breve.dart, comun/componentes/botones_y_tarjetas.dart,
+//   comun/componentes/emoji.dart, comun/componentes/esfera_moody.dart,
+//   comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
 //   comun/navegacion/abrir_sesion_con_moody.dart, comun/navegacion/flujos.dart,
@@ -14,6 +15,7 @@
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   servicios/formato_de_hora.dart, paquete provider
 // Notas: Nunca bloquea: siempre se pueden dejar juntas.
+import '../componentes/aviso_breve.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -96,7 +98,12 @@ class RoutineFlows {
     );
     if (routine == null || !context.mounted) return null;
     final result = await controller.saveRoutine(routine);
-    if (context.mounted) AppFlows.showResult(context, result.ok ? ActionResult('${routine.rule.compact}: guardado.') : result);
+    if (!result.ok) {
+      if (context.mounted) AppFlows.showResult(context, result);
+      return null;
+    }
+    final (message, waiting) = await controller.confirmSaved(done: '${routine.rule.compact}: guardado.');
+    if (context.mounted) showBriefNotice(context, message, error: waiting);
     return result.ok ? routine : null;
   }
 

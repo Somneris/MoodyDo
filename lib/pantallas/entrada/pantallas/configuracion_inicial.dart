@@ -138,7 +138,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _saved = false;
   int _revealed = 0;
   bool _configured = false;
-  bool _tutorial = false;
+  /// La primera vez, primero se aprende cómo funciona.
+  late bool _tutorial = !widget.editing;
   String? _prepError;
 
   @override
@@ -272,14 +273,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (navigator.canPop()) navigator.pop();
       return;
     }
-    setState(() => _tutorial = true);
+    controller.endOnboardingFinish();
   }
-
-  void _finishTutorial() => context.read<AppController>().endOnboardingFinish();
 
   @override
   Widget build(BuildContext context) {
-    if (_tutorial) return TutorialScreen(onDone: _finishTutorial);
+    if (_tutorial) return TutorialScreen(beforeSetup: true, onDone: () => setState(() => _tutorial = false));
     return ValueListenableBuilder<bool>(valueListenable: _writing, builder: (context, writing, _) => _screen(context, writing: writing && _step == 4 && !_preparing));
   }
 

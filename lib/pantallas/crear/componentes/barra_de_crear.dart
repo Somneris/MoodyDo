@@ -310,6 +310,8 @@ class InputBarState extends State<InputBar> {
     setState(() {
       _overrides.clear();
       _written.clear();
+      _wasRange = false;
+      _beforeRange = null;
       _keptTime = null;
       _chosen = null;
       _message = null;
@@ -321,6 +323,12 @@ class InputBarState extends State<InputBar> {
       _intoDay = null;
     });
     _publishSlot(null);
+  }
+
+  bool _past(Task draft, RoutineRule? rule) {
+    final start = draft.scheduledStart;
+    final now = (widget.now ?? DateTime.now)();
+    return rule == null && _kind != EntryKind.note && !draft.allDay && start != null && DateUtils.isSameDay(start, now) && start.isBefore(now);
   }
 
   /// Datos obligatorios pendientes, nombrados para decírselos al usuario. Son
@@ -445,6 +453,15 @@ class InputBarState extends State<InputBar> {
     }
     // El texto manda: lo que se acaba de escribir reemplaza a lo elegido.
     final now = _interpretation;
+    // Con inicio y fin es un evento; si se borra, vuelve a lo que era.
+    if (now.isRange && !_wasRange && _kind != EntryKind.note && _chosen != EntryKind.event) {
+      _beforeRange = (_chosen,);
+      _choose(EntryKind.event);
+    } else if (!now.isRange && _wasRange && _beforeRange != null && _chosen == EntryKind.event) {
+      _chosen = _beforeRange!.$1 ?? EntryKind.task;
+      _beforeRange = null;
+    }
+    _wasRange = now.isRange;
     for (final (kind, fields) in const [
       (TextPartKind.date, [TaskField.date, TaskField.allDay]),
       (TextPartKind.time, [TaskField.time, TaskField.endTime]),
@@ -462,6 +479,10 @@ class InputBarState extends State<InputBar> {
       _written[kind] = written;
     }
   });
+
+  /// El texto decía un rango, y qué se creaba antes de escribirlo.
+  bool _wasRange = false;
+  (EntryKind?,)? _beforeRange;
 
   /// Lo que el texto decía la última vez.
   final _written = <TextPartKind, String?>{};
@@ -565,6 +586,7 @@ class InputBarState extends State<InputBar> {
                       category: _into,
                       day: _intoDay == null ? null : TaskLabels.day(_intoDay!, today: widget.now?.call()),
                       onChoose: (kind) {
+                        _beforeRange = null;
                         _choose(kind);
                         _focusNode.requestFocus();
                       },
@@ -593,6 +615,17 @@ class InputBarState extends State<InputBar> {
                               _preview(context, moody, draft, interpretation),
                               // Un día suelto y una rutina a la vez: se pregunta.
                               if (_mixed(interpretation)) _askMixed(context, interpretation),
+                              // No bloquea: puede querer registrarla.
+                              if (_message == null && _past(draft, rule))
+                                Padding(
+                                  padding: EdgeInsets.only(top: context.px(6)),
+                                  child: Text(
+                                    'Esa hora de hoy ya pasó.',
+                                    key: const ValueKey('input-past'),
+                                    textAlign: TextAlign.center,
+                                    style: AppText.caption.copyWith(color: AppColors.amber, fontWeight: FontWeight.w800, fontSize: context.px(9.5)),
+                                  ),
+                                ),
                               if (_message != null)
                                 Padding(
                                   padding: EdgeInsets.only(top: context.px(6)),
@@ -739,7 +772,10 @@ class InputBarState extends State<InputBar> {
             child: _chosen != null
                 ? Padding(
                     padding: EdgeInsets.only(right: context.px(6)),
-                    child: TypeToggle(kind: _kind, onChoose: _choose, notes: !widget.onlyRoutines),
+                    child: TypeToggle(kind: _kind, onChoose: (kind) {
+                      _beforeRange = null;
+                      _choose(kind);
+                    }, notes: !widget.onlyRoutines),
                   )
                 : SizedBox(width: context.px(9), height: context.px(29)),
           ),
@@ -753,6 +789,8 @@ class InputBarState extends State<InputBar> {
                   focusNode: _focusNode,
                   minLines: 1,
                   maxLines: null,
+                  // Sin autocompletar: en el navegador escribía el texto de ayuda encima.
+                  autofillHints: null,
                   textInputAction: TextInputAction.done,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _submit(),

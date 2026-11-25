@@ -511,7 +511,11 @@ class AppFlows {
         final original = controller.taskById(edited.id) ?? task;
         if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return (null, null);
         final saved = await controller.updateTask(edited);
-        return saved.ok ? (controller.taskById(edited.id) ?? edited, null) : (null, saved.message);
+        if (!saved.ok) return (null, saved.message);
+        // El botón gira hasta saber si ya está en la nube.
+        final (message, waiting) = await controller.confirmSaved();
+        if (context.mounted) showBriefNotice(context, message, error: waiting);
+        return (controller.taskById(edited.id) ?? edited, null);
       },
       onSaveRoutine: routine == null
           ? null
@@ -525,8 +529,13 @@ class AppFlows {
               // Otra hora pasa por Moody.
               if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return null;
               final saved = await controller.updateTask(edited);
-              if (sheet.mounted) showResult(sheet, saved);
-              return saved.ok;
+              if (!saved.ok) {
+                if (sheet.mounted) showResult(sheet, saved);
+                return false;
+              }
+              final (message, waiting) = await controller.confirmSaved();
+              if (sheet.mounted) showBriefNotice(sheet, message, error: waiting);
+              return true;
             },
       onReopen: (closed) async {
         final opened = await controller.reopenTask(closed);

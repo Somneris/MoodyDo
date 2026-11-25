@@ -6,6 +6,7 @@
 //   pantallas/agenda/componentes/controles_de_agenda.dart,
 //   pantallas/agenda/componentes/fila_de_actividad.dart,
 //   pantallas/agenda/componentes/vista_semana.dart,
+//   pantallas/agenda/pantallas/detalle_de_actividad.dart,
 //   pantallas/como_funciona/componentes/dibujos_animados.dart,
 //   pantallas/como_funciona/componentes/tabla_de_pilares.dart,
 //   pantallas/como_funciona/pantallas/como_funciona_moody.dart,

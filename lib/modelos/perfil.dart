@@ -20,7 +20,7 @@
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   servicios/guardar_perfil.dart, sincronizacion/sincronizar.dart,
 //   sincronizacion/traer_datos_de_invitado.dart
-// Depende de: modelos/categoria.dart, modelos/rutina.dart
+// Depende de: modelos/categoria.dart, modelos/preferences, modelos/rutina.dart
 import 'rutina.dart';
 import 'categoria.dart';
 
@@ -622,6 +622,7 @@ class UserProfile {
     List<CategoryPreference> categories = const [],
     this.sleepWindow,
     Set<ProductivePeriod> productivePeriods = const {},
+    this.preferences = const {},
     this.graceMinutes = defaultGraceMinutes,
     this.defaultMarginMinutes = initialMarginMinutes,
   }) : categories = List.unmodifiable(categories),
@@ -666,6 +667,9 @@ class UserProfile {
   /// Respuestas del cuestionario (clave de pregunta → opción elegida), para
   /// revisarlas en Perfil.
   final Map<String, String> questionnaire;
+
+  /// Apariencia, formato de hora, sonidos y vibración: van con la cuenta.
+  final Map<String, String> preferences;
 
   /// Margen de cortesía antes de tratar una actividad como vencida.
   static const defaultGraceMinutes = 60;
@@ -738,6 +742,7 @@ class UserProfile {
     int? preferredFocusMinutes,
     DateTime? onboardingCompletedAt,
     Map<String, String>? questionnaire,
+    Map<String, String>? preferences,
     List<CategoryPreference>? categories,
     SleepWindow? sleepWindow,
     Set<ProductivePeriod>? productivePeriods,
@@ -766,6 +771,7 @@ class UserProfile {
     preferredFocusMinutes: preferredFocusMinutes ?? this.preferredFocusMinutes,
     onboardingCompletedAt: onboardingCompletedAt ?? this.onboardingCompletedAt,
     questionnaire: questionnaire ?? this.questionnaire,
+    preferences: preferences ?? this.preferences,
     categories: categories ?? this.categories,
     sleepWindow: sleepWindow ?? this.sleepWindow,
     productivePeriods: productivePeriods ?? this.productivePeriods,
@@ -802,6 +808,7 @@ class UserProfile {
     'categories': categories.map((category) => category.toJson()).toList(),
     'sleepWindow': sleepWindow?.toJson(),
     'productivePeriods': productivePeriods.map((period) => period.name).toList(),
+    if (preferences.isNotEmpty) 'preferences': preferences,
     'graceMinutes': graceMinutes,
     'defaultMarginMinutes': defaultMarginMinutes,
   };
@@ -858,6 +865,7 @@ class UserProfile {
           ? [for (final name in json['productivePeriods'] as List) switch (name) { 'earlyMorning' => 'morning', 'afterNoon' => 'afternoon', _ => name }]
           : json['productivePeriods'],
     ),
+    preferences: json['preferences'] is Map ? {for (final e in (json['preferences'] as Map).entries) '${e.key}': '${e.value}'} : const {},
     graceMinutes: (json['graceMinutes'] as num?)?.toInt() ?? defaultGraceMinutes,
     defaultMarginMinutes:
         (json['defaultMarginMinutes'] as num?)?.toInt() ?? initialMarginMinutes,
