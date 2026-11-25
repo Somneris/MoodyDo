@@ -62,6 +62,13 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: formas una por una y guardar sin esperar (25-nov-2026)
+
+- **Tutorial:** tarea, evento o nota solo con su título; las formas de escribir van una por una, con «Siguiente forma».
+- **Rutinas:** «de lunes a viernes», «de martes a jueves» y días seguidos sin comas («los lunes martes y sábado»).
+- **Guardar:** no espera a la nube; el aviso llega cuando se confirma (`SyncService.settled`). La nube del encabezado también muestra lo que está subiendo.
+- **Detalle:** la descripción vuelve a ir centrada y crece sin límite; el círculo de carga ya no se estira (481 pruebas en verde).
+
 ## Reporte: tutorial primero, formas de escribir y completar (25-nov-2026)
 
 La suite queda en verde (480 pruebas). Se revisó con capturas en claro, en oscuro y en un teléfono pequeño.

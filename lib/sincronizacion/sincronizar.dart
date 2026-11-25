@@ -328,6 +328,27 @@ class SyncService extends ChangeNotifier implements TaskChangeListener {
     return done.future;
   }
 
+  /// Espera a que todo esté en la nube: `true` cuando ya está, `false` si no
+  /// hay conexión y `null` si tarda más de [limit].
+  Future<bool?> settled({Duration limit = const Duration(seconds: 45)}) {
+    bool? now() => _queue.isEmpty && _state.phase == SyncPhase.synced
+        ? true
+        : _noNetwork || _state.phase == SyncPhase.offline
+        ? false
+        : null;
+    final first = now();
+    if (first != null && !_running) return Future.value(first);
+    final done = Completer<bool?>();
+    void check() {
+      if (done.isCompleted || _running) return;
+      final value = now();
+      if (value != null) done.complete(value);
+    }
+    addListener(check);
+    unawaited(syncNow());
+    return done.future.timeout(limit, onTimeout: () => null).whenComplete(() => removeListener(check));
+  }
+
   /// Sincroniza y devuelve `true` solo si no quedó nada pendiente. Lo usa la
   /// migración del invitado para verificar antes de ofrecer borrar datos.
   Future<bool> flush() async {

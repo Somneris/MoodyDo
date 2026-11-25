@@ -512,9 +512,10 @@ class AppFlows {
         if (_scheduleChanged(original, edited) && edited.isActive && edited.scheduledDate != null) return (null, null);
         final saved = await controller.updateTask(edited);
         if (!saved.ok) return (null, saved.message);
-        // El botón gira hasta saber si ya está en la nube.
-        final (message, waiting) = await controller.confirmSaved();
-        if (context.mounted) showBriefNotice(context, message, error: waiting);
+        // El aviso sale cuando ya está en la nube.
+        controller.announceSaved((message, error) {
+          if (context.mounted) showBriefNotice(context, message, error: error);
+        });
         return (controller.taskById(edited.id) ?? edited, null);
       },
       onSaveRoutine: routine == null
@@ -533,8 +534,9 @@ class AppFlows {
                 if (sheet.mounted) showResult(sheet, saved);
                 return false;
               }
-              final (message, waiting) = await controller.confirmSaved();
-              if (sheet.mounted) showBriefNotice(sheet, message, error: waiting);
+              controller.announceSaved((message, error) {
+                if (context.mounted) showBriefNotice(context, message, error: error);
+              });
               return true;
             },
       onReopen: (closed) async {

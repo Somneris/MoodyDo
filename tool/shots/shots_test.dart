@@ -469,11 +469,15 @@ void main() {
     await tap('tutorial-kind-note');
     await tap('tutorial-next');
     await tap('tutorial-example-day-1');
+    await tap('tutorial-way-next');
     await tap('tutorial-example-time-2');
+    await tap('tutorial-way-next');
     await tap('tutorial-example-range-1');
     await shot(tester, '50c-tutorial-formas');
+    await tap('tutorial-way-next');
     for (final way in ['duration', 'deadline', 'routine']) {
       await tap('tutorial-example-$way-0');
+      if (way != 'routine') await tap('tutorial-way-next');
     }
     await tap('tutorial-next');
     await tap('tutorial-category-Estudio');

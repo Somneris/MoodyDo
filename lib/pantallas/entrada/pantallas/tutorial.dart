@@ -43,8 +43,8 @@ class _Step {
 final List<_Step> _steps = [
   const _Step(OrbMood.ask, StageTone.blue, 'Te voy a explicar lo básico', 'Son unos pasos cortos: lo pruebas tú y listo.', null),
   _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe completo **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
-  _Step(OrbMood.ask, StageTone.green, '¿Es tarea, evento o nota?', 'Así empieza cuando tocas la barra. Toca cada una para saber qué es.', (done) => KindPractice(onDone: done)),
-  _Step(OrbMood.learn, StageTone.blue, 'Puedes escribirlo de muchas formas', 'Prueba **una de cada grupo**: escríbela o tócala y mira lo que entiendo.', (done) => WaysPractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.green, '¿Es tarea, evento o nota?', '', (done) => KindPractice(onDone: done)),
+  _Step(OrbMood.learn, StageTone.blue, 'Puedes escribirlo de muchas formas', '', (done) => WaysPractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.green, 'Dime tres cosas', 'Toca cada círculo y elige: categoría, importancia y cómo te sientes con ella.', (done) => FieldsPractice(onDone: done)),
   _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca **Calificar** para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.blue, 'Te recomiendo y tú eliges la hora', 'Toca mi recomendación, mueve las ruedas y guarda.', (done) => PlanPractice(onDone: done)),
@@ -175,6 +175,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                   style: AppText.headline.copyWith(color: Colors.white, fontSize: context.px(cheer ? 25 : 19), fontWeight: FontWeight.w800, height: 1.2),
                                 ),
                               ),
+                              if (cheer || step.task.isNotEmpty || (_last && widget.beforeSetup)) ...[
                               SizedBox(height: context.px(5)),
                               RollingSwitcher(
                                 child: Text.rich(
@@ -183,6 +184,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
+                              ],
                             ],
                           ),
                         ),

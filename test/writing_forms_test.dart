@@ -50,5 +50,12 @@ void main() {
     expect(read('Entregar el ensayo antes del lunes').task.deadline!.day, 30);
     expect(read('Basura todos los lunes').rule!.weekdays, {1});
     expect(read('Gimnasio cada martes a las 6 pm').rule!.weekdays, {2});
+    expect(read('Almorzar de lunes a viernes').rule!.weekdays, {1, 2, 3, 4, 5});
+    expect(read('Correr de martes a jueves').rule!.weekdays, {2, 3, 4});
+    expect(read('Correr de martes a jueves').task.title, 'Correr');
+    expect(read('Turno de viernes a lunes').rule!.weekdays, {5, 6, 7, 1});
+    final oil = read('Revisar el aceite los lunes martes miércoles jueves y sábado');
+    expect(oil.rule!.weekdays, {1, 2, 3, 4, 6});
+    expect(oil.task.title, 'Revisar el aceite');
   });
 }

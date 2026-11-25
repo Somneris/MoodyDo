@@ -2107,8 +2107,8 @@ void main() {
     }
     await next();
     for (final way in ['day', 'time', 'range', 'duration', 'deadline', 'routine']) {
-      if (find.byKey(ValueKey('tutorial-example-$way-0')).evaluate().isEmpty) await _tapKey(tester, 'tutorial-way-$way');
       await _tapKey(tester, 'tutorial-example-$way-0');
+      if (way != 'routine') await _tapKey(tester, 'tutorial-way-next');
     }
     await next();
     for (final key in ['tutorial-category-Estudio', 'tutorial-importance-3', 'tutorial-feeling-enjoy']) {

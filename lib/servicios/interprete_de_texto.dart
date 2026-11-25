@@ -215,7 +215,20 @@ class InputInterpreterService {
     if (find(r'\b(?:cada\s+d[ií]a|todos\s+los\s+d[ií]as|a\s+diario|diariamente)\b(?!\s+\d)') case final m?) return _RoutineResult(RoutineRule(weekdays: const [1, 2, 3, 4, 5, 6, 7]), m.group(0)!, m.start);
     if (find(r'\b(?:entre\s+semana|de\s+lunes\s+a\s+viernes)\b') case final m?) return _RoutineResult(RoutineRule(weekdays: const [1, 2, 3, 4, 5]), m.group(0)!, m.start);
     if (find(r'\b(?:(?:cada|todos\s+los|los)\s+)fin(?:es)?\s+de\s+semana\b') case final m?) return _RoutineResult(RoutineRule(weekdays: const [6, 7]), m.group(0)!, m.start);
-    if (find('\\b(?:cada|todos\\s+los|los)\\s+$_dayWord(?:\\s*(?:,|y|e)\\s*(?:(?:cada|todos\\s+los|los)\\s+)?$_dayWord)*\\b(?!\\s+\\d{1,2}\\b)') case final m?) return _RoutineResult(RoutineRule(weekdays: week(m.group(0)!)), m.group(0)!, m.start);
+    // «de lunes a viernes», «de martes a jueves», «lunes a sábado».
+    if (find('\\b(?:(?:de|desde|todos\\s+los\\s+d[ií]as\\s+de)\\s+)?$_dayWord\\s+(?:a|hasta)\\s+(?:el\\s+)?$_dayWord\\b') case final m?) {
+      final days = week(m.group(0)!).toList();
+      if (days.length == 2) {
+        final list = <int>[];
+        for (var d = days[0]; list.length < 7; d = d % 7 + 1) {
+          list.add(d);
+          if (d == days[1]) break;
+        }
+        if (list.length >= 2) return _RoutineResult(RoutineRule(weekdays: list), m.group(0)!, m.start);
+      }
+    }
+    // «cada martes y jueves», «los lunes, miércoles», «los lunes martes y sábado».
+    if (find('\\b(?:cada|todos\\s+los|los)\\s+$_dayWord(?:(?:\\s*(?:,|y|e)\\s*|\\s+)(?:(?:cada|todos\\s+los|los)\\s+)?$_dayWord)*\\b(?!\\s+\\d{1,2}\\b)') case final m?) return _RoutineResult(RoutineRule(weekdays: week(m.group(0)!)), m.group(0)!, m.start);
     if (find(r'\b(?:cada|todos\s+los)\s+(?:d[ií]as?\s+)?\d{1,2}(?:\s*(?:,|y)\s*\d{1,2})*\b(?!\s*(?:d[ií]as?|semanas?|mes(?:es)?|horas?|h|min|minutos?|veces|:))(?:\s+de\s+cada\s+mes)?') case final m?) {
       final days = [for (final n in RegExp(r'\d{1,2}').allMatches(m.group(0)!)) int.parse(n.group(0)!)];
       if (days.every((d) => d >= 1 && d <= 31)) return _RoutineResult(RoutineRule(monthDays: days), m.group(0)!, m.start);

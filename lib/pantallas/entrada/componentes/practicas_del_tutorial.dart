@@ -2,8 +2,7 @@
 //   completar y progreso.
 // Usado por: pantallas/entrada/pantallas/tutorial.dart
 // Depende de: algoritmo/curva_de_energia.dart,
-//   comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/cambio_rodante.dart, comun/componentes/emoji.dart,
+//   comun/componentes/botones_y_tarjetas.dart, comun/componentes/emoji.dart,
 //   comun/componentes/ruedas_de_hora.dart, comun/diseno/escala.dart,
 //   comun/diseno/superficies.dart, comun/diseno/tema.dart, modelos/actividad.dart,
 //   pantallas/completar/pantallas/hoja_como_te_fue.dart,
@@ -12,7 +11,6 @@
 //   pantallas/progreso/componentes/indicadores_principales.dart,
 //   servicios/formato_de_hora.dart, servicios/interprete_de_texto.dart,
 //   servicios/sonidos.dart, servicios/vibracion.dart
-import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import '../../crear/componentes/selector_de_tipo.dart' show EntryKind;
 import '../../../algoritmo/curva_de_energia.dart';
 import '../../../comun/componentes/emoji.dart';
@@ -157,9 +155,9 @@ class _KindPracticeState extends State<KindPractice> {
   final _seen = <EntryKind>{};
 
   static const _about = {
-    EntryKind.task: ('Algo puntual por hacer', 'Puede no tener hora ni duración. Yo te digo dónde ponerla.', 'Comprar el cuaderno'),
-    EntryKind.event: ('Tiene hora de inicio y de fin', 'Si escribes **de 8 a 9**, ya sé que es un evento.', 'Reunión mañana de 8 a 9'),
-    EntryKind.note: ('Algo para recordar', 'Sin fecha ni hora. La planificas cuando quieras.', 'Ideas para el regalo'),
+    EntryKind.task: 'Algo puntual por hacer',
+    EntryKind.event: 'Tiene hora de inicio y de fin',
+    EntryKind.note: 'Algo para recordar',
   };
 
   @override
@@ -175,13 +173,9 @@ class _KindPracticeState extends State<KindPractice> {
             padding: EdgeInsets.only(bottom: context.px(12)),
             child: Column(
               children: [
-                Icon(kind.icon, color: kind.color, size: context.px(24)),
+                Icon(kind.icon, color: kind.color, size: context.px(26)),
                 SizedBox(height: context.px(4)),
-                Text('${kind.label}: ${_about[kind]!.$1.toLowerCase()}', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(15))),
-                SizedBox(height: context.px(3)),
-                Text.rich(boldSpan(_about[kind]!.$2, AppText.body.copyWith(color: moody.textSecondary, fontSize: context.px(11)), color: moody.textPrimary), textAlign: TextAlign.center),
-                SizedBox(height: context.px(4)),
-                Text(_about[kind]!.$3, textAlign: TextAlign.center, style: AppText.body.copyWith(color: kind.color, fontWeight: FontWeight.w800, fontSize: context.px(11.5))),
+                Text('${kind.label}: ${_about[kind]!.toLowerCase()}', textAlign: TextAlign.center, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(16))),
               ],
             ),
           ),
@@ -293,9 +287,10 @@ final _ways = <_Way>[
 class _WaysPracticeState extends State<WaysPractice> {
   final _field = TextEditingController();
   final _interpreter = InputInterpreterService();
-  final _tried = <String>{};
-  String? _open = 'day';
-  final _readKey = GlobalKey();
+
+  /// El grupo que se practica y si ya se logró.
+  int _at = 0;
+  bool _got = false;
 
   @override
   void dispose() {
@@ -303,28 +298,32 @@ class _WaysPracticeState extends State<WaysPractice> {
     super.dispose();
   }
 
+  _Way get _way => _ways[_at];
+
   Interpretation get _reading => _interpreter.interpretWithParts(_field.text.trim().isEmpty ? ' ' : _field.text);
 
   void _read() {
     final read = _reading;
-    final before = _tried.length;
-    setState(() {
-      if (read.task.title.trim().length >= 3) _tried.addAll([for (final way in _ways) if (way.matches(read)) way.id]);
-      if (_tried.length > before) {
-        Haptics.selection();
-        // Se abre el siguiente que falta.
-        _open = _ways.where((way) => !_tried.contains(way.id)).firstOrNull?.id;
-      }
-    });
-    if (_tried.length == _ways.length) widget.onDone();
+    final got = read.task.title.trim().length >= 3 && _way.matches(read);
+    if (got && !_got) {
+      Haptics.selection();
+      if (_at == _ways.length - 1) widget.onDone();
+    }
+    setState(() => _got = _got || got);
   }
 
   void _use(String text) {
     _field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     _read();
-    // Se sube a lo que entendí.
-    final read = _readKey.currentContext;
-    if (read != null) unawaited(Scrollable.ensureVisible(read, alignment: .1, duration: AppMotion.duration(context, const Duration(milliseconds: 300)), curve: Curves.easeOutCubic));
+  }
+
+  void _next() {
+    Haptics.selection();
+    setState(() {
+      _at++;
+      _got = false;
+      _field.clear();
+    });
   }
 
   @override
@@ -332,26 +331,80 @@ class _WaysPracticeState extends State<WaysPractice> {
     final moody = context.moody;
     final read = _reading;
     final task = read.task;
-    final event = read.isRange;
-    final kind = event ? EntryKind.event : EntryKind.task;
+    final kind = read.isRange ? EntryKind.event : EntryKind.task;
     final empty = _field.text.trim().isEmpty;
+    final way = _way;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(key: const ValueKey('tutorial-ways-read')),
+        // Cuál va y cuántos faltan.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _ways.length; i++)
+              AnimatedContainer(
+                duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
+                margin: EdgeInsets.symmetric(horizontal: context.px(2)),
+                width: context.px(i == _at ? 16 : 6),
+                height: context.px(6),
+                decoration: BoxDecoration(color: i < _at || (i == _at && _got) ? AppColors.leaf : (i == _at ? way.color : moody.textMuted.withValues(alpha: .3)), borderRadius: BorderRadius.circular(99)),
+              ),
+          ],
+        ),
+        SizedBox(height: context.px(10)),
+        AnimatedSwitcher(
+          duration: AppMotion.duration(context, const Duration(milliseconds: 260)),
+          child: Column(
+            key: ValueKey('tutorial-way-${way.id}'),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(way.icon, size: context.px(16), color: way.color),
+                  SizedBox(width: context.px(6)),
+                  Flexible(child: Text(way.name, style: AppText.headline.copyWith(color: moody.textPrimary, fontSize: context.px(15)))),
+                ],
+              ),
+              SizedBox(height: context.px(2)),
+              Text(way.about, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10))),
+              SizedBox(height: context.px(9)),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: context.px(5),
+                runSpacing: context.px(5),
+                children: [
+                  for (final (i, example) in way.examples.take(4).indexed)
+                    Material(
+                      color: way.color.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(99),
+                      child: InkWell(
+                        key: ValueKey('tutorial-example-${way.id}-$i'),
+                        borderRadius: BorderRadius.circular(99),
+                        onTap: () => _use(example),
+                        child: Padding(
+                          padding: context.pad(9, 5, 9, 5),
+                          child: Text(example, style: AppText.caption.copyWith(color: way.color, fontWeight: FontWeight.w700, fontSize: context.px(10))),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: context.px(10)),
         TextField(
           key: const ValueKey('tutorial-ways-field'),
-
           controller: _field,
           onChanged: (_) => _read(),
           textCapitalization: TextCapitalization.sentences,
           autofillHints: null,
-          decoration: const InputDecoration(hintText: '¿Qué quieres guardar?'),
+          decoration: const InputDecoration(hintText: 'Escríbelo aquí'),
         ),
         SizedBox(height: context.px(8)),
         // Lo que se entendió.
         Wrap(
-          key: _readKey,
+          key: const ValueKey('tutorial-ways-read'),
           alignment: WrapAlignment.center,
           spacing: context.px(6),
           runSpacing: context.px(6),
@@ -367,71 +420,11 @@ class _WaysPracticeState extends State<WaysPractice> {
             ],
           ],
         ),
-        SizedBox(height: context.px(10)),
-        for (final way in _ways)
+        if (_got && _at < _ways.length - 1)
           Padding(
-            padding: EdgeInsets.only(bottom: context.px(5)),
-            child: Material(
-              color: moody.surfaceSunken,
-              borderRadius: BorderRadius.circular(context.px(13)),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InkWell(
-                    key: ValueKey('tutorial-way-${way.id}'),
-                    onTap: () => setState(() => _open = _open == way.id ? null : way.id),
-                    child: Padding(
-                      padding: context.pad(10, 8, 10, 8),
-                      child: Row(
-                        children: [
-                          Icon(_tried.contains(way.id) ? Icons.check_circle_rounded : way.icon, size: context.px(15), color: _tried.contains(way.id) ? AppColors.leaf : way.color),
-                          SizedBox(width: context.px(7)),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(way.name, style: AppText.body.copyWith(color: moody.textPrimary, fontWeight: FontWeight.w800, fontSize: context.px(11.5))),
-                                Text(way.about, style: AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(9.5))),
-                              ],
-                            ),
-                          ),
-                          Icon(_open == way.id ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: context.px(15), color: moody.textMuted),
-                        ],
-                      ),
-                    ),
-                  ),
-                  AnimatedSize(
-                    duration: AppMotion.duration(context, const Duration(milliseconds: 220)),
-                    alignment: Alignment.topCenter,
-                    child: _open != way.id
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            padding: context.pad(8, 0, 8, 8),
-                            child: Wrap(
-                              spacing: context.px(5),
-                              runSpacing: context.px(5),
-                              children: [
-                                for (final (i, example) in way.examples.indexed)
-                                  Material(
-                                    color: MoodySurface.card(context),
-                                    borderRadius: BorderRadius.circular(99),
-                                    child: InkWell(
-                                      key: ValueKey('tutorial-example-${way.id}-$i'),
-                                      borderRadius: BorderRadius.circular(99),
-                                      onTap: () => _use(example),
-                                      child: Padding(
-                                        padding: context.pad(9, 5, 9, 5),
-                                        child: Text(example, style: AppText.caption.copyWith(color: way.color, fontWeight: FontWeight.w700, fontSize: context.px(10))),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                  ),
-                ],
-              ),
+            padding: EdgeInsets.only(top: context.px(10)),
+            child: Center(
+              child: MoodyButton.secondary(key: const ValueKey('tutorial-way-next'), label: 'Siguiente forma', icon: Icons.arrow_forward_rounded, onPressed: _next),
             ),
           ),
       ],

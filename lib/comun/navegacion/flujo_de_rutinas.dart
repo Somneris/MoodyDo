@@ -102,8 +102,9 @@ class RoutineFlows {
       if (context.mounted) AppFlows.showResult(context, result);
       return null;
     }
-    final (message, waiting) = await controller.confirmSaved(done: '${routine.rule.compact}: guardado.');
-    if (context.mounted) showBriefNotice(context, message, error: waiting);
+    controller.announceSaved((message, error) {
+      if (context.mounted) showBriefNotice(context, message, error: error);
+    }, done: '${routine.rule.compact}: guardado.');
     return result.ok ? routine : null;
   }
 

@@ -25,56 +25,83 @@ class OfflineBadge extends StatefulWidget {
 }
 
 class _OfflineBadgeState extends State<OfflineBadge> {
-  bool _offline = false;
-
-  /// Acaba de sincronizar.
-  bool _back = false;
+  /// Lo que se ve: nada, sin conexión, subiendo o listo.
+  _Cloud _shown = _Cloud.none;
+  Timer? _wait;
   Timer? _hide;
+
+  _Cloud get _now => switch (widget.state.phase) {
+    SyncPhase.offline => _Cloud.offline,
+    SyncPhase.error when widget.state.pending > 0 => _Cloud.offline,
+    SyncPhase.idle || SyncPhase.syncing => _Cloud.syncing,
+    SyncPhase.synced when widget.state.pending > 0 => _Cloud.syncing,
+    _ => _Cloud.none,
+  };
 
   @override
   void initState() {
     super.initState();
-    _offline = _failed;
+    _update();
   }
-
-  bool get _failed => widget.state.phase == SyncPhase.offline || (widget.state.phase == SyncPhase.error && widget.state.pending > 0);
 
   @override
   void didUpdateWidget(OfflineBadge old) {
     super.didUpdateWidget(old);
-    if (_failed) {
+    _update();
+  }
+
+  void _update() {
+    final now = _now;
+    if (now == _Cloud.offline) {
+      _wait?.cancel();
       _hide?.cancel();
-      _offline = true;
-      _back = false;
-    } else if (_offline && widget.state.phase == SyncPhase.synced) {
-      _offline = false;
-      _back = true;
+      _shown = _Cloud.offline;
+    } else if (now == _Cloud.syncing) {
       _hide?.cancel();
-      _hide = Timer(const Duration(milliseconds: 2600), () {
-        if (mounted) setState(() => _back = false);
-      });
+      // Lo que sube enseguida no se anuncia.
+      if (_shown == _Cloud.none || _shown == _Cloud.done) {
+        _wait ??= Timer(const Duration(milliseconds: 900), () {
+          _wait = null;
+          if (mounted && _now == _Cloud.syncing) setState(() => _shown = _Cloud.syncing);
+        });
+      } else {
+        _shown = _Cloud.syncing;
+      }
+    } else {
+      _wait?.cancel();
+      _wait = null;
+      if (_shown == _Cloud.offline || _shown == _Cloud.syncing) {
+        _shown = _Cloud.done;
+        _hide?.cancel();
+        _hide = Timer(const Duration(milliseconds: 2600), () {
+          if (mounted) setState(() => _shown = _Cloud.none);
+        });
+      }
     }
   }
 
   @override
   void dispose() {
+    _wait?.cancel();
     _hide?.cancel();
     super.dispose();
   }
+
+  bool get _back => _shown == _Cloud.done;
 
   String get _text {
     if (_back) return 'Todo está sincronizado.';
     final pending = widget.state.pending;
     final left = pending == 0 ? 'No hay cambios por subir.' : pending == 1 ? 'Hay 1 cambio por subir.' : 'Hay $pending cambios por subir.';
     if (widget.state.phase == SyncPhase.error) return '$left No pude sincronizar; lo intento otra vez solo.';
-    if (widget.state.phase == SyncPhase.syncing) return '$left Sincronizando…';
+    if (_shown == _Cloud.syncing) return pending == 0 ? 'Sincronizando…' : 'Subiendo tus cambios: $left';
     return 'Sin conexión. $left Todo está guardado en el teléfono; conéctate para ${pending == 0 ? 'sincronizar' : 'subirlos'}.';
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
-    final shown = _offline || _back;
+    final shown = _shown != _Cloud.none;
     return AnimatedSize(
       duration: AppMotion.duration(context, const Duration(milliseconds: 280)),
       curve: Curves.easeOutCubic,
@@ -98,7 +125,7 @@ class _OfflineBadgeState extends State<OfflineBadge> {
               ],
               builder: (context, menu, _) => Semantics(
                 button: true,
-                label: _back ? 'Sincronizado' : 'Sin conexión',
+                label: switch (_shown) { _Cloud.done => 'Sincronizado', _Cloud.syncing => 'Sincronizando', _ => 'Sin conexión' },
                 child: InkResponse(
                   key: const ValueKey('offline-badge'),
                   radius: 20,
@@ -108,7 +135,7 @@ class _OfflineBadgeState extends State<OfflineBadge> {
                     child: AnimatedSwitcher(
                       duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
                       transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                      child: Icon(_back ? Icons.cloud_done_rounded : Icons.cloud_off_rounded, key: ValueKey(_back), size: context.px(13), color: Colors.white.withValues(alpha: _back ? 1 : .8)),
+                      child: Icon(switch (_shown) { _Cloud.done => Icons.cloud_done_rounded, _Cloud.syncing => Icons.cloud_upload_rounded, _ => Icons.cloud_off_rounded }, key: ValueKey(_shown), size: context.px(13), color: Colors.white.withValues(alpha: _back ? 1 : .8)),
                     ),
                   ),
                 ),
@@ -117,3 +144,5 @@ class _OfflineBadgeState extends State<OfflineBadge> {
     );
   }
 }
+
+enum _Cloud { none, offline, syncing, done }

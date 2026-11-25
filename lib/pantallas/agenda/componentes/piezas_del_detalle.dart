@@ -31,7 +31,7 @@ class SheetButton extends StatelessWidget {
       face: colors.face,
       lip: colors.lip,
       border: colors.border,
-      child: busy ? SizedBox.square(dimension: context.px(15), child: CircularProgressIndicator(strokeWidth: 2, color: context.moody.textMuted)) : Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(10.5), fontWeight: FontWeight.w800)),
+      child: busy ? Center(child: SizedBox.square(dimension: context.px(15), child: CircularProgressIndicator(strokeWidth: 2, color: context.moody.textMuted))) : Text(label, textAlign: TextAlign.center, style: AppText.pill.copyWith(color: colors.ink, fontSize: context.px(10.5), fontWeight: FontWeight.w800)),
     );
   }
 }

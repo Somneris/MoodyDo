@@ -1853,20 +1853,15 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Qué decir después de guardar: solo dice que se guardó cuando ya está en la
-  /// nube; si no, por qué. El segundo valor es `true` si todavía falta subirlo.
-  Future<(String, bool)> confirmSaved({String done = 'Cambios guardados.'}) async {
+  /// Después de guardar, dice «Cambios guardados» cuando ya está en la nube,
+  /// o por qué no. Si tarda, no dice nada: la nube del encabezado lo muestra.
+  void announceSaved(void Function(String message, bool error) say, {String done = 'Cambios guardados.'}) {
     final sync = this.sync;
-    if (sync == null) return (done, false);
-    try {
-      if (await sync.flush().timeout(const Duration(seconds: 8))) return (done, false);
-    } catch (_) {}
-    return (
-      sync.state.phase == SyncPhase.offline
-          ? 'Sin conexión: se guardó en el teléfono y se subirá cuando vuelva internet.'
-          : 'Se guardó en el teléfono, pero todavía no pude subirlo. Lo intento solo.',
-      true,
-    );
+    if (sync == null) return say(done, false);
+    unawaited(sync.settled().then((cloud) {
+      if (cloud == true) say(done, false);
+      if (cloud == false) say('Sin conexión: se guardó en el teléfono y se subirá cuando vuelva internet.', true);
+    }));
   }
 
   /// Siguió el consejo de un módulo de Progreso.
