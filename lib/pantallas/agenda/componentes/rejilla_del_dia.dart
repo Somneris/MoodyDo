@@ -244,7 +244,7 @@ class _GridBlock extends StatelessWidget {
     final block = Material(
       key: ValueKey('block-${task.id}'),
       // Lo que se repite, en un tono más claro.
-      color: color.withValues(alpha: done ? 0.07 : (task.routineId != null ? (moody.isDark ? .30 : .26) : 0.15)),
+      color: color.withValues(alpha: done ? 0.07 : 0.15),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
       ),

@@ -85,7 +85,7 @@ class AgendaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final moody = context.moody;
     final dark = moody.isDark;
-    final fill = agendaColor(context, item).withValues(alpha: item.routine ? (dark ? .46 : .30) : (dark ? .28 : .15));
+    final fill = agendaColor(context, item).withValues(alpha: dark ? .28 : .15);
     return Opacity(
       opacity: item.done ? .5 : 1,
       child: Container(
