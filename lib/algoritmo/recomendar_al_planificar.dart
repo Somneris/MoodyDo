@@ -269,7 +269,7 @@ class PlanAdvisor {
         ? '$dayName lo tienes libre.'
         : sameDay.length == 1
         ? '$dayName solo tienes ${sameDay.single.title}.'
-        : '$dayName tienes ${sameDay.length} actividades: ${sameDay.take(3).map((task) => '${task.title}').join(', ')}${sameDay.length > 3 ? '…' : ''}.';
+        : '$dayName tienes ${sameDay.length} actividades: ${sameDay.take(3).map((task) => task.title).join(', ')}${sameDay.length > 3 ? '…' : ''}.';
     if (picked.isEmpty) {
       return PlanDecision(status: PlanStatus.noRoom, message: '$load No encuentro un espacio ni ese día ni los de al lado.');
     }

@@ -442,7 +442,7 @@ class PlacementAdvisor {
     final label = _dayPhrase(day, DateTime(now.year, now.month, now.day));
     if (items.isEmpty) return '$label lo tienes libre.';
     if (items.length == 1) return '$label solo tienes ${items.single.title}.';
-    return '$label tienes ${items.length} actividades: ${items.take(3).map((t) => '${t.title}').join(', ')}${items.length > 3 ? '…' : ''}.';
+    return '$label tienes ${items.length} actividades: ${items.take(3).map((t) => t.title).join(', ')}${items.length > 3 ? '…' : ''}.';
   }
 
   static String? _routineAt(UserProfile profile, DateTime start, DateTime end) {

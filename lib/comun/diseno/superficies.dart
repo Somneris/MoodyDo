@@ -18,6 +18,7 @@
 //   pantallas/cuenta/componentes/filas_de_ajustes.dart,
 //   pantallas/cuenta/componentes/tarjeta_de_la_cuenta.dart,
 //   pantallas/cuenta/pantallas/ajustes_de_notificaciones.dart,
+//   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/cuenta/pantallas/eliminar_cuenta.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/energia/pantallas/tu_energia.dart,

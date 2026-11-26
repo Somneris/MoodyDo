@@ -6,17 +6,19 @@
 //   pantallas/progreso/componentes/lo_que_encontre.dart
 // Depende de: algoritmo/reglas_de_categorias.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
-//   comun/componentes/hojas_y_ventanas.dart,
+//   comun/componentes/cambio_rodante.dart, comun/componentes/hojas_y_ventanas.dart,
 //   comun/componentes/pagina_de_lista.dart, comun/diseno/escala.dart,
-//   comun/diseno/tema.dart, comun/navegacion/flujo_de_rutinas.dart,
-//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
-//   modelos/categoria.dart, modelos/perfil.dart,
+//   comun/diseno/superficies.dart, comun/diseno/tema.dart,
+//   comun/navegacion/flujo_de_rutinas.dart, comun/navegacion/flujos.dart,
+//   estado/controlador_de_la_app.dart, modelos/categoria.dart, modelos/perfil.dart,
 //   pantallas/crear/componentes/barra_de_crear.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/componentes/editor_de_sueno_y_franjas.dart,
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart,
 //   servicios/formato_de_hora.dart, paquete provider
 // Notas: Las abre «Cuenta y ajustes»; sueño también desde el aviso AV6.
+import '../../../comun/diseno/superficies.dart';
+import '../../../comun/componentes/cambio_rodante.dart' show boldSpan;
 import '../../../comun/navegacion/flujo_de_rutinas.dart';
 import '../../crear/componentes/barra_de_crear.dart';
 import 'package:flutter/foundation.dart' show setEquals;
@@ -291,6 +293,7 @@ class RoutinesScreen extends StatelessWidget {
       ),
       children: [
         if (routines.isEmpty) const ListEmpty(title: 'Sin rutinas por ahora', message: 'Escribe una aquí abajo.'),
+        if (routines.isNotEmpty) const _RoutinesNote(),
         RoutineList(
           routines: routines,
           categories: controller.activeCategories,
@@ -317,4 +320,36 @@ Future<void> openCategoriesEditor(BuildContext context) {
   final profile = context.read<AppController>().profile;
   final categories = profile.categories.isEmpty ? CategoryRules.defaults() : profile.categories;
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _CategoriesEditor(initial: categories)));
+}
+
+/// Cómo aparecen en el calendario, para que nadie piense que se acabaron.
+class _RoutinesNote extends StatelessWidget {
+  const _RoutinesNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final moody = context.moody;
+    return Container(
+      key: const ValueKey('routines-note'),
+      margin: EdgeInsets.only(bottom: context.px(8)),
+      padding: context.pad(11, 9, 11, 9),
+      decoration: BoxDecoration(color: MoodySurface.card(context), borderRadius: BorderRadius.circular(context.px(14)), boxShadow: MoodySurface.shadow(context)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: context.px(14), color: const Color(0xFF17A2B8)),
+          SizedBox(width: context.px(8)),
+          Expanded(
+            child: Text.rich(
+              boldSpan(
+                'Se repiten hasta que las quites. Para no llenar tu calendario, ves las de las **próximas 4 semanas**; si se repite solo algunos días del mes, las de los **próximos 3 meses**. Cada día que pasa se agregan las que siguen.',
+                AppText.caption.copyWith(color: moody.textSecondary, fontSize: context.px(10), height: 1.35),
+                color: moody.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
