@@ -52,3 +52,6 @@ app.*.map.json
 # Credenciales locales de cuentas de prueba (nunca versionar)
 test/.test_accounts.json
 tool/shots/out/
+
+# Documento de grado: solo local, nunca se sube
+docs/Tesis_de_Grado/
