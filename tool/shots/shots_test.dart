@@ -458,15 +458,11 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '50a-tutorial-inicio');
     await tap('tutorial-next');
-    await tap('tutorial-write');
-    await tester.pump(const Duration(seconds: 2));
+    await tester.enterText(find.byKey(const ValueKey('tutorial-field')), 'Estudiar mañana a las 9');
+    await tester.pumpAndSettle();
     await shot(tester, '50-tutorial-escribir');
     await tap('tutorial-next');
-    for (final key in ['tutorial-bar', 'tutorial-kind-task', 'tutorial-kind-event']) {
-      await tap(key);
-    }
     await shot(tester, '50b-tutorial-tipos');
-    await tap('tutorial-kind-note');
     await tap('tutorial-next');
     await tap('tutorial-example-day-1');
     await tap('tutorial-way-next');
@@ -494,7 +490,6 @@ void main() {
     await tap('tutorial-next');
     await tap('tutorial-check');
     await tap('tutorial-feeling-tired');
-    await tap('tutorial-moment-now');
     await tap('tutorial-spent-unknown');
     await shot(tester, '54-tutorial-completar');
     await tap('tutorial-next');

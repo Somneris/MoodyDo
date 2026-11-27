@@ -62,6 +62,18 @@ flutter build apk --debug
 
 Web en release con `channel-error ... FirebaseCoreHostApi.initializeCore`: borra `.dart_tool/flutter_build` y vuelve a compilar (es una caché vieja).
 
+## Reporte: tutorial más corto y la nube que se ve siempre (27-nov-2026)
+
+Ajustes pedidos por el director tras probar el tutorial.
+
+- **Escribir:** sin «Escríbelo por mí»; hay que escribir «Estudiar mañana a las 9».
+- **Volver a un paso:** el «¡Lo hiciste bien!» desaparece y la práctica se hace otra vez (`TutorialScreen._goTo`).
+- **¿Qué puedes agendar?:** ya no es interactivo (el director no lograba pasar). Cuatro tarjetas de lectura en dos columnas: tarea, evento, nota y rutina (`KindsInfo`).
+- **Formas de escribir:** lo entendido va arriba; cuatro formas por grupo en dos columnas, solo lo que se escribe («hoy», «a las 9», «de 8 a 9», «30 minutos», «antes del lunes», «cada martes»…), sin títulos de ejemplo. Se puede volver a la forma anterior.
+- **Completar en el tutorial:** solo cómo te fue y cuánto tardó.
+- **La nube del encabezado:** se ve desde el primer momento (antes esperaba 900 ms y casi nunca aparecía). Sube con una flecha si hay cambios locales, con dos flechas al revisar o bajar lo nuevo, y la nube lista un momento al terminar. Al volver a la app se sincroniza (`AppLifecycleListener` en la pantalla principal).
+- **Pruebas:** `offline_badge_test.dart` nuevo y el primer arranque cubre volver a un paso y a una forma (482 en verde).
+
 ## Reporte: formas una por una y guardar sin esperar (25-nov-2026)
 
 - **Tutorial:** tarea, evento o nota solo con su título; las formas de escribir van una por una, con «Siguiente forma».

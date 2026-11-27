@@ -13,8 +13,9 @@ import '../diseno/escala.dart';
 import '../diseno/superficies.dart';
 import '../diseno/tema.dart';
 
-/// Un icono pequeño cuando no hay conexión. Al tocarlo dice cuánto falta por
-/// subir. Al sincronizar lo muestra un momento y desaparece.
+/// Un icono pequeño mientras se sincroniza o si no hay conexión. Al tocarlo
+/// dice cuánto falta por subir. Al terminar muestra la nube lista un momento y
+/// desaparece.
 class OfflineBadge extends StatefulWidget {
   const OfflineBadge({super.key, required this.state});
 
@@ -27,7 +28,6 @@ class OfflineBadge extends StatefulWidget {
 class _OfflineBadgeState extends State<OfflineBadge> {
   /// Lo que se ve: nada, sin conexión, subiendo o listo.
   _Cloud _shown = _Cloud.none;
-  Timer? _wait;
   Timer? _hide;
 
   _Cloud get _now => switch (widget.state.phase) {
@@ -53,23 +53,13 @@ class _OfflineBadgeState extends State<OfflineBadge> {
   void _update() {
     final now = _now;
     if (now == _Cloud.offline) {
-      _wait?.cancel();
       _hide?.cancel();
       _shown = _Cloud.offline;
     } else if (now == _Cloud.syncing) {
+      // Se ve desde el primer momento: al abrir, al cambiar algo y al bajar.
       _hide?.cancel();
-      // Lo que sube enseguida no se anuncia.
-      if (_shown == _Cloud.none || _shown == _Cloud.done) {
-        _wait ??= Timer(const Duration(milliseconds: 900), () {
-          _wait = null;
-          if (mounted && _now == _Cloud.syncing) setState(() => _shown = _Cloud.syncing);
-        });
-      } else {
-        _shown = _Cloud.syncing;
-      }
+      _shown = _Cloud.syncing;
     } else {
-      _wait?.cancel();
-      _wait = null;
       if (_shown == _Cloud.offline || _shown == _Cloud.syncing) {
         _shown = _Cloud.done;
         _hide?.cancel();
@@ -82,7 +72,6 @@ class _OfflineBadgeState extends State<OfflineBadge> {
 
   @override
   void dispose() {
-    _wait?.cancel();
     _hide?.cancel();
     super.dispose();
   }
@@ -94,7 +83,7 @@ class _OfflineBadgeState extends State<OfflineBadge> {
     final pending = widget.state.pending;
     final left = pending == 0 ? 'No hay cambios por subir.' : pending == 1 ? 'Hay 1 cambio por subir.' : 'Hay $pending cambios por subir.';
     if (widget.state.phase == SyncPhase.error) return '$left No pude sincronizar; lo intento otra vez solo.';
-    if (_shown == _Cloud.syncing) return pending == 0 ? 'Sincronizando…' : 'Subiendo tus cambios: $left';
+    if (_shown == _Cloud.syncing) return pending == 0 ? 'Sincronizando: reviso si hay algo nuevo en la nube.' : 'Subiendo tus cambios: $left';
     return 'Sin conexión. $left Todo está guardado en el teléfono; conéctate para ${pending == 0 ? 'sincronizar' : 'subirlos'}.';
   }
 
@@ -135,7 +124,7 @@ class _OfflineBadgeState extends State<OfflineBadge> {
                     child: AnimatedSwitcher(
                       duration: AppMotion.duration(context, const Duration(milliseconds: 300)),
                       transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                      child: Icon(switch (_shown) { _Cloud.done => Icons.cloud_done_rounded, _Cloud.syncing => Icons.cloud_upload_rounded, _ => Icons.cloud_off_rounded }, key: ValueKey(_shown), size: context.px(13), color: Colors.white.withValues(alpha: _back ? 1 : .8)),
+                      child: Icon(switch (_shown) { _Cloud.done => Icons.cloud_done_rounded, _Cloud.syncing => widget.state.pending > 0 ? Icons.cloud_upload_rounded : Icons.cloud_sync_rounded, _ => Icons.cloud_off_rounded }, key: ValueKey('$_shown-${widget.state.pending > 0}'), size: context.px(13), color: Colors.white.withValues(alpha: _back ? 1 : .8)),
                     ),
                   ),
                 ),

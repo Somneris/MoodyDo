@@ -2097,17 +2097,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'falta la hora');
     Future<void> next() => _tapKey(tester, 'tutorial-next');
-    await _tapKey(tester, 'tutorial-write');
-    await tester.pump(const Duration(seconds: 2));
+    MoodyButton nextButton() => tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next')));
+    expect(find.byKey(const ValueKey('tutorial-write')), findsNothing, reason: 'ya no se escribe solo');
+    await tester.enterText(find.byKey(const ValueKey('tutorial-field')), 'Estudiar mañana a las 9');
     await tester.pumpAndSettle();
     expect(find.text('¡Lo hiciste bien!'), findsOneWidget);
     await next();
-    for (final key in ['tutorial-bar', 'tutorial-kind-task', 'tutorial-kind-event', 'tutorial-kind-note']) {
-      await _tapKey(tester, key);
+    // Al volver, hay que hacerlo otra vez.
+    await _tapKey(tester, 'tutorial-back');
+    expect(find.text('¡Lo hiciste bien!'), findsNothing);
+    expect(find.text('Escríbeme lo que tienes que hacer'), findsOneWidget);
+    expect(nextButton().onPressed, isNull, reason: 'se repite al volver');
+    await tester.enterText(find.byKey(const ValueKey('tutorial-field')), 'Estudiar mañana a las 9');
+    await tester.pumpAndSettle();
+    await next();
+    // Qué se puede agendar: solo se lee.
+    expect(find.text('¿Qué puedes agendar?'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      expect(find.byKey(ValueKey('tutorial-kind-$i')), findsOneWidget);
     }
+    expect(find.text('Rutina'), findsOneWidget);
+    expect(nextButton().onPressed, isNotNull, reason: 'se pasa sin hacer nada');
     await next();
     for (final way in ['day', 'time', 'range', 'duration', 'deadline', 'routine']) {
       await _tapKey(tester, 'tutorial-example-$way-0');
+      if (way == 'time') {
+        // Se puede volver a ver la forma anterior.
+        await _tapKey(tester, 'tutorial-way-back');
+        expect(find.byKey(const ValueKey('tutorial-way-day')), findsOneWidget);
+        await _tapKey(tester, 'tutorial-way-next');
+      }
       if (way != 'routine') await _tapKey(tester, 'tutorial-way-next');
     }
     await next();
@@ -2122,8 +2141,8 @@ void main() {
     await next();
     await _tapKey(tester, 'tutorial-check');
     await _tapKey(tester, 'tutorial-feeling-good');
-    expect(tester.widget<MoodyButton>(find.byKey(const ValueKey('tutorial-next'))).onPressed, isNull, reason: 'también el momento y la duración');
-    await _tapKey(tester, 'tutorial-moment-now');
+    expect(nextButton().onPressed, isNull, reason: 'también cuánto tardó');
+    expect(find.byKey(const ValueKey('tutorial-moment-now')), findsNothing, reason: 'no pregunta en qué momento');
     await _tapKey(tester, 'tutorial-spent-unknown');
     await next();
     await _tapKey(tester, 'tutorial-streak');

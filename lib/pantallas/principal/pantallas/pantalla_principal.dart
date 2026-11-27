@@ -166,6 +166,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
   StreamSubscription<String>? _taps;
   bool _startupHandled = false;
 
+  /// Al volver a la app, sincroniza: sube lo pendiente y baja lo nuevo.
+  late final _life = AppLifecycleListener(onResume: () {
+    if (mounted) unawaited(context.read<AppController>().sync?.syncNow());
+  });
+
   @override
   void initState() {
     super.initState();
@@ -183,6 +188,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
       if (!_barActive.value) _agendaWriting.value = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleStartup());
+    _life;
   }
 
   /// Abre la actividad de una notificación (del sistema o del panel).
@@ -369,6 +375,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin i
   void dispose() {
     if (stageHost == this) stageHost = null;
     holdCelebrations.removeListener(_celebrate);
+    _life.dispose();
     _barActive.dispose();
     _agendaWriting.dispose();
     _homeTone.dispose();

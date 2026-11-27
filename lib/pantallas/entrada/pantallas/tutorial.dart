@@ -29,7 +29,7 @@ import '../componentes/practicas_del_tutorial.dart';
 
 /// Un paso: qué explica Moody, qué hay que hacer y la práctica.
 class _Step {
-  const _Step(this.mood, this.tone, this.headline, this.task, this.practice);
+  const _Step(this.mood, this.tone, this.headline, this.task, this.practice, {this.free = false});
 
   final OrbMood mood;
   final StageTone tone;
@@ -38,17 +38,20 @@ class _Step {
   /// Lo que hay que hacer para pasar.
   final String task;
   final Widget Function(VoidCallback onDone)? practice;
+
+  /// Solo se lee: se puede pasar sin hacer nada.
+  final bool free;
 }
 
 final List<_Step> _steps = [
   const _Step(OrbMood.ask, StageTone.blue, 'Te voy a explicar lo básico', 'Son unos pasos cortos: lo pruebas tú y listo.', null),
-  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe completo **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
-  _Step(OrbMood.ask, StageTone.green, '¿Es tarea, evento o nota?', '', (done) => KindPractice(onDone: done)),
-  _Step(OrbMood.learn, StageTone.blue, 'Puedes escribirlo de muchas formas', '', (done) => WaysPractice(onDone: done)),
+  _Step(OrbMood.ask, StageTone.blue, 'Escríbeme lo que tienes que hacer', 'Escribe **Estudiar mañana a las 9**.', (done) => WritePractice(onDone: done)),
+  _Step(OrbMood.learn, StageTone.green, '¿Qué puedes agendar?', 'Puedes elegir entre una **tarea**, un **evento** o una **nota**. Las tareas y los eventos también pueden ser **rutinas**.', (done) => const KindsInfo(), free: true),
+  _Step(OrbMood.learn, StageTone.blue, 'Puedes escribirlo de muchas formas', 'Escribe o toca una forma de cada grupo. El título no importa.', (done) => WaysPractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.green, 'Dime tres cosas', 'Toca cada círculo y elige: categoría, importancia y cómo te sientes con ella.', (done) => FieldsPractice(onDone: done)),
   _Step(OrbMood.think, StageTone.purple, 'Comparo los lugares posibles', 'Toca **Calificar** para ver cómo le pongo nota a cada hueco.', (done) => ScorePractice(onDone: done)),
   _Step(OrbMood.ask, StageTone.blue, 'Te recomiendo y tú eliges la hora', 'Toca mi recomendación, mueve las ruedas y guarda.', (done) => PlanPractice(onDone: done)),
-  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo y dime **cómo te fue**, **en qué momento** y **cuánto tardaste**. Mientras más tardas, más energía gastas.', (done) => CompletePractice(onDone: done)),
+  _Step(OrbMood.done, StageTone.green, 'Márcala al terminar', 'Toca el círculo y dime **cómo te fue** y **cuánto tardaste**. Mientras más tardas, más energía gastas.', (done) => CompletePractice(onDone: done)),
   _Step(OrbMood.learn, StageTone.purple, 'Mira cómo vas', 'Toca la racha y después la calidad.', (done) => ProgressPractice(onDone: done)),
   const _Step(OrbMood.rest, StageTone.blue, '¡Listo! Comencemos a organizar tu agenda', 'Ya sabes lo necesario. Lo demás te lo voy contando.', null),
 ];
@@ -88,24 +91,30 @@ class _TutorialScreenState extends State<TutorialScreen> {
     setState(() => _done.add(_page));
   }
 
+  /// Al llegar a un paso, su práctica se vuelve a hacer.
+  void _goTo(int page) => setState(() {
+    _page = page;
+    _done.remove(page);
+  });
+
   void _next() {
     Haptics.selection();
     if (_last) return widget.onDone();
-    setState(() => _page++);
+    _goTo(_page + 1);
   }
 
   void _back() {
     Haptics.selection();
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _page--);
+    _goTo(_page - 1);
   }
 
   @override
   Widget build(BuildContext context) {
     final moody = context.moody;
     final step = _steps[_page];
-    final passed = step.practice == null || _done.contains(_page);
-    final cheer = passed && step.practice != null;
+    final passed = step.practice == null || step.free || _done.contains(_page);
+    final cheer = _done.contains(_page);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ButtonTone(
       color: step.tone.colorFor(moody.isDark),
@@ -205,7 +214,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                 decoration: BoxDecoration(
                                   color: MoodySurface.card(context),
                                   borderRadius: BorderRadius.circular(context.px(20)),
-                                  border: Border.all(color: passed ? AppColors.leaf.withValues(alpha: .6) : Colors.transparent, width: 1.4),
+                                  border: Border.all(color: cheer ? AppColors.leaf.withValues(alpha: .6) : Colors.transparent, width: 1.4),
                                   boxShadow: MoodySurface.shadow(context),
                                 ),
                                 child: step.practice!(_finish),
