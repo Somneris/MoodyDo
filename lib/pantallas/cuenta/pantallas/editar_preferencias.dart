@@ -101,7 +101,7 @@ class _EditorPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `caTop`: ‹ y el título grande sobre la luz azul, como en el artifact.
+    // `caTop`: ‹ y el título grande sobre la luz azul, como en la propuesta de diseño.
     return ListPage(
       title: title,
       subtitle: why,

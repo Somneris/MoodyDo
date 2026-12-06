@@ -1,4 +1,4 @@
-// Cubre: las reglas del artifact que usan la nota por pilares: el espacio
+// Cubre: las reglas de la propuesta de diseño que usan la nota por pilares: el espacio
 // liberado (P3, P3b), la poca energía (EN1) y la mejor hora (AV4).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algoritmo/espacios_libres.dart';

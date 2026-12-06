@@ -221,7 +221,7 @@ Future<void> _type(WidgetTester tester, String text) async {
   }
 }
 
-/// Vuelve atrás: con el ‹ propio de las páginas del artifact o el estándar.
+/// Vuelve atrás: con el ‹ propio de las páginas de la propuesta de diseño o el estándar.
 Future<void> _back(WidgetTester tester) async {
   final pref = find.byKey(const ValueKey('pref-back'));
   final own = pref.evaluate().isNotEmpty ? pref : find.byKey(const ValueKey('list-back'));

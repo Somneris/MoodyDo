@@ -44,10 +44,10 @@ import 'package:flutter/material.dart';
 
 import 'tema.dart';
 
-/// Las superficies del artifact (`--p-s1`, `--p-s2`) en las dos versiones.
+/// Las superficies de la propuesta de diseño (`--p-s1`, `--p-s2`) en las dos versiones.
 ///
-/// En oscuro son grises casi negros, como en el artifact. En claro, las
-/// tarjetas son blancas y flotan con una sombra suave: el gris del artifact se
+/// En oscuro son grises casi negros, como en la propuesta de diseño. En claro, las
+/// tarjetas son blancas y flotan con una sombra suave: el gris de la propuesta de diseño se
 /// cambió por blanco para que todo se vea limpio.
 abstract final class MoodySurface {
   /// El fondo de la pantalla (`--p-bg`).

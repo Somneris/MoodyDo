@@ -155,7 +155,7 @@ class _PressableState extends State<Pressable> {
   }
 }
 
-/// Los botones del artifact.
+/// Los botones de la propuesta de diseño.
 enum MoodyButtonKind {
   /// `.primary`: la acción principal; su color depende de la pantalla.
   primary,
@@ -170,7 +170,7 @@ enum MoodyButtonKind {
   link,
 }
 
-/// Un botón a todo el ancho, con relieve y las medidas del artifact.
+/// Un botón a todo el ancho, con relieve y las medidas de la propuesta de diseño.
 class MoodyButton extends StatelessWidget {
   const MoodyButton({super.key, required this.label, required this.onPressed, this.kind = MoodyButtonKind.primary, this.icon, this.loading = false, this.color, this.celebrate = false});
 

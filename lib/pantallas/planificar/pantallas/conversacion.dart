@@ -1008,7 +1008,7 @@ class _PlanConversationState extends State<PlanConversation> {
     showWhy(context, options: [mine, ...others], selected: 0, best: 0, today: _today, check: true);
   }
 
-  /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
+  /// Los botones de abajo, cerca del pulgar (`.cta` de la propuesta de diseño).
   List<Widget> _actions(BuildContext context, MoodyColors moody) {
     final task = _state.task;
     switch (_state.stage) {

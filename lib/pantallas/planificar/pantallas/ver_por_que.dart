@@ -61,7 +61,7 @@ class PlacementCard extends StatelessWidget {
     return '${names[day.weekday - 1]} ${day.day}';
   }
 
-  /// `.opt` del artifact: el lugar y su etiqueta con la nota, por qué, el
+  /// `.opt` de la propuesta de diseño: el lugar y su etiqueta con la nota, por qué, el
   /// hueco libre y, en la mejor, «Te recomiendo esta · Ver por qué». Al
   /// tocarla se marca y aparece «Elegir y poner la hora» (U1b).
   @override

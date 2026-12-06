@@ -33,7 +33,7 @@ class ReliefButton extends StatefulWidget {
   final Color? border;
   final EdgeInsets? padding;
 
-  /// En px del artifact.
+  /// En px de la propuesta de diseño.
   final double radius;
   final String? label;
   final bool relief;

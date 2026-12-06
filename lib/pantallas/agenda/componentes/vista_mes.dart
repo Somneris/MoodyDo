@@ -76,7 +76,7 @@ class MonthAgendaState extends State<MonthAgenda> {
   static const _count = MonthAgenda.weeksBack + MonthAgenda.weeksAhead + 1;
 
   /// El alto de cada semana: lo que necesita su día más lleno, entre 104 y
-  /// 208 px del artifact.
+  /// 208 px de la propuesta de diseño.
   List<double> _extents(BuildContext context, double width) {
     final cell = (width - 2 * context.px(6)) / 7 - 2 * context.px(1);
     final scaler = MediaQuery.textScalerOf(context);

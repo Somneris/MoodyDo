@@ -14,7 +14,7 @@ import '../../../comun/diseno/escala.dart';
 import '../../../comun/diseno/superficies.dart';
 import '../../../comun/diseno/tema.dart';
 
-/// `.find` del artifact: el tipo («Mejorar», «Va bien»), el título, la cifra
+/// `.find` de la propuesta de diseño: el tipo («Mejorar», «Va bien»), el título, la cifra
 /// grande, las dos cifras a comparar o el orden, el consejo y su acción.
 class ModuleCard extends StatelessWidget {
   const ModuleCard({super.key, required this.module});

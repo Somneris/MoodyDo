@@ -125,7 +125,7 @@ class NotificationSettingsScreen extends StatelessWidget {
   }
 }
 
-/// `.wheel` del artifact: un aviso antes, con «Ninguno» arriba.
+/// `.wheel` de la propuesta de diseño: un aviso antes, con «Ninguno» arriba.
 class _LeadWheel extends StatelessWidget {
   const _LeadWheel({super.key, required this.label, required this.value, required this.onChanged, this.enabled = true, this.without});
 

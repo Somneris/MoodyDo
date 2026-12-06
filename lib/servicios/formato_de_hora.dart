@@ -37,7 +37,7 @@ class TimeFormat {
 
   static bool use24Hours = true;
 
-  /// `9:30`, `14:30` o `2:30 p.m.` (sin cero inicial, como en el artifact)
+  /// `9:30`, `14:30` o `2:30 p.m.` (sin cero inicial, como en la propuesta de diseño)
   static String parts(int hour, int minute) {
     final mm = minute.toString().padLeft(2, '0');
     if (use24Hours) return '$hour:$mm';

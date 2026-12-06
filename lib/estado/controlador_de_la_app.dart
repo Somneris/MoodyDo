@@ -254,7 +254,7 @@ class AppController extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Marcar a tiempo (sección 6 del artifact)
+  // Marcar a tiempo (sección 6 de la propuesta de diseño)
   // ---------------------------------------------------------------------------
 
   /// Margen para marcar a tiempo una actividad con hora: 1 h después del fin.

@@ -171,7 +171,7 @@ class _EnergyRingState extends State<EnergyRing> with SingleTickerProviderStateM
 class FocusBolt extends StatelessWidget {
   const FocusBolt({super.key, required this.size});
 
-  /// En px del artifact.
+  /// En px de la propuesta de diseño.
   final double size;
 
   @override

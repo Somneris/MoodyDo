@@ -90,7 +90,7 @@ class SessionScaffold extends StatefulWidget {
   final String leaveTitle;
   final String leaveText;
 
-  /// Los botones de abajo, cerca del pulgar (`.cta` del artifact).
+  /// Los botones de abajo, cerca del pulgar (`.cta` de la propuesta de diseño).
   final List<Widget> actions;
 
   /// Qué fracción del alto ocupa la franja de color (`--bh`).
@@ -549,7 +549,7 @@ class _OptionCard<T> extends StatelessWidget {
   );
 }
 
-/// Una opción de una pregunta de Moody (`.choices > div` del artifact): el
+/// Una opción de una pregunta de Moody (`.choices > div` de la propuesta de diseño): el
 /// nombre a la izquierda y el detalle pequeño a la derecha. La recomendada
 /// lleva borde verde, luz y «Te recomiendo esta».
 class MoodyOption extends StatelessWidget {

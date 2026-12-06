@@ -52,7 +52,7 @@ class FieldOption extends StatelessWidget {
 }
 
 /// Rueda pequeña de horas y minutos (de 5 en 5) que guarda al moverse, con una
-/// `.ivars i` del artifact: un círculo de 28 px con solo el icono. Vacío, con
+/// `.ivars i` de la propuesta de diseño: un círculo de 28 px con solo el icono. Vacío, con
 /// borde gris; con valor, de su color; si falta, con borde ámbar y brillo.
 class FieldIconCircle extends StatelessWidget {
   const FieldIconCircle({super.key, required this.icon, required this.tooltip, required this.onTap, this.color, this.missing = false, this.open = false, this.optional = false});

@@ -1,5 +1,6 @@
-// Qué hace: 0 · Las proporciones del artifact: cada medida en px del teléfono del
-//   artifact (256 × 554) se multiplica por la escala de la pantalla real.
+// Qué hace: 0 · Las proporciones de la propuesta de diseño: cada medida en px del
+//   teléfono de la propuesta de diseño (256 × 554) se multiplica por la escala de
+//   la pantalla real.
 // Usado por: comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/aviso_breve.dart, comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/calendario.dart,
@@ -77,33 +78,33 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// Las proporciones del artifact.
+/// Las proporciones de la propuesta de diseño.
 ///
-/// En el artifact, cada teléfono es una pantalla de 256 × 554 px y todas las
+/// En la propuesta de diseño, cada teléfono es una pantalla de 256 × 554 px y todas las
 /// medidas (letras, márgenes, alturas) se escriben en esos px. Aquí se
 /// multiplican por la escala de la pantalla real:
 ///
-/// - en un teléfono de 390 × 844 la escala es 1,52: todo queda como en el
-///   artifact, solo que más grande;
+/// - en un teléfono de 390 × 844 la escala es 1,52: todo queda como en la
+///   propuesta de diseño, solo que más grande;
 /// - en un teléfono pequeño o bajo, manda el alto y todo se achica un poco,
 ///   para que no se amontone;
 /// - en una tableta no pasa de 1,8, para que nada se vea gigante.
 ///
 /// Uso: `context.px(19)` es el tamaño de letra de una pregunta (`.q h4`).
 extension DesignScale on BuildContext {
-  /// Ancho y alto de la pantalla del artifact.
-  static const Size artifact = Size(256, 554);
+  /// Ancho y alto de la pantalla de la propuesta de diseño.
+  static const Size reference = Size(256, 554);
 
   double get designScale {
     final size = MediaQuery.sizeOf(this);
     if (size.isEmpty) return 1.5;
-    final byWidth = math.min(size.width, 560) / artifact.width;
-    final byHeight = size.height / artifact.height;
+    final byWidth = math.min(size.width, 560) / reference.width;
+    final byHeight = size.height / reference.height;
     return math.min(byWidth, byHeight).clamp(1.1, 1.8);
   }
 
-  /// Una medida del artifact, en la pantalla real.
-  double px(double artifactPx) => artifactPx * designScale;
+  /// Una medida de la propuesta de diseño, en la pantalla real.
+  double px(double designPx) => designPx * designScale;
 
   /// En pantallas anchas, lo que se lee va en una columna al centro.
   static const double columnWidth = 720;
@@ -111,14 +112,14 @@ extension DesignScale on BuildContext {
   /// Lo que sobra a cada lado de la columna.
   double get columnSide => math.max(0, (MediaQuery.sizeOf(this).width - columnWidth) / 2);
 
-  /// Márgenes del artifact, en la pantalla real.
+  /// Márgenes de la propuesta de diseño, en la pantalla real.
   EdgeInsets pad(double left, double top, double right, double bottom) => EdgeInsets.fromLTRB(px(left), px(top), px(right), px(bottom));
 }
 
-/// DesignSizes que se repiten en el artifact, en px del artifact.
+/// DesignSizes que se repiten en la propuesta de diseño, en px de la propuesta de diseño.
 abstract final class DesignSizes {
   /// La franja de color de cada pantalla, como fracción del alto (`--bh`).
-  /// Alto de la luz de la Agenda en px del artifact: plena en el título y se
+  /// Alto de la luz de la Agenda en px de la propuesta de diseño: plena en el título y se
   /// desvanece poco a poco detrás de los controles.
   static const agendaLightHeight = 144.0;
   static const sessionBand = .46;

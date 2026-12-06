@@ -323,8 +323,8 @@ class AppFlows {
     }
   }
 
-  /// EN1 y EN2: con poca energía, qué hacer hoy y qué mover, con la regla del
-  /// artifact y la nota por pilares. Nada se mueve sin confirmar.
+  /// EN1 y EN2: con poca energía, qué hacer hoy y qué mover, con la regla de la
+  /// propuesta de diseño y la nota por pilares. Nada se mueve sin confirmar.
   /// Devuelve `true` si todo quedó decidido.
   static Future<bool> lowEnergyPlan(BuildContext context) async {
     final controller = _controller(context);

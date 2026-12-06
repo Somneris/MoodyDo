@@ -153,7 +153,7 @@ class NoticeCard extends StatelessWidget {
   }
 }
 
-/// Sube y baja 3 px, como respirando (`floaty` del artifact).
+/// Sube y baja 3 px, como respirando (`floaty` de la propuesta de diseño).
 class _Floating extends StatefulWidget {
   const _Floating({required this.child});
 

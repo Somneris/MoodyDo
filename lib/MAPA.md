@@ -44,9 +44,9 @@
 | Cómo baja la energía | `algoritmo/curva_de_energia.dart` |
 | La racha y los logros | `algoritmo/racha_y_logros.dart` |
 
-## Del artifact al código
+## De la propuesta de diseño al código
 
-Cada pantalla del artifact (`docs/propuesta_rediseno.html`) tiene un código. Las rutas parten de `pantallas/`, salvo que se diga otra cosa.
+Cada pantalla de la propuesta de diseño (`docs/propuesta_rediseno.html`) tiene un código. Las rutas parten de `pantallas/`, salvo que se diga otra cosa.
 
 | Sección | Códigos | Archivo |
 | --- | --- | --- |

@@ -51,7 +51,7 @@ class HowSection {
   };
 }
 
-/// El texto de C&A8 (sección 10b del artifact), una sección por cada parte de
+/// El texto de C&A8 (sección 10b de la propuesta de diseño), una sección por cada parte de
 /// la app. Escrito de tú, sin números salvo en los pilares.
 const List<HowSection> kHowSections = [
   HowSection('planificar', Icons.event_available_rounded, 'Cuando planificas', [

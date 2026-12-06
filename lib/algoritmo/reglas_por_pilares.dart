@@ -1,5 +1,5 @@
-// Qué hace: Reglas del artifact con la nota por pilares: el espacio que quedó libre
-//   (P3, P3b), poca energía (EN1) y la mejor hora (AV4).
+// Qué hace: Reglas de la propuesta de diseño con la nota por pilares: el espacio
+//   que quedó libre (P3, P3b), poca energía (EN1) y la mejor hora (AV4).
 // Usado por: comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
 //   pantallas/energia/pantallas/poca_energia.dart,
 //   pantallas/planificar/pantallas/espacio_libre.dart
@@ -65,7 +65,7 @@ class EnergyDecision {
   bool get today => moveTo == null;
 }
 
-/// Las reglas del artifact que comparan lugares con la nota de 0 a 10.
+/// Las reglas de la propuesta de diseño que comparan lugares con la nota de 0 a 10.
 extension PillarRules on PlacementAdvisor {
   static int minutesOf(Task task) => task.hasKnownDuration ? task.durationMinutes! : PlacementAdvisor.nominalMinutes;
 

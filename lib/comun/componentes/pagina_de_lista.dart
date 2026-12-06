@@ -68,7 +68,7 @@ class ListPage extends StatefulWidget {
   /// El color de la categoría (LIS2), en lugar de [tone].
   final Color? color;
 
-  /// Alto (en px del artifact) de lo que va en blanco bajo el título, además
+  /// Alto (en px de la propuesta de diseño) de lo que va en blanco bajo el título, además
   /// del subtítulo: la luz llega hasta ahí.
   final double hero;
   final List<Widget> children;

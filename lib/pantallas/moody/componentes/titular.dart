@@ -58,7 +58,7 @@ class ActivityRef extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.moody.isDark;
     final color = onBand ? (dark ? const Color(0xFF9FC3FF) : Colors.white) : (dark ? const Color(0xFF8FB8FF) : const Color(0xFF1650C9));
-    // En una sola línea, como `.ref` del artifact; si no cabe, se achica.
+    // En una sola línea, como `.ref` de la propuesta de diseño; si no cabe, se achica.
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(

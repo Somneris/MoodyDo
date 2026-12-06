@@ -30,7 +30,7 @@ class MoodyWheel extends StatefulWidget {
   final FixedExtentScrollController controller;
   final ValueChanged<int> onChanged;
 
-  /// En px del artifact.
+  /// En px de la propuesta de diseño.
   final double width;
   final double fontSize;
 

@@ -473,7 +473,7 @@ class _AuthPanelState extends State<AuthPanel> {
   }
 }
 
-/// `.field` del artifact: el nombre arriba, el valor y su error o salida.
+/// `.field` de la propuesta de diseño: el nombre arriba, el valor y su error o salida.
 class AuthField extends StatelessWidget {
   const AuthField({
     super.key,
