@@ -232,7 +232,7 @@ Al crear un evento, la barra ya exige el día, el inicio y el fin (o «todo el d
 
 #### Las tareas (como una lista de compras)
 
-1. **¿Tiene día?** Si no: «¿Para cuándo?» con Hoy, Mañana, Esta semana, Elegir día o **Sin fecha**. Sin fecha queda en la lista «Sin fecha» del inicio.
+1. **¿Tiene día?** Si no: «¿Para cuándo?» con Hoy, Mañana, Esta semana, Elegir día o **Sin fecha**. Sin fecha se guarda como nota, en la sección «Sin fecha» de Notas.
 2. **¿Tiene hora?**
    - Sí: revisa esa hora (paso 5).
    - No, y es hoy o mañana: recomienda directamente (paso 3).
@@ -714,7 +714,7 @@ flowchart TD
     T3{"T3 · «¿Se puede hacer antes<br/>o después de ese día?»"}
     UL(["U · de hoy hasta el límite"])
     UW(["U · de hoy al domingo"])
-    SF(["Se guarda sin día<br/>lista «Sin fecha» del inicio"])
+    SF(["Se guarda como nota<br/>sección «Sin fecha» de Notas"])
     R(["R · revisar esa hora"])
     NQ["«Hoy ya no te quedan horas despierto.<br/>¿Otro día?»"]
     UJ(["U · ese día, esa jornada"])
@@ -860,7 +860,7 @@ Después de guardar, se abre el detalle de la actividad recién creada y la hoja
 | T-1 | «Comprar comida perro», importancia baja | Guardar | Pregunta «¿Para cuándo?» sin pedir categoría ni satisfacción |
 | T-2 | Lo mismo, importancia media | Guardar | «Todavía necesitas indicar la categoría y cómo te sientes con ella» |
 | T-3 | Tarea media de «Deberes personales» sin satisfacción | Guardar | No pide la satisfacción |
-| T-4 | «Estudiar» | [Sin fecha] | Se guarda y aparece en «Sin fecha» del inicio |
+| T-4 | «Estudiar» | [Sin fecha] | Se guarda como nota, en «Sin fecha» de Notas |
 | T-5 | «Estudiar hoy» | — | Pregunta la jornada y **no ofrece la mañana** (ya pasó) |
 | T-6 | «Estudiar hoy», a las 11:30 p. m. | — | «Hoy ya no te quedan horas despierto. ¿Otro día?» |
 | T-7 | «Estudiar mañana» | [Tarde] | Ubicaciones solo de la tarde de mañana, después de «Clase» o antes de ella |
