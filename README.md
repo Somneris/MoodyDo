@@ -15,9 +15,7 @@ Es el prototipo del trabajo de grado *Algoritmo de recomendación para planifica
 
 El algoritmo es una heurística constructiva con una nota de 0 a 10 por pilares. No usa un modelo entrenado: funciona desde el primer día y siempre puede explicar sus recomendaciones. Está explicado en palabras, con sus reglas y ejemplos, en [docs/ALGORITMO.md](docs/ALGORITMO.md).
 
-## Descargar y probar
-
-### Android
+## Descargar
 
 **[Descargar MoodyDo.apk](https://github.com/Somneris/MoodyDo/releases/latest/download/MoodyDo.apk)**
 
@@ -27,28 +25,16 @@ El algoritmo es una heurística constructiva con una nota de 0 a 10 por pilares.
 
 Todas las versiones están en [Releases](https://github.com/Somneris/MoodyDo/releases).
 
-### Web
-
-<https://moodydo-783ef.firebaseapp.com>. También funciona en iPhone desde el navegador, con la misma cuenta.
-
 ## Ejecutar el código
 
-Requisitos: Flutter 3.44 (Dart 3.12) y, para Android, el Android SDK 36.
+Requisitos: Flutter 3.44 (Dart 3.12) y el Android SDK 36.
 
 ```powershell
 flutter pub get
 flutter run                                               # teléfono Android conectado
-flutter run -d edge                                       # en el navegador
-flutter run -d edge --dart-define=MOODYDO_DEMO_WEEK=true  # una semana de ejemplo, sin Firebase
+flutter run --dart-define=MOODYDO_DEMO_WEEK=true          # la semana de prueba, sin Firebase
 flutter test                                              # pruebas automáticas
 flutter build apk --release                               # APK para instalar
-```
-
-Para publicar la versión web:
-
-```powershell
-flutter build web --release --no-web-resources-cdn --pwa-strategy=none
-firebase deploy --only hosting
 ```
 
 ## Cómo está organizado
@@ -61,7 +47,7 @@ firebase deploy --only hosting
 | `lib/estado/` | El controlador que conecta las pantallas con el algoritmo y los datos. |
 | `lib/sincronizacion/` | La cola de cambios y la sincronización con la nube. |
 | `lib/pantallas/` y `lib/comun/` | Una carpeta por sección de la aplicación y los componentes compartidos. |
-| `test/` | Pruebas del algoritmo, de la interfaz y de los datos, y el escenario sintético de un mes. |
+| `test/` | Pruebas automáticas del algoritmo, de la interfaz y de los datos. |
 | `tool/` | Herramientas de apoyo: capturas, iconos, sonidos y encabezados de los archivos. |
 
 Cada archivo empieza con un encabezado que dice qué hace, quién lo usa y de qué depende. [lib/MAPA.md](lib/MAPA.md) relaciona cada pantalla con su código.
@@ -75,6 +61,17 @@ Cada archivo empieza con un encabezado que dice qué hace, quién lo usa y de qu
 - [docs/flujos/](docs/flujos/): los flujos de decisión de la aplicación.
 
 ## Datos y seguridad
+
+Los datos se guardan primero en el teléfono y se sincronizan con Cloud Firestore. Cada usuario tiene un documento con su perfil y dos colecciones:
+
+```json
+users/{uid}
+{
+  "profile": { "categories": [...], "sleepWindow": {...}, "productivePeriods": [...], "routines": [...], "history": {...} },
+  "tasks/{id}": { "title", "type", "category", "importance", "satisfaction", "scheduledDate", "durationMinutes", "deadline", "isCompleted", "updatedAtMs", "deletedAtMs" },
+  "dailyLogs/{fecha}": { "dateKey", "energy", "mood", "restMinutes", "updatedAt" }
+}
+```
 
 Cada usuario solo puede leer y escribir sus propios datos (reglas de Firestore en [firestore.rules](firestore.rules)). Las contraseñas no se guardan en la base de datos: las administra Firebase Authentication.
 
