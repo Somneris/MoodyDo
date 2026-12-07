@@ -4,7 +4,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
 import 'package:moodydo/algoritmo/conclusiones.dart';
-import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/opcion_de_plan.dart';
 import 'package:moodydo/algoritmo/indicadores_de_progreso.dart';
 import 'package:moodydo/modelos/actividad.dart';
 import 'package:moodydo/modelos/perfil.dart';
@@ -202,14 +203,13 @@ void main() {
         scheduledHour: 23,
         scheduledMinute: 30,
       );
-      final decision = app.planDecisionFor(draft);
-      final option = decision.options.firstWhere((option) => option.outsideHours == 'sleep');
+      final start = draft.scheduledStart!;
+      final option = PlanOption(kind: PlanOptionKind.requested, label: '', reason: '', slot: AvailableSlot(start: start, end: start.add(const Duration(minutes: 30))), outsideHours: 'sleep');
       final outcome = await app.applyPlanOption(draft, option);
       expect(outcome.task!.originalScheduledStart, DateTime(2026, 10, 19, 23, 30));
       final record = app.profile.history.outOfHoursLog.single;
       expect(record.reason, 'sleep');
       expect(record.title, 'Entrega urgente');
-      expect(decision.options.where((option) => option.kind != PlanOptionKind.requested).every((option) => option.outsideHours == null), isTrue);
       app.dispose();
     });
   });

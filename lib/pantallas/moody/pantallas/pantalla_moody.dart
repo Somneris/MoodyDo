@@ -2,7 +2,7 @@
 //   inicio (R1, R2), el texto grande (R3–R9) con «Ver» y los avisos abajo
 //   (AV1–AV7).
 // Usado por: pantallas/principal/pantallas/pantalla_principal.dart
-// Depende de: algoritmo/recomendar_al_planificar.dart,
+// Depende de: algoritmo/opcion_de_plan.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/sesion_con_moody.dart, comun/diseno/escala.dart,
 //   comun/diseno/luz_de_fondo.dart, comun/diseno/tema.dart,
@@ -23,7 +23,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../crear/componentes/campos_y_selectores.dart' show formatDuration;
 import '../../../comun/componentes/sesion_con_moody.dart';
-import '../../../algoritmo/recomendar_al_planificar.dart';
+import '../../../algoritmo/opcion_de_plan.dart';
 import '../../completar/pantallas/lista_de_atrasadas.dart';
 
 import '../../cuenta/pantallas/editar_preferencias.dart' show openSleepEditor;

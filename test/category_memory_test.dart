@@ -2,12 +2,11 @@
 // no realizadas), la distinción completar tarde / no hacer / cancelar y las
 // recomendaciones con muestra mínima.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodydo/algoritmo/mover_actividades.dart';
 import 'package:moodydo/algoritmo/espacios_libres.dart';
 import 'package:moodydo/algoritmo/memoria_por_categoria.dart';
 import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
 import 'package:moodydo/algoritmo/conclusiones.dart';
-import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
+import 'package:moodydo/algoritmo/opcion_de_plan.dart';
 import 'package:moodydo/modelos/categoria.dart';
 import 'package:moodydo/modelos/actividad.dart';
 import 'package:moodydo/modelos/perfil.dart';
@@ -161,6 +160,12 @@ void main() {
   });
 
   group('con el controlador', () {
+    // La opción tal como la pide la persona: su día y su hora.
+    PlanOption asked(Task draft) {
+      final start = draft.scheduledStart!;
+      return PlanOption(kind: PlanOptionKind.requested, label: '', reason: '', slot: AvailableSlot(start: start, end: start.add(Duration(minutes: draft.durationMinutes ?? 30))));
+    }
+
     late MemoryStorage storage;
     var clock = DateTime(2026, 11, 9, 8);
     final availability = UserProfile(
@@ -240,8 +245,7 @@ void main() {
     test('23. reprogramar cuenta en la tarea y en su categoría', () async {
       final app = await controller(tasks: [planned('a', hour: 9)]);
       final draft = app.taskById('a')!.copyWith(scheduledHour: 15);
-      final decision = app.planDecisionFor(draft);
-      final result = await app.applyPlanOption(draft, decision.options.first);
+      final result = await app.applyPlanOption(draft, asked(draft));
       expect(result.ok, isTrue);
       final saved = app.taskById('a')!;
       expect(saved.scheduledHour, 15);
@@ -259,53 +263,13 @@ void main() {
       expect(app.tasks, isEmpty);
     });
 
-    test('19. no se ofrece mover una fija y aplicar rechaza intentarlo', () async {
-      final fixed = planned('fija', hour: 15).copyWith(schedulingFlexibility: TaskSchedulingFlexibility.fixed);
-      final app = await controller(tasks: [fixed]);
-      final draft = planned('nueva', hour: 15);
-      final decision = app.planDecisionFor(draft);
-      expect(decision.status, PlanStatus.conflictFixed);
-      expect(decision.options.every((o) => o.moves.isEmpty), isTrue);
-
-      final forged = PlanOption(
-        kind: PlanOptionKind.moveFlexible,
-        label: '',
-        reason: '',
-        slot: AvailableSlot(start: DateTime(2026, 11, 9, 15), end: DateTime(2026, 11, 9, 16)),
-        moves: [
-          ReplanningChange(
-            taskId: 'fija',
-            taskTitle: 'fija',
-            oldSlot: AvailableSlot(start: DateTime(2026, 11, 9, 15), end: DateTime(2026, 11, 9, 16)),
-            newSlot: AvailableSlot(start: DateTime(2026, 11, 9, 17), end: DateTime(2026, 11, 9, 18)),
-            reason: '',
-          ),
-        ],
-      );
-      expect((await app.applyPlanOption(draft, forged)).ok, isFalse);
-      expect(app.taskById('fija')!.scheduledHour, 15);
-    });
-
-    test('aplicar "mover la flexible" mueve ambas y no solapa', () async {
-      final app = await controller(tasks: [planned('flex', hour: 15)]);
-      final draft = planned('nueva', hour: 15);
-      final move = app.planDecisionFor(draft).options.firstWhere((o) => o.kind == PlanOptionKind.moveFlexible);
-      final result = await app.applyPlanOption(draft.copyWith(), move);
-      expect(result.ok, isTrue);
-      final flex = app.taskById('flex')!;
-      expect(flex.scheduledHour, isNot(15));
-      expect(flex.rescheduleCount, 1);
-      expect(app.tasks, hasLength(2));
-    });
-
     test('20. tras mover una actividad propone el espacio liberado', () async {
       final app = await controller(tasks: [
         planned('Salida', hour: 15, day: 13),
         Task(id: 'Informe', title: 'Informe', category: 'Estudio', importance: 3, satisfaction: 3, durationMinutes: 45, schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable),
       ]);
       final draft = app.taskById('Salida')!.copyWith(scheduledDate: DateTime(2026, 11, 14));
-      final decision = app.planDecisionFor(draft);
-      final result = await app.applyPlanOption(draft, decision.options.first);
+      final result = await app.applyPlanOption(draft, asked(draft));
       expect(result.freed?.best.task.id, 'Informe');
       expect(result.freed!.slot.start, DateTime(2026, 11, 13, 15));
       expect(app.taskById('Informe')!.scheduledDate, isNull, reason: 'es solo una propuesta');
@@ -314,7 +278,7 @@ void main() {
     test('regresión: el espacio liberado nunca propone la misma tarea que se movió', () async {
       final app = await controller(tasks: [planned('Salida', hour: 15, day: 13)]);
       final draft = app.taskById('Salida')!.copyWith(scheduledDate: DateTime(2026, 11, 14));
-      final result = await app.applyPlanOption(draft, app.planDecisionFor(draft).options.first);
+      final result = await app.applyPlanOption(draft, asked(draft));
       expect(result.ok, isTrue);
       expect(result.freed, isNull);
     });
@@ -353,8 +317,7 @@ void main() {
         expect(statsOf(app).notDone, 1);
 
         final draft = app.taskById('a')!.copyWith(scheduledDate: DateTime(2026, 11, 11), scheduledHour: 15);
-        final decision = app.planDecisionFor(draft);
-        final result = await app.applyPlanOption(draft, decision.options.first);
+        final result = await app.applyPlanOption(draft, asked(draft));
         expect(result.ok, isTrue);
         final saved = app.taskById('a')!;
         expect(saved.reagendaCount, 1);
@@ -364,8 +327,6 @@ void main() {
         expect(statsOf(app).notDone, 1);
         expect(statsOf(app).rescheduled, 0);
 
-        final again = app.planDecisionFor(saved.copyWith(scheduledHour: 16));
-        expect(again.notices.join(' '), contains('La vez anterior'));
       });
 
       test('el vencimiento por sí solo no cambia el estado', () async {
@@ -400,7 +361,6 @@ void main() {
       await app.addNote('Comprar cuaderno');
       expect(app.notes.single.title, 'Comprar cuaderno');
       expect(app.unscheduledTasks, isEmpty);
-      expect(app.planDecisionFor(planned('otra', hour: 15)).notices, isEmpty);
     });
   });
 }

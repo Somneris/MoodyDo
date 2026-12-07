@@ -1,5 +1,7 @@
 // Cubre: los casos de uso del controlador, fallos de escritura y persistencia.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodydo/algoritmo/espacios_libres.dart';
+import 'package:moodydo/algoritmo/opcion_de_plan.dart';
 import 'package:moodydo/algoritmo/racha_y_logros.dart';
 import 'package:moodydo/modelos/actividad.dart';
 import 'package:moodydo/modelos/perfil.dart';
@@ -34,47 +36,24 @@ void main() {
 
   setUp(() => clock = DateTime(2026, 10, 19, 8));
 
-  test('selecting a recommendation saves an explained algorithmic task', () async {
+  test('applying a recommended option saves an explained algorithmic task', () async {
     final storage = MemoryStorage();
     final controller = controllerFor(storage);
     await controller.load();
     await controller.saveProfile(availability);
 
-    final draft = Task(id: null, title: 'Estudiar', durationMinutes: 60, importance: 3);
-    final options = controller.recommendationsFor(draft);
-    expect(options, isNotEmpty);
-    expect(options.length, lessThanOrEqualTo(3));
-
-    final result = await controller.scheduleWithRecommendation(draft, options.first);
+    final draft = Task(id: null, title: 'Estudiar', category: 'Estudio', durationMinutes: 60, importance: 3, satisfaction: 3);
+    final start = DateTime(2026, 10, 19, 10);
+    final result = await controller.applyPlanOption(
+      draft,
+      PlanOption(kind: PlanOptionKind.recommended, label: '', reason: 'Tienes energía alta.', slot: AvailableSlot(start: start, end: start.add(const Duration(hours: 1)))),
+    );
     expect(result.ok, isTrue);
     final saved = controller.tasks.single;
     expect(saved.generatedByAlgorithm, isTrue);
-    expect(saved.aiReason, options.first.explanation);
-    expect(saved.scheduledStart, options.first.slot.start);
+    expect(saved.aiReason, 'Tienes energía alta.');
+    expect(saved.scheduledStart, start);
     expect(saved.updatedAt, isNotNull);
-  });
-
-  test('a manual time is evaluated as the user proposal', () async {
-    final controller = controllerFor(MemoryStorage());
-    await controller.load();
-    await controller.saveProfile(availability);
-
-    final draft = Task(
-      id: null,
-      title: 'Leer',
-      durationMinutes: 60,
-      scheduledDate: DateTime(2026, 10, 19),
-      scheduledHour: 15,
-    );
-    final options = controller.recommendationsFor(draft);
-    expect(
-      options.any(
-        (o) =>
-            o.isUserProposal ||
-            o.originalUserProposal?.start == DateTime(2026, 10, 19, 15),
-      ),
-      isTrue,
-    );
   });
 
   test('completing records feedback once, learns and survives a restart', () async {
@@ -101,7 +80,6 @@ void main() {
       actualSatisfaction: 4,
     );
     expect(result.ok, isTrue);
-    expect(result.replanning, isNull);
 
     final restarted = controllerFor(storage);
     await restarted.load();
@@ -130,38 +108,6 @@ void main() {
     expect(task.energyFeedback, isNull);
     expect(task.actualSatisfaction, isNull);
     expect(task.feedbackEventId, isNull);
-  });
-
-  test('postponing proposes a replanning that is applied only on confirmation', () async {
-    final controller = controllerFor(MemoryStorage());
-    await controller.load();
-    await controller.saveProfile(availability);
-    await controller.addTask(
-      Task(
-        id: null,
-        title: 'Gimnasio',
-        durationMinutes: 60,
-        scheduledDate: DateTime(2026, 10, 19),
-        scheduledHour: 9,
-        schedulingFlexibility: TaskSchedulingFlexibility.reprogrammable,
-      ),
-    );
-    final task = controller.tasks.single;
-
-    final result = await controller.recordAttempt(
-      task,
-      feedback: TaskEnergyFeedback.normal,
-      outcome: TaskAttemptOutcome.postponed,
-    );
-    final proposal = result.replanning!;
-    expect(proposal.isValid, isTrue);
-    expect(controller.tasks.single.scheduledStart, DateTime(2026, 10, 19, 9),
-        reason: 'no se mueve sin confirmación');
-
-    final applied = await controller.applyReplanning(proposal);
-    expect(applied.ok, isTrue);
-    expect(controller.tasks.single.scheduledStart, proposal.changes.single.newSlot.start);
-    expect(controller.tasks.single.generatedByAlgorithm, isTrue);
   });
 
   test('a failed write keeps the previous state and reports the error', () async {

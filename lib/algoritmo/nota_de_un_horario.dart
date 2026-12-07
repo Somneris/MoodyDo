@@ -1,9 +1,7 @@
 // Qué hace: Función de puntuación: da de 0 a 100 a una franja según prioridad,
 //   energía, urgencia, hora deseada, satisfacción, preferencias y balance de
 //   categorías.
-// Usado por: algoritmo/explicar_recomendacion.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/recomendar_lugar.dart
+// Usado por: algoritmo/explicar_recomendacion.dart, algoritmo/recomendar_lugar.dart
 // Depende de: algoritmo/curva_de_energia.dart, algoritmo/espacios_libres.dart,
 //   algoritmo/gasto_de_energia.dart, modelos/actividad.dart,
 //   modelos/estado_de_energia.dart, modelos/perfil.dart

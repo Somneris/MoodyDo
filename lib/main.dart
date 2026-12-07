@@ -53,14 +53,6 @@ Future<void> main() async {
     ));
     return;
   }
-  if (kDemoMode) {
-    // El modo demo nunca toca Firebase ni el almacenamiento real.
-    runApp(MoodyDo(
-      deviceStorage: MemoryKeyValueStorage(),
-      controller: createDemoController(),
-    ));
-    return;
-  }
   if (kIsWeb) {
     prepareBrowserPage();
     WidgetsBinding.instance.addPostFrameCallback((_) => paintBrowserBar());

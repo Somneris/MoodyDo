@@ -2,7 +2,7 @@
 //   variables y acciones.
 // Usado por: comun/navegacion/flujos.dart,
 //   pantallas/cuenta/componentes/lista_de_rutinas.dart
-// Depende de: algoritmo/recomendar_al_planificar.dart,
+// Depende de: algoritmo/opcion_de_plan.dart,
 //   comun/componentes/boton_con_relieve.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/diseno/escala.dart,
@@ -21,7 +21,7 @@ import 'package:flutter/material.dart';
 
 import '../../../comun/diseno/escala.dart';
 
-import '../../../algoritmo/recomendar_al_planificar.dart';
+import '../../../algoritmo/opcion_de_plan.dart';
 import '../../../modelos/actividad.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../servicios/formato_de_hora.dart';

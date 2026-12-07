@@ -46,7 +46,7 @@
 
 ## De la propuesta de diseño al código
 
-Cada pantalla de la propuesta de diseño (`docs/propuesta_rediseno.html`) tiene un código. Las rutas parten de `pantallas/`, salvo que se diga otra cosa.
+Cada pantalla de la propuesta de diseño (`docs/manual/index.html`) tiene un código. Las rutas parten de `pantallas/`, salvo que se diga otra cosa.
 
 | Sección | Códigos | Archivo |
 | --- | --- | --- |

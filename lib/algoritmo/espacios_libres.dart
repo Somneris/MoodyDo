@@ -1,11 +1,9 @@
 // Qué hace: Calcula los espacios libres donde cabe una tarea: disponibilidad menos
 //   rutinas, eventos y tareas agendadas, recortada a ahora y a su fecha límite.
 // Usado por: algoritmo/explicar_recomendacion.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
-//   algoritmo/nota_de_un_horario.dart, algoritmo/recomendar_al_planificar.dart,
+//   algoritmo/nota_de_un_horario.dart, algoritmo/opcion_de_plan.dart,
 //   algoritmo/recomendar_lugar.dart, algoritmo/reglas_por_pilares.dart,
-//   comun/navegacion/flujos.dart, demostracion/escenario_de_un_mes.dart,
-//   estado/controlador_de_la_app.dart,
+//   comun/navegacion/flujos.dart, estado/controlador_de_la_app.dart,
 //   pantallas/planificar/componentes/paso_de_la_hora.dart,
 //   pantallas/planificar/pantallas/conversacion.dart
 // Depende de: modelos/actividad.dart, modelos/perfil.dart

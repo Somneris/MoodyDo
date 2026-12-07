@@ -2,8 +2,7 @@
 //   energía proyectada, la franja productiva, el historial de la categoría, la
 //   carga del día y del siguiente, el límite y el equilibrio; y en qué pierde una
 //   opción frente a la mejor.
-// Usado por: algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/recomendar_lugar.dart
+// Usado por: algoritmo/recomendar_lugar.dart
 // Depende de: algoritmo/espacios_libres.dart, algoritmo/memoria_por_categoria.dart,
 //   algoritmo/nota_de_un_horario.dart, modelos/actividad.dart, modelos/perfil.dart,
 //   servicios/formato_de_hora.dart

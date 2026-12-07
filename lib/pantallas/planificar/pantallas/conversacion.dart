@@ -2,7 +2,7 @@
 //   4 · Eventos (EV1–EV4): la conversación paso a paso.
 // Usado por: comun/navegacion/flujos.dart
 // Depende de: algoritmo/espacios_libres.dart, algoritmo/nota_por_pilares.dart,
-//   algoritmo/recomendar_al_planificar.dart, algoritmo/recomendar_lugar.dart,
+//   algoritmo/opcion_de_plan.dart, algoritmo/recomendar_lugar.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/cambio_rodante.dart, comun/componentes/esfera_moody.dart,
 //   comun/componentes/expresion_de_moody.dart,
@@ -31,7 +31,7 @@ import 'package:provider/provider.dart';
 import '../../../algoritmo/espacios_libres.dart';
 import '../../../algoritmo/nota_por_pilares.dart' show PillarScorer;
 import '../../../algoritmo/recomendar_lugar.dart';
-import '../../../algoritmo/recomendar_al_planificar.dart';
+import '../../../algoritmo/opcion_de_plan.dart';
 import '../../../modelos/actividad.dart';
 import '../../../servicios/vibracion.dart';
 import '../../../servicios/formato_de_hora.dart';

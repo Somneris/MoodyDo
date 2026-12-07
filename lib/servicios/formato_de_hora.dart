@@ -1,6 +1,5 @@
 // Qué hace: Formatea horas en 12 o 24 horas según la preferencia del usuario.
 // Usado por: algoritmo/explicar_recomendacion.dart,
-//   algoritmo/mover_actividades.dart, algoritmo/recomendar_al_planificar.dart,
 //   algoritmo/recomendar_lugar.dart, algoritmo/reglas_por_pilares.dart,
 //   comun/componentes/botones_y_tarjetas.dart,
 //   comun/componentes/hoja_de_actividades.dart,

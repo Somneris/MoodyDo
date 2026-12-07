@@ -40,7 +40,6 @@ flutter pub get
 flutter run                                               # teléfono Android conectado
 flutter run -d edge                                       # en el navegador
 flutter run -d edge --dart-define=MOODYDO_DEMO_WEEK=true  # una semana de ejemplo, sin Firebase
-flutter run -d edge --dart-define=MOODYDO_DEMO=true       # un mes sintético, sin Firebase
 flutter test                                              # pruebas automáticas
 flutter build apk --release                               # APK para instalar
 ```
@@ -72,6 +71,7 @@ Cada archivo empieza con un encabezado que dice qué hace, quién lo usa y de qu
 - [docs/ALGORITMO.md](docs/ALGORITMO.md): el algoritmo, sus pilares, sus reglas y ejemplos.
 - [docs/requisitos.md](docs/requisitos.md): las fichas de los requisitos funcionales y no funcionales.
 - [docs/anteproyecto.pdf](docs/anteproyecto.pdf): el anteproyecto aprobado.
+- [docs/manual/](docs/manual/index.html): el manual de diseño, con todas las secciones de la aplicación, sus flujos y capturas reales.
 - [docs/flujos/](docs/flujos/): los flujos de decisión de la aplicación.
 
 ## Datos y seguridad

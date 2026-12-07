@@ -1,7 +1,6 @@
 // Qué hace: Reglas de las categorías: valores iniciales, reparto automático de
 //   porcentajes para sumar 100 y límites de categorías activas.
-// Usado por: demostracion/escenario_de_un_mes.dart,
-//   estado/controlador_de_la_app.dart,
+// Usado por: estado/controlador_de_la_app.dart,
 //   pantallas/cuenta/componentes/editor_de_categorias.dart,
 //   pantallas/cuenta/pantallas/editar_preferencias.dart,
 //   pantallas/entrada/pantallas/configuracion_inicial.dart,

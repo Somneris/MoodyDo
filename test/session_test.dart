@@ -1,4 +1,5 @@
 // Cubre: invitado y cuenta, aislamiento de datos, migración y registro diario.
+import 'package:moodydo/demostracion/escenario_de_una_semana.dart';
 import 'package:moodydo/sincronizacion/sincronizar.dart';
 import 'dart:async';
 import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
@@ -563,8 +564,7 @@ void main() {
       );
       expect(dated.ok, isTrue);
       expect(controller.tasks.map((t) => t.title), ['Libre', 'Reunión']);
-      expect(controller.recommendationsFor(controller.tasks.first), isEmpty,
-          reason: 'sin duración no se inventa una para planificar');
+      expect(controller.tasks.first.durationMinutes, isNull, reason: 'sin duración no se inventa una');
       controller.dispose();
     });
 
@@ -608,9 +608,10 @@ void main() {
 
       final first = await seeder.seed(uid: 'demo-uid', email: 'demo@prueba.co');
       final countAfterFirst = remote.tasks['demo-uid']!.length;
-      expect(first.tasksWritten, greaterThan(50));
+      // La cuenta de demostración recibe la semana de prueba completa.
+      expect(first.tasksWritten, greaterThanOrEqualTo(WeekScenario.all().length), reason: 'las rutinas se vuelven actividades al cargar');
       expect(first.profileWritten, isTrue);
-      expect(first.logsWritten, greaterThan(20));
+      expect(first.logsWritten, greaterThanOrEqualTo(WeekScenario.dailyLogs().length));
 
       final second = await seeder.seed(uid: 'demo-uid', email: 'demo@prueba.co');
       expect(remote.tasks['demo-uid']!.length, countAfterFirst, reason: 'sin duplicados');

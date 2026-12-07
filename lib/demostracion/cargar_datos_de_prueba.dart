@@ -1,7 +1,7 @@
 // Qué hace: Carga el escenario de un mes en la cuenta designada, de forma repetible
 //   y con la sesión del propio usuario.
 // Usado por: pantallas/cuenta/componentes/cargar_demostracion.dart
-// Depende de: demostracion/escenario_de_un_mes.dart,
+// Depende de: demostracion/escenario_de_una_semana.dart,
 //   estado/controlador_de_la_app.dart, modelos/perfil.dart,
 //   servicios/almacenamiento_en_memoria.dart, servicios/guardar_actividades.dart,
 //   servicios/guardar_ajustes.dart, servicios/guardar_perfil.dart,
@@ -15,7 +15,7 @@ import '../servicios/guardar_actividades.dart';
 import '../servicios/guardar_perfil.dart';
 import '../estado/controlador_de_la_app.dart';
 import '../sincronizacion/contrato_de_la_nube.dart';
-import 'escenario_de_un_mes.dart';
+import 'escenario_de_una_semana.dart';
 
 /// Cuenta autorizada para recibir la demo. Se fija al compilar:
 /// `--dart-define=MOODYDO_DEMO_ACCOUNT=correo@ejemplo.com`. Sin este valor la
@@ -65,18 +65,21 @@ class DemoSeeder {
       throw StateError('Esta cuenta no está designada para la demo.');
     }
     final report = DemoSeedReport();
-    final today = _clock();
-    var simulated = DateTime(today.year, today.month, today.day, 7, 30);
+    // La semana de prueba: la misma con la que se probó la app a mano.
     final storage = MemoryKeyValueStorage();
+    await TaskRepository(storage: storage).saveTasks(WeekScenario.all());
+    await UserProfileRepository(storage: storage).saveProfile(WeekScenario.profile());
+    final logs = DailyLogRepository(storage: storage);
+    for (final log in WeekScenario.dailyLogs()) {
+      await logs.save(log);
+    }
     final controller = AppController(
-      taskRepository: TaskRepository(storage: storage, clock: () => simulated),
-      profileRepository: UserProfileRepository(storage: storage, clock: () => simulated),
+      taskRepository: TaskRepository(storage: storage),
+      profileRepository: UserProfileRepository(storage: storage),
       settingsRepository: AppSettingsRepository(storage: storage),
-      dailyLogRepository: DailyLogRepository(storage: storage, clock: () => simulated),
-      clock: () => simulated,
+      dailyLogRepository: logs,
     );
     await controller.load();
-    await MonthScenario().run(controller, today: simulated, setClock: (value) => simulated = value);
 
     final stamp = _clock().millisecondsSinceEpoch;
     final tasks = controller.tasks.toList()

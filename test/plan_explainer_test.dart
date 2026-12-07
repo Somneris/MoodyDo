@@ -4,7 +4,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moodydo/algoritmo/espacios_libres.dart';
 import 'package:moodydo/algoritmo/reglas_de_categorias.dart';
-import 'package:moodydo/algoritmo/recomendar_al_planificar.dart';
 import 'package:moodydo/algoritmo/explicar_recomendacion.dart';
 import 'package:moodydo/algoritmo/nota_de_un_horario.dart';
 import 'package:moodydo/modelos/categoria.dart';
@@ -16,7 +15,6 @@ void main() {
   final now = DateTime(2026, 11, 9, 7);
   const explainer = PlanExplainer();
   final scorer = SlotScorer();
-  final advisor = PlanAdvisor();
 
   UserProfile profileWith({List<CategoryStats> stats = const [], Set<ProductivePeriod> periods = const {}}) => UserProfile(
     categories: CategoryRules.defaults(),
@@ -115,40 +113,5 @@ void main() {
     } else {
       expect(reasons, isEmpty);
     }
-  });
-
-  test('every option of the advisor carries its explanation and the best is identified', () {
-    final decision = advisor.evaluate(draft: task('Repasar'), agenda: const [], profile: profileWith(), now: now);
-    final timed = decision.options.where((option) => option.slot != null).toList();
-    expect(timed, isNotEmpty);
-    for (final option in timed) {
-      expect(option.explanation, isNotNull);
-      expect(option.reason, isNot(startsWith('Conveniente por')));
-    }
-    expect(decision.best, isNotNull);
-  });
-
-  group('alrededor de un día', () {
-    test('a loaded day is described and a neighbour day can be proposed', () {
-      final busy = [for (var h = 7; h < 22; h += 2) task('Clase $h', hour: h, day: 11, minutes: 110, complexity: 4)];
-      final decision = advisor.evaluateAround(draft: task('Proyecto'), day: DateTime(2026, 11, 11), agenda: busy, profile: profileWith(), now: now);
-      expect(decision.message, contains('El miércoles 11 tienes'));
-      expect(decision.options, isNotEmpty);
-      expect(decision.options.length, lessThanOrEqualTo(3));
-      final days = decision.options.map((option) => option.slot!.start.day).toSet();
-      expect(days.difference({10, 11, 12}), isEmpty, reason: 'solo el día elegido y los de al lado');
-      expect(decision.options.every((option) => option.explanation != null), isTrue);
-    });
-
-    test('a free day keeps at least one option on that day', () {
-      final decision = advisor.evaluateAround(draft: task('Proyecto'), day: DateTime(2026, 11, 12), agenda: const [], profile: profileWith(), now: now);
-      expect(decision.message, contains('lo tienes libre'));
-      expect(decision.options.any((option) => option.slot!.start.day == 12), isTrue);
-    });
-
-    test('the day before is not offered when it already passed', () {
-      final decision = advisor.evaluateAround(draft: task('Proyecto'), day: DateTime(2026, 11, 9), agenda: const [], profile: profileWith(), now: now);
-      expect(decision.options.every((option) => option.slot!.start.day >= 9), isTrue);
-    });
   });
 }

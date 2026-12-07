@@ -14,7 +14,7 @@
 //   pantallas/progreso/componentes/lo_que_encontre.dart,
 //   pantallas/progreso/pantallas/pantalla_progreso.dart
 // Depende de: algoritmo/curva_de_energia.dart, algoritmo/espacios_libres.dart,
-//   algoritmo/recomendar_al_planificar.dart, algoritmo/reglas_por_pilares.dart,
+//   algoritmo/opcion_de_plan.dart, algoritmo/reglas_por_pilares.dart,
 //   comun/componentes/anillo_de_energia.dart, comun/componentes/aviso_breve.dart,
 //   comun/componentes/botones_y_tarjetas.dart, comun/componentes/emoji.dart,
 //   comun/componentes/esfera_moody.dart, comun/componentes/hojas_y_ventanas.dart,
@@ -48,7 +48,7 @@ import '../../algoritmo/reglas_por_pilares.dart';
 import 'package:provider/provider.dart';
 
 import '../../algoritmo/curva_de_energia.dart';
-import '../../algoritmo/recomendar_al_planificar.dart';
+import '../../algoritmo/opcion_de_plan.dart';
 import '../../modelos/actividad.dart';
 import '../../servicios/vibracion.dart';
 import '../../servicios/sonidos.dart';

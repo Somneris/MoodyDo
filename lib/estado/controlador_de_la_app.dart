@@ -3,9 +3,8 @@
 // Usado por: comun/componentes/anillo_de_energia.dart,
 //   comun/componentes/encabezado.dart, comun/navegacion/flujo_de_rutinas.dart,
 //   comun/navegacion/flujos.dart, demostracion/cargar_datos_de_prueba.dart,
-//   demostracion/escenario_de_un_mes.dart, demostracion/modo_demostracion.dart,
-//   estado/controlador_de_sesion.dart, main.dart,
-//   pantallas/agenda/componentes/vista_dia.dart,
+//   demostracion/modo_demostracion.dart, estado/controlador_de_sesion.dart,
+//   main.dart, pantallas/agenda/componentes/vista_dia.dart,
 //   pantallas/agenda/pantallas/pantalla_agenda.dart,
 //   pantallas/completar/pantallas/lista_de_atrasadas.dart,
 //   pantallas/completar/pantallas/preguntas_de_moody.dart,
@@ -38,8 +37,7 @@
 //   algoritmo/energia_estimada.dart, algoritmo/espacios_libres.dart,
 //   algoritmo/gasto_de_energia.dart, algoritmo/indicadores_de_progreso.dart,
 //   algoritmo/lo_que_encontre.dart, algoritmo/memoria_por_categoria.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
-//   algoritmo/racha_y_logros.dart, algoritmo/recomendar_al_planificar.dart,
+//   algoritmo/opcion_de_plan.dart, algoritmo/racha_y_logros.dart,
 //   algoritmo/recomendar_lugar.dart, algoritmo/reglas_de_categorias.dart,
 //   algoritmo/reglas_por_pilares.dart, modelos/actividad.dart,
 //   modelos/categoria.dart, modelos/estado_de_energia.dart, modelos/perfil.dart,
@@ -59,7 +57,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../algoritmo/mover_actividades.dart';
 import '../algoritmo/espacios_libres.dart';
 import '../algoritmo/memoria_por_categoria.dart';
 import '../algoritmo/reglas_de_categorias.dart';
@@ -69,9 +66,8 @@ import '../algoritmo/energia_estimada.dart';
 import '../algoritmo/reglas_por_pilares.dart';
 import '../algoritmo/lo_que_encontre.dart';
 import '../algoritmo/recomendar_lugar.dart';
-import '../algoritmo/recomendar_al_planificar.dart';
+import '../algoritmo/opcion_de_plan.dart';
 import '../algoritmo/aprendizaje_por_franja.dart';
-import '../algoritmo/motor_de_horarios.dart';
 import '../algoritmo/racha_y_logros.dart';
 import '../modelos/categoria.dart';
 import '../modelos/registro_diario.dart';
@@ -98,16 +94,11 @@ class ActionResult {
   final bool ok;
 }
 
-/// Resultado de registrar un intento de tarea. Si hay [replanning], la
-/// interfaz debe mostrarla y pedir confirmación antes de aplicarla.
+/// Resultado de registrar un intento de tarea.
 class AttemptResult extends ActionResult {
-  const AttemptResult(super.message, {super.ok, this.replanning});
+  const AttemptResult(super.message, {super.ok});
 
-  const AttemptResult.error(super.message)
-    : replanning = null,
-      super(ok: false);
-
-  final ReplanningProposal? replanning;
+  const AttemptResult.error(super.message) : super(ok: false);
 }
 
 /// Resultado de aplicar una opción de planificación. [freed] propone
@@ -143,9 +134,6 @@ class AppController extends ChangeNotifier {
     this.isNewAccount = false,
     this.justSignedIn = false,
     this.notifications,
-    ScheduleRecommendationEngine? recommendationEngine,
-    AgendaReplanner? replanner,
-    PlanAdvisor? planAdvisor,
     this.energyCalculator = const EnergyCalculator(),
     this.energyEstimator = const EnergyEstimator(),
     this.retention = const RetentionService(),
@@ -159,10 +147,6 @@ class AppController extends ChangeNotifier {
        dailyLogRepository =
            dailyLogRepository ??
            DailyLogRepository(storage: SharedPreferencesTaskStorage()),
-       recommendationEngine =
-           recommendationEngine ?? ScheduleRecommendationEngine(),
-       replanner = replanner ?? AgendaReplanner(),
-       planAdvisor = planAdvisor ?? PlanAdvisor(),
        clock = clock ?? DateTime.now {
     addListener(_syncNotifications);
     // Colores e iconos de las categorías, iguales en toda la app.
@@ -396,9 +380,6 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     await _saveSettingsQuietly();
   }
-  final ScheduleRecommendationEngine recommendationEngine;
-  final AgendaReplanner replanner;
-  final PlanAdvisor planAdvisor;
 
   /// Recomienda dónde (día, jornada y posición) y revisa horarios.
   final PlacementAdvisor placementAdvisor = PlacementAdvisor();
@@ -1004,14 +985,6 @@ class AppController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
 
-  /// Revisa lo pedido contra la agenda, la carga, la energía y la memoria.
-  PlanDecision planDecisionFor(Task draft) => planAdvisor.evaluate(
-    draft: draft,
-    agenda: _tasks,
-    profile: _profile,
-    now: now,
-    energyState: energyState,
-  );
 
   /// Último gasto de energía al completar: el encabezado lo anima.
   final ValueNotifier<EnergySpend?> lastSpend = ValueNotifier(null);
@@ -1103,29 +1076,15 @@ class AppController extends ChangeNotifier {
     todaySpent: spentToday,
   );
 
-  /// Opciones alrededor de un día elegido en el calendario.
-  PlanDecision planDecisionAround(Task draft, DateTime day) => planAdvisor.evaluateAround(
-    draft: draft,
-    day: day,
-    agenda: _tasks,
-    profile: _profile,
-    now: now,
-    energyState: energyState,
-  );
 
   /// Actividades activas de un día (para los puntos del calendario del panel).
   int dayLoad(DateTime day) => tasksOn(day).where((task) => task.isActive).length;
 
-  /// Aplica la opción elegida por el usuario y los movimientos que autorizó.
+  /// Aplica la opción elegida por el usuario.
   /// Exige los datos de planificación y nunca mueve un compromiso fijo.
   Future<PlanOutcome> applyPlanOption(Task draft, PlanOption option) async {
     final invalid = draft.validateForPlanning();
     if (invalid != null) return PlanOutcome.error(invalid);
-    for (final move in option.moves) {
-      if (taskById(move.taskId)?.isFixed ?? true) {
-        return const PlanOutcome.error('Esa actividad no se puede mover sin tu autorización.');
-      }
-    }
 
     final existing = draft.id == null ? null : taskById(draft.id);
     final slot = option.slot;
@@ -1162,24 +1121,6 @@ class AppController extends ChangeNotifier {
         : await addTask(placed);
     if (!saved.ok) return PlanOutcome.error(saved.message);
 
-    var moves = 0;
-    for (final move in option.moves) {
-      final task = taskById(move.taskId);
-      if (task == null) continue;
-      final result = await updateTask(
-        task.withoutSchedule().scheduledAt(move.newSlot.start).copyWith(
-          generatedByAlgorithm: true,
-          aiReason: move.reason,
-          rescheduleCount: task.rescheduleCount + 1,
-        ),
-      );
-      if (!result.ok) {
-        return PlanOutcome.error(
-          'Se guardó, pero solo se movieron $moves de ${option.moves.length}. Revisa tu conexión.',
-        );
-      }
-      moves++;
-    }
 
     var history = _profile.history;
     if (moved && !_wasMissed(existing)) {
@@ -1394,60 +1335,6 @@ class AppController extends ChangeNotifier {
         : active.map((category) => category.name).toList();
   }
 
-  /// Calcula hasta tres alternativas. La programación manual del borrador se
-  /// convierte en "hora deseada" para evaluarla como propuesta del usuario.
-  ///
-  /// Requiere una duración conocida: sin ella no se puede comprobar que un
-  /// espacio sea suficiente, y la interfaz debe pedir una estimación antes.
-  List<ScheduleRecommendation> recommendationsFor(Task draft) {
-    if (!draft.hasKnownDuration) return const [];
-    final proposal = draft.preferredStartAt ?? draft.scheduledStart;
-    final candidate = draft.withoutSchedule().copyWith(
-      preferredStartAt: proposal,
-    );
-    return recommendationEngine.recommend(
-      task: candidate,
-      profile: _profile,
-      agenda: _tasks.where((task) => task.id != draft.id),
-      now: now,
-      energyState: energyState,
-    );
-  }
-
-  Future<ActionResult> scheduleWithRecommendation(
-    Task draft,
-    ScheduleRecommendation selected,
-  ) async {
-    if (!selected.isSelectable) {
-      return const ActionResult.error('Esa opción no es viable.');
-    }
-    final existing = draft.id == null ? null : taskById(draft.id);
-    final base = draft.withoutSchedule().scheduledAt(selected.slot.start);
-    final moved = existing != null && _scheduleChanged(existing, base);
-    final scheduled = (moved ? _countScheduleChange(existing, base) : base)
-        .copyWith(
-          durationMinutes: selected.slot.availableMinutes,
-          preferredStartAt: selected.originalUserProposal?.start,
-          generatedByAlgorithm: !selected.isUserProposal ||
-              selected.userProposalAdjusted,
-          aiReason: selected.explanation,
-        );
-    if (existing != null) {
-      final result = await updateTask(scheduled, message: 'Horario actualizado.');
-      if (result.ok && moved && !_wasMissed(existing)) {
-        try {
-          await _saveHistory(CategoryMemory.recordReschedule(_profile.history, draft.category));
-        } catch (error) {
-          debugPrint('No se pudo guardar la memoria: $error');
-        }
-      }
-      return result;
-    }
-    final result = await addTask(scheduled);
-    return result.ok
-        ? const ActionResult('Horario seleccionado y tarea guardada.')
-        : result;
-  }
 
   // ---------------------------------------------------------------------------
   // Retroalimentación y replanificación (pieza 7)
@@ -1542,31 +1429,9 @@ class AppController extends ChangeNotifier {
     if (completed) await _checkAchievements();
     notifyListeners();
 
-    ReplanningProposal? replanning;
-    if (!completed && updated.scheduledStart != null) {
-      replanning = replanner.replan(
-        triggerTask: updated,
-        trigger: outcome == TaskAttemptOutcome.postponed
-            ? ReplanningTrigger.postponed
-            : ReplanningTrigger.interrupted,
-        agenda: _tasks,
-        profile: _profile,
-        now: at,
-        energyState: energyState,
-      );
-    }
-    return AttemptResult(message, replanning: replanning);
+    return AttemptResult(message);
   }
 
-  /// Propuesta para liberar la franja de [task] si colisiona con otras.
-  ReplanningProposal conflictsFor(Task task) => replanner.replan(
-    triggerTask: task,
-    trigger: ReplanningTrigger.conflict,
-    agenda: _tasks,
-    profile: _profile,
-    now: now,
-    energyState: energyState,
-  );
 
   /// Reabrir deshace el resultado en la memoria para no contarlo dos veces.
   Future<ActionResult> reopenTask(Task task) async {
@@ -1602,39 +1467,6 @@ class AppController extends ChangeNotifier {
     return result;
   }
 
-  /// Aplica una propuesta confirmada por el usuario. Si una escritura falla se
-  /// informa cuántos cambios quedaron aplicados; no se pierde ninguna tarea.
-  Future<ActionResult> applyReplanning(ReplanningProposal proposal) async {
-    if (!proposal.isValid || !proposal.hasChanges) {
-      return const ActionResult.error('La propuesta no se puede aplicar.');
-    }
-    var applied = 0;
-    for (final change in proposal.changes) {
-      final task = taskById(change.taskId);
-      if (task == null) continue;
-      final result = await updateTask(
-        _countScheduleChange(task, task
-            .withoutSchedule()
-            .scheduledAt(change.newSlot.start))
-            .copyWith(
-              generatedByAlgorithm: true,
-              aiReason: change.reason,
-              clearLastAttemptOutcome: true,
-            ),
-      );
-      if (!result.ok) {
-        return ActionResult.error(
-          'Se aplicaron $applied de ${proposal.changes.length} cambios; revisa tu conexión e inténtalo de nuevo.',
-        );
-      }
-      applied++;
-    }
-    _celebration++;
-    notifyListeners();
-    return ActionResult(
-      'Agenda replanificada: $applied tarea${applied == 1 ? '' : 's'} movida${applied == 1 ? '' : 's'}.',
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // Cuestionario inicial y registro diario

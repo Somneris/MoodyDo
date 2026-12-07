@@ -1,9 +1,8 @@
 // Qué hace: Nivel de energía en un instante y resultado de actualizarlo.
 // Usado por: algoritmo/energia_estimada.dart, algoritmo/gasto_de_energia.dart,
-//   algoritmo/motor_de_horarios.dart, algoritmo/mover_actividades.dart,
-//   algoritmo/nota_de_un_horario.dart, algoritmo/recomendar_al_planificar.dart,
-//   algoritmo/recomendar_lugar.dart, algoritmo/reglas_por_pilares.dart,
-//   estado/controlador_de_la_app.dart, servicios/guardar_ajustes.dart
+//   algoritmo/nota_de_un_horario.dart, algoritmo/recomendar_lugar.dart,
+//   algoritmo/reglas_por_pilares.dart, estado/controlador_de_la_app.dart,
+//   servicios/guardar_ajustes.dart
 // Depende de: nada del proyecto (Dart puro o solo Flutter)
 class EnergyState {
   EnergyState({required num currentEnergy, DateTime? updatedAt})
