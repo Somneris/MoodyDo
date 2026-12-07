@@ -1,6 +1,6 @@
 # MoodyDo
 
-MoodyDo es una aplicación para organizar la agenda personal. La persona escribe lo que tiene que hacer en una frase, como lo diría normalmente («estudiar mañana a las 9», «gimnasio de lunes a viernes»), y MoodyDo revisa su agenda, la importancia de cada actividad y su energía a lo largo del día para recomendarle dónde ubicarla. La persona siempre decide, y la aplicación le explica por qué recomienda cada opción.
+MoodyDo es una aplicación para organizar la agenda personal. La persona escribe lo que tiene que hacer en una frase, como lo diría normalmente ("estudiar mañana a las 9", "gimnasio de lunes a viernes"), y MoodyDo revisa su agenda, la importancia de cada actividad y su energía a lo largo del día para recomendarle dónde ubicarla. La persona siempre decide, y la aplicación le explica por qué recomienda cada opción.
 
 Es el prototipo del trabajo de grado *Algoritmo de recomendación para planificar agendas personales según prioridades, energía, satisfacción y tiempo disponible*, de Ingeniería de Sistemas de la Universidad del Valle.
 
@@ -15,10 +15,21 @@ Es el prototipo del trabajo de grado *Algoritmo de recomendación para planifica
 
 El algoritmo es una heurística constructiva con una nota de 0 a 10 por pilares. No usa un modelo entrenado: funciona desde el primer día y siempre puede explicar sus recomendaciones. Está explicado en palabras, con sus reglas y ejemplos, en [docs/ALGORITMO.md](docs/ALGORITMO.md).
 
-## Probarla
+## Descargar y probar
 
-- **Web:** <https://moodydo-783ef.firebaseapp.com> (también funciona en iPhone desde el navegador).
-- **Android:** el APK se instala directamente en el teléfono.
+### Android
+
+**[Descargar MoodyDo.apk](https://github.com/Somneris/MoodyDo/releases/latest/download/MoodyDo.apk)**
+
+1. Abre el enlace desde el teléfono y descarga el archivo.
+2. Ábrelo. Si Android lo pide, permite instalar aplicaciones de esta fuente.
+3. Abre MoodyDo y sigue el tutorial.
+
+Todas las versiones están en [Releases](https://github.com/Somneris/MoodyDo/releases).
+
+### Web
+
+<https://moodydo-783ef.firebaseapp.com>. También funciona en iPhone desde el navegador, con la misma cuenta.
 
 ## Ejecutar el código
 

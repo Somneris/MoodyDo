@@ -112,6 +112,8 @@ class AppFlows {
     // Un logro espera a que termine la conversación.
     final held = holdCelebrations.value;
     holdCelebrations.value = true;
+    // Si la persona se va a otra sección con el menú, no se la regresa a Moody.
+    final tapsBefore = stageHost?.menuTaps;
     final PlanOutcome? outcome;
     try {
       outcome = await showPlanConversation(context, draft, reschedule: startWithOptions, beforeSave: beforeSave);
@@ -119,15 +121,16 @@ class AppFlows {
       if (!held) holdCelebrations.value = false;
     }
     if (outcome == null || !context.mounted) return false;
+    final left = stageHost != null && stageHost!.menuTaps != tapsBefore;
     // Al crear, se queda en Moody; lo demás vuelve a donde estaba.
-    if (draft.id == null) stayInMoody();
+    if (draft.id == null && !left) stayInMoody();
     final start = outcome.task?.scheduledStart;
     if (start != null) controller.say('Listo: ${TaskLabels.day(start, today: controller.now).toLowerCase()} a las ${TimeFormat.clock(start)}');
     final task = outcome.task;
     final freed = outcome.freed;
     if (freed != null && context.mounted) await _offerFreedSlot(context, freed, moved: task, from: draft.scheduledStart);
     // Después de «Listo» vuelve el reposo; la actividad vuela a la Agenda.
-    if (task != null && draft.id == null && context.mounted && targets != null) {
+    if (task != null && draft.id == null && !left && context.mounted && targets != null) {
       targets.onNavigate(1);
     }
     return true;

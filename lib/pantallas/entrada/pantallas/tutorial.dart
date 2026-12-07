@@ -83,8 +83,11 @@ class _TutorialScreenState extends State<TutorialScreen> {
 
   bool get _last => _page == _steps.length - 1;
 
-  void _finish() {
-    if (!mounted || _done.contains(_page)) return;
+  /// Solo la práctica de la página [page] puede darla por lograda. Al tocar
+  /// Siguiente con el teclado abierto, Android confirma el texto y la
+  /// práctica anterior avisa tarde: ese aviso no debe celebrar la página nueva.
+  void _finish(int page) {
+    if (!mounted || page != _page || _steps[page].free || _done.contains(_page)) return;
     Haptics.success();
     unawaited(Sounds.play(AppSound.confirm));
     FocusManager.instance.primaryFocus?.unfocus();
@@ -114,7 +117,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
     final moody = context.moody;
     final step = _steps[_page];
     final passed = step.practice == null || step.free || _done.contains(_page);
-    final cheer = _done.contains(_page);
+    final cheer = !step.free && _done.contains(_page);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ButtonTone(
       color: step.tone.colorFor(moody.isDark),
@@ -217,7 +220,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                   border: Border.all(color: cheer ? AppColors.leaf.withValues(alpha: .6) : Colors.transparent, width: 1.4),
                                   boxShadow: MoodySurface.shadow(context),
                                 ),
-                                child: step.practice!(_finish),
+                                child: step.practice!(() => _finish(_steps.indexOf(step))),
                               ),
                             ),
                           ),

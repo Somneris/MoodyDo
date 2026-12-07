@@ -210,7 +210,9 @@ class MoodyButton extends StatelessWidget {
       MoodyButtonKind.recommended => reliefSoftGreen(context),
       _ => reliefPlain(context),
     };
-    final ink = enabled ? colors.ink : moody.textMuted;
+    // Mientras carga, el círculo usa el color normal del botón: con el gris de
+    // deshabilitado no se veía en modo oscuro.
+    final ink = enabled || loading ? colors.ink : moody.textMuted;
     return ReliefButton(
       onPressed: enabled ? onPressed : null,
       face: colors.face,

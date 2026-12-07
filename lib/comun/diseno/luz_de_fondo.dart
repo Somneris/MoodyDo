@@ -137,7 +137,7 @@ class LightStage extends StatelessWidget {
         RepaintBoundary(
           child: CustomPaint(
             isComplex: true,
-            painter: _StagePainter(v, moody.background, dark, riseSoft, scroll, pinned),
+            painter: _StagePainter(v, moody.background, dark, riseSoft, scroll, pinned, MediaQuery.sizeOf(context).height),
           ),
         ),
         child!,
@@ -196,7 +196,7 @@ class _StageTween extends Tween<StageValues> {
 
 /// Se pinta directo, sin capas intermedias: en oscuro eran lo más pesado.
 class _StagePainter extends CustomPainter {
-  _StagePainter(this.v, this.background, this.dark, this.soft, this.scroll, this.pinned) : super(repaint: scroll);
+  _StagePainter(this.v, this.background, this.dark, this.soft, this.scroll, this.pinned, this.screen) : super(repaint: scroll);
 
   final StageValues v;
   final Color background;
@@ -204,6 +204,11 @@ class _StagePainter extends CustomPainter {
   final bool soft;
   final ValueListenable<double>? scroll;
   final double pinned;
+
+  /// Alto de la pantalla completa. La franja se mide con él y no con el lienzo:
+  /// al abrir el teclado el lienzo se encoge, y si la franja se encogiera con
+  /// él, el texto blanco quedaría sobre el fondo claro.
+  final double screen;
 
   static const _steps = 10;
   static final _stops = [for (var i = 0; i <= _steps; i++) i / _steps];
@@ -217,7 +222,7 @@ class _StagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final moved = math.max(0.0, scroll?.value ?? 0);
     if (v.band > 0 && moved < size.height) {
-      final h = size.height * v.band;
+      final h = math.max(size.height, screen) * v.band;
       if (dark) {
         // Un resplandor del mismo color, recortado a lo que se ve.
         final base = math.min(size.width * 1.4, h * 1.1) * .78;
@@ -276,5 +281,5 @@ class _StagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StagePainter old) => old.v != v || old.dark != dark || old.background != background || old.soft != soft || old.pinned != pinned || old.scroll != scroll;
+  bool shouldRepaint(_StagePainter old) => old.v != v || old.dark != dark || old.background != background || old.soft != soft || old.pinned != pinned || old.scroll != scroll || old.screen != screen;
 }

@@ -155,9 +155,14 @@ class _ConvState {
 /// la hora la elige la persona. Se puede volver atrás en cada paso y nada se
 /// guarda hasta el final.
 class PlanConversation extends StatefulWidget {
-  const PlanConversation({super.key, required this.task, this.reschedule = false, this.beforeSave});
+  const PlanConversation({super.key, required this.task, this.reschedule = false, this.beforeSave, this.onSaved});
 
   final Task task;
+
+  /// Avisa apenas algo quedó guardado. Si la persona se va con el menú
+  /// durante el «Listo», la sesión se cierra sin resultado, pero lo guardado
+  /// no se pierde: quien abrió la conversación lo recibe por aquí.
+  final void Function(PlanOutcome outcome)? onSaved;
 
   /// Se ejecuta justo antes de guardar; si devuelve `false`, no se guarda.
   final Future<bool> Function()? beforeSave;
@@ -309,6 +314,7 @@ class _PlanConversationState extends State<PlanConversation> {
       _error = null;
     });
     final outcome = await _controller.registerPast(placed, done: done, feedback: feeling?.feedback, minutes: feeling?.actualMinutes, satisfaction: feeling?.actualSatisfaction);
+    if (outcome.ok) widget.onSaved?.call(outcome);
     if (!mounted) return;
     if (!outcome.ok) {
       setState(() {
@@ -719,6 +725,8 @@ class _PlanConversationState extends State<PlanConversation> {
       );
     }
     final result = await controller.applyPlanOption(placed, option);
+    final alsoWaiting = _state.movingFor != null && _state.moving != null;
+    if (result.ok && !alsoWaiting) widget.onSaved?.call(result);
     if (!mounted) return;
     if (!result.ok) {
       setState(() {
@@ -743,6 +751,7 @@ class _PlanConversationState extends State<PlanConversation> {
         ),
       );
       final outcome = await original;
+      if (outcome.ok) widget.onSaved?.call(outcome);
       if (!mounted) return;
       Haptics.success();
       _saved = true;
@@ -1482,4 +1491,8 @@ String _lower(String text) => text.isEmpty ? text : '${text[0].toLowerCase()}${t
 String _capitalize(String text) => text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 
 /// Abre la conversación; devuelve el resultado ya guardado (o `null`).
-Future<PlanOutcome?> showPlanConversation(BuildContext context, Task task, {bool reschedule = false, Future<bool> Function()? beforeSave}) => openMoodySession<PlanOutcome>(context, (_) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave));
+Future<PlanOutcome?> showPlanConversation(BuildContext context, Task task, {bool reschedule = false, Future<bool> Function()? beforeSave}) async {
+  PlanOutcome? saved;
+  final closed = await openMoodySession<PlanOutcome>(context, (_) => PlanConversation(task: task, reschedule: reschedule, beforeSave: beforeSave, onSaved: (outcome) => saved = outcome));
+  return closed ?? saved;
+}
